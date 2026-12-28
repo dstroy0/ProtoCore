@@ -22,6 +22,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/peripherals/ld2410/ld2410.h"
+#include "shared/octets/octets.h"
 #if PROTOCORE_HAS_BUS
 #include "server/peripherals/uart/uart.h" // the shared UART owner
 #endif
@@ -157,7 +158,7 @@ static void ld2410_parse_report(const embed_u8 *work)
         Ld2410.ok = EMBED_FALSE;
         return;
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = f, .other = HDR, .bytes = 4) != 0)
+    if (!protocore_octets_eq(f, HDR, 4))
     {
         Ld2410.ok = EMBED_FALSE;
         return;
@@ -168,7 +169,7 @@ static void ld2410_parse_report(const embed_u8 *work)
         Ld2410.ok = EMBED_FALSE;
         return; // length field must frame the buffer exactly
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = f + 6 + dl, .other = FTR, .bytes = 4) != 0)
+    if (!protocore_octets_eq(f + 6 + dl, FTR, 4))
     {
         Ld2410.ok = EMBED_FALSE;
         return;
@@ -445,7 +446,7 @@ static void ld2410_parse_ack(const embed_u8 *work)
         Ld2410.ok = EMBED_FALSE;
         return;
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = f, .other = CMD_HDR, .bytes = 4u) != 0)
+    if (!protocore_octets_eq(f, CMD_HDR, 4u))
     {
         Ld2410.ok = EMBED_FALSE;
         return;
@@ -456,7 +457,7 @@ static void ld2410_parse_ack(const embed_u8 *work)
         Ld2410.ok = EMBED_FALSE;
         return; // the declared length must account for exactly this frame
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = f + 6 + dl, .other = CMD_FTR, .bytes = 4u) != 0)
+    if (!protocore_octets_eq(f + 6 + dl, CMD_FTR, 4u))
     {
         Ld2410.ok = EMBED_FALSE;
         return;

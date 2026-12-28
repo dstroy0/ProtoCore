@@ -21,6 +21,7 @@
 #include "server/clock/clock.h"        // Uses protocore_millis() for the stateless nonce.
 #include "server/core/worker/worker.h" // The credential table is key material.
 #include "shared/hex/hex.h"            // Uses protocore_hex_encode/decode.
+#include "shared/octets/octets.h"
 #include "src/common.h"                // The compare in constant time (span.eq).
 #include "src/sha256.h"                // The digests of RFC 7616 (sha256).
 #include "verba_scribo/verba_scribo.h" // The frame builder (verba_scribo).
@@ -448,7 +449,7 @@ static embed_bool check_basic(embed_u8 slot_id, HttpReq *req, const AuthCred *c)
     }
     decoded[n] = '\0';
 
-    const char *colon = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = decoded, .bytes = n, .val = ':');
+    const char *colon = (const char *)protocore_octet_find(decoded, n, ':');
     if (!colon)
     {
         return EMBED_FALSE;

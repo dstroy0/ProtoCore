@@ -18,6 +18,7 @@
 #include "services/net/http_client/http_client.h"
 #include "services/net/smtp/smtp.h"
 #include "services/net/ws_client/ws_client.h"
+#include "shared/octets/octets.h"
 #include "x509_fixture.h"
 
 #include <unity.h>
@@ -246,8 +247,7 @@ static void mail_replies(const char *reply)
 static embed_bool mail_starts(const char *command)
 {
     const embed_word length = length_of(command);
-    return (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = g_request + g_mail_at, .other = command,
-                                   .bytes = length) == 0);
+    return (embed_bool)(protocore_octets_eq(g_request + g_mail_at, command, length));
 }
 
 // A mail server (RFC 5321): one reply for each whole line, and one for the end of the message.
@@ -420,12 +420,11 @@ static embed_bool wire_has(const char *text)
     const embed_word length = length_of(text);
     while (at != EMBED_NULL && (embed_word)(end - at) >= length)
     {
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = at, .other = text, .bytes = length) == 0)
+        if (protocore_octets_eq(at, text, length))
         {
             return EMBED_TRUE;
         }
-        at = EMBED_CALL(memor.chr, MemoriaCfg, .src = at + 1u, .bytes = (embed_word)(end - at) - 1u,
-                        .val = (embed_u8)text[0]);
+        at = protocore_octet_find(at + 1u, (embed_word)(end - at) - 1u, (embed_u8)text[0]);
     }
     return EMBED_FALSE;
 }

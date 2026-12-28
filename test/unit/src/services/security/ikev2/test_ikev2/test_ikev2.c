@@ -14,6 +14,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "server/core/worker/worker.h" // protocore_secure_guard: the pool of the AEAD context
 #include "services/security/ikev2/ikev2/ikev2.h"
+#include "shared/octets/octets.h"
 #include "src/sha256.h"
 
 #include <unity.h>
@@ -993,10 +994,8 @@ void test_rfc7296_prf_plus_is_one_stream(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(short_out, long_out, 32); // T1 is the same block either way
 
     // The blocks after T1 are not repeats of it: Ti feeds Ti+1.
-    TEST_ASSERT_TRUE(
-        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (long_out), .other = (long_out + 32), .bytes = (32))) != 0);
-    TEST_ASSERT_TRUE(
-        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (long_out + 32), .other = (long_out + 64), .bytes = (32))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(long_out, long_out + 32, 32)));
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(long_out + 32, long_out + 64, 32)));
 
     // A different key or a different seed is a different stream.
     embed_u8 other[32];
@@ -1006,16 +1005,14 @@ void test_rfc7296_prf_plus_is_one_stream(void)
     IkeV.keymat.seed = SEED2;
     Ike.prf_plus(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (short_out), .other = (other), .bytes = (32))) !=
-                     0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(short_out, other, 32)));
 
     IkeV.keymat.seed = SEED;
     static const embed_u8 KEY2[32] = {0x0c};
     IkeV.keymat.prf_key = KEY2;
     Ike.prf_plus(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (short_out), .other = (other), .bytes = (32))) !=
-                     0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(short_out, other, 32)));
 
     // Nothing to expand into, no key and no seed are each refused.
     IkeV.keymat.prf_key = KEY;
@@ -1643,7 +1640,7 @@ void test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 104, keys.sk_pi, 32);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 136, keys.sk_pr, 32);
     // The new SK_d is not the old one.
-    TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = keys.sk_d, .other = old_sk_d, .bytes = 32u) != 0);
+    TEST_ASSERT_TRUE(!protocore_octets_eq(keys.sk_d, old_sk_d, 32u));
 
     // Sec 2.18 requires a new key exchange. The call stops a rekey without g^ir, or with a secret too long for
     // Group 31.

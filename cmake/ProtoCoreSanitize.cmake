@@ -23,7 +23,8 @@ set(PROTOCORE_CHECKED_ENTRIES
 
 if(PROTOCORE_SANITIZE)
   add_compile_options(-g1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all)
-  add_link_options(-fsanitize=address,undefined)
+  # LTO makes a part of the checks at the link. Thus the link has each option too.
+  add_link_options(-fsanitize=address,undefined -fno-sanitize-recover=all)
   foreach(_entry IN LISTS PROTOCORE_CHECKED_ENTRIES)
     add_compile_definitions(${_entry}=protocore_checked_${_entry})
   endforeach()

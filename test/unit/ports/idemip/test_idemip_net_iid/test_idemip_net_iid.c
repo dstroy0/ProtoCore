@@ -18,6 +18,7 @@
 #include "server/storage/mnt_ram/mnt_ram.h"
 
 #include "memoria_operor/memoria_operor.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -115,7 +116,7 @@ static embed_bool address_of(const embed_u8 *prefix, protocore_net_ip *out)
     {
         embed_u8 held = 0u;
         if (protocore_net_get_addr6(slot, out, &held) && held == PROTOCORE_NET_ADDR6_PREFERRED &&
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = out->bytes, .other = prefix, .bytes = 8u) == 0)
+            protocore_octets_eq(out->bytes, prefix, 8u))
         {
             return EMBED_TRUE;
         }
@@ -126,8 +127,7 @@ static embed_bool address_of(const embed_u8 *prefix, protocore_net_ip *out)
 // True where the interface identifiers of @p a and @p b, their last 64 bits, are the same.
 static embed_bool same_iid(const protocore_net_ip *a, const protocore_net_ip *b)
 {
-    return (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = a->bytes + 8, .other = b->bytes + 8,
-                                   .bytes = IDEMIP_IID_LEN) == 0);
+    return (embed_bool)(protocore_octets_eq(a->bytes + 8, b->bytes + 8, IDEMIP_IID_LEN));
 }
 
 // The link goes down and comes up again with @p contends solicitations of another node due. RFC 4862 sec 5.3: each
@@ -151,8 +151,7 @@ void test_the_link_local_identifier_is_not_the_eui64(void)
     TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     protocore_net_ip link_local;
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));
-    TEST_ASSERT_NOT_EQUAL(
-        0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = link_local.bytes + 8, .other = s_eui64, .bytes = IDEMIP_IID_LEN));
+    TEST_ASSERT_NOT_EQUAL(0, (protocore_octets_eq(link_local.bytes + 8, s_eui64, IDEMIP_IID_LEN) ? 0 : 1));
 }
 
 // RFC 7217 sec 5: the Prefix is an input of F(). Thus each prefix, the link-local one too, has an identifier of its

@@ -12,6 +12,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/instrumentation/gpib/gpib.h"
+#include "shared/octets/octets.h"
 #include "verba_scribo/verba_scribo.h" // verba_*: the text and number writers the builders chain
 
 EMBED_BEGIN_DECLS
@@ -274,7 +275,7 @@ embed_bool protocore_gpib_parse_version(const char *s, embed_word len, const cha
     }
     for (embed_word i = 0; i + klen <= len; i++)
     {
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s + i, .other = key, .bytes = klen) == 0)
+        if (protocore_octets_eq(s + i, key, klen))
         {
             const char *v = s + i + klen;
             embed_word vlen = len - i - klen;

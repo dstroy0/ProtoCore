@@ -14,7 +14,8 @@
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul: the runs of spaces, commas and digits
 #include "memoria_operor/memoria_operor.h"       // memor.chr: the delimiters of a frame
-#include "verba_scribo/verba_scribo.h"           // verba_*: the text and number writers the builders chain
+#include "shared/octets/octets.h"
+#include "verba_scribo/verba_scribo.h" // verba_*: the text and number writers the builders chain
 
 EMBED_BEGIN_DECLS
 
@@ -111,14 +112,13 @@ embed_bool protocore_haas_mdc_parse(const char *buf, embed_word len, HaasMdcResp
     const char *p = EMBED_NULL;
     embed_word plen = 0;
 
-    const char *const stx = EMBED_CALL(memor.chr, MemoriaCfg, .src = buf, .bytes = len, .val = PROTOCORE_HAAS_MDC_STX);
+    const char *const stx = protocore_octet_find(buf, len, PROTOCORE_HAAS_MDC_STX);
     if (stx != EMBED_NULL)
     {
         p = stx + 1;
         const embed_word rest =
             len - (embed_word)(p - buf); // p is in the buffer or at its end. Thus the difference fits
-        const char *const etb =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = rest, .val = PROTOCORE_HAAS_MDC_ETB);
+        const char *const etb = protocore_octet_find(p, rest, PROTOCORE_HAAS_MDC_ETB);
         if (etb == EMBED_NULL)
         {
             return EMBED_FALSE; // the rest of the frame is still to come
@@ -269,7 +269,7 @@ embed_bool protocore_haas_mdc_dprnt_line(const char *buf, embed_word len, const 
         return EMBED_FALSE;
     }
     // A framed Q response carries an STX - not a DPRNT push.
-    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = buf, .bytes = len, .val = PROTOCORE_HAAS_MDC_STX) != EMBED_NULL)
+    if (protocore_octet_find(buf, len, PROTOCORE_HAAS_MDC_STX) != EMBED_NULL)
     {
         return EMBED_FALSE;
     }

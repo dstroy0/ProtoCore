@@ -13,6 +13,7 @@
  */
 
 #include "protocore_config.h" // the entry point: the widths and the seams
+#include "shared/octets/octets.h"
 
 #if PROTOCORE_ENABLE_XMSS
 
@@ -353,7 +354,7 @@ static embed_bool xmss_verify_param(embed_u8 *work, const XmssParam *param, cons
         xmss_root(work, param, seed, leaf, layer_sig + len * n);
         layer_sig += (len + param->layer_height) * n;
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = PROTOCORE_XMSS_NODE(work), .other = root, .bytes = n) != 0)
+    if (!protocore_octets_eq(PROTOCORE_XMSS_NODE(work), root, n))
     {
         return EMBED_FALSE;
     }

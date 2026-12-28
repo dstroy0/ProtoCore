@@ -12,6 +12,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/ntlmssp/ntlmssp.h"
+#include "shared/octets/octets.h"
 #include "shared/utf8/utf8.h" // Utf8.to_utf16le: the form of each name
 
 #include "endian/endian.h"
@@ -59,7 +60,7 @@ embed_bool protocore_ntlmssp_parse_challenge(const embed_u8 *work, const embed_u
     {
         return EMBED_FALSE;
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = msg, .other = NTLMSSP_SIG, .bytes = 8) != 0 ||
+    if (!protocore_octets_eq(msg, NTLMSSP_SIG, 8) ||
         (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = msg + 8, .width = MMGR_ENDIAN_32) != 2)
     {
         return EMBED_FALSE;

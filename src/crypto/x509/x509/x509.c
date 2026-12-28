@@ -16,6 +16,7 @@
 #include "config/mmgr_config.h"                  // MMGR_CARCER_MAX: the read bound of a host name with no length
 #include "memoria_operor/memoria_operor.h"       // memor.set: clears the view
 #include "shared/der/der.h"                      // Der: the one reader
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -514,7 +515,7 @@ void protocore_x509_parse(const embed_u8 *work)
     // They differ where an attacker put a signed body under another scheme. The compare takes the octets. Thus two
     // algorithms that this profile does not know differ too.
     if (!at(work, der, cert_end, tbs_end) || DerV.tlv.next - tbs_end != tbs_alg_len ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = der + tbs_end, .other = der + tbs_alg, .bytes = tbs_alg_len) != 0)
+        !protocore_octets_eq(der + tbs_end, der + tbs_alg, tbs_alg_len))
     {
         return;
     }
@@ -552,9 +553,8 @@ static embed_bool dns_match(const embed_u8 *pres, embed_word pn, const char *ref
     embed_word host_len = rn;
     if (pn > 2u && pres[0] == '*' && pres[1] == '.')
     {
-        const char *const dot = EMBED_CALL(memor.chr, MemoriaCfg, .src = ref, .bytes = rn, .val = '.');
-        if (dot == EMBED_NULL || dot == ref ||
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = pres + 2u, .bytes = pn - 2u, .val = '.') == EMBED_NULL)
+        const char *const dot = protocore_octet_find(ref, rn, '.');
+        if (dot == EMBED_NULL || dot == ref || protocore_octet_find(pres + 2u, pn - 2u, '.') == EMBED_NULL)
         {
             return EMBED_FALSE;
         }
@@ -593,8 +593,7 @@ static embed_bool general_name_match(const X509MatchArgs *asked, embed_word host
     if (asked->address != EMBED_NULL)
     {
         return (embed_bool)(DerV.tlv.tag == PROTOCORE_DER_CONTEXT(7) && DerV.tlv.len == asked->address_len &&
-                            EMBED_CALL(memor.cmp, MemoriaCfg, .src = DerV.tlv.content, .other = asked->address,
-                                       .bytes = asked->address_len) == 0);
+                            protocore_octets_eq(DerV.tlv.content, asked->address, asked->address_len));
     }
     return (embed_bool)(DerV.tlv.tag == PROTOCORE_DER_CONTEXT(2) &&
                         dns_match(DerV.tlv.content, DerV.tlv.len, asked->host, host_len));

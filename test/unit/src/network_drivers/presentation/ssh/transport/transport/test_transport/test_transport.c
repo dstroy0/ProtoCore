@@ -10,6 +10,7 @@
 #include "rx_feed.h"
 #include "server/clock/clock.h"
 #include "shared/ip/ip.h"
+#include "shared/octets/octets.h"
 #include <unity.h>
 
 static embed_u8 ip_work[16]; // the borrow an entry takes; Ip never reads it
@@ -1617,7 +1618,7 @@ void test_recv_cb_accepts_and_copies_a_two_pbuf_segment()
     {
         got[i] = conn_pool[0].rx_buffer[i];
     }
-    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("abcde"), .other = (got), .bytes = (5))));
+    TEST_ASSERT_EQUAL_INT(0, ((int)(protocore_octets_eq("abcde", got, 5) ? 0 : 1)));
 
     embed_u8 part3[1] = {'f'};
     protocore_pbuf seg3 = {0};

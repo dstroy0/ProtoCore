@@ -18,6 +18,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "server/clock/clock.h" // Clock.millis(): refresh the stamp a record carries
 #include "server/security/audit_log/audit_log.h"
+#include "shared/octets/octets.h"
 #include "src/sha256.h"
 
 #include <unity.h>
@@ -281,8 +282,8 @@ void test_identical_messages_hash_differently(void)
     protocore_audit_entry first = *AuditLogV.ptr;
     AuditLogV.at_args.i = 1;
     AuditLog.at(protocore_audit_log_span());
-    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (first.hash),
-                                              .other = (AuditLogV.ptr->hash), .bytes = (PROTOCORE_AUDIT_HASH_LEN))));
+    TEST_ASSERT_NOT_EQUAL(
+        0, ((int)(protocore_octets_eq(first.hash, AuditLogV.ptr->hash, PROTOCORE_AUDIT_HASH_LEN) ? 0 : 1)));
 }
 
 // The ring has a fixed size. Past its depth, the oldest record goes, and the kept window has a cap. The sequence

@@ -30,6 +30,7 @@
 #include "network_drivers/tls/record/record.h"
 #include "network_drivers/tls/tls.h"
 #include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
+#include "shared/octets/octets.h"
 #include "src/crypto/asymmetric/ed25519.h"
 #include "src/crypto/asymmetric/x25519.h"
 #include "src/crypto/hash/sha512.h"
@@ -167,8 +168,7 @@ static embed_bool ext_carries(const embed_u8 *ext, embed_word ext_len, embed_u16
         }
         if (t == type)
         {
-            return (embed_bool)(n == body_len && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (ext + i + 4),
-                                                                  .other = (body), .bytes = (body_len))) == 0);
+            return (embed_bool)(n == body_len && ((int)protocore_octets_eq(ext + i + 4, body, body_len)));
         }
         i += 4 + n;
     }

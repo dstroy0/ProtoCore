@@ -12,6 +12,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/modbus/modbus_master/modbus_master.h"
+#include "shared/octets/octets.h"
 
 static embed_u8 modbus_master_work[16]; // the borrow an entry takes; ModbusMaster never reads it
 
@@ -115,8 +116,7 @@ static int sb_modbus_write_txn(protocore_sb_modbus_ctx *c, const embed_u8 *req, 
         return PROTOCORE_SB_MODBUS_EXCEPTION;
     }
     // The reply repeats the address, and the value or the count.
-    if (w < 0 || EMBED_CALL(memor.cmp, MemoriaCfg, .src = resp + SB_MODBUS_DATA, .other = req + SB_MODBUS_DATA,
-                            .bytes = 4u) != 0)
+    if (w < 0 || !protocore_octets_eq(resp + SB_MODBUS_DATA, req + SB_MODBUS_DATA, 4u))
     {
         return SB_ERR_ARG;
     }

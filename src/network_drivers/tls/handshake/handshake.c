@@ -27,6 +27,7 @@
 #include "network_drivers/tls/tls13_rpk/tls13_rpk.h" // The RFC 7250 RawPublicKey credential.
 #include "proximus_operor/proximus_operor.h"         // The call proxim.read.
 #include "server/core/worker/worker.h"               // The borrow of this driver, and mmgr_buf_zero.
+#include "shared/octets/octets.h"
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
 #include "src/crypto/aead/aes_gcm.h" // aes_gcm: the AEAD of the records
 #endif
@@ -610,7 +611,7 @@ static const char *alpn_select(const TlsConnConfig *cfg, const embed_u8 *list, e
             {
                 return EMBED_NULL; // malformed list: nothing selectable
             }
-            if (nl == want_len && EMBED_CALL(memor.cmp, MemoriaCfg, .src = list + i, .other = want, .bytes = nl) == 0)
+            if (nl == want_len && protocore_octets_eq(list + i, want, nl))
             {
                 return want;
             }
@@ -1488,8 +1489,7 @@ static void client_on_encrypted_extensions(const embed_u8 *work, const embed_u8 
             return;
         }
         if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = offered, .cap = 255u) != extensions.alpn_len ||
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = extensions.alpn, .other = offered, .bytes = extensions.alpn_len) !=
-                0)
+            !protocore_octets_eq(extensions.alpn, offered, extensions.alpn_len))
         {
             fail(TLS_ALERT_ILLEGAL_PARAMETER);
             return;

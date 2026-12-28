@@ -12,6 +12,7 @@
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include "server/clock/clock.h"        // Clock.millis(): refresh the stamp auth.c judges the cooldown against
 #include "server/core/worker/worker.h" // protocore_plain_guard(): the cellblock of the signed data
+#include "shared/octets/octets.h"
 #include "spatium/spatium.h"
 #include "ssh_auth_vectors.h"
 #include <Arduino.h> // set_millis(): time travel past the change cooldown
@@ -1325,8 +1326,7 @@ static void test_sec7_a_probe_with_an_unknown_algorithm_or_a_damaged_key_fails(v
     embed_word found = 0u;
     for (embed_word k = 0u; k + EMBED_SIZEOF(NAME) - 1u <= EMBED_SIZEOF(AUTH_PROBE) && found < 2u; k++)
     {
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = AUTH_PROBE + k, .other = NAME, .bytes = EMBED_SIZEOF(NAME) - 1u) ==
-            0)
+        if (protocore_octets_eq(AUTH_PROBE + k, NAME, EMBED_SIZEOF(NAME) - 1u))
         {
             name_at[found] = k;
             found++;

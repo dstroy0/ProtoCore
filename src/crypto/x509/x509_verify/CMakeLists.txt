@@ -11,5 +11,6 @@ protocore_add_module(crypto/x509/x509_verify
     server/core/worker
     idemip
     mmgr
+    shared/octets
     shared/der
 )

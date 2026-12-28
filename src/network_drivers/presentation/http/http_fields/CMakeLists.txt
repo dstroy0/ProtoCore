@@ -8,5 +8,6 @@ protocore_add_module(network_drivers/presentation/http/http_fields
     network_drivers/presentation/http/http_parser
   PRIVATE_DEPS
     mmgr
+    shared/octets
     network_drivers/presentation/http/http_tokens
 )

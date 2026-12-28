@@ -14,6 +14,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/happy_eyeballs/happy_eyeballs.h"
 #include "shared/ip/ip.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -363,14 +364,12 @@ void test_short_and_null_lists_are_left_alone(void)
     HappyEyeballsV.order_args.list = &one;
     HappyEyeballsV.order_args.n = 1;
     HappyEyeballs.order(protocore_happy_eyeballs_span());
-    TEST_ASSERT_EQUAL_INT(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&saved), .other = (&one), .bytes = (EMBED_SIZEOF(one)))));
+    TEST_ASSERT_EQUAL_INT(0, ((int)(protocore_octets_eq(&saved, &one, EMBED_SIZEOF(one)) ? 0 : 1)));
 
     HappyEyeballsV.order_args.list = &one;
     HappyEyeballsV.order_args.n = 0;
     HappyEyeballs.order(protocore_happy_eyeballs_span());
-    TEST_ASSERT_EQUAL_INT(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&saved), .other = (&one), .bytes = (EMBED_SIZEOF(one)))));
+    TEST_ASSERT_EQUAL_INT(0, ((int)(protocore_octets_eq(&saved, &one, EMBED_SIZEOF(one)) ? 0 : 1)));
 
     HappyEyeballsV.order_args.list = EMBED_NULL;
     HappyEyeballsV.order_args.n = 4;

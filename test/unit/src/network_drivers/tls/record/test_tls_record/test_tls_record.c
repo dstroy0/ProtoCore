@@ -14,6 +14,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/record/record.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -320,9 +321,8 @@ void test_rfc8446_5_2_outer_type_is_always_application_data(void)
         TEST_ASSERT_EQUAL_HEX8(0x03, g_out[2]);
         TEST_ASSERT_EQUAL_UINT(n - PROTOCORE_TLS_PLAINTEXT_HDR_LEN, ((embed_word)g_out[3] << 8) | g_out[4]);
         // The sealed body reveals nothing of the real type in the clear.
-        TEST_ASSERT_NOT_EQUAL(0,
-                              ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_out + PROTOCORE_TLS_PLAINTEXT_HDR_LEN),
-                                               .other = (MSG), .bytes = (EMBED_SIZEOF(MSG)))));
+        TEST_ASSERT_NOT_EQUAL(
+            0, ((int)(protocore_octets_eq(g_out + PROTOCORE_TLS_PLAINTEXT_HDR_LEN, MSG, EMBED_SIZEOF(MSG)) ? 0 : 1)));
     }
 }
 
@@ -476,8 +476,8 @@ void test_rederiving_restarts_the_sequence(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (saved), .src = (g_out), .bytes = (first));
 
     (void)protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, EMBED_SIZEOF(APP_PAYLOAD), EMBED_SIZEOF(g_out));
-    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (saved), .other = (g_out),
-                                              .bytes = (first)))); // record 1 differs: the nonce moved
+    TEST_ASSERT_NOT_EQUAL(
+        0, ((int)(protocore_octets_eq(saved, g_out, first) ? 0 : 1))); // record 1 differs: the nonce moved
 
     derive(C_AP_SECRET);
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
@@ -559,8 +559,7 @@ void test_the_two_suites_do_not_open_each_other(void)
     TEST_ASSERT_FALSE(unprotect(sealed256, n256, opened, EMBED_SIZEOF(opened), &info));
 
     // And the two seals of the same plaintext are not the same bytes.
-    TEST_ASSERT_TRUE(n384 != n256 || ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sealed384), .other = (sealed256),
-                                                      .bytes = (n384))) != 0);
+    TEST_ASSERT_TRUE(n384 != n256 || ((int)!protocore_octets_eq(sealed384, sealed256, n384)));
 }
 
 // The suite goes with the key. Thus a wipe of one leaves it with the same refusals as the other.

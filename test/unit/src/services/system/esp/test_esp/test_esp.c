@@ -16,6 +16,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "server/core/worker/worker.h" // protocore_secure_guard: the pool of the AES-GCM context
 #include "services/system/esp/esp/esp.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -229,8 +230,7 @@ void test_the_iv_selects_the_nonce(void)
     embed_word nb = esp_n;
     TEST_ASSERT_EQUAL_UINT32((embed_u32)na, (embed_u32)nb);
     const embed_word ct = PROTOCORE_ESP_HDR_LEN + PROTOCORE_ESP_IV_LEN;
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a + ct), .other = (b + ct), .bytes = (na - ct))) !=
-                     0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(a + ct, b + ct, na - ct)));
 
     // The same IV under the same key and sequence number is deterministic.
     embed_u8 again[128];

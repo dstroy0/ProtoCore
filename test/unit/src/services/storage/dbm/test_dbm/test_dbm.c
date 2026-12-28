@@ -7,6 +7,7 @@
 #include "numeros_scribo/numeros_scribo.h"
 #include "services/storage/dbm/dbm.h"
 #include "services/storage/wal/wal_store/wal_store.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -113,7 +114,7 @@ static embed_bool get_eq(const char *k, const char *expect)
         return EMBED_FALSE;
     }
     return (embed_word)n == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (expect), .cap = MMGR_CARCER_MAX) &&
-           ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (buf), .other = (expect), .bytes = (n))) == 0;
+           ((int)protocore_octets_eq(buf, expect, n));
 }
 
 void test_put_get_overwrite(void)
@@ -539,7 +540,7 @@ void test_hash_collision_slots_are_walked_past(void)
     for (embed_u32 i = 0; i < PROTOCORE_DBM_SLOTS; i++)
     {
         if (g_db.slots[i].state == 1 && g_db.slots[i].key_len == klen &&
-            ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_db.slots[i].key), .other = (key), .bytes = (klen))) == 0)
+            ((int)protocore_octets_eq(g_db.slots[i].key, key, klen)))
         {
             j = (int)i;
         }
@@ -564,8 +565,7 @@ void test_hash_collision_slots_are_walked_past(void)
     TEST_ASSERT_TRUE(put_s(key, "v2"));
     TEST_ASSERT_EQUAL_UINT8(1, g_db.slots[j2].state);
     TEST_ASSERT_EQUAL_UINT16(klen + 1, g_db.slots[j].key_len);
-    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_db.slots[j1].key),
-                                              .other = ("collide-mE"), .bytes = (klen))));
+    TEST_ASSERT_EQUAL_INT(0, ((int)(protocore_octets_eq(g_db.slots[j1].key, "collide-mE", klen) ? 0 : 1)));
     TEST_ASSERT_TRUE(get_eq(key, "v2"));
     TEST_ASSERT_EQUAL_UINT32(3, protocore_dbm_count(&g_db));
 }

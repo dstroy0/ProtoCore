@@ -17,6 +17,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/security/ikev2/ikev2/ikev2.h"
+#include "shared/octets/octets.h"
 
 #include "src/crypto/aead/aes_gcm.h"          // The AEAD of the Encrypted payload (RFC 5282) (aes_gcm).
 #include "src/crypto/asymmetric/ecdsa_p256.h" // The ECDSA AUTH (RFC 7427 sec 3) (ecdsa_p256).
@@ -2279,9 +2280,7 @@ void protocore_ike_initiator_on_sa_init(const embed_u8 *work)
         hs->state = IKE_ST_FAILED;
         return;
     }
-    if (!m.is_response ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = m.init_spi, .other = hs->sa.init_spi,
-                   .bytes = PROTOCORE_IKE_SPI_LEN) != 0 ||
+    if (!m.is_response || !protocore_octets_eq(m.init_spi, hs->sa.init_spi, PROTOCORE_IKE_SPI_LEN) ||
         m.dh_group != hs->sa.suite.dh)
     {
         hs->state = IKE_ST_FAILED;

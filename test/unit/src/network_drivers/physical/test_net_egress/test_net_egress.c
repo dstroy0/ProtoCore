@@ -16,6 +16,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -197,15 +198,13 @@ void test_mac_readouts_fill_six_octets(void)
     PhysicalV.read.mac = mac;
     Physical.egress_mac(protocore_physical_span());
     TEST_ASSERT_TRUE(PhysicalV.ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (BEFORE), .other = (mac), .bytes = (6))) !=
-                     0); // the readout wrote the six octets
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(BEFORE, mac, 6))); // the readout wrote the six octets
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (mac), .src = (BEFORE), .bytes = (EMBED_SIZEOF(mac)));
     PhysicalV.read.mac = mac;
     Physical.wifi_mac(protocore_physical_span());
     TEST_ASSERT_TRUE(PhysicalV.ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (BEFORE), .other = (mac), .bytes = (6))) !=
-                     0); // the readout wrote the six octets
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(BEFORE, mac, 6))); // the readout wrote the six octets
 
     PhysicalV.read.mac = EMBED_NULL;
     Physical.egress_mac(protocore_physical_span());

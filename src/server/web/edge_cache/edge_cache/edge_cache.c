@@ -17,6 +17,7 @@
 #include "server/core/worker/worker.h" // protocore_plain_guard: the pool of a temporary cell
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
 #include "shared/http_date/http_date.h"
+#include "shared/octets/octets.h"
 
 #include "src/sha256.h" // sha256: the digest of a key
 
@@ -57,7 +58,7 @@ static embed_bool k_append(char *out, embed_word *pos, embed_word cap, const cha
 static embed_bool header_line_value(const char *p, const char *lend, const char *name, embed_word namelen, char *out,
                                     embed_word out_cap, embed_bool *overflow)
 {
-    const char *const colon = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (embed_word)(lend - p), .val = ':');
+    const char *const colon = protocore_octet_find(p, (embed_word)(lend - p), ':');
     if (!colon || (embed_word)(colon - p) != namelen)
     {
         return EMBED_FALSE;
@@ -90,11 +91,10 @@ static embed_bool field_line_next(const char **at, const char *end, const char *
     const char *p = *at;
     while (p < end && *p != '\r' && *p != '\n') // a blank line ends the header block
     {
-        const char *const lf = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (embed_word)(end - p), .val = '\n');
+        const char *const lf = protocore_octet_find(p, (embed_word)(end - p), '\n');
         const char *const line_end = lf ? lf : end;
         const char *const next = lf ? lf + 1 : end;
-        const char *const colon =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (embed_word)(line_end - p), .val = ':');
+        const char *const colon = protocore_octet_find(p, (embed_word)(line_end - p), ':');
         if (colon && (embed_word)(colon - p) == namelen &&
             EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = p, .other = name, .cap = namelen, .ci = EMBED_TRUE) ==
                 namelen)
@@ -150,7 +150,7 @@ void protocore_edge_cache_header_value(const embed_u8 *work)
                                     .cap = out_cap); // header names are short literals, always < the value buffer
     const char *const end = hdrs + len;
     // Skip the status line.
-    const char *p = EMBED_CALL(memor.chr, MemoriaCfg, .src = hdrs, .bytes = len, .val = '\n');
+    const char *p = protocore_octet_find(hdrs, len, '\n');
     if (p)
     {
         p++;
@@ -165,7 +165,7 @@ void protocore_edge_cache_header_value(const embed_u8 *work)
         {
             break;
         }
-        const char *le = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (embed_word)(end - p), .val = '\n');
+        const char *le = protocore_octet_find(p, (embed_word)(end - p), '\n');
         if (!le)
         {
             le = end;
@@ -207,7 +207,7 @@ void protocore_edge_cache_header_list(const embed_u8 *work)
     EdgeCacheV.ok = EMBED_FALSE;
     EdgeCacheV.too_long = EMBED_FALSE;
     out[0] = '\0';
-    const char *at = EMBED_CALL(memor.chr, MemoriaCfg, .src = hdrs, .bytes = len, .val = '\n');
+    const char *at = protocore_octet_find(hdrs, len, '\n');
     if (!at)
     {
         return; // a status line and no field
@@ -448,7 +448,7 @@ static embed_bool vary_emit_one(const char **pp, const char *end, EdgeHdrLookup 
     const embed_word nl =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = (embed_word)(end - p), .other = ", \t");
     *pp = p + nl;
-    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = nl, .val = '*')) // Vary: * -> uncacheable
+    if (protocore_octet_find(p, nl, '*')) // Vary: * -> uncacheable
     {
         return EMBED_FALSE;
     }
@@ -571,14 +571,13 @@ static void store_free(EdgeCacheStore *s, embed_u16 i)
 static const char *key_path(const char *key)
 {
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PROTOCORE_EDGE_KEY_MAX);
-    const char *const method_end = EMBED_CALL(memor.chr, MemoriaCfg, .src = key, .bytes = len, .val = '\n');
+    const char *const method_end = protocore_octet_find(key, len, '\n');
     if (!method_end)
     {
         return EMBED_NULL;
     }
     const embed_word host_at = (embed_word)(method_end - key) + 1u;
-    const char *const host_end =
-        EMBED_CALL(memor.chr, MemoriaCfg, .src = key + host_at, .bytes = len - host_at, .val = '\n');
+    const char *const host_end = protocore_octet_find(key + host_at, len - host_at, '\n');
     if (!host_end)
     {
         return EMBED_NULL;

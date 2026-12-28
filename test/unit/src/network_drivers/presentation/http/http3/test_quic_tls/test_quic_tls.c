@@ -17,6 +17,7 @@
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
+#include "shared/octets/octets.h"
 #include "src/crypto/asymmetric/x25519.h"
 #include "src/sha256.h"
 #if PROTOCORE_ENABLE_PQC_KEX
@@ -928,7 +929,7 @@ void test_transport_parameters_that_do_not_decode_are_refused(void)
     {
         at--; // the extension is the last one
         TEST_ASSERT_TRUE(at > 0u);
-    } while (EMBED_CALL(memor.cmp, MemoriaCfg, .src = g_ch + at, .other = HEAD, .bytes = EMBED_SIZEOF(HEAD)) != 0);
+    } while (!protocore_octets_eq(g_ch + at, HEAD, EMBED_SIZEOF(HEAD)));
     g_ch[at + 5] = 0x3Fu; // the length of the first parameter is past the end
     for (embed_word i = at + 6u; i < g_ch_len; i++)
     {
@@ -948,7 +949,7 @@ static void zero_the_x25519_key(void)
     embed_word found = 0u;
     for (embed_word at = 0u; at + EMBED_SIZEOF(g_client_pub) <= g_ch_len; at++)
     {
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = g_ch + at, .other = g_client_pub, .bytes = 32u) == 0)
+        if (protocore_octets_eq(g_ch + at, g_client_pub, 32u))
         {
             EMBED_CALL(memor.set, MemoriaCfg, .dst = g_ch + at, .val = 0u, .bytes = 32u);
             found++;
@@ -990,7 +991,7 @@ void test_pqc_a_wrong_hybrid_share(void)
     server_start();
     g_ch_len = build_client_hello(g_ch, &o);
     embed_word at = 0u;
-    while (EMBED_CALL(memor.cmp, MemoriaCfg, .src = g_ch + at, .other = g_mlkem_ek, .bytes = 32u) != 0)
+    while (!protocore_octets_eq(g_ch + at, g_mlkem_ek, 32u))
     {
         at++;
         TEST_ASSERT_TRUE(at + 32u < g_ch_len);

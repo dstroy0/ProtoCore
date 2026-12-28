@@ -11,6 +11,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
+#include "shared/octets/octets.h"
 
 #include "network_drivers/transport/tcp/tcp.h"
 #include "rx_feed.h"
@@ -92,7 +93,7 @@ static embed_bool tree_content_eq(const char *path, const char *exp)
     int n = lfsm()->read(h, buf, EMBED_SIZEOF(buf));
     lfsm()->close(h);
     return (n == (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (exp), .cap = MMGR_CARCER_MAX) &&
-            ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (buf), .other = (exp), .bytes = ((embed_word)n))) == 0)
+            ((int)protocore_octets_eq(buf, exp, (embed_word)n)))
                ? EMBED_TRUE
                : EMBED_FALSE;
 }

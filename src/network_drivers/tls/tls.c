@@ -19,6 +19,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
 #include "proximus_operor/proximus_operor.h"
+#include "shared/octets/octets.h"
 
 #if PROTOCORE_ENABLE_TLS
 
@@ -221,7 +222,7 @@ EMBED_STATIC_ASSERT(PROTOCORE_TLS_SEAM_OUT_CAP > TLS_FLIGHT_REST, "PROTOCORE_TLS
 static embed_bool same_name(const X509Bytes *name, const X509Bytes *other)
 {
     return (embed_bool)(name->len != 0u && name->len == other->len &&
-                        EMBED_CALL(memor.cmp, MemoriaCfg, .src = name->p, .other = other->p, .bytes = name->len) == 0);
+                        protocore_octets_eq(name->p, other->p, name->len));
 }
 
 // The certificates at @p cert, one behind the other: each one parses, and the name of its issuer is that of the next
@@ -275,7 +276,7 @@ static embed_bool tls_cert_of_seed(embed_u8 *work, const embed_u8 *cert, embed_w
     // The work of the derive holds the hash of the seed. Thus the wipe follows the derive.
     ed25519.public_key(storage->out, key, storage->ed_pub);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = storage->out, .val = 0u, .bytes = EMBED_SIZEOF(storage->out));
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = storage->ed_pub, .other = X509V.cert.key.p, .bytes = 32u) == 0;
+    return protocore_octets_eq(storage->ed_pub, X509V.cert.key.p, 32u);
 }
 #endif
 

@@ -16,6 +16,7 @@
 // a round trip, and still accepts all of them.
 
 #include "memoria_operor/memoria_operor.h"
+#include "shared/octets/octets.h"
 #include "src/crypto/aead/aes_gcm.h"
 #include "src/crypto/asymmetric/ed25519.h"
 #include "src/crypto/asymmetric/x25519.h"
@@ -180,8 +181,7 @@ static void run_hmac(const KatMac *rows, embed_word n, embed_bool is512)
                        .bytes = IDEMIP_SHA256_LEN);
         }
         embed_word cmp = (embed_word)v->tag_bits / 8;
-        embed_bool match = (wlen == cmp) &&
-                           ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (got), .other = (want), .bytes = (cmp))) == 0;
+        embed_bool match = (wlen == cmp) && ((int)protocore_octets_eq(got, want, cmp));
         if (v->valid)
         {
             TEST_ASSERT_TRUE_MESSAGE(match, v->tag);

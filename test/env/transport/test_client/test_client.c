@@ -8,6 +8,7 @@
 #include "network_drivers/transport/tcp/client/client.h"
 #include "network_drivers/transport/tcp/tcp.h"
 #include "server/clock/clock.h"
+#include "shared/octets/octets.h"
 #include <unity.h>
 
 #define HOST "192.168.1.10"
@@ -180,8 +181,7 @@ void test_send_reaches_the_wire()
     embed_word n = 0;
     const embed_u8 *sent = protocore_net_host_sent(&n);
     TEST_ASSERT_EQUAL_size_t(16, n);
-    TEST_ASSERT_EQUAL_INT(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("GET / HTTP/1.1\r\n"), .other = (sent), .bytes = (16))));
+    TEST_ASSERT_EQUAL_INT(0, ((int)(protocore_octets_eq("GET / HTTP/1.1\r\n", sent, 16) ? 0 : 1)));
 
     TcpClientV.cid = -1;
     TcpClientV.io.data = "x";
@@ -227,7 +227,7 @@ void test_received_bytes_buffer_and_drain()
     TcpClient.read(protocore_tcp_client_span());
     embed_word got = TcpClientV.n;
     TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(body) - 1, got);
-    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (body), .other = (buf), .bytes = (got))));
+    TEST_ASSERT_EQUAL_INT(0, ((int)(protocore_octets_eq(body, buf, got) ? 0 : 1)));
     TcpClientV.cid = cid;
     TcpClient.available(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_size_t(0, TcpClientV.n);

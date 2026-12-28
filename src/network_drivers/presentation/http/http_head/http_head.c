@@ -14,6 +14,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http_head/http_head.h"
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -39,8 +40,7 @@ static embed_bool head_field_of_connection(const HttpHeadCursor *cursor)
     for (embed_word index = 0; index < EMBED_SIZEOF(FIELDS) / EMBED_SIZEOF(FIELDS[0]); index++)
     {
         if (cursor->name_len == FIELDS[index].len &&
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = cursor->name, .other = FIELDS[index].name,
-                       .bytes = FIELDS[index].len) == 0)
+            protocore_octets_eq(cursor->name, FIELDS[index].name, FIELDS[index].len))
         {
             return EMBED_TRUE;
         }
@@ -52,8 +52,7 @@ static embed_bool head_field_of_connection(const HttpHeadCursor *cursor)
 static embed_bool head_line_take(HttpHeadCursor *cursor, const char *line, embed_word line_len)
 {
     // Explicit cast gives the found octet its type
-    const char *const colon =
-        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = line_len, .val = (embed_u8)':');
+    const char *const colon = (const char *)protocore_octet_find(line, line_len, (embed_u8)':');
     if (colon == EMBED_NULL || colon == line || (embed_word)(colon - line) > EMBED_SIZEOF(cursor->name))
     {
         return EMBED_FALSE;

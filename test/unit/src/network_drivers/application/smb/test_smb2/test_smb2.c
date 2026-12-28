@@ -15,6 +15,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/smb2/smb2.h"
 #include "server/core/worker/worker.h" // protocore_secure_guard: the pool of the KDF and of each AEAD
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -378,8 +379,7 @@ void test_signing_round_trip_and_tamper_detection(void)
 
     Smb2.sign(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg));
     TEST_ASSERT_TRUE((le32(msg + 16) & SMB2_FLAGS_SIGNED) != 0);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (msg + 48), .other = (plain + 48),
-                                      .bytes = (16))) != 0); // the sign wrote a signature
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(msg + 48, plain + 48, 16))); // the sign wrote a signature
     embed_bool smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg));
     TEST_ASSERT_TRUE(smb2_ok);
 
@@ -524,8 +524,7 @@ void test_transform_round_trip_for_every_cipher(void)
         TEST_ASSERT_EQUAL_UINT16(0x0001, le16(blob + 42)); // Flags: Encrypted
         TEST_ASSERT_EQUAL_HEX64(0x0102030405060708ull, le64(blob + 44));
         // The plaintext is not in the blob.
-        TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (blob + PROTOCORE_SMB2_TRANSFORM_HDR_LEN),
-                                          .other = (msg), .bytes = (EMBED_SIZEOF(msg)))) != 0);
+        TEST_ASSERT_TRUE(((int)!protocore_octets_eq(blob + PROTOCORE_SMB2_TRANSFORM_HDR_LEN, msg, EMBED_SIZEOF(msg))));
 
         smb2_n = Smb2.decrypt(smb2_work, cipher, key, blob, n, back, EMBED_SIZEOF(back));
         embed_word m = smb2_n;
@@ -618,8 +617,7 @@ void test_key_derivation_separates_its_outputs(void)
     TEST_ASSERT_TRUE(smb2_ok);
     smb2_ok = Smb2.derive_signing_key(smb2_work, SESSION_KEY, SMB2_DIALECT_0300, EMBED_NULL, sign_300);
     TEST_ASSERT_TRUE(smb2_ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sign_311), .other = (sign_300), .bytes = (16))) !=
-                     0); // different labels, different keys
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(sign_311, sign_300, 16))); // different labels, different keys
 
     // 3.1.1 requires the preauth hash: without it there is nothing to bind the key to.
     embed_u8 tmp[16];
@@ -634,23 +632,23 @@ void test_key_derivation_separates_its_outputs(void)
     other_preauth[0] ^= 0x01;
     smb2_ok = Smb2.derive_signing_key(smb2_work, SESSION_KEY, SMB2_DIALECT_0311, other_preauth, tmp);
     TEST_ASSERT_TRUE(smb2_ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sign_311), .other = (tmp), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(sign_311, tmp, 16)));
 
     // The two directions of the cipher keys differ from each other and from the signing key.
     embed_u8 c2s[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
     embed_u8 s2c[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
     smb2_ok = Smb2.derive_encryption_keys(smb2_work, SESSION_KEY, SMB2_DIALECT_0311, preauth, 16, c2s, s2c);
     TEST_ASSERT_TRUE(smb2_ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (c2s), .other = (s2c), .bytes = (16))) != 0);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (c2s), .other = (sign_311), .bytes = (16))) != 0);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (s2c), .other = (sign_311), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(c2s, s2c, 16)));
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(c2s, sign_311, 16)));
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(s2c, sign_311, 16)));
 
     // A 256-bit request yields a different key than the 128-bit one, since [L] is in the KDF input.
     embed_u8 c2s256[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
     embed_u8 s2c256[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
     smb2_ok = Smb2.derive_encryption_keys(smb2_work, SESSION_KEY, SMB2_DIALECT_0311, preauth, 32, c2s256, s2c256);
     TEST_ASSERT_TRUE(smb2_ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (c2s), .other = (c2s256), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(c2s, c2s256, 16)));
 
     smb2_ok = Smb2.derive_encryption_keys(smb2_work, SESSION_KEY, SMB2_DIALECT_0311, EMBED_NULL, 16, c2s, s2c);
     TEST_ASSERT_FALSE(smb2_ok);

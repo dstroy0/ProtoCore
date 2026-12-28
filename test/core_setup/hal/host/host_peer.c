@@ -17,7 +17,8 @@
 
 #include "endian/endian.h"                 // magna_extremitas: the octets of a number
 #include "memoria_operor/memoria_operor.h" // memor: the copies into each frame and each record
-#include "src/idemip.h"                    // the header calls of ARP, Ethernet, IPv4, TCP and UDP
+#include "shared/octets/octets.h"
+#include "src/idemip.h" // the header calls of ARP, Ethernet, IPv4, TCP and UDP
 
 // The numbers of a frame, the high octet first. Explicit casts keep the bits that each call reads.
 static embed_u16 peer_rd16(const embed_u8 *from)
@@ -676,8 +677,7 @@ static void peer_udp_in(const embed_u8 *frame, const embed_u8 *ip, embed_word ip
     d->ip_id = idemip_ip4_id(ip);
     // The destination address is the first field of the Ethernet header (RFC 894).
     static const embed_u8 broadcast[IDEMIP_MAC_LEN] = {0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu};
-    d->link_broadcast =
-        (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = frame, .other = broadcast, .bytes = IDEMIP_MAC_LEN) == 0);
+    d->link_broadcast = (embed_bool)(protocore_octets_eq(frame, broadcast, IDEMIP_MAC_LEN));
     d->ms = (embed_u32)protocore_platform_millis();
     const embed_u16 len = idemip_udp_payload_len(dgram);
     d->len = len < EMBED_SIZEOF(d->data) ? len : (embed_u16)EMBED_SIZEOF(d->data);
@@ -698,7 +698,7 @@ static const embed_u8 s_peer_all_nodes[IDEMIP_IP6_ADDR_LEN] = {0xFFu, 0x02u, 0u,
 
 static embed_bool peer6_same(const embed_u8 *a, const embed_u8 *b)
 {
-    return (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = b, .bytes = IDEMIP_IP6_ADDR_LEN) == 0);
+    return (embed_bool)(protocore_octets_eq(a, b, IDEMIP_IP6_ADDR_LEN));
 }
 
 // RFC 2464 sec 7: the Ethernet address of a multicast group, 33:33 and the last four octets of the group.
@@ -1101,8 +1101,8 @@ static void peer6_in(const embed_u8 *frame, const embed_u8 *ip6)
         protocore_net_host_dgram_sent++;
         // RFC 8028 sec 3: the source of the last datagram, and whether it went to the second router of the link.
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.udp6_src, .src = src, .bytes = IDEMIP_IP6_ADDR_LEN);
-        s_peer.udp6_router2 = (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = idemip_eth_dst(frame),
-                                                      .other = PEER_ROUTER2_MAC, .bytes = IDEMIP_MAC_LEN) == 0);
+        s_peer.udp6_router2 =
+            (embed_bool)(protocore_octets_eq(idemip_eth_dst(frame), PEER_ROUTER2_MAC, IDEMIP_MAC_LEN));
         if (protocore_net_host_dgram_n >= PROTOCORE_NET_HOST_DGRAMS)
         {
             return;

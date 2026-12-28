@@ -13,6 +13,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "services/storage/sqlite/sqlite_format/sqlite_format.h"
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -99,7 +100,7 @@ embed_u64 protocore_sqlite_serial_type_size(embed_u64 t)
 
 embed_bool protocore_sqlite_parse_db_header(const embed_u8 *buf, embed_word len, SqliteDbHeader *out)
 {
-    if (len < 100 || EMBED_CALL(memor.cmp, MemoriaCfg, .src = buf, .other = SQLITE_MAGIC, .bytes = 16) != 0)
+    if (len < 100 || !protocore_octets_eq(buf, SQLITE_MAGIC, 16))
     {
         return EMBED_FALSE;
     }

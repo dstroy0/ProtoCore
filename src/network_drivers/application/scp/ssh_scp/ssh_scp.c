@@ -19,6 +19,7 @@
  */
 
 #include "protocore_config.h" // the entry point: the widths
+#include "shared/octets/octets.h"
 
 #if PROTOCORE_ENABLE_SSH_SCP
 
@@ -406,8 +407,7 @@ static void sink_record(ScpConn *c)
 // Takes the octets of a control line up to its LF, while the line has room. Gives the count of octets that it used.
 static embed_word sink_line(ScpConn *c, const embed_u8 *data, embed_word len)
 {
-    const embed_u8 *const lf =
-        (const embed_u8 *)EMBED_CALL(memor.chr, MemoriaCfg, .src = data, .bytes = len, .val = '\n');
+    const embed_u8 *const lf = (const embed_u8 *)protocore_octet_find(data, len, '\n');
     const embed_word take = lf != EMBED_NULL ? (embed_word)(lf - data) : len; // Explicit cast: lf is not before data
     const embed_word room = EMBED_SIZEOF(c->cl) - 1u - c->cl_len;
     const embed_word keep = take < room ? take : room;

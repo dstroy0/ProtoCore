@@ -13,6 +13,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_server/quic_server.h"
+#include "shared/octets/octets.h"
 
 #include "crypto/rng/rng.h" // protocore_rng_octets
 
@@ -176,7 +177,7 @@ static void copy_str(char *dst, embed_word cap, const char *src)
 
 static embed_bool cid_eq(const embed_u8 *a, embed_u8 alen, const embed_u8 *b, embed_u8 blen)
 {
-    return alen == blen && EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = b, .bytes = alen) == 0;
+    return alen == blen && protocore_octets_eq(a, b, alen);
 }
 
 static void server_send(embed_u8 *work, const char *ip, embed_u16 port, const embed_u8 *data, embed_word len)

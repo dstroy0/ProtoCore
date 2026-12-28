@@ -7,6 +7,7 @@
 #include "network_drivers/transport/udp/udp.h"
 #include "ports/idemip/idemip_net.h" // PROTOCORE_NET_PBUFS and the control blocks of the stack
 #include "shared/ip/ip.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -586,8 +587,7 @@ void test_send_paths_are_captured()
     inject(5683, "192.168.1.30", 5683, (const embed_u8 *)"q", 1);
     TEST_ASSERT_EQUAL_INT(1, g_calls);
     TEST_ASSERT_EQUAL_UINT(5, (unsigned)sent_len());
-    TEST_ASSERT_EQUAL_INT(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("reply"), .other = (sent_bytes()), .bytes = (5))));
+    TEST_ASSERT_EQUAL_INT(0, ((int)(protocore_octets_eq("reply", sent_bytes(), 5) ? 0 : 1)));
 
     TEST_ASSERT_EQUAL_UINT16(5683, protocore_net_host_udp_at(protocore_net_host_udp_count() - 1)->dst_port);
 
@@ -612,8 +612,7 @@ void test_send_paths_are_captured()
 
     TEST_ASSERT_TRUE(UdpListenerV.ok);
     TEST_ASSERT_EQUAL_UINT(6, (unsigned)sent_len());
-    TEST_ASSERT_EQUAL_INT(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("notify"), .other = (sent_bytes()), .bytes = (6))));
+    TEST_ASSERT_EQUAL_INT(0, ((int)(protocore_octets_eq("notify", sent_bytes(), 6) ? 0 : 1)));
 }
 
 void test_a_refused_send_reports_the_refusal()

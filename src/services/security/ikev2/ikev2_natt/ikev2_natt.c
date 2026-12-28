@@ -8,6 +8,7 @@
 
 #include "services/security/ikev2/ikev2_natt/ikev2_natt.h"
 #include "memoria_operor/memoria_operor.h"
+#include "shared/octets/octets.h"
 
 #if PROTOCORE_ENABLE_IKEV2
 
@@ -110,8 +111,7 @@ static embed_bool natd_match(void)
     {
         return EMBED_FALSE;
     }
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = expect, .other = IkeNattV.digest.received,
-                      .bytes = PROTOCORE_IKE_NATD_HASH_LEN) == 0;
+    return protocore_octets_eq(expect, IkeNattV.digest.received, PROTOCORE_IKE_NATD_HASH_LEN);
 }
 
 void protocore_ike_natt_hash(const embed_u8 *work)

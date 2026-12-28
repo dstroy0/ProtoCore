@@ -12,6 +12,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "server/peripherals/sdi12/sdi12.h"
+#include "shared/octets/octets.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "shared/crc/crc.h" // PROTOCORE_CRC16_ARC
@@ -449,7 +450,7 @@ void protocore_sdi12_check_crc(const embed_u8 *work)
     Sdi12V.crc_encode_args.crc = crc;
     Sdi12V.crc_encode_args.out = enc;
     protocore_sdi12_crc_encode(work);
-    Sdi12V.ok = EMBED_CALL(memor.cmp, MemoriaCfg, .src = enc, .other = resp + data_len, .bytes = SDI12_CRC_CHARS) == 0;
+    Sdi12V.ok = protocore_octets_eq(enc, resp + data_len, SDI12_CRC_CHARS);
 }
 
 /** @brief The operands and the outcome. */

@@ -12,6 +12,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/proxy_protocol/proxy_protocol.h"
+#include "shared/octets/octets.h"
 #include "verba_scribo/verba_scribo.h" // verba_*: the text and number writers the builders chain
 
 EMBED_BEGIN_DECLS
@@ -158,12 +159,9 @@ static embed_bool parse_v1(const embed_u8 *buf, embed_word len, ProxyInfo *out, 
     *consumed = crlf + 2;
     // "PROXY TCP4 <src> <dst> <sport> <dport>". TCP4, TCP6 and UNKNOWN are the published family
     // tokens. Any other sequence does not match the protocol, and the parse drops it.
-    embed_bool tcp4 = (ntok == 6 && tlen[1] == 4 &&
-                       EMBED_CALL(memor.cmp, MemoriaCfg, .src = tok[1], .other = "TCP4", .bytes = 4) == 0);
-    embed_bool tcp6 = (ntok == 6 && tlen[1] == 4 &&
-                       EMBED_CALL(memor.cmp, MemoriaCfg, .src = tok[1], .other = "TCP6", .bytes = 4) == 0);
-    embed_bool unknown = (ntok >= 2 && tlen[1] == 7 &&
-                          EMBED_CALL(memor.cmp, MemoriaCfg, .src = tok[1], .other = "UNKNOWN", .bytes = 7) == 0);
+    embed_bool tcp4 = (ntok == 6 && tlen[1] == 4 && protocore_octets_eq(tok[1], "TCP4", 4));
+    embed_bool tcp6 = (ntok == 6 && tlen[1] == 4 && protocore_octets_eq(tok[1], "TCP6", 4));
+    embed_bool unknown = (ntok >= 2 && tlen[1] == 7 && protocore_octets_eq(tok[1], "UNKNOWN", 7));
     if (!tcp4 && !tcp6 && !unknown)
     {
         return EMBED_FALSE;
@@ -201,8 +199,7 @@ void protocore_proxy_protocol_parse(const embed_u8 *work)
     }
 
     // v2: the 12-octet binary signature.
-    if (len >= PROXY_V2_SIG_LEN &&
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = buf, .other = kV2Sig, .bytes = PROXY_V2_SIG_LEN) == 0)
+    if (len >= PROXY_V2_SIG_LEN && protocore_octets_eq(buf, kV2Sig, PROXY_V2_SIG_LEN))
     {
         if (len < 16) // signature + ver_cmd + fam + 2-octet length
         {
@@ -254,7 +251,7 @@ void protocore_proxy_protocol_parse(const embed_u8 *work)
     }
 
     // v1: the "PROXY " text prefix.
-    if (len >= 6 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = buf, .other = "PROXY ", .bytes = 6) == 0)
+    if (len >= 6 && protocore_octets_eq(buf, "PROXY ", 6))
     {
         ProxyProtocolV.ok = parse_v1(buf, len, out, consumed);
         return;

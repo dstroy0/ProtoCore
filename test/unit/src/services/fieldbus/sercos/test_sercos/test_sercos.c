@@ -43,6 +43,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/sercos/sercos.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -367,7 +368,7 @@ void test_the_two_telegram_types_are_distinct(void)
     SercosV.build_args.cap = EMBED_SIZEOF(at);
     Sercos.build(sercos_work);
     TEST_ASSERT_EQUAL_UINT(n, SercosV.n);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (mdt), .other = (at), .bytes = (n))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(mdt, at, n)));
 
     SercosTelegram s;
     SercosV.parse_args.frame = mdt;

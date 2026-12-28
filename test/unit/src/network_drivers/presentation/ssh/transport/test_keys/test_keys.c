@@ -14,6 +14,7 @@
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include "server/clock/clock.h" // Clock.ms: the time of the last key exchange
 #include "server/core/worker/worker.h"
+#include "shared/octets/octets.h"
 
 #include "ssh_key_vectors.h"
 #include <unity.h>
@@ -514,7 +515,7 @@ void test_s9_a_re_key_sends_a_kexinit_and_a_new_ephemeral(void)
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXINIT, out[0]);
     TEST_ASSERT_TRUE(ssh_sess[0].kex_active);
     TEST_ASSERT_TRUE(phase_is(SSH_PHASE_KEXINIT));
-    TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = before, .other = ssh_sess[0].ecdh_pk, .bytes = 32u) != 0);
+    TEST_ASSERT_TRUE(!protocore_octets_eq(before, ssh_sess[0].ecdh_pk, 32u));
 }
 
 // A re-key for a connection past the pool, or into a buffer too small for the KEXINIT, fails.

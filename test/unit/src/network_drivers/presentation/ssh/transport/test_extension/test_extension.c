@@ -10,6 +10,7 @@
 #include "network_drivers/presentation/ssh/common/common.h"
 #include "network_drivers/presentation/ssh/transport/extension/extension.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -187,9 +188,8 @@ void test_sec3_1_preference_reorders_but_keeps_the_same_members(void)
     TEST_ASSERT_EQUAL_INT(0, extension_n);
     ssh_kex_set_prefer_rsa(EMBED_FALSE); // leave the module as it was found
 
-    TEST_ASSERT_EQUAL_UINT32((embed_u32)alen, (embed_u32)blen); // same names, same total length
-    TEST_ASSERT_NOT_EQUAL(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (alen)))); // different order
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)alen, (embed_u32)blen);                 // same names, same total length
+    TEST_ASSERT_NOT_EQUAL(0, ((int)(protocore_octets_eq(a, b, alen) ? 0 : 1))); // different order
 }
 
 void test_sec3_1_rsa_preference_puts_rsa_first(void)

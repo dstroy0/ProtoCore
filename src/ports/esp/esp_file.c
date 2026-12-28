@@ -28,6 +28,7 @@
 #include "memoria_operor/memoria_operor.h"       // The search of a line end (memor.chr).
 #include "ports/esp/esp_stdio.h"                 // The printf macro of perror.
 #include "ports/esp/esp_vendor_name.h"           // The names of the C library.
+#include "shared/octets/octets.h"
 
 #include "esp_vfs.h"           // esp_vfs_open, esp_vfs_read, esp_vfs_write, esp_vfs_lseek, esp_vfs_close
 #include "freertos/FreeRTOS.h" // portENTER_CRITICAL_SAFE, struct _reent, __getreent
@@ -346,7 +347,7 @@ char *protocore_esp_fgets(char *text, int capacity, void *stream)
         const embed_word asked = seeks ? (room - taken) : 1u;
         const embed_word got = file_read(file, (embed_u8 *)text + taken, asked);
 
-        line_end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = text + taken, .bytes = got, .val = '\n');
+        line_end = (const char *)protocore_octet_find(text + taken, got, '\n');
         taken += got;
         if (got < asked)
         {

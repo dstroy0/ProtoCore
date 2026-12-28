@@ -21,6 +21,7 @@
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the bounded length of a field-line's text
 #include "memoria_operor/memoria_operor.h" // memor.cpy / memor.cmp: the spans a frame is assembled from and matched on
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -88,8 +89,7 @@ static embed_bool find_key(const embed_u8 *body, embed_word len, const char *key
 {
     for (embed_word i = 0; i + klen <= len; i++)
     {
-        if ((i == 0 || body[i - 1] == '\n') &&
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = body + i, .other = key, .bytes = klen) == 0)
+        if ((i == 0 || body[i - 1] == '\n') && protocore_octets_eq(body + i, key, klen))
         {
             *value_at = i + klen;
             return EMBED_TRUE;

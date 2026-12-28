@@ -13,6 +13,7 @@
 #include "network_drivers/presentation/http/http3/quic_conn/quic_conn.h"
 #include "network_drivers/presentation/http/http3/quic_frame/quic_frame.h"
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -41,7 +42,7 @@ static void keep_field(char *dst, embed_word cap, const char *want, const char *
                        const char *value, embed_word vlen)
 {
     const embed_word want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = 32u);
-    if (nlen == want_len && EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = want, .bytes = nlen) == 0)
+    if (nlen == want_len && protocore_octets_eq(name, want, nlen))
     {
         TEST_ASSERT_LESS_THAN(cap, vlen);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = value, .bytes = vlen);
@@ -147,13 +148,12 @@ static H3Stream *find_h3(H3ConnCtx *h3, embed_u64 id)
 static char e_status[8], e_ctype[32];
 static embed_bool protocore_resp_emit(void *, const char *name, embed_word nlen, const char *value, embed_word vlen)
 {
-    if (nlen == 7 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (name), .other = (":status"), .bytes = (7))) == 0)
+    if (nlen == 7 && ((int)protocore_octets_eq(name, ":status", 7)))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (e_status), .src = (value), .bytes = (vlen));
         e_status[vlen] = '\0';
     }
-    else if (nlen == 12 &&
-             ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (name), .other = ("content-type"), .bytes = (12))) == 0)
+    else if (nlen == 12 && ((int)protocore_octets_eq(name, "content-type", 12)))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (e_ctype), .src = (value), .bytes = (vlen));
         e_ctype[vlen] = '\0';

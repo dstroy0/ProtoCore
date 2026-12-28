@@ -10,6 +10,7 @@
 #include "services/net/snmp/snmp_crypto/snmp_crypto.h"
 #include "services/net/snmp/snmp_notify/snmp_notify.h"
 #include "services/net/snmp/snmp_v3/snmp_v3.h"
+#include "shared/octets/octets.h"
 #include "src/sha256.h"
 
 #include <unity.h>
@@ -393,7 +394,7 @@ void test_aes_cfb_roundtrip_partial_block()
     snmp_aes_cfb(key, iv, (const embed_u8 *)msg, ct, n, EMBED_TRUE);
     snmp_aes_cfb(key, iv, ct, pt, n, EMBED_FALSE);
     TEST_ASSERT_EQUAL_MEMORY(msg, pt, n);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (msg), .other = (ct), .bytes = (n))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(msg, ct, n)));
 }
 
 static embed_u8 g_dec[1024];

@@ -13,7 +13,8 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/app/server/server.h"
 #include "octetus_introitus_exitus/octetus_introitus_exitus.h" // byteio.rd_str: the RFC 4251 sec 5 string reader
-#include "spatium/spatium.h"                                   // spat.cfrom: the request payload as a read span
+#include "shared/octets/octets.h"
+#include "spatium/spatium.h" // spat.cfrom: the request payload as a read span
 
 #if PROTOCORE_ENABLE_SSH_SFTP || PROTOCORE_ENABLE_SSH_SCP
 // A subsystem/exec CHANNEL_REQUEST can name a file-transfer service (SFTP or SCP). When it does, tag the
@@ -35,12 +36,12 @@ void protocore_ssh_app_server_classify(const embed_u8 *work)
     // Only the SFTP subsystem path flips acceptance. The base set already accepts the exec of scp.
     embed_bool *const accept = &SshAppServerV.accept;
     // subsystem "sftp": not in the base accept set. Thus accept it here and tag the channel for the SFTP binding.
-    if (rtype_len == 9 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "subsystem", .bytes = 9) == 0)
+    if (rtype_len == 9 && protocore_octets_eq(rtype, "subsystem", 9))
     {
         const embed_u8 *arg = EMBED_NULL;
         embed_word arg_len = 0;
         if (EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &req, .blob = &arg, .blob_bytes = &arg_len) &&
-            arg_len == 4 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = arg, .other = "sftp", .bytes = 4) == 0)
+            arg_len == 4 && protocore_octets_eq(arg, "sftp", 4))
         {
             *accept = EMBED_TRUE;
             SshConnectionV.chan.slot = i;
@@ -57,12 +58,12 @@ void protocore_ssh_app_server_classify(const embed_u8 *work)
 #endif
 #if PROTOCORE_ENABLE_SSH_SCP
     // exec "scp …": already accepted (exec is in the base set); tag the channel + hand the command to the binding.
-    if (rtype_len == 4 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "exec", .bytes = 4) == 0)
+    if (rtype_len == 4 && protocore_octets_eq(rtype, "exec", 4))
     {
         const embed_u8 *arg = EMBED_NULL;
         embed_word arg_len = 0;
         if (EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &req, .blob = &arg, .blob_bytes = &arg_len) &&
-            arg_len >= 4 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = arg, .other = "scp ", .bytes = 4) == 0)
+            arg_len >= 4 && protocore_octets_eq(arg, "scp ", 4))
         {
             SshConnectionV.chan.slot = i;
             SshConnectionV.chan.channel = channel;

@@ -10,6 +10,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "server/clock/clock.h" // pcdelay
+#include "shared/octets/octets.h"
 
 #if PROTOCORE_ENABLE_OTA && PROTOCORE_HAS_VENDOR_OTA
 
@@ -58,8 +59,7 @@ static embed_bool ota_check_auth(HttpReq *req)
     }
     decoded[n] = '\0';
 
-    const char *colon =
-        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = decoded, .bytes = n, .val = (embed_u8)':');
+    const char *colon = (const char *)protocore_octet_find(decoded, n, (embed_u8)':');
     if (!colon)
     {
         return EMBED_FALSE;
@@ -67,7 +67,7 @@ static embed_bool ota_check_auth(HttpReq *req)
     embed_word ulen = (embed_word)(colon - (const char *)decoded);
     const char *pass = colon + 1;
     return (ulen == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_ota.user, .cap = EMBED_SIZEOF(s_ota.user))) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = decoded, .other = s_ota.user, .bytes = ulen) == 0) &&
+           (protocore_octets_eq(decoded, s_ota.user, ulen)) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = pass, .other = s_ota.pass, .cap = EMBED_SIZEOF(s_ota.pass),
                       .ci = EMBED_FALSE);
 }

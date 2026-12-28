@@ -9,6 +9,7 @@
 #include "shared/der/der.h"
 
 #include "memoria_operor/memoria_operor.h" // memor.cmp: the OID comparison
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -198,8 +199,7 @@ void protocore_der_oid_eq(const embed_u8 *work)
         return;
     }
     DerV.ok = (DerV.tlv.len == DerV.oid_args.oid_len) &&
-              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = DerV.tlv.content, .other = DerV.oid_args.oid,
-                          .bytes = DerV.oid_args.oid_len) == 0);
+              (protocore_octets_eq(DerV.tlv.content, DerV.oid_args.oid, DerV.oid_args.oid_len));
 }
 
 // Four ASCII digits as a number, or -1 when any of them is not a digit.

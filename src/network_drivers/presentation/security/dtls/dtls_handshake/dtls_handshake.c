@@ -12,6 +12,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.h"
+#include "shared/octets/octets.h"
 
 #include "src/common.h" // span.eq: the compare in constant time
 #include "src/sha256.h" // sha256: HMAC-SHA-256
@@ -238,8 +239,7 @@ int protocore_dtls_handshake_reasm_add(const embed_u8 *work, DtlsHsReasm *r, con
         {
             ov_hi = hi;
         }
-        if (ov_lo < ov_hi && EMBED_CALL(memor.cmp, MemoriaCfg, .src = r->buf + ov_lo,
-                                        .other = frag->fragment + (ov_lo - lo), .bytes = ov_hi - ov_lo) != 0)
+        if (ov_lo < ov_hi && !protocore_octets_eq(r->buf + ov_lo, frag->fragment + (ov_lo - lo), ov_hi - ov_lo))
         {
             return -1;
         }

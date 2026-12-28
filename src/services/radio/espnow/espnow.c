@@ -13,6 +13,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "services/radio/espnow/espnow.h"
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -165,8 +166,7 @@ static int peer_find(const EspnowCtx *c, const embed_u8 mac[6])
 {
     for (int i = 0; i < PROTOCORE_ESPNOW_MAX_PEERS; i++)
     {
-        if (c->peers[i].used &&
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = c->peers[i].mac, .other = mac, .bytes = 6) == 0)
+        if (c->peers[i].used && protocore_octets_eq(c->peers[i].mac, mac, 6))
         {
             return i;
         }

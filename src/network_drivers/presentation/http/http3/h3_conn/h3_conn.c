@@ -21,6 +21,7 @@
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
 #include "network_drivers/presentation/http/http_head/http_head.h" // the fields of an answer
 #include "network_drivers/presentation/http/http_tokens/http_tokens.h"
+#include "shared/octets/octets.h"
 
 static embed_u8 qpack_work[16]; // the borrow an entry takes; Qpack never reads it
 
@@ -308,7 +309,7 @@ static embed_bool note_expect(void *ctx, const char *name, embed_word name_len, 
 {
     static const char EXPECT[] = "expect";
     const embed_word want = EMBED_SIZEOF(EXPECT) - 1u;
-    if (name_len == want && EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = EXPECT, .bytes = want) == 0 &&
+    if (name_len == want && protocore_octets_eq(name, EXPECT, want) &&
         PROTOCORE_HTTP_LIST_HAS(value, value_len, "100-continue"))
     {
         *(embed_bool *)ctx = EMBED_TRUE;

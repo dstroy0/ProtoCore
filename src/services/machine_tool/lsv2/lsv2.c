@@ -13,6 +13,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "services/machine_tool/lsv2/lsv2.h"
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -105,9 +106,7 @@ embed_bool protocore_lsv2_parse(const embed_u8 *buf, embed_word len, Lsv2Telegra
 
 embed_bool protocore_lsv2_is(const Lsv2Telegram *t, const char *mnemonic4)
 {
-    return t && mnemonic4 &&
-           EMBED_CALL(memor.cmp, MemoriaCfg, .src = t->mnemonic, .other = mnemonic4,
-                      .bytes = PROTOCORE_LSV2_MNEMONIC_LEN) == 0;
+    return t && mnemonic4 && protocore_octets_eq(t->mnemonic, mnemonic4, PROTOCORE_LSV2_MNEMONIC_LEN);
 }
 
 embed_word protocore_lsv2_build_login(embed_u8 *buf, embed_word cap, const char *login, const char *password)

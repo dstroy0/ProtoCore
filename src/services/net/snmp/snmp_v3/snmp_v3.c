@@ -10,6 +10,7 @@
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len / cellul.copy
 #include "memoria_operor/memoria_operor.h"       // memor.cpy / memor.set / memor.cmp
 #include "server/core/worker/worker.h"           // The persistent end that holds the key material of this module.
+#include "shared/octets/octets.h"
 
 #if PROTOCORE_ENABLE_SNMP_V3
 
@@ -696,9 +697,8 @@ void protocore_snmp_v3_process(embed_u8 *work)
 
     // Discovery (RFC 3414 sec 4): a request naming an engine this is not is answered with a Report
     // carrying usmStatsUnknownEngineIDs and this engine's snmpEngineID, boots and time.
-    const embed_bool engine_match =
-        (eid_len == SNMP_V3_CTX(work)->engine_id_len) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = eid, .other = SNMP_V3_CTX(work)->engine_id, .bytes = eid_len) == 0);
+    const embed_bool engine_match = (eid_len == SNMP_V3_CTX(work)->engine_id_len) &&
+                                    (protocore_octets_eq(eid, SNMP_V3_CTX(work)->engine_id, eid_len));
     if (!engine_match)
     {
         SNMP_V3_CTX(work)->stat_unknown_engine++;
@@ -717,8 +717,7 @@ void protocore_snmp_v3_process(embed_u8 *work)
     if (!SNMP_V3_CTX(work)->auth_set ||
         !(uname_len ==
               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SNMP_V3_CTX(work)->user, .cap = SNMP_V3_USER_MAX) &&
-          SNMP_V3_CTX(work)->user[0] &&
-          EMBED_CALL(memor.cmp, MemoriaCfg, .src = uname, .other = SNMP_V3_CTX(work)->user, .bytes = uname_len) == 0))
+          SNMP_V3_CTX(work)->user[0] && protocore_octets_eq(uname, SNMP_V3_CTX(work)->user, uname_len)))
     {
         SNMP_V3_CTX(work)->stat_unknown_user++;
         SnmpV3V.n = build_report(work, msg_id, EMBED_FALSE, USM_STAT_UNKNOWN_USER, SNMP_V3_CTX(work)->stat_unknown_user,

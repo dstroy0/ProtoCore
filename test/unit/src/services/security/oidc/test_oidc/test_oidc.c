@@ -17,6 +17,7 @@
 #include "network_drivers/presentation/codec/base64/base64.h"
 #include "server/core/worker/worker.h"
 #include "services/security/oidc/oidc.h"
+#include "shared/octets/octets.h"
 
 #include "oidc_tokens.h"
 
@@ -414,12 +415,10 @@ void test_each_token_carries_its_payload(void)
     {
         const char *const token = SIGNED[i].token;
         const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = MMGR_CARCER_MAX);
-        const char *const d1 =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = (token), .bytes = (len), .val = (embed_u8)('.'));
+        const char *const d1 = (const char *)protocore_octet_find(token, len, (embed_u8)('.'));
         TEST_ASSERT_NOT_NULL(d1);
         const char *const d2 =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = (d1 + 1),
-                                     .bytes = (len - (embed_word)(d1 + 1 - token)), .val = (embed_u8)('.'));
+            (const char *)protocore_octet_find(d1 + 1, len - (embed_word)(d1 + 1 - token), (embed_u8)('.'));
         TEST_ASSERT_NOT_NULL(d2);
         const embed_word n = decode_b64_n(d1 + 1, (embed_word)(d2 - d1 - 1));
         const embed_word want =

@@ -14,6 +14,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.h"
+#include "shared/octets/octets.h"
 
 #include "network_drivers/session/session.h"                 // Session.proto->add: the handler registration
 #include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the accepted slot
@@ -150,7 +151,7 @@ static embed_bool auth_ok(const NtripRequest *req, const char *expect)
     {
         return EMBED_FALSE;
     }
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = req->auth_b64, .other = expect, .bytes = el) == 0;
+    return protocore_octets_eq(req->auth_b64, expect, el);
 }
 
 static void serve_sourcetable(CasterRover *r, NtripVersion version)

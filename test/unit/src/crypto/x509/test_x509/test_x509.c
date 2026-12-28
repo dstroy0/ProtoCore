@@ -14,6 +14,7 @@
 
 #include "crypto/x509/x509/x509.h"
 #include "memoria_operor/memoria_operor.h"
+#include "shared/octets/octets.h"
 #include "x509_build.h"
 #include "x509_fixture.h"
 
@@ -134,8 +135,7 @@ void test_the_leaf_issuer_is_the_ca_subject_byte_for_byte(void)
 
     TEST_ASSERT_TRUE(parse(X509_CA_DER, EMBED_SIZEOF(X509_CA_DER)));
     TEST_ASSERT_EQUAL_UINT(issuer_len, X509V.cert.subject.len);
-    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (issuer), .other = (X509V.cert.subject.p),
-                                              .bytes = (issuer_len))));
+    TEST_ASSERT_EQUAL_INT(0, ((int)(protocore_octets_eq(issuer, X509V.cert.subject.p, issuer_len) ? 0 : 1)));
 }
 
 // ---------------------------------------------------------------------------

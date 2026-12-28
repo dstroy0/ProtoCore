@@ -23,7 +23,8 @@
 
 #include "cellularum_laboro/cellularum_laboro.h" // The bounded field lengths (cellul.len).
 #include "memoria_operor/memoria_operor.h"       // The spans of each packet build: memor.cpy / chr / move_down / set.
-#include "shared/utf8/utf8.h"                    // Utf8.valid: each text of a packet is UTF-8 (sec 1.5.3)
+#include "shared/octets/octets.h"
+#include "shared/utf8/utf8.h" // Utf8.valid: each text of a packet is UTF-8 (sec 1.5.3)
 
 EMBED_BEGIN_DECLS
 
@@ -678,8 +679,7 @@ static embed_bool take_topic(const embed_u8 *text, embed_word length)
     Utf8V.args.s = text;
     Utf8V.args.n = length;
     Utf8.valid(EMBED_NULL); // the call reads no borrow
-    if (length + 1u > MqttV.message.topic_cap || !Utf8V.ok ||
-        EMBED_CALL(memor.chr, MemoriaCfg, .src = text, .bytes = length, .val = 0x00) != EMBED_NULL)
+    if (length + 1u > MqttV.message.topic_cap || !Utf8V.ok || protocore_octet_find(text, length, 0x00) != EMBED_NULL)
     {
         return EMBED_FALSE;
     }

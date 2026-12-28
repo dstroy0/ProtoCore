@@ -16,6 +16,7 @@
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
 #include "shared/console/console.h" // protocore_console_put: the text of the program to the console
+#include "shared/octets/octets.h"
 
 #include "os_error.h" // os_error: the code of the OS call that failed
 #include <arpa/inet.h>
@@ -374,7 +375,7 @@ int main(int argc, char **argv)
                           (const mmgr_fval[]){MMGR_VU64((embed_u64)(received)), MMGR_VSTR((const char *)(buf))}, 2u);
 
     int ok = (received == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg), .cap = MMGR_CARCER_MAX) &&
-              ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (buf), .other = (msg), .bytes = (received))) == 0);
+              ((int)protocore_octets_eq(buf, msg, received)));
 
     tlsShutdown(tls);
     tlsFree(tls);

@@ -15,6 +15,7 @@
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -771,7 +772,7 @@ void test_full_handshake_and_stream()
             }
             fo += n;
             if (f.type >= QUIC_FT_STREAM && f.type <= QUIC_FT_STREAM + 7 && f.stream.id == 0 && f.stream.length == 2 &&
-                ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (f.stream.data), .other = ("OK"), .bytes = (2))) == 0)
+                ((int)protocore_octets_eq(f.stream.data, "OK", 2)))
             {
                 resent = EMBED_TRUE;
             }
