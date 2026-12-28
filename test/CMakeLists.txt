@@ -5829,6 +5829,24 @@ protocore_env(native_lora
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The LoRa codec and driver of native_lora, with a payload limit of 64 octets.
+protocore_env(native_lora_small
+  SUITE unit/src/services/radio/lora/test_lora
+  SOURCES
+    "${PROTOCORE_ROOT}/src/services/radio/lora/lora.c"
+  DEFINES
+    "PROTOCORE_ENABLE_LORA=1"
+    "PROTOCORE_LORA_MAX_PAYLOAD=64"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # Heidenhain LSV/2 telegram codec (services/machine_tool/lsv2).
 protocore_env(native_lsv2
   SUITE unit/src/services/machine_tool/lsv2/test_lsv2

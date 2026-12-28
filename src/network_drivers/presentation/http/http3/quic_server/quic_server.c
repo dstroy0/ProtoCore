@@ -193,27 +193,31 @@ static void server_send(embed_u8 *work, const char *ip, embed_u16 port, const em
 }
 
 // --- ingest ring (SPSC: one producer fills, protocore_quic_server_poll consumes) ------------------------
+// Each cursor counts over two turns of the ring. Thus equal cursors are an empty ring, and cursors one turn apart are a
+// full one. No entry stays empty to tell the two apart.
+#define QUIC_RING_TURNS (2u * PROTOCORE_QUIC_INGEST_RING)
+
 static embed_bool ring_push(embed_u8 *work, const embed_u8 *dg, embed_word len, const char *ip, embed_u16 port)
 {
     if (len == 0 || len > PROTOCORE_QUIC_MAX_DATAGRAM)
     {
         return EMBED_FALSE;
     }
-    embed_word head = (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
-                                             .word = &QSRV_CTX(work)->ring_head);
-    embed_word next = (head + 1) % PROTOCORE_QUIC_INGEST_RING;
-    if (next == (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
-                                       .word = &QSRV_CTX(work)->ring_tail))
+    const embed_word head = (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                                   .word = &QSRV_CTX(work)->ring_head);
+    const embed_word tail = (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                                   .word = &QSRV_CTX(work)->ring_tail);
+    if ((head + QUIC_RING_TURNS - tail) % QUIC_RING_TURNS == PROTOCORE_QUIC_INGEST_RING)
     {
         return EMBED_FALSE; // ring full: drop (QUIC recovers via retransmission)
     }
-    QuicIngest *e = &QSRV_RING(work)[head];
+    QuicIngest *e = &QSRV_RING(work)[head % PROTOCORE_QUIC_INGEST_RING];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->data, .src = dg, .bytes = len);
     e->len = (embed_u16)len;
     copy_str(e->ip, EMBED_SIZEOF(e->ip), ip);
     e->port = port;
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &QSRV_CTX(work)->ring_head,
-               .value = next); // publish after the record is fully written
+               .value = (head + 1u) % QUIC_RING_TURNS); // publish after the record is fully written
     return EMBED_TRUE;
 }
 
@@ -228,7 +232,7 @@ static const QuicIngest *ring_first(const embed_u8 *work)
     {
         return EMBED_NULL;
     }
-    return &QSRV_RING(work)[tail];
+    return &QSRV_RING(work)[tail % PROTOCORE_QUIC_INGEST_RING];
 }
 
 // Give the entry of @p done back to the receive path. A handler can stop the server, and the ring is then empty.
@@ -239,7 +243,7 @@ static void ring_done(embed_u8 *work, const QuicIngest *done)
         const embed_word tail = (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
                                                        .word = &QSRV_CTX(work)->ring_tail);
         EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &QSRV_CTX(work)->ring_tail,
-                   .value = (tail + 1) % PROTOCORE_QUIC_INGEST_RING);
+                   .value = (tail + 1u) % QUIC_RING_TURNS);
     }
 }
 

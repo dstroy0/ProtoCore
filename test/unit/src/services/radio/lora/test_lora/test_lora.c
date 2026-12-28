@@ -293,6 +293,17 @@ void test_init_sets_low_data_rate_optimize_at_high_sf()
     TEST_ASSERT_EQUAL_HEX8(0x04, g_chip.reg[0x26]);
 }
 
+// A frame has a header of 4 octets. The longest frame goes out, and a frame with one more octet gets a refusal. With
+// the limit of 251, the length has no such value.
+void test_send_refuses_a_frame_past_the_limit()
+{
+    static const embed_u8 FRAME[256] = {0};
+    TEST_ASSERT_TRUE(Lora.send(lora_work, &g_bus, FRAME, PROTOCORE_LORA_MAX_PAYLOAD + 4u));
+#if PROTOCORE_LORA_MAX_PAYLOAD < 251
+    TEST_ASSERT_FALSE(Lora.send(lora_work, &g_bus, FRAME, PROTOCORE_LORA_MAX_PAYLOAD + 5u));
+#endif
+}
+
 void test_driver_entry_points_reject_null_bus()
 {
     embed_u8 frame[8] = {0};

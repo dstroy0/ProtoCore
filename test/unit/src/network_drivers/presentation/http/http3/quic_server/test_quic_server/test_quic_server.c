@@ -744,7 +744,7 @@ void test_ingest_ring_drops_past_capacity()
     embed_word bl = make_min_initial(b, EMBED_SIZEOF(b), dcid_b, EMBED_SIZEOF(dcid_b));
 
     deliver(a, al, "192.0.2.1", 1);
-    for (int i = 0; i < PROTOCORE_QUIC_INGEST_RING - 3; i++)
+    for (int i = 0; i < PROTOCORE_QUIC_INGEST_RING - 2; i++)
     {
         deliver(junk, EMBED_SIZEOF(junk), "192.0.2.1", 1);
     }
@@ -763,7 +763,7 @@ void test_ingest_ring_drops_past_capacity()
     TEST_ASSERT_TRUE(QuicServer.ok);
 
     deliver(a, al, "192.0.2.1", 1);
-    for (int i = 0; i < PROTOCORE_QUIC_INGEST_RING; i++)
+    for (int i = 0; i < PROTOCORE_QUIC_INGEST_RING - 1; i++)
     {
         deliver(junk, EMBED_SIZEOF(junk), "192.0.2.1", 1);
     }

@@ -2776,7 +2776,7 @@
 
 /** @brief Datagrams buffered from the stack task until the server poll drains them. */
 #ifndef PROTOCORE_QUIC_INGEST_RING
-#define PROTOCORE_QUIC_INGEST_RING 9
+#define PROTOCORE_QUIC_INGEST_RING 8
 #endif
 
 /** @brief Largest UDP payload the QUIC transport sends or accepts (conservative, under a 1500 MTU). */
@@ -3592,12 +3592,12 @@
          ((embed_word)PROTOCORE_COAP_MAX_OBSERVERS * ((embed_word)PROTOCORE_COAP_MAX_QUERY + 96u) + 32u))
 #endif
 
-// The connection pool and the ingest ring of the DTLS CoAP server, with its Ed25519 seed and cookie key. A
-// static_assert in coaps_server.c proves the size. Each entry has a whole DtlsConn, whose ks_store is
+// The connection pool of the DTLS CoAP server, with its Ed25519 seed and cookie key. The ingest ring has a pool of its
+// own. A static_assert in coaps_server.c proves the size. Each entry has a whole DtlsConn, whose ks_store is
 // PROTOCORE_TLS13_KS_BORROW. Thus the pool follows the width of the key schedule. Key material, and thus the secure
 // end.
 #ifndef PROTOCORE_COAPS_SERVER_BORROW
-#define PROTOCORE_COAPS_SERVER_BORROW 36416u
+#define PROTOCORE_COAPS_SERVER_BORROW 25600u
 #endif
 
 // The MQTT session: its transport connection, keep-alive timers, inflight table and topic. Measured at 304 bytes. It is

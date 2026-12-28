@@ -855,19 +855,41 @@ static void test_ingest_rejects_bad_len(void)
     TEST_ASSERT_FALSE(ingest_dgram(big, EMBED_SIZEOF(big), "10.0.0.5", 1));
 }
 
+// Each entry of the ring holds a datagram, and a full ring refuses the next one. Three polls take the cursors past
+// their two turns.
 static void test_ingest_ring_full(void)
 {
     embed_u8 d[8] = {0x16, 0, 0, 0, 0, 0, 0, 0};
-    int pushed = 0;
-    for (int i = 0; i < PROTOCORE_COAPS_INGEST_RING + 3; i++)
+    for (int turn = 0; turn < 3; turn++)
     {
-        ingest_dgram(d, EMBED_SIZEOF(d), "10.0.0.5", 1);
-        if (CoapsServerV.ok)
+        int pushed = 0;
+        for (int i = 0; i < PROTOCORE_COAPS_INGEST_RING + 3; i++)
         {
-            pushed++;
+            ingest_dgram(d, EMBED_SIZEOF(d), "10.0.0.5", 1);
+            if (CoapsServerV.ok)
+            {
+                pushed++;
+            }
         }
+        TEST_ASSERT_EQUAL_INT(PROTOCORE_COAPS_INGEST_RING, pushed);
+        pump();
     }
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_COAPS_INGEST_RING - 1, pushed);
+}
+
+// The first borrow that begins takes the ring. A second borrow gets a refusal, and it takes no datagram.
+static void test_one_borrow_has_the_ring(void)
+{
+    static EMBED_ALIGN(16) embed_u8 second[PROTOCORE_COAPS_SERVER_BORROW];
+    static const embed_u8 DATAGRAM[8] = {0x16, 0, 0, 0, 0, 0, 0, 0};
+    CoapsServer.begin(second);
+    TEST_ASSERT_FALSE(CoapsServerV.ok);
+    CoapsServerV.dgram.data = DATAGRAM;
+    CoapsServerV.dgram.len = EMBED_SIZEOF(DATAGRAM);
+    CoapsServerV.dgram.ip = "10.0.0.5";
+    CoapsServerV.dgram.port = 1u;
+    CoapsServer.ingest(second);
+    TEST_ASSERT_FALSE(CoapsServerV.ok);
+    TEST_ASSERT_TRUE(ingest_dgram(DATAGRAM, EMBED_SIZEOF(DATAGRAM), "10.0.0.5", 1u));
 }
 
 // A datagram with no address gets a refusal. The ring takes a text that is no address, and the poll gives it no
@@ -1180,6 +1202,7 @@ int main(void)
 #else
     RUN_TEST(test_ingest_rejects_bad_len);
     RUN_TEST(test_ingest_ring_full);
+    RUN_TEST(test_one_borrow_has_the_ring);
     RUN_TEST(test_ingest_addr_copy_edges);
     RUN_TEST(test_malformed_peer_addr);
     RUN_TEST(test_a_cookie_names_the_address_of_its_client);

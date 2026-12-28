@@ -240,7 +240,7 @@
 // entry has one buffered datagram plus its peer, whose text takes PROTOCORE_IP_STR_MAX octets: an IPv6 peer fits. The
 // static_assert in quic_server.c proves that the three regions fit.
 //
-// 12934 bytes for the default PROTOCORE_QUIC_MAX_CONNS of 2 and PROTOCORE_QUIC_INGEST_RING of 9, and scales with both
+// 11528 bytes for the default PROTOCORE_QUIC_MAX_CONNS of 2 and PROTOCORE_QUIC_INGEST_RING of 8, and scales with both
 // and with PROTOCORE_QUIC_MAX_DATAGRAM. Entry records and datagrams, and no key material of its own. Thus the plaintext
 // end.
 #ifndef PROTOCORE_QUIC_SERVER_BORROW

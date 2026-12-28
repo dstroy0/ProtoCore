@@ -15,9 +15,10 @@
 #include "memoria_anularis/memoria_anularis.h"   // The atomics of the cursors of the single-producer ingest ring.
 #include "memoria_operor/memoria_operor.h" // The calls memor.cpy, memor.set and memor.cmp: the spans that an entry and the ring move.
 #include "network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h"
-#include "server/clock/clock.h"            // The call Clock.millis: the reclaim clock.
-#include "services/iot/coap/coap/coap.h"   // CoapV.exchange: the client of a request.
-#include "services/iot/coap/coaps/coaps.h" // Coaps.process: the handshake and the CoAP exchange.
+#include "ports/board_profiles/dram2_pools.h" // protocore_dram2_start: the zero of the cellblock of the ring
+#include "server/clock/clock.h"               // The call Clock.millis: the reclaim clock.
+#include "services/iot/coap/coap/coap.h"      // CoapV.exchange: the client of a request.
+#include "services/iot/coap/coaps/coaps.h"    // Coaps.process: the handshake and the CoAP exchange.
 #include "shared/ip/ip.h" // Ip.parse: a reply's destination, and PROTOCORE_IP_STR_MAX: the text of a peer
 #include "shared/octets/octets.h"
 
@@ -84,6 +85,12 @@ typedef struct
     embed_u16 port;
 } CoapsIngest;
 
+// The cellblock of the ingest ring. A datagram from the network is no key material. Thus the ring is apart from the
+// connections, and the linker can place it alone.
+#define COAPS_RING_BYTES ((embed_word)PROTOCORE_COAPS_INGEST_RING * EMBED_SIZEOF(CoapsIngest))
+PROTOCORE_POOL_STORAGE_LARGE(coaps_ring_cells, PROTOCORE_CELLBLOCK_BYTES(COAPS_RING_BYTES));
+LocusCarcerum(coaps_ring_site, MMGR_MINIMUM_SECURITY(coaps_ring_cells));
+
 /**
  * @brief One pool entry: a DTLS connection, the key material its configuration points at, and the peer.
  *
@@ -102,14 +109,14 @@ typedef struct
 } CoapsSlot;
 
 /**
- * @brief The server's compile-time storage: the connection pool, the ingest ring, and the identity.
+ * @brief The server's compile-time storage: the connection pool, the cursors of the ingest ring, and the identity.
  *
  * All of it BSS. Thus a connection costs no heap.
  */
 struct CoapsServerStorage
 {
-    CoapsSlot pool[PROTOCORE_COAPS_MAX_CONNS];     ///< the connections
-    CoapsIngest ring[PROTOCORE_COAPS_INGEST_RING]; ///< the datagrams that wait for a poll
+    CoapsSlot pool[PROTOCORE_COAPS_MAX_CONNS]; ///< the connections
+    CoapsIngest *ring;                         ///< the datagrams that wait for a poll, from the first begin on
 
     embed_atomic_usize ring_head; ///< the receive path advances it
     embed_atomic_usize ring_tail; ///< the poll advances it
@@ -171,29 +178,33 @@ static embed_word serialize_peer(const embed_u8 *work, const char *ip, embed_u16
 // The ingest ring: one producer fills it, the poll drains it
 // ---------------------------------------------------------------------------
 
-// Take a copy of one datagram and its peer. False when it does not fit or the ring is full, and a
-// dropped datagram is what the DTLS retransmission timer already recovers from.
+// Each cursor counts over two turns of the ring. Thus equal cursors are an empty ring, and cursors one turn apart are a
+// full one. No entry stays empty to tell the two apart.
+#define COAPS_RING_TURNS (2u * PROTOCORE_COAPS_INGEST_RING)
+
+// Take a copy of one datagram and its peer. False before a begin, and when it does not fit or the ring is full. A
+// dropped datagram is what the DTLS retransmission timer recovers from.
 static embed_bool ring_push(embed_u8 *work, const embed_u8 *dg, embed_word len, const char *ip, embed_u16 port)
 {
-    if (!dg || !ip || len == 0 || len > PROTOCORE_COAPS_MAX_DATAGRAM)
+    if (!COAPS_SERVER_CTX(work)->ring || !dg || !ip || len == 0 || len > PROTOCORE_COAPS_MAX_DATAGRAM)
     {
         return EMBED_FALSE;
     }
-    embed_word head = (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
-                                             .word = &COAPS_SERVER_CTX(work)->ring_head);
-    embed_word next = (head + 1) % PROTOCORE_COAPS_INGEST_RING;
-    if (next == (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
-                                       .word = &COAPS_SERVER_CTX(work)->ring_tail))
+    const embed_word head = (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                                   .word = &COAPS_SERVER_CTX(work)->ring_head);
+    const embed_word tail = (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                                   .word = &COAPS_SERVER_CTX(work)->ring_tail);
+    if ((head + COAPS_RING_TURNS - tail) % COAPS_RING_TURNS == PROTOCORE_COAPS_INGEST_RING)
     {
         return EMBED_FALSE;
     }
-    CoapsIngest *e = &COAPS_SERVER_CTX(work)->ring[head];
+    CoapsIngest *e = &COAPS_SERVER_CTX(work)->ring[head % PROTOCORE_COAPS_INGEST_RING];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->data, .src = dg, .bytes = len);
     e->len = (embed_u16)len;
     (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = e->ip, .src = ip, .cap = EMBED_SIZEOF(e->ip));
     e->port = port;
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &COAPS_SERVER_CTX(work)->ring_head,
-               .value = next); // published only once the entry is whole
+               .value = (head + 1u) % COAPS_RING_TURNS); // published only once the entry is whole
     return EMBED_TRUE;
 }
 
@@ -208,7 +219,7 @@ static const CoapsIngest *ring_first(const embed_u8 *work)
     {
         return EMBED_NULL;
     }
-    return &COAPS_SERVER_CTX(work)->ring[tail];
+    return &COAPS_SERVER_CTX(work)->ring[tail % PROTOCORE_COAPS_INGEST_RING];
 }
 
 // Give the entry of @p done back to the receive path. A handler can stop the server, and the ring is then empty.
@@ -219,7 +230,7 @@ static void ring_done(embed_u8 *work, const CoapsIngest *done)
         const embed_word tail = (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
                                                        .word = &COAPS_SERVER_CTX(work)->ring_tail);
         EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &COAPS_SERVER_CTX(work)->ring_tail,
-                   .value = (tail + 1) % PROTOCORE_COAPS_INGEST_RING);
+                   .value = (tail + 1u) % COAPS_RING_TURNS);
     }
 }
 
@@ -450,6 +461,16 @@ void protocore_coaps_server_begin(embed_u8 *work)
     if (!CoapsServerV.identity.rng || !CoapsServerV.identity.cert_der || CoapsServerV.identity.cert_len == 0)
     {
         return;
+    }
+    if (!COAPS_SERVER_CTX(work)->ring)
+    {
+        protocore_dram2_start();
+        COAPS_SERVER_CTX(work)->ring =
+            (CoapsIngest *)protocore_plain_persist_from(&coaps_ring_site.coaps_ring_cells, COAPS_RING_BYTES);
+        if (!COAPS_SERVER_CTX(work)->ring)
+        {
+            return; // a different borrow has the ring
+        }
     }
     COAPS_SERVER_CTX(work)->cert_der = CoapsServerV.identity.cert_der;
     COAPS_SERVER_CTX(work)->cert_len = CoapsServerV.identity.cert_len;
