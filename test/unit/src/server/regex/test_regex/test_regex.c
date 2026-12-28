@@ -3,12 +3,14 @@
 //
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "protocore.h"
 
 #include "network_drivers/transport/tcp/tcp.h"
 #include "rx_feed.h"
+#include "server/core/worker/worker.h"
 #include <unity.h>
 
 static embed_bool g_called;
@@ -276,4 +278,55 @@ void test_escape_class_space_direct()
     TEST_ASSERT_FALSE(regex_match("\\S", " "));
     TEST_ASSERT_FALSE(regex_match("\\S", "\t"));
     TEST_ASSERT_TRUE(regex_match("\\S", "q"));
+}
+
+// The longest path that a request can have, with a pattern that takes each character and then goes back.
+void test_the_longest_path()
+{
+    static char path[MAX_PATH_LEN];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = path, .val = 'a', .bytes = MAX_PATH_LEN - 1u);
+    path[MAX_PATH_LEN - 1u] = 0;
+    TEST_ASSERT_TRUE(regex_match(".*", path));
+    TEST_ASSERT_TRUE(regex_match(".*aaa", path));
+    TEST_ASSERT_TRUE(regex_match("a+a?.*", path));
+    TEST_ASSERT_FALSE(regex_match(".*b", path));
+}
+
+// The cell of a match has MAX_PATH_LEN places. A text that needs more of them does not match.
+void test_a_text_with_more_places_than_the_cell()
+{
+    static char text[MAX_PATH_LEN + 2u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = 'a', .bytes = MAX_PATH_LEN + 1u);
+    text[MAX_PATH_LEN] = 0;
+    TEST_ASSERT_TRUE(regex_match(".*", text));
+    text[MAX_PATH_LEN] = 'a';
+    TEST_ASSERT_FALSE(regex_match(".*", text));
+}
+
+// With no room for its cell, a match fails closed. The match after it has the room again.
+void test_a_full_pool_matches_nothing()
+{
+    TEST_ASSERT_TRUE(regex_match("a", "a"));
+    void *held[32];
+    embed_word count = 0u;
+    for (embed_word size = protocore_plain_guard()->buf_available(); size >= 16u && count < 32u;)
+    {
+        held[count] = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
+        if (held[count] != EMBED_NULL)
+        {
+            count++;
+        }
+        else
+        {
+            size /= 2u;
+        }
+    }
+    const embed_bool matched = regex_match("a", "a");
+    while (count > 0u)
+    {
+        count--;
+        protocore_plain_guard()->buf_release(held[count], protocore_plain_owner());
+    }
+    TEST_ASSERT_FALSE(matched);
+    TEST_ASSERT_TRUE(regex_match("a", "a"));
 }
