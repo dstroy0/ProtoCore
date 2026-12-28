@@ -757,7 +757,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7216 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7221 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -1874,7 +1874,7 @@ A full directory of all **7216 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_application (102 tests)</b></summary>
+<summary><b>test_application (105 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_response_headers_that_do_not_fit_are_refused</b></summary>
@@ -2751,6 +2751,47 @@ A full directory of all **7216 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_NOT_NULL_MESSAGE(`
       * `Assert not null (((char *)(embed_address)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_browser_opens_a_websocket_with_a_full_header_table</b></summary>
+
+    * **Assertions**:
+      * `Assert true (handshake_gets(BROWSER, "101 Switching Protocols"))`
+      * `Assert true (set_ws_origin("http://x"))`
+      * `Assert true (handshake_gets(BROWSER, "101 Switching Protocols"))`
+      * `Assert true (set_ws_origin("http://y"))`
+      * `Assert true (handshake_gets(BROWSER, "403"))`
+      * `Assert true (set_ws_origin(EMBED_NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc6455_a_page_of_another_site_opens_no_websocket</b> &mdash; <i>An origin that the parser would cut can match no handshake</i></summary>
+
+    * **Objective**: An origin that the parser would cut can match no handshake
+    * **Assertions**:
+      * `Assert true (set_ws_origin("https://a.example  http://b.example:81"))`
+      * `Assert true (handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: https://a.example\r\n\r\n", "101"))`
+      * `Assert true (handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: http://b.example:81\r\n\r\n", "101"))`
+      * `Assert true (handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: https://a.example.evil\r\n\r\n", "403"))`
+      * `Assert true (handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: https://a.exampl\r\n\r\n", "403"))`
+      * `Assert true (handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: null\r\n\r\n", "403"))`
+      * `Assert true (handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: \r\n\r\n", "403"))`
+      * `Assert true message (handshake_gets(WS_ASK WS_KEY WS_VERSION "\r\n", "101"), "no browser sent it")`
+      * `TEST_ASSERT_TRUE_MESSAGE(`
+      * `Assert false (set_ws_origin("http://b https://a-name-that-is-too-long-for-the-value-of-one-field.example"))`
+      * `Assert true (set_ws_origin(""))`
+      * `Assert true (handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: https://evil\r\n\r\n", "101"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc6455_a_repeated_field_ends_the_handshake</b></summary>
+
+    * **Assertions**:
+      * `Assert true (handshake_gets(WS_ASK WS_KEY WS_VERSION "\r\n", "101"))`
+      * `Assert true (handshake_gets(WS_ASK WS_KEY WS_KEY WS_VERSION "\r\n", "400"))`
+      * `Assert true (handshake_gets(WS_ASK WS_KEY WS_VERSION WS_VERSION "\r\n", "400"))`
+      * `Assert true (handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: http://a\r\nOrigin: http://b\r\n\r\n", "400"))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -28139,7 +28180,7 @@ A full directory of all **7216 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_http_parser (27 tests)</b></summary>
+<summary><b>test_http_parser (28 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc9112_2_1_message_grammar</b> &mdash; <i>The message requires the empty line.</i></summary>
@@ -28357,6 +28398,29 @@ A full directory of all **7216 test cases**, in **380** test suite directories. 
       * `Assert equal string ("hi", (const char *)r->body)`
       * `Assert null (http_parser_text)`
       * `Assert equal int (PARSE_ERROR, r->parse_state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_table_makes_room_for_the_fields_that_matter</b> &mdash; <i>The table has no such field any more.</i></summary>
+
+    * **Objective**: The table has no such field any more.
+    * **Assertions**:
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal uint ((unsigned)MAX_HEADERS, (unsigned)r->header_count)`
+      * `Assert equal string ("a=b", value_of(r, "Cookie"))`
+      * `Assert equal string ("\"t\"", value_of(r, "If-None-Match"))`
+      * `Assert equal string ("u", value_of(r, "User-Agent"))`
+      * `Assert null (value_of(r, "Accept"))`
+      * `Assert null (value_of(r, "Sec-CH-UA"))`
+      * `Assert null (value_of(r, "Sec-Fetch-Mode"))`
+      * `Assert equal string ("X-2", r->headers[3].key)`
+      * `Assert equal string ("X-4", r->headers[5].key)`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HEADERS_LOST_CLIENT, r->headers_lost);`
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert null (value_of(r, "Cookie"))`
+      * `Assert equal string ("8", value_of(r, "X-8"))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HEADERS_LOST_OTHER, r->headers_lost);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, r->headers_lost);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -72342,7 +72406,7 @@ A full directory of all **7216 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_client (23 tests)</b></summary>
+<summary><b>test_tls_client (24 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_an_https_request_gets_its_answer</b></summary>
@@ -72391,6 +72455,16 @@ A full directory of all **7216 test cases**, in **380** test suite directories. 
       * `TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_TLS, get(ORIGIN "/secret", "HTTP/1.1 200 OK\r\n\r\n"));`
       * `TEST_ASSERT_EQUAL_size_t(0u, g_request_length);`
       * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_CERTIFICATE_UNKNOWN, TlsClientV.alert);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connection_with_no_handshake_has_no_alert</b></summary>
+
+    * **Assertions**:
+      * `Assert false (dial(SERVER, &cid))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_CERTIFICATE_UNKNOWN, alert_after_close(cid));`
+      * `Assert false (dial(SERVER, &cid))`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, alert_after_close(cid));`
   </details>
 
   <details style="margin-left: 20px;">
