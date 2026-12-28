@@ -201,6 +201,18 @@ jobs:
           [ "$rc" = "3" ] && { echo "::error::coverage generation failed - not committing"; exit 1; }
           exit 0
 
+      # The record has the lines and the branches that no test takes. No count of it goes up. A lower count goes into the
+      # record with the report. The result fails the job in the last step, after the commit of the report.
+      - name: Check that no file lost coverage
+        id: cov_gate
+        if: ${{ steps.sel.outputs.mode == 'full' }}
+        run: |
+          python3 tools/ci_tooling/coverage/test_cov_gate.py
+          rc=0
+          python3 -m tools.ci_tooling.coverage.cov_gate --check || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          python3 -m tools.ci_tooling.coverage.cov_gate --lower
+
       # The harness keeps only an env that passed. A pull request does not save, and thus only main sets what the
       # next run uses again.
       - name: Save the kept coverage of each env
@@ -282,7 +294,8 @@ jobs:
           fi
           # The README's status table is read from these two files, so it moves with them.
           python3 -m tools.ci_tooling.generate.gen_readme_intro
-          git add test/TEST_REPORT.md test/coverage.xml test/dep_graph.json README.md
+          git add test/TEST_REPORT.md test/coverage.xml test/dep_graph.json README.md \
+            tools/ci_tooling/coverage/coverage_record.tsv
           if ! git diff --cached --quiet; then
             git commit -m "ci: update test report + coverage [skip ci]"
             # Rebase-and-retry: other auto-committing workflows advance main during this multi-minute run.
@@ -319,6 +332,11 @@ jobs:
           host="${{ steps.host_cov.outputs.rc || '0' }}"
           if [ "$host" != "0" ]; then
             echo "::error::a check of a host example failed (harness.py host-coverage exited $host)"
+            exit 1
+          fi
+          cov="${{ steps.cov_gate.outputs.rc || '0' }}"
+          if [ "$cov" != "0" ]; then
+            echo "::error::a file of src/ lost coverage - see the step 'Check that no file lost coverage'"
             exit 1
           fi
           if grep -q '❌' test/TEST_REPORT.md; then
