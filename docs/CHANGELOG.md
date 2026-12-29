@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`f3138e9`](https://github.com/dstroy0/ProtoCore/commit/f3138e9182d8b1a983ce1f990c38f042387da4a0))
 - update CHANGELOG.md [skip ci] ([`a6f3b5e`](https://github.com/dstroy0/ProtoCore/commit/a6f3b5eaeb43388fe6e41193d351ee805affb7d8))
 - update CHANGELOG.md [skip ci] ([`632c79c`](https://github.com/dstroy0/ProtoCore/commit/632c79cd729d19f67819861538361c33c3f5397d))
 - update CHANGELOG.md [skip ci] ([`1c34b3b`](https://github.com/dstroy0/ProtoCore/commit/1c34b3be9d53779911a6857ebded0521b2ea3f03))
@@ -43,6 +44,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Only the request that owns a firmware update writes into it, and an upload has one owner too. ([`39be57d`](https://github.com/dstroy0/ProtoCore/commit/39be57d3f3ef1771e30433ab6566f233a5a29948))
+- XMPP reads each attribute by the grammar of XML, and the NTRIP caster refuses a mount that has no record. ([`0212008`](https://github.com/dstroy0/ProtoCore/commit/02120086be2cb5b3fa5b30ed54259966063ac526))
 - The coverage of GCC 15 counts the two sides of a branch. ([`be1c6e4`](https://github.com/dstroy0/ProtoCore/commit/be1c6e432983b4007e8c4512f4570aa742219cde))
 - TLS, mail and the HTTP client have a test for each line, and CI refuses a gate that no test proves. ([`d61d76b`](https://github.com/dstroy0/ProtoCore/commit/d61d76bd1010be5ecbd938781269c6187f33ca3b))
 - A start that fails leaves no listener behind, and CI runs the 32-bit tests and counts the turns of each loop on each push. ([`3fbeca9`](https://github.com/dstroy0/ProtoCore/commit/3fbeca9b7e3696705a905ccc195e7e5c01da8a63))
@@ -101,6 +104,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`a209c1a`](https://github.com/dstroy0/ProtoCore/commit/a209c1aee5be19e9daa6ef6f9ebd4c0b5b4e4a5a))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`2befcaa`](https://github.com/dstroy0/ProtoCore/commit/2befcaa4a200fffa180614c97d6e081238acd931))
 - update the ESP32 build footprint table [skip ci] ([`c2bef59`](https://github.com/dstroy0/ProtoCore/commit/c2bef59bcf8a9f604be1e4c967b29c04d75c3205))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`d88277e`](https://github.com/dstroy0/ProtoCore/commit/d88277ed9da7e5addb303e6e92913510952f7b4d))
