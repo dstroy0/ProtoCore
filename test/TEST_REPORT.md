@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-29 11:39:27
+**Generated:** 2026-12-29 15:41:59
 **Command:** `harness.py run` over 429 native envs
-**Result:** ✅ 9178 passed, 0 failed - 2820s
+**Result:** ✅ 9187 passed, 0 failed - 4226s
 
 ---
 
@@ -317,7 +317,7 @@
 | test_smtp                  | native_smtp                     |    39 |   ✅   |        - |
 | test_smtp_session          | native_smtp_session             |     9 |   ✅   |        - |
 | test_snmp_ber              | native_snmp                     |    19 |   ✅   |        - |
-| test_snmp_agent            | native_snmp                     |    51 |   ✅   |        - |
+| test_snmp_agent            | native_snmp                     |    52 |   ✅   |        - |
 | test_snmp_ber              | native_snmp_ber_x690            |    19 |   ✅   |        - |
 | test_snmp_trap             | native_snmp_trap                |    16 |   ✅   |        - |
 | test_snmp_trap             | native_snmp_notify              |    16 |   ✅   |        - |
@@ -405,7 +405,7 @@
 | test_transport             | native_transport                |    84 |   ✅   |        - |
 | test_ubx                   | native_ubx_codec                |    21 |   ✅   |        - |
 | test_udp                   | native_udp                      |    25 |   ✅   |        - |
-| test_idemip_net_dhcp4      | native_idemip_net_dhcp4         |     7 |   ✅   |        - |
+| test_idemip_net_dhcp4      | native_idemip_net_dhcp4         |    15 |   ✅   |        - |
 | test_idemip_net_dhcp6      | native_idemip_net_dhcp6         |    13 |   ✅   |        - |
 | test_idemip_net_nd6        | native_idemip_net_nd6           |    20 |   ✅   |        - |
 | test_idemip_net_iid        | native_idemip_net_iid           |    13 |   ✅   |        - |
@@ -10016,7 +10016,7 @@
 
 ---
 
-## test_snmp_agent - native_snmp - ✅ 51 passed
+## test_snmp_agent - native_snmp - ✅ 52 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10070,10 +10070,11 @@
 |  45 | `test_get_failing_getter_is_nosuchinstance`              |   ✅   |                                           |
 |  46 | `test_get_short_oid_is_nosuchobject`                     |   ✅   |                                           |
 |  47 | `test_getbulk_saturates_varbind_table`                   |   ✅   |                                           |
-|  48 | `test_dispatch_truncated_pdu_fields`                     |   ✅   |                                           |
-|  49 | `test_dispatch_empty_varbind_list_tiny_buffer`           |   ✅   |                                           |
-|  50 | `test_message_truncated_before_community`                |   ✅   |                                           |
-|  51 | `test_udp_handler_drops_unanswerable`                    |   ✅   |                                           |
+|  48 | `test_getbulk_with_no_binding_that_repeats`              |   ✅   |                                           |
+|  49 | `test_dispatch_truncated_pdu_fields`                     |   ✅   |                                           |
+|  50 | `test_dispatch_empty_varbind_list_tiny_buffer`           |   ✅   |                                           |
+|  51 | `test_message_truncated_before_community`                |   ✅   |                                           |
+|  52 | `test_udp_handler_drops_unanswerable`                    |   ✅   |                                           |
 
 </details>
 
@@ -13650,20 +13651,28 @@
 
 ---
 
-## test_idemip_net_dhcp4 - native_idemip_net_dhcp4 - ✅ 7 passed
+## test_idemip_net_dhcp4 - native_idemip_net_dhcp4 - ✅ 15 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                       | Status | Description |
-| --: | :--------------------------------------------------------- | :----: | :---------- |
-|   1 | `test_a_lease_is_probed_before_the_interface_takes_it`     |   ✅   |             |
-|   2 | `test_a_probe_conflict_declines_the_lease`                 |   ✅   |             |
-|   3 | `test_a_second_conflict_gives_the_lease_up`                |   ✅   |             |
-|   4 | `test_a_dhcpnak_restarts_the_configuration`                |   ✅   |             |
-|   5 | `test_option_42_gives_the_time_server`                     |   ✅   |             |
-|   6 | `test_an_option_121_route_gives_the_next_hop`              |   ✅   |             |
-|   7 | `test_each_message_carries_the_rfc_4361_client_identifier` |   ✅   |             |
+|   # | Test                                                        | Status | Description |
+| --: | :---------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_a_lease_is_probed_before_the_interface_takes_it`      |   ✅   |             |
+|   2 | `test_a_probe_conflict_declines_the_lease`                  |   ✅   |             |
+|   3 | `test_a_second_conflict_gives_the_lease_up`                 |   ✅   |             |
+|   4 | `test_a_dhcpnak_restarts_the_configuration`                 |   ✅   |             |
+|   5 | `test_option_42_gives_the_time_server`                      |   ✅   |             |
+|   6 | `test_an_option_121_route_gives_the_next_hop`               |   ✅   |             |
+|   7 | `test_a_renewal_changes_the_mask_and_the_router`            |   ✅   |             |
+|   8 | `test_a_renewal_changes_the_routes`                         |   ✅   |             |
+|   9 | `test_the_end_of_a_lease_takes_the_address_away`            |   ✅   |             |
+|  10 | `test_each_message_carries_the_rfc_4361_client_identifier`  |   ✅   |             |
+|  11 | `test_the_default_route_of_option_121_goes_before_option_3` |   ✅   |             |
+|  12 | `test_an_option_121_route_with_no_router_is_on_the_link`    |   ✅   |             |
+|  13 | `test_a_renewal_with_a_new_address_ends_the_old_one`        |   ✅   |             |
+|  14 | `test_a_conflict_in_a_renewal_starts_the_client_again`      |   ✅   |             |
+|  15 | `test_a_new_link_starts_the_client_again`                   |   ✅   |             |
 
 </details>
 

@@ -123,7 +123,7 @@ src/ports/esp/esp_stdlib/esp_stdlib.c	38	0
 src/ports/esp/esp_time/esp_time.c	160	12
 src/ports/host/host_nvs.c	64	9
 src/ports/idemip/idemip_answers.h	12	4
-src/ports/idemip/idemip_net.c	1286	200
+src/ports/idemip/idemip_net.c	1296	187
 src/protocore/protocore.c	80	1
 src/server/clock/clock.c	8	1
 src/server/clock/clock.h	12	0
@@ -290,7 +290,7 @@ src/services/machine_tool/safety_scl/safety_scl.c	34	0
 src/services/net/flow_export/flow_export.c	74	0
 src/services/net/http_client/http_client.c	266	0
 src/services/net/smtp/smtp.c	212	0
-src/services/net/snmp/snmp_agent/snmp_agent.c	244	0
+src/services/net/snmp/snmp_agent/snmp_agent.c	246	0
 src/services/net/snmp/snmp_ber/snmp_ber.c	102	0
 src/services/net/snmp/snmp_crypto/snmp_crypto.c	34	7
 src/services/net/snmp/snmp_notify/snmp_notify.c	26	0
