@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`1c34b3b`](https://github.com/dstroy0/ProtoCore/commit/1c34b3be9d53779911a6857ebded0521b2ea3f03))
 - update CHANGELOG.md [skip ci] ([`7e8222a`](https://github.com/dstroy0/ProtoCore/commit/7e8222a7108ea69fc6422feda3a88e5c5457acb9))
 - update test report + coverage [skip ci] ([`c9099e3`](https://github.com/dstroy0/ProtoCore/commit/c9099e3a29ee2ca620110f8abd0c15c76f6803ea))
 - update CHANGELOG.md [skip ci] ([`9f71d6e`](https://github.com/dstroy0/ProtoCore/commit/9f71d6ea41e0c532ba0ef662c79dc8bc01b110ef))
@@ -40,6 +41,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- A start that fails leaves no listener behind, and CI runs the 32-bit tests and counts the turns of each loop on each push. ([`3fbeca9`](https://github.com/dstroy0/ProtoCore/commit/3fbeca9b7e3696705a905ccc195e7e5c01da8a63))
 - The response, dispatch and random number modules have a test for each line, and a PMBus value below zero has a defined result. ([`213bd67`](https://github.com/dstroy0/ProtoCore/commit/213bd678ed731d209fae623e5baae4018e7b2c68))
 - Seven more modules have a test for each line and each branch. ([`d52b36e`](https://github.com/dstroy0/ProtoCore/commit/d52b36e1548faaa327ec4941bbbda32cbc7e8f1f))
 - Fifteen modules have a test for each line and each branch. ([`40a1cb7`](https://github.com/dstroy0/ProtoCore/commit/40a1cb714f688903954702717d0b1b6fcfd3cce4))
@@ -95,6 +97,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`f332ea0`](https://github.com/dstroy0/ProtoCore/commit/f332ea0bddf430b9b55131a624b05f67735121c7))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`d63c788`](https://github.com/dstroy0/ProtoCore/commit/d63c78863b53e092f76600f6e75677078784e981))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`ab34ab9`](https://github.com/dstroy0/ProtoCore/commit/ab34ab912e596faca3a3b3673c4a3e48db80d005))
 - update the ESP32 build footprint table [skip ci] ([`866921a`](https://github.com/dstroy0/ProtoCore/commit/866921add976b9e3cd3ba61136c76460a3d6e022))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`4cf3324`](https://github.com/dstroy0/ProtoCore/commit/4cf33246a65c06f18e7102136e0c79cf5c9c3d3f))
