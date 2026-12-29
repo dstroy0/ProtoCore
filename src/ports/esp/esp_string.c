@@ -27,6 +27,10 @@
 
 #if PROTOCORE_VENDOR_ESP
 
+// GCC makes one function from equal functions of different files. The attribute flatten does not put that function in
+// line, and then the code in RAM calls it in the flash. The option stops this for each function of this file.
+#pragma GCC optimize("no-ipa-icf")
+
 #include "embed_types.h"
 #include "esp_attr.h"                  // IRAM_ATTR
 #include "ports/esp/esp_vendor_name.h" // PROTOCORE_ESP_C_NAME

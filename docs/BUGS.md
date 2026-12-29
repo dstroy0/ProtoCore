@@ -8,6 +8,17 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## Five examples do not link for the classic ESP32
+
+- **Status:** FIXED 2026-12-29. The ESP32 build of the CI found it, and a build here gave the same result.
+- **What happens:** the build of SSHSftp, FileServing, ETag, EdgeCache and HotSwapStorage stops. The build check finds
+  that `strchr`, `strspn` and `strcspn` in RAM call MMgr in the flash.
+- **Root cause:** GCC makes one function from equal functions of different files, and a checked entry of MMgr is such a
+  function. The attribute `flatten` does not put that one function in line. The log of GCC gives the cause as
+  `Not inlining: SSA form does not match`.
+- **Fix:** GCC does not do this to a function of `esp_string.c`. The image of FileServing has the three functions whole
+  in RAM, and the build check finds no use of the flash.
+
 ## A TLS peer that changes its keys loses the connection
 
 - **Status:** FIXED 2026-12-29. A compare of the engine with RFC 8446 found it. No report from a device names it.
@@ -54,6 +65,10 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 - **Sec 9.2:** the server does not read the `signature_algorithms_cert` extension, which is mandatory.
 - **Appendix D.2:** a ClientHello of TLS 1.2 can get `decode_error`, where `protocol_version` is the alert that tells the
   client the cause.
+- **Appendix D.4:** a client with a session ID that is not empty must get a `change_cipher_spec` record. The server never
+  sends one.
+- **Sec 4.2.11:** a `pre_shared_key` extension that is not the last one must get an `illegal_parameter` alert. The server
+  sends `decode_error`.
 
 ## The TLS client breaks rules of RFC 8446
 
@@ -66,6 +81,8 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 - **Sec 4.1.3:** a compression method that is not zero in a ServerHello gets `decode_error`. By sec 6, the alert is
   `illegal_parameter`.
 - **Sec 5.1:** the record of the first ClientHello has the version 0x0303. The RFC has 0x0301 for it.
+- **Sec 4.6.1:** a ticket does not have the name of its server with it. Thus the client cannot check that it uses the
+  ticket for the same name.
 
 ## The TLS engine breaks rules of RFC 8446 after the handshake
 
@@ -76,6 +93,8 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 - **Sec 5:** a `change_cipher_spec` record after the handshake must get `unexpected_message`. It gets `bad_record_mac`.
 - **Sec 4.6.1:** a new ticket of a connection from a ticket makes the life of the first key longer, with no limit. The RFC
   has a limit as RECOMMENDED.
+- **Sec 7.1:** the early secret, the handshake secret and the master secret stay in the engine after their last use. The
+  RFC tells to erase each of them.
 
 ## The DTLS server breaks rules of RFC 9147
 
