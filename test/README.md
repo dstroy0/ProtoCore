@@ -765,7 +765,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7444 test cases**, in **387** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7446 test cases**, in **387** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -68937,7 +68937,7 @@ A full directory of all **7444 test cases**, in **387** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ssh (13 tests)</b></summary>
+<summary><b>test_ssh (15 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_every_slot_in_range_has_storage</b></summary>
@@ -69080,6 +69080,25 @@ A full directory of all **7444 test cases**, in **387** test suite directories. 
     * **Assertions**:
       * `Assert true (SSH_WIRE_CAP >= 2u * SSH_PKT_WIRE_MAX)`
       * `TEST_ASSERT_EQUAL_UINT32(0u, (embed_u32)(SSH_WIRE_CAP % 16u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc4251_s5_the_examples_of_an_mpint</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (WIRE_LENGTHS[at], w.pos)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WIRE[at], out, WIRE_LENGTHS[at]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_read_past_the_payload</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(7u, protocore_ssh_rd_u8(&r));`
+      * `Assert true (r.ok)`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, protocore_ssh_rd_u8(&r));`
+      * `Assert false (r.ok)`
+      * `Assert equal uint (1u, r.off)`
   </details>
 
 </details>
