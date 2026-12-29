@@ -2690,3 +2690,12 @@ void test_rfc8446_s5_5_a_key_ends_before_its_limit(void)
     g_conn.key_update_due = EMBED_TRUE;
     TEST_ASSERT_EQUAL_size_t(0u, update_of(&g_conn));
 }
+
+// RFC 8446 sec 5: a record type that has no use here is an unexpected_message, also under the application keys.
+void test_rfc8446_s5_an_unknown_record_type_ends_the_connection(void)
+{
+    static const embed_u8 ONE[1] = {1u};
+    drive_full_handshake(TLS_CIPHER_AES_128_GCM_SHA256);
+    TEST_ASSERT_EQUAL_INT(-1, opened_by(&g_conn, sealed_by(&g_cli_conn, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, ONE, 1u)));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, server_alert());
+}

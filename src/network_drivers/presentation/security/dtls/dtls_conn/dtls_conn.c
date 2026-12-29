@@ -627,11 +627,14 @@ static int drive_handshake(const embed_u8 *work, DtlsConn *c, const embed_u8 *pa
         {
             // The client sends its Finished again when the ACK of it did not arrive (RFC 9147 sec 5.8.3). Another
             // message in its place is an error of the client, because the record has protection.
-            if (hh.msg_seq == c->next_recv_msg_seq && hh.msg_type != TLS_HS_FINISHED)
+            if (hh.msg_seq == c->next_recv_msg_seq)
             {
-                return fail(c, ALERT_UNEXPECTED_MESSAGE);
+                if (hh.msg_type != TLS_HS_FINISHED)
+                {
+                    return fail(c, ALERT_UNEXPECTED_MESSAGE);
+                }
+                c->hs_ack_sent = EMBED_FALSE;
             }
-            c->hs_ack_sent = (embed_bool)(c->hs_ack_sent && hh.msg_seq != c->next_recv_msg_seq);
             continue;
         }
         const int r = DtlsHandshake.reasm_add(work, &c->reasm, &hh); // ignores fragments for other message_seqs

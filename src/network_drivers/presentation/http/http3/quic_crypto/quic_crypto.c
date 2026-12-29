@@ -184,10 +184,7 @@ embed_u8 protocore_quic_crypto_header_unprotect(const embed_u8 *work, embed_u8 *
         pkt[pn_offset + i] ^= protection_mask[1 + i];
         truncated_pn = (truncated_pn << 8) | pkt[pn_offset + i];
     }
-    if (out_pn)
-    {
-        *out_pn = QuicPacket.pn_decode(work, largest_pn, truncated_pn, (embed_u8)(pn_len * 8)); // 32 bits at most
-    }
+    *out_pn = QuicPacket.pn_decode(work, largest_pn, truncated_pn, (embed_u8)(pn_len * 8)); // 32 bits at most
     return pn_len;
 }
 

@@ -160,7 +160,7 @@ void protocore_quic_crypto_keys_next(const embed_u8 *work, embed_u8 *keys_work, 
  * @param largest_pn Largest packet number already received at this level (0 if none yet)
  * @param keys The keys of this encryption level
  * @param is_long True for a long header, false for a 1-RTT short header
- * @param out_pn Receives the full packet number (can be EMBED_NULL)
+ * @param out_pn Receives the full packet number
  * @return The length of the packet number, or 0 for a packet that is too short.
  */
 embed_u8 protocore_quic_crypto_header_unprotect(const embed_u8 *work, embed_u8 *pkt, embed_word pn_offset,

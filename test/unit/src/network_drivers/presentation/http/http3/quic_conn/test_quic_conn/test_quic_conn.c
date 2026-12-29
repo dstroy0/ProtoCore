@@ -4030,3 +4030,20 @@ void test_rfc9001_s6_6_too_many_forged_packets_close_the_connection()
     TEST_ASSERT_EQUAL_UINT64(PROTOCORE_QUIC_ERR_AEAD_LIMIT, g_qc.close_error);
     g_apc = good;
 }
+
+// RFC 9001 sec 5.4.2: the header protection needs a sample of 16 bytes behind the longest packet number. The engine
+// drops a 1-RTT packet that is too short for it, and the connection goes on.
+void test_rfc9001_s5_4_2_a_packet_too_short_for_the_sample_is_dropped()
+{
+    embed_u8 dg[1u + EMBED_SIZEOF(SERVER_SCID) + 19u] = {0x40};
+    open_app();
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dg + 1, .src = SERVER_SCID, .bytes = EMBED_SIZEOF(SERVER_SCID));
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.recv_args.datagram = dg;
+    QuicConnV.recv_args.len = EMBED_SIZEOF(dg);
+    QuicConn.recv(g_qc_ctx);
+    TEST_ASSERT_EQUAL_UINT64(1u, g_qc.open_failed);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+    recv_app(10u, PING_FRAME, 1u);
+    TEST_ASSERT_TRUE(g_qc.space[QUIC_ENC_APP].ack_eliciting_rx);
+}

@@ -630,18 +630,12 @@ void test_a_send_past_the_room_sends_nothing(void)
     TEST_ASSERT_EQUAL_size_t(room, g_request_length);
 }
 
-// RFC 8446 sec 4.6.3: a server that asks for a KeyUpdate gets one ahead of the next data of the client.
-// Each side then goes on with new keys. The test moves the keys of the server by the rule of sec 7.2.
-void test_rfc8446_s4_6_3_a_server_asks_for_new_keys(void)
+// The server asks for a KeyUpdate, and moves its own write keys by the rule of RFC 8446 sec 7.2.
+static void server_asks_for_keys(void)
 {
     static const embed_u8 ASKS[5] = {24u, 0u, 0u, 1u, 1u};
     static embed_u8 work[IDEMIP_HKDF_WORK_BYTES] __attribute__((aligned(8)));
     embed_u8 next[TLS13_SECRET_MAX];
-    char got[8] = {0};
-    int cid = -1;
-    g_answer = EMBED_NULL;
-    TEST_ASSERT_TRUE(dial(SERVER, &cid));
-    server_turn();
     TlsRecordV.key.keys = &g_server.ap_tx;
     TlsRecordV.content_type = PROTOCORE_TLS_CT_HANDSHAKE;
     TlsRecordV.sealed.pt = ASKS;
@@ -658,6 +652,18 @@ void test_rfc8446_s4_6_3_a_server_asks_for_new_keys(void)
     TlsRecordV.key.cipher = g_server.cfg->cipher;
     TlsRecordV.key.secret = next;
     TlsRecord.keys_derive(EMBED_NULL);
+}
+
+// RFC 8446 sec 4.6.3: a server that asks for a KeyUpdate gets one ahead of the next data of the client.
+// Each side then goes on with new keys. The test moves the keys of the server by the rule of sec 7.2.
+void test_rfc8446_s4_6_3_a_server_asks_for_new_keys(void)
+{
+    char got[8] = {0};
+    int cid = -1;
+    g_answer = EMBED_NULL;
+    TEST_ASSERT_TRUE(dial(SERVER, &cid));
+    server_turn();
+    server_asks_for_keys();
     server_sends("data", 4u);
     server_turn();
     TcpClientV.cid = cid;
@@ -675,6 +681,27 @@ void test_rfc8446_s4_6_3_a_server_asks_for_new_keys(void)
     TEST_ASSERT_EQUAL_MEMORY("answer", g_request, 6u);
     TEST_ASSERT_FALSE(g_server.key_update_due);
     TEST_ASSERT_EQUAL_UINT64(1u, g_server.ap_rx.seq); // the one record that came under the new key
+}
+
+// The client owes a KeyUpdate, and the server reset the connection. The KeyUpdate cannot go out. Thus the send fails,
+// and the client does not go on with keys that the server does not know.
+void test_a_key_update_with_no_connection_fails_the_send(void)
+{
+    int cid = -1;
+    g_answer = EMBED_NULL;
+    TEST_ASSERT_TRUE(dial(SERVER, &cid));
+    server_turn();
+    server_asks_for_keys();
+    server_turn();
+    TcpClientV.cid = cid;
+    TcpClient.available(protocore_tcp_client_span());
+    host_peer_reset(g_conn);
+    host_peer_pump();
+    TcpClientV.cid = cid;
+    TcpClientV.io.data = "";
+    TcpClientV.io.len = 0u;
+    TcpClient.send(protocore_tcp_client_span());
+    TEST_ASSERT_FALSE(TcpClientV.ok);
 }
 
 // RFC 8446 sec 5.2: a record that does not open ends the connection with bad_record_mac.

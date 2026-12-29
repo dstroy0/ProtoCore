@@ -71,7 +71,7 @@ CI does that on each push. A loop that no test enters has no check.
 | Entries of the library       | 2909  |
 | With a formula               | 2884  |
 | Open                         | 25    |
-| Ceilings that a person wrote | 451   |
+| Ceilings that a person wrote | 450   |
 
 | Class of a loop | Loops of `src/` |
 | --------------- | --------------- |

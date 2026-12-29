@@ -3508,4 +3508,97 @@ void test_the_records_of_an_application_epoch(void)
     client_puts(&g_cw, 0u, PROTOCORE_DTLS_CT_CHANGE_CIPHER_SPEC, ASKS, 1u);
     TEST_ASSERT_FALSE(g_is_data);
     TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_DONE, g_dtls.state);
+    // After a KeyUpdate the epochs are 4 and 3. The bits of epoch 5 have no keys yet.
+    g_cw_seq = 1u;
+    client_says(HS_KEY_UPDATE, g_message, QUIET, 1u);
+    for (embed_u8 bits = 0u; bits < 4u; bits++)
+    {
+        DtlsServerV.is_app_args.first = (embed_u8)(0x2Cu | bits);
+        DtlsServer.is_app(dtls_server_work);
+        TEST_ASSERT_EQUAL(bits == 0u || bits == 3u, DtlsServerV.ok);
+    }
+}
+
+// RFC 9147 sec 7: an ACK that comes while nothing waits has no effect. A cut one has none, and one whose list is not a
+// row of record numbers has none.
+void test_rfc9147_s7_an_ack_that_names_nothing_changes_nothing(void)
+{
+    static const embed_u8 CUT[1] = {0u};
+    static const embed_u8 SHORT_LIST[4] = {0u, 16u, 0u, 0u};
+    static const embed_u8 ODD_LIST[6] = {0u, 4u, 0u, 0u, 0u, 3u};
+    both_up();
+    client_acks(3u, 0u);
+    TEST_ASSERT_EQUAL_UINT64(3u, g_dtls.app_write.epoch);
+    client_says(HS_KEY_UPDATE, g_message++, ASKS, 1u);
+    client_puts(&g_cw, g_cw_seq++, PROTOCORE_DTLS_CT_ACK, CUT, EMBED_SIZEOF(CUT));
+    client_puts(&g_cw, g_cw_seq++, PROTOCORE_DTLS_CT_ACK, SHORT_LIST, EMBED_SIZEOF(SHORT_LIST));
+    client_puts(&g_cw, g_cw_seq++, PROTOCORE_DTLS_CT_ACK, ODD_LIST, EMBED_SIZEOF(ODD_LIST));
+    TEST_ASSERT_TRUE(g_dtls.awaiting_reply);
+    TEST_ASSERT_EQUAL_UINT64(3u, g_dtls.app_write.epoch);
+}
+
+// Two requests that come while a KeyUpdate waits for its ACK get one answer (RFC 8446 sec 4.6.3).
+void test_more_requests_get_one_key_update(void)
+{
+    embed_u64 seq = 0u;
+    both_up();
+    client_says(HS_KEY_UPDATE, g_message++, ASKS, 1u);
+    (void)server_message(server_acks(0u, 3u, 0u), HS_KEY_UPDATE, QUIET, 1u, &seq);
+    for (embed_u8 turn = 0u; turn < 2u; turn++)
+    {
+        side_moves(&g_cw, g_cw_secret);
+        g_cw_seq = 0u;
+        client_says(HS_KEY_UPDATE, g_message++, ASKS, 1u);
+    }
+    side_moves(&g_cw, g_cw_secret);
+    g_cw_seq = 0u;
+    client_acks(3u, seq);
+    side_moves(&g_cr, g_cr_secret);
+    TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(0u, HS_KEY_UPDATE, QUIET, 1u, &seq));
+    client_acks(4u, seq);
+    TEST_ASSERT_EQUAL_size_t(0u, g_out_len);
+    TEST_ASSERT_FALSE(g_dtls.awaiting_reply);
+}
+
+// RFC 9147 sec 9: the server uses the first ID of the list. A request alone gets a NewConnectionId alone.
+void test_rfc9147_s9_the_first_id_of_a_list_goes_first(void)
+{
+    static const embed_u8 TWO[7] = {0u, 4u, 1u, 0xA1u, 1u, 0xB1u, 0u};
+    static const embed_u8 NO_ID[3] = {0u, 0u, 1u};
+    embed_u64 seq = 0u;
+    test_cid_handshake();
+    client_follows();
+    client_says(HS_NEW_CID, g_message++, TWO, EMBED_SIZEOF(TWO));
+    TEST_ASSERT_EQUAL_UINT8(1u, g_dtls.peer_cid_len);
+    TEST_ASSERT_EQUAL_HEX8(0xA1u, g_dtls.peer_cid[0]);
+    client_says(HS_REQUEST_CID, g_message++, ASKS, 1u);
+    const embed_word at = server_acks(0u, 3u, 1u);
+    TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(at, HS_NEW_CID, NO_ID, EMBED_SIZEOF(NO_ID), &seq));
+    client_acks(3u, seq);
+    TEST_ASSERT_EQUAL_size_t(0u, g_out_len);
+}
+
+// The records of the handshake epoch after the handshake. An ACK in one does not end the wait for the ACK of a
+// KeyUpdate. A message that is not in the place of the Finished has no effect.
+void test_the_handshake_epoch_after_the_handshake(void)
+{
+    embed_u8 server_ed_pub[32];
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
+    DtlsServerConfig cfg;
+    server_cfg(&cfg, server_ed_pub);
+    ClientSession st;
+    TEST_ASSERT_TRUE(run_to_finished(&g_dtls, &cfg, &st));
+    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 0, g_out, EMBED_SIZEOF(g_out)) > 0);
+    client_follows();
+    client_says(HS_KEY_UPDATE, g_message++, ASKS, 1u);
+    TEST_ASSERT_TRUE(g_dtls.awaiting_reply);
+    embed_u8 body[32];
+    const DtlsRecordNumber named = {.epoch = 2u, .seq = 0u};
+    const embed_word len = DtlsHandshake.ack_build(dtls_handshake_work, &named, 1u, body, EMBED_SIZEOF(body));
+    TEST_ASSERT_EQUAL_INT(0, feed_epoch2_ack(&g_dtls, &st, 1u, body, len, g_out, EMBED_SIZEOF(g_out)));
+    TEST_ASSERT_TRUE(g_dtls.awaiting_reply);
+    static const embed_u8 STRAY[5] = {TLS_HS_FINISHED, 0u, 0u, 1u, 0u};
+    TEST_ASSERT_EQUAL_INT(
+        0, feed_epoch2_msg(&g_dtls, &st, 2u, 9u, STRAY, EMBED_SIZEOF(STRAY), g_out, EMBED_SIZEOF(g_out)));
+    TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_DONE, g_dtls.state);
 }

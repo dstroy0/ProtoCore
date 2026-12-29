@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the refusals of the idemIP adapter (src/ports/idemip/idemip_net.c). Each public call fails closed: a
@@ -426,6 +426,22 @@ void test_a_connection_that_no_user_takes_draws_a_reset(void)
         protocore_net_on_accept(listener, refuse_connection);
     }
     protocore_net_close(listener);
+}
+
+// The transport waits for an ACK while the queue of a connection has data. A write of no octets gets no ACK. Thus it
+// leaves an empty queue empty, and it does not clear a queue that has data.
+void test_a_write_of_no_octets_adds_nothing_to_the_queue(void)
+{
+    protocore_pcb *const block = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(block);
+    host_peer_stall(host_peer_conn_of(block), EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(block, "x", 0u, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, block->snd_queuelen);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(block, "x", 1u, 0u));
+    TEST_ASSERT_EQUAL_UINT(1u, block->snd_queuelen);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(block, "x", 0u, 0u));
+    TEST_ASSERT_EQUAL_UINT(1u, block->snd_queuelen);
+    protocore_net_abort(block);
 }
 
 // RFC 9293 sec 3.6.1 SHLD-3: the user closed both directions, and nobody reads the data that comes after. A reset tells

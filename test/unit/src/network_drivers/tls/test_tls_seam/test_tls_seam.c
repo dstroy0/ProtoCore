@@ -1132,3 +1132,13 @@ void test_rfc8446_s4_6_3_a_key_update_goes_ahead_of_the_data(void)
     TEST_IGNORE_MESSAGE("the build has no TLS client");
 #endif
 }
+
+// The room for data leaves the room of one KeyUpdate and of the record around the data.
+void test_the_room_for_data_leaves_room_for_a_key_update(void)
+{
+    const embed_word none = PROTOCORE_TLS_KEY_UPDATE_REC + PROTOCORE_TLS_RECORD_ADDS;
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_tls_room(0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_tls_room(PROTOCORE_TLS_KEY_UPDATE_REC));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_tls_room(none));
+    TEST_ASSERT_EQUAL_UINT(1u, protocore_tls_room(none + 1u));
+}
