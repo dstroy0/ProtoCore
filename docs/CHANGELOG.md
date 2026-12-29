@@ -2,6 +2,18 @@
 
 This file records each important change to ProtoCore.
 
+## [Unreleased]
+
+### CI / Build
+
+- update CHANGELOG.md [skip ci] ([`35fc12d`](https://github.com/dstroy0/ProtoCore/commit/35fc12dbc881633c602e27545babc4c8564d4967))
+
+### Changes
+
+- Each string function that the SDK has in RAM is the function of MMgr in RAM, and the build check reads each die. ([`fe85f2a`](https://github.com/dstroy0/ProtoCore/commit/fe85f2ae1a591d5f68c0c66323cef491d59d266c))
+- The build check of the string functions in RAM reads each die, and it finds a call into the flash. ([`1e9346e`](https://github.com/dstroy0/ProtoCore/commit/1e9346e6e0a82c8a7842a80b5387fb7633d9a146))
+- An ESP image takes no function of the C library from the ROM, and the check of the link map proves it. ([`7e5b745`](https://github.com/dstroy0/ProtoCore/commit/7e5b7456982d87105aa3cba6a95aae8cfb62b864))
+
 ## [2.0.7] - 2026-12-29
 
 <details>
