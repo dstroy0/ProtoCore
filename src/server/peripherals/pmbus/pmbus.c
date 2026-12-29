@@ -117,7 +117,8 @@ static embed_i32 scale_micro(embed_i64 mantissa, embed_i8 exponent)
         }
         v <<= exponent;
     }
-    if (v > PROTOCORE_PMBUS_MAX_MICRO || v < PROTOCORE_PMBUS_MIN_MICRO)
+    // A mantissa below zero has 11 bits. Thus only a value above zero can pass the range here.
+    if (v > PROTOCORE_PMBUS_MAX_MICRO)
     {
         return PROTOCORE_PMBUS_INVALID;
     }
@@ -174,15 +175,8 @@ static void pmbus_linear11_encode(const embed_u8 *work)
         }
         n--;
     }
-    embed_i64 y = l11_mantissa_at(micro, n);
-    if (y > 1023)
-    {
-        y = 1023;
-    }
-    if (y < -1024)
-    {
-        y = -1024;
-    }
+    // The loop keeps the mantissa in its 11 bits. It is 0 at the exponent where the loop starts.
+    const embed_i64 y = l11_mantissa_at(micro, n);
     Pmbus.word = (embed_u16)((((embed_u32)n & 0x1Fu) << 11) | ((embed_u16)y & 0x07FFu));
 }
 

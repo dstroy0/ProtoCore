@@ -18,11 +18,13 @@
 #include "server/signaling/bus_capture/bus_capture.h"
 #include "shared/octets/octets.h"
 #include "shared/pcap/pcap.h"
+#include "test/core_setup/hal/host/host_platform.h"
 
 #include <unity.h>
 
 void setUp(void)
 {
+    protocore_host_platform_reset();
 }
 void tearDown(void)
 {
@@ -356,4 +358,57 @@ void test_a_capture_with_no_sink_is_refused(void)
     TEST_ASSERT_FALSE(BusCaptureV.ok);
     BusCapture.poll(protocore_bus_capture_span());
     BusCapture.end(protocore_bus_capture_span());
+}
+
+static CanFrame g_got[4];
+static embed_word g_got_n;
+
+static void take_frame(const CanFrame *f)
+{
+    TEST_ASSERT_TRUE(g_got_n < EMBED_SIZEOF(g_got) / EMBED_SIZEOF(g_got[0]));
+    g_got[g_got_n] = *f;
+    g_got_n++;
+}
+
+// Each frame of the controller goes to the sink one time, in its order. A length past eight is eight, and the octets
+// past the length are zero.
+void test_each_frame_goes_to_the_sink(void)
+{
+    static const protocore_can_frame SENT[2] = {
+        {.id = 0x123u, .ext = 0, .rtr = 0, .len = 3u, .data = {1, 2, 3, 4, 5, 6, 7, 8}},
+        {.id = 0x1ABCDEFFu, .ext = 1, .rtr = 1, .len = 12u, .data = {8, 7, 6, 5, 4, 3, 2, 1}},
+    };
+    static const embed_u8 FIRST[PROTOCORE_CAN_MAX_DLC] = {1, 2, 3, 0, 0, 0, 0, 0};
+    g_got_n = 0u;
+    BusCaptureV.begin_args.tx_pin = 4;
+    BusCaptureV.begin_args.rx_pin = 5;
+    BusCaptureV.begin_args.sink = take_frame;
+    BusCaptureV.begin_args.bitrate = 123456u; // a rate that no controller has
+    BusCapture.begin(protocore_bus_capture_span());
+    TEST_ASSERT_FALSE(BusCaptureV.ok);
+    BusCaptureV.begin_args.bitrate = 500000u;
+    BusCapture.begin(protocore_bus_capture_span());
+    TEST_ASSERT_TRUE(BusCaptureV.ok);
+    TEST_ASSERT_EQUAL_UINT32(500000u, protocore_host_can_bitrate());
+
+    protocore_host_can_push(&SENT[0]);
+    protocore_host_can_push(&SENT[1]);
+    BusCapture.poll(protocore_bus_capture_span());
+    BusCapture.poll(protocore_bus_capture_span());
+    TEST_ASSERT_EQUAL_UINT(2u, g_got_n);
+    TEST_ASSERT_EQUAL_UINT32(SENT[0].id, g_got[0].id);
+    TEST_ASSERT_FALSE(g_got[0].extended);
+    TEST_ASSERT_FALSE(g_got[0].rtr);
+    TEST_ASSERT_EQUAL_UINT8(3u, g_got[0].dlc);
+    TEST_ASSERT_EQUAL_MEMORY(FIRST, g_got[0].data, EMBED_SIZEOF(FIRST));
+    TEST_ASSERT_EQUAL_UINT32(SENT[1].id, g_got[1].id);
+    TEST_ASSERT_TRUE(g_got[1].extended);
+    TEST_ASSERT_TRUE(g_got[1].rtr);
+    TEST_ASSERT_EQUAL_UINT8(8u, g_got[1].dlc);
+    TEST_ASSERT_EQUAL_MEMORY(SENT[1].data, g_got[1].data, PROTOCORE_CAN_MAX_DLC);
+
+    BusCapture.end(protocore_bus_capture_span());
+    TEST_ASSERT_EQUAL_UINT32(0u, protocore_host_can_bitrate());
+    BusCapture.poll(protocore_bus_capture_span());
+    TEST_ASSERT_EQUAL_UINT(2u, g_got_n);
 }

@@ -884,3 +884,135 @@ void test_null_arguments_are_refused(void)
     IpsecDb.protocore_ipsec_selector_match(ipsec_db_work);
     TEST_ASSERT_FALSE(IpsecDbV.ok);
 }
+
+static embed_bool from_ts(const IkeTrafficSelector *ts_src, const IkeTrafficSelector *ts_dst, IpsecSelector *out)
+{
+    IpsecDbV.protocore_ipsec_selector_from_ts_args.out = out;
+    IpsecDbV.protocore_ipsec_selector_from_ts_args.ts_src = ts_src;
+    IpsecDbV.protocore_ipsec_selector_from_ts_args.ts_dst = ts_dst;
+    IpsecDb.protocore_ipsec_selector_from_ts(ipsec_db_work);
+    return IpsecDbV.ok;
+}
+
+// A pair of traffic selectors that does not agree, or that has no address, gives no selector. The protocol 0 is each
+// protocol. Thus the other side of the pair names the protocol.
+void test_selector_from_a_pair_that_does_not_agree(void)
+{
+    static const embed_u8 LO[16] = {10, 0, 0, 0};
+    static const embed_u8 HI[16] = {10, 0, 0, 255};
+    const IkeTrafficSelector good = {.ts_type = IKE_TS_IPV4_ADDR_RANGE,
+                                     .ip_protocol = 6u,
+                                     .end_port = 65535u,
+                                     .start_addr = LO,
+                                     .end_addr = HI,
+                                     .addr_len = 4u};
+    IpsecSelector out;
+    TEST_ASSERT_TRUE(from_ts(&good, &good, &out));
+
+    IkeTrafficSelector other = good;
+    other.ts_type = IKE_TS_IPV6_ADDR_RANGE;
+    TEST_ASSERT_FALSE(from_ts(&good, &other, &out));
+    other = good;
+    other.addr_len = 5u;
+    TEST_ASSERT_FALSE(from_ts(&other, &other, &out));
+    other = good;
+    other.start_addr = EMBED_NULL;
+    TEST_ASSERT_FALSE(from_ts(&good, &other, &out));
+    TEST_ASSERT_FALSE(from_ts(&other, &good, &out));
+    other = good;
+    other.end_addr = EMBED_NULL;
+    TEST_ASSERT_FALSE(from_ts(&good, &other, &out));
+    TEST_ASSERT_FALSE(from_ts(&other, &good, &out));
+    other = good;
+    other.ip_protocol = 17u;
+    TEST_ASSERT_FALSE(from_ts(&good, &other, &out));
+    other.ip_protocol = 0u;
+    TEST_ASSERT_TRUE(from_ts(&good, &other, &out));
+    TEST_ASSERT_EQUAL_UINT8(6u, out.ip_protocol);
+    TEST_ASSERT_TRUE(from_ts(&other, &good, &out));
+    TEST_ASSERT_EQUAL_UINT8(6u, out.ip_protocol);
+
+    IkeTrafficSelector six = good;
+    six.ts_type = IKE_TS_IPV6_ADDR_RANGE;
+    six.addr_len = 16u;
+    TEST_ASSERT_TRUE(from_ts(&six, &six, &out));
+    TEST_ASSERT_EQUAL_UINT8(16u, out.addr_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(HI, out.dst_hi, 16);
+}
+
+static embed_bool matches(const IpsecSelector *sel, const IpsecFlow *flow)
+{
+    IpsecDbV.protocore_ipsec_selector_match_args.sel = sel;
+    IpsecDbV.protocore_ipsec_selector_match_args.flow = flow;
+    IpsecDb.protocore_ipsec_selector_match(ipsec_db_work);
+    return IpsecDbV.ok;
+}
+
+// A flow to a destination outside the range, and a flow with no source or no destination, match no selector. An SPD
+// lookup with no flow gives no policy.
+void test_a_flow_outside_the_destinations_matches_nothing(void)
+{
+    static const embed_u8 LO[4] = {10, 0, 0, 0};
+    static const embed_u8 HI[4] = {10, 0, 0, 255};
+    static const embed_u8 IN[4] = {10, 0, 0, 7};
+    static const embed_u8 OUTSIDE[4] = {10, 0, 1, 0};
+    static IpsecSpd spd;
+    IpsecSelector sel;
+    sel_v4(&sel, LO, HI, LO, HI, 0u);
+    IpsecFlow flow = {.addr_len = 4u, .ip_protocol = 6u, .src = IN, .dst = IN, .src_port = 1u, .dst_port = 2u};
+    TEST_ASSERT_TRUE(matches(&sel, &flow));
+    flow.dst = OUTSIDE;
+    TEST_ASSERT_FALSE(matches(&sel, &flow));
+    flow.dst = EMBED_NULL;
+    TEST_ASSERT_FALSE(matches(&sel, &flow));
+    flow.dst = IN;
+    flow.src = EMBED_NULL;
+    TEST_ASSERT_FALSE(matches(&sel, &flow));
+
+    IpsecDbV.protocore_ipsec_spd_init_args.spd = &spd;
+    IpsecDb.protocore_ipsec_spd_init(ipsec_db_work);
+    IpsecDbV.protocore_ipsec_spd_lookup_args.spd = &spd;
+    IpsecDbV.protocore_ipsec_spd_lookup_args.flow = EMBED_NULL;
+    IpsecDb.protocore_ipsec_spd_lookup(ipsec_db_work);
+    TEST_ASSERT_NULL(IpsecDbV.ptr);
+    IpsecDbV.protocore_ipsec_spd_init_args.spd = EMBED_NULL;
+    IpsecDb.protocore_ipsec_spd_init(ipsec_db_work);
+    IpsecDbV.protocore_ipsec_sad_init_args.sad = EMBED_NULL;
+    IpsecDb.protocore_ipsec_sad_init(ipsec_db_work);
+}
+
+static const IpsecSaEntry *sad_add(IpsecSad *sad, const embed_u8 *dst, embed_u8 addr_len, const embed_u8 *key,
+                                   const embed_u8 *salt)
+{
+    IpsecDbV.protocore_ipsec_sad_add_args.sad = sad;
+    IpsecDbV.protocore_ipsec_sad_add_args.spi = 0x100u + (embed_u32)sad->count;
+    IpsecDbV.protocore_ipsec_sad_add_args.dst = dst;
+    IpsecDbV.protocore_ipsec_sad_add_args.addr_len = addr_len;
+    IpsecDbV.protocore_ipsec_sad_add_args.key = key;
+    IpsecDbV.protocore_ipsec_sad_add_args.salt = salt;
+    IpsecDbV.protocore_ipsec_sad_add_args.inbound = EMBED_FALSE;
+    IpsecDb.protocore_ipsec_sad_add(ipsec_db_work);
+    return IpsecDbV.sa;
+}
+
+// An SA with no address, no key or no salt, or with an address of a wrong length, does not go into the database. An SA
+// for an IPv6 peer does.
+void test_an_sa_with_a_part_missing_is_refused(void)
+{
+    static const embed_u8 PEER[16] = {0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    static IpsecSad sad;
+    IpsecDbV.protocore_ipsec_sad_init_args.sad = &sad;
+    IpsecDb.protocore_ipsec_sad_init(ipsec_db_work);
+    TEST_ASSERT_NULL(sad_add(&sad, EMBED_NULL, 4u, SA_KEY, SA_SALT));
+    TEST_ASSERT_NULL(sad_add(&sad, PEER, 4u, EMBED_NULL, SA_SALT));
+    TEST_ASSERT_NULL(sad_add(&sad, PEER, 4u, SA_KEY, EMBED_NULL));
+    TEST_ASSERT_NULL(sad_add(&sad, PEER, 5u, SA_KEY, SA_SALT));
+    TEST_ASSERT_EQUAL_UINT(0u, sad.count);
+    const IpsecSaEntry *const sa = sad_add(&sad, PEER, 16u, SA_KEY, SA_SALT);
+    TEST_ASSERT_NOT_NULL(sa);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PEER, sa->dst, 16);
+    IpsecDbV.protocore_ipsec_sad_next_seq_args.sa = &sad.entries[0];
+    IpsecDbV.protocore_ipsec_sad_next_seq_args.seq_out = EMBED_NULL;
+    IpsecDb.protocore_ipsec_sad_next_seq(ipsec_db_work);
+    TEST_ASSERT_FALSE(IpsecDbV.ok);
+}

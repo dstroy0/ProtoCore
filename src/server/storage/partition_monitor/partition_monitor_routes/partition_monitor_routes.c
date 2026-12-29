@@ -14,9 +14,13 @@
 #if PROTOCORE_ENABLE_PARTITION_MONITOR
 
 #include "protocore.h"
+#include "server/core/worker/worker.h" // the plain pool: the temporary cell of the report
 #include "shared/mime/mime.h"
 
 static embed_u8 partition_monitor_work[16]; // the borrow an entry takes; PartitionMonitor never reads it
+
+EMBED_STATIC_ASSERT(PROTOCORE_PARTITION_JSON_BUF + PROTOCORE_CELL_COST <= PROTOCORE_PLAIN_WORK_PARTITION,
+                    "PROTOCORE_PLAIN_WORK_PARTITION must cover the report of the route");
 
 EMBED_BEGIN_DECLS
 
@@ -30,14 +34,30 @@ void partition_route_handler(embed_u8 slot_id, HttpReq *req)
     PartitionMonitorV.collect_args.max = PROTOCORE_PARTITION_MAX;
     PartitionMonitor.collect(partition_monitor_work);
     embed_u8 n = PartitionMonitorV.u8;
-    char buf[PROTOCORE_PARTITION_JSON_BUF];
+    char *const buf =
+        (char *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_PARTITION_JSON_BUF, protocore_plain_owner());
+    if (!buf)
+    {
+        send_empty(slot_id, 500);
+        return;
+    }
     PartitionMonitorV.json_args.parts = parts;
     PartitionMonitorV.json_args.count = n;
     PartitionMonitorV.json_args.out = buf;
-    PartitionMonitorV.json_args.cap = EMBED_SIZEOF(buf);
+    PartitionMonitorV.json_args.cap = PROTOCORE_PARTITION_JSON_BUF;
     PartitionMonitor.json(partition_monitor_work);
-    // No instance test: a handler only runs because begin() registered its route.
-    send_text(slot_id, 200, PROTOCORE_MIME_JSON, buf);
+    // No instance test: a handler only runs because begin() registered its route. A report that does not fit is empty,
+    // and the client gets an error for it.
+    if (PartitionMonitorV.n > 0)
+    {
+        send_text(slot_id, 200, PROTOCORE_MIME_JSON, buf);
+    }
+    else
+    {
+        send_empty(slot_id, 500);
+    }
+    PartitionMonitorV.json_args.out = EMBED_NULL;
+    protocore_plain_guard()->buf_release(buf, protocore_plain_owner());
 }
 
 EMBED_END_DECLS

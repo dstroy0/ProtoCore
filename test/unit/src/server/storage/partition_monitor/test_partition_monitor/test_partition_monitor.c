@@ -16,7 +16,12 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/transport/tcp/tcp.h"
+#include "protocore.h"
+#include "rx_feed.h"
+#include "server/core/worker/worker.h"
 #include "server/storage/partition_monitor/partition_monitor.h"
+#include "test/core_setup/hal/host/host_platform.h"
 
 #include <unity.h>
 
@@ -310,4 +315,84 @@ void test_the_flash_walk_reports_nothing_off_target(void)
     PartitionMonitorV.collect_args.max = 0;
     PartitionMonitor.collect(partition_monitor_work);
     TEST_ASSERT_EQUAL_UINT8(0, PartitionMonitorV.u8);
+}
+
+// The answer of the route on @p path, from a server with one connection.
+static const char *answer_of(const char *path, const char *request)
+{
+    protocore_server_reset();
+    PartitionMonitorV.begin_args.path = path;
+    PartitionMonitor.begin(partition_monitor_work);
+    conn_pool[0] = (TcpConn){0};
+    EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
+    conn_pool[0].proto = PROTO_HTTP;
+    conn_pool[0].pcb = protocore_net_host_pcb();
+    HttpConnV.slot = 0u;
+    HttpConn.reset(protocore_http_conn_span());
+    tcp_capture_reset();
+    push_str(0u, request);
+    HttpConnV.slot = 0u;
+    HttpConn.parse(protocore_http_conn_span());
+    handle();
+    return tcp_captured();
+}
+
+static embed_bool has(const char *text, const char *part)
+{
+    return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PROTOCORE_NET_HOST_TXCAP, .other = part,
+                      .other_cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE) != EMBED_NULL;
+}
+
+// The route has a path of its own where the application gives none.
+void test_the_route_answers_on_its_path(void)
+{
+    TEST_ASSERT_TRUE(has(answer_of(EMBED_NULL, "GET /partitions HTTP/1.1\r\nHost: x\r\n\r\n"), "{\"partitions\":["));
+    TEST_ASSERT_TRUE(has(answer_of("", "GET /partitions HTTP/1.1\r\nHost: x\r\n\r\n"), "{\"partitions\":["));
+    TEST_ASSERT_TRUE(has(answer_of("/flash", "GET /flash HTTP/1.1\r\nHost: x\r\n\r\n"), "{\"partitions\":["));
+}
+
+#if PROTOCORE_HAS_VENDOR_OTA
+// A table with each entry in use, and each label and each number at its longest, still gets a whole report. A label
+// with characters that JSON escapes can make the report too long. The client then gets an error, and no empty report.
+void test_a_full_table_gets_a_whole_report(void)
+{
+    static protocore_platform_partition table[PROTOCORE_PARTITION_MAX];
+    static const char REQUEST[] = "GET /partitions HTTP/1.1\r\nHost: x\r\n\r\n";
+    for (embed_word at = 0u; at < PROTOCORE_PARTITION_MAX; at++)
+    {
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = table[at].label, .src = "sixteen_letters_",
+                   .cap = EMBED_SIZEOF(table[at].label));
+        table[at].address = 0xFFFFFFFFu;
+        table[at].size = 0xFFFFFFFFu;
+        table[at].type = 255u;
+        table[at].subtype = 255u;
+        table[at].running = (embed_u8)(at + 1u == PROTOCORE_PARTITION_MAX); // Explicit cast: a truth value
+    }
+    protocore_host_set_partitions(table, PROTOCORE_PARTITION_MAX);
+    const char *answer = answer_of(EMBED_NULL, REQUEST);
+    TEST_ASSERT_TRUE(has(answer, " 200 "));
+    TEST_ASSERT_TRUE(has(answer, "\"running\":true}]}"));
+
+    for (embed_word at = 0u; at < PROTOCORE_PARTITION_MAX; at++)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = table[at].label, .val = 1u, .bytes = 16u);
+    }
+    answer = answer_of(EMBED_NULL, REQUEST);
+    TEST_ASSERT_TRUE(has(answer, " 500 "));
+    TEST_ASSERT_FALSE(has(answer, " 200 "));
+    protocore_host_set_partitions(EMBED_NULL, 0u);
+}
+#endif
+
+// With no room for the report in the pool, the client gets an error.
+void test_a_full_pool_gets_an_error(void)
+{
+    static const char REQUEST[] = "GET /partitions HTTP/1.1\r\nHost: x\r\n\r\n";
+    const MinimumSecurityGuard *const guard = protocore_plain_guard();
+    void *const taken = guard->temporary_buf_alloc(guard->buf_available() - 512u, protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(taken);
+    const char *const answer = answer_of(EMBED_NULL, REQUEST);
+    guard->buf_release(taken, protocore_plain_owner());
+    TEST_ASSERT_TRUE(has(answer, " 500 "));
+    TEST_ASSERT_FALSE(has(answer, "partitions"));
 }

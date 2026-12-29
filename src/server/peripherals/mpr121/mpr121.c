@@ -126,6 +126,8 @@ void protocore_mpr121_build_init(const embed_u8 *work)
         0x33, 0x00, 0x34, 0x00, // NHDT, NCLT
         0x35, 0x00,             // FDLT
     };
+    EMBED_STATIC_ASSERT(EMBED_SIZEOF(fixed) + (MPR121_ELECTRODES * 4u) + 8u <= MPR121_INIT_MAX,
+                        "MPR121_INIT_MAX must cover the setup of each electrode");
     embed_word need = EMBED_SIZEOF(fixed) + (embed_word)n * 4 + 8;
     if (cap < need)
     {
@@ -221,12 +223,7 @@ void protocore_mpr121_begin(embed_u8 *work)
     Mpr121V.build_init_args.touch_thr = PROTOCORE_MPR121_TOUCH_THRESHOLD;
     Mpr121V.build_init_args.release_thr = PROTOCORE_MPR121_RELEASE_THRESHOLD;
     protocore_mpr121_build_init(work);
-    embed_word n = Mpr121V.n;
-    if (n == 0)
-    {
-        Mpr121V.ok = EMBED_FALSE;
-        return;
-    }
+    const embed_word n = Mpr121V.n; // never 0: the buffer has room for each electrode
     if (!wr(work, MPR121_CTX(work)->init[0], MPR121_CTX(work)->init[1])) // soft reset first; then let the chip settle
     {
         Mpr121V.ok = EMBED_FALSE;

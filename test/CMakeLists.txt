@@ -715,6 +715,39 @@ protocore_env(native_bus_capture
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The I2C sensor drivers on a bus that stops at each transfer of a call.
+protocore_env(native_bus_failures
+  SUITE env/peripherals/test_bus_failures
+  SOURCES
+    "${PROTOCORE_ROOT}/src/server/peripherals/ads1115/ads1115.c"
+    "${PROTOCORE_ROOT}/src/server/peripherals/fdc2214/fdc2214.c"
+    "${PROTOCORE_ROOT}/src/server/peripherals/ina219/ina219.c"
+    "${PROTOCORE_ROOT}/src/server/peripherals/mpr121/mpr121.c"
+    "${PROTOCORE_ROOT}/src/server/peripherals/rtc/rtc.c"
+    "${PROTOCORE_ROOT}/src/server/peripherals/sht3x/sht3x.c"
+    "${PROTOCORE_ROOT}/src/server/peripherals/vl53l0x/vl53l0x.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+  DEFINES
+    "PROTOCORE_ENABLE_ADS1115=1"
+    "PROTOCORE_ENABLE_FDC2214=1"
+    "PROTOCORE_ENABLE_INA219=1"
+    "PROTOCORE_ENABLE_MPR121=1"
+    "PROTOCORE_ENABLE_RTC=1"
+    "PROTOCORE_ENABLE_SHT3X=1"
+    "PROTOCORE_ENABLE_VL53L0X=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # End to end from the host harness through the library.
 protocore_env(native_bus_wire
   SUITE env/peripherals/test_bus_wire
@@ -2240,6 +2273,9 @@ protocore_env(native_digest_auth
     "PROTOCORE_ENABLE_HTTP_CLOCK=1"
     "PROTOCORE_ENABLE_AUTH=1"
     "PROTOCORE_ENABLE_AUTH_LOCKOUT=1"
+    "PROTOCORE_ENABLE_KEEPALIVE=1"
+    "EXTRA_HDR_BUF_SIZE=32"
+    "RESP_HDR_BUF_SIZE=320"
     "PROTOCORE_ENABLE_WEBSOCKET=1"
     "PROTOCORE_ENABLE_SSE=1"
   LIBS

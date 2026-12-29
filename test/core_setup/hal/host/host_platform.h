@@ -59,6 +59,7 @@ int protocore_host_img_rolled_back(void);          ///< the module asked for a r
 embed_u32 protocore_host_ota_bytes(void);          ///< bytes the open image write took
 int protocore_host_ota_ended(void);                ///< the last image write closed and asked to boot it
 void protocore_host_ota_fail_next_write(void);     ///< the next image write fails
+void protocore_host_set_partitions(const protocore_platform_partition *table, embed_u8 count); ///< the flash table
 #endif
 
 #if PROTOCORE_HAS_VENDOR_COREDUMP

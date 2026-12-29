@@ -147,9 +147,9 @@ void protocore_bus_capture_begin(embed_u8 *work)
 void protocore_bus_capture_poll(embed_u8 *work)
 {
 
-    if (!BUS_CAPTURE_CTX(work)->running || !BUS_CAPTURE_CTX(work)->sink)
+    if (!BUS_CAPTURE_CTX(work)->running)
     {
-        return;
+        return; // a capture that runs has a sink: the begin refuses a null one
     }
     protocore_can_frame m;
     while (protocore_platform_can_recv(&m)) // drains what is queued without blocking

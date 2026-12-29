@@ -193,11 +193,8 @@ void protocore_ads1115_read_raw(embed_u8 *work)
         Ads1115V.ok = EMBED_FALSE;
         return;
     }
-    embed_u8 dr = (embed_u8)PROTOCORE_ADS1115_DR;
-    if (dr > ADS1115_DR_860)
-    {
-        dr = ADS1115_DR_128;
-    }
+    EMBED_STATIC_ASSERT(PROTOCORE_ADS1115_DR <= ADS1115_DR_860, "PROTOCORE_ADS1115_DR must be a data rate, 0 to 7");
+    const embed_u8 dr = PROTOCORE_ADS1115_DR;
     Ads1115V.config_single_args.channel = channel;
     Ads1115V.config_single_args.gain = gain;
     Ads1115V.config_single_args.dr = dr;

@@ -25,10 +25,12 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
+#include "test/core_setup/hal/host/host_platform.h"
 #include <unity.h>
 
 void setUp(void)
 {
+    protocore_host_platform_reset();
 }
 void tearDown(void)
 {
@@ -746,4 +748,74 @@ void test_the_report_refuses_what_it_cannot_write(void)
     Power.json(protocore_power_mgmt_span());
     TEST_ASSERT_EQUAL_UINT(0u, (unsigned)PowerV.n);
     TEST_ASSERT_EQUAL_CHAR('x', g_json[0]);
+}
+
+// ---------------------------------------------------------------------------
+// The device
+// ---------------------------------------------------------------------------
+
+// The temperature and the clock come from the part.
+void test_the_readings_are_the_ones_of_the_part(void)
+{
+    protocore_host_set_die_temp_c(-12);
+    Power.die_temp(protocore_power_mgmt_span());
+    TEST_ASSERT_EQUAL_INT16(-12, PowerV.temp_c);
+    protocore_host_set_cpu_mhz(160u);
+    Power.cpu_mhz(protocore_power_mgmt_span());
+    TEST_ASSERT_EQUAL_UINT16(160u, PowerV.mhz);
+}
+
+// The boot sets the reset cause. A later change of the platform answer does not change it.
+void test_the_reset_cause_is_read_one_time(void)
+{
+    static EMBED_ALIGN(16) embed_u8 brown[PROTOCORE_POWER_MGMT_BORROW];
+    static EMBED_ALIGN(16) embed_u8 clean[PROTOCORE_POWER_MGMT_BORROW];
+    protocore_host_set_brownout(1);
+    Power.brownout(brown);
+    TEST_ASSERT_TRUE(PowerV.ok);
+    protocore_host_set_brownout(0);
+    Power.brownout(brown);
+    TEST_ASSERT_TRUE(PowerV.ok);
+    Power.brownout(clean);
+    TEST_ASSERT_FALSE(PowerV.ok);
+    protocore_host_set_brownout(1);
+    Power.brownout(clean);
+    TEST_ASSERT_FALSE(PowerV.ok);
+}
+
+// A plan sets the clock where the clock is a different one. No plan, and a plan with no clock, set nothing.
+void test_a_plan_sets_the_clock(void)
+{
+    PowerPlan plan = {0};
+    protocore_host_set_cpu_mhz(240u);
+    PowerV.out_args.plan = EMBED_NULL;
+    Power.apply(protocore_power_mgmt_span());
+    TEST_ASSERT_FALSE(PowerV.ok);
+    PowerV.out_args.plan = &plan;
+    Power.apply(protocore_power_mgmt_span());
+    TEST_ASSERT_FALSE(PowerV.ok);
+    plan.cpu_mhz = 80u;
+    Power.apply(protocore_power_mgmt_span());
+    TEST_ASSERT_TRUE(PowerV.ok);
+    Power.cpu_mhz(protocore_power_mgmt_span());
+    TEST_ASSERT_EQUAL_UINT16(80u, PowerV.mhz);
+    Power.apply(protocore_power_mgmt_span());
+    TEST_ASSERT_FALSE(PowerV.ok);
+}
+
+// The radio memory goes back one time. A part that refuses it keeps the memory, and a later call tries again.
+void test_the_radio_memory_goes_back_one_time(void)
+{
+    static EMBED_ALIGN(16) embed_u8 first[PROTOCORE_POWER_MGMT_BORROW];
+    static EMBED_ALIGN(16) embed_u8 second[PROTOCORE_POWER_MGMT_BORROW];
+    Power.gate_bt(first);
+    TEST_ASSERT_TRUE(PowerV.ok);
+    TEST_ASSERT_TRUE(protocore_host_bt_released());
+    Power.gate_bt(first);
+    TEST_ASSERT_FALSE(PowerV.ok);
+    Power.gate_bt(second); // the platform has nothing to give back
+    TEST_ASSERT_FALSE(PowerV.ok);
+    protocore_host_platform_reset();
+    Power.gate_bt(second);
+    TEST_ASSERT_TRUE(PowerV.ok);
 }

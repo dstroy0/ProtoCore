@@ -4,6 +4,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/http/auth/auth.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "protocore.h"
@@ -167,6 +168,131 @@ static void feed_and_handle(embed_u8 slot, const char *req_str)
     HttpConnV.slot = slot;
     HttpConn.parse(protocore_http_conn_span());
     handle();
+}
+
+// A nonce of this server has the MAC of the server secret. A new secret makes each earlier nonce worthless, and two
+// secrets are not the same.
+void test_a_new_secret_ends_each_nonce()
+{
+    char before[48];
+    char after[48];
+    AuthV.nonce_args.out = before;
+    AuthV.nonce_args.cap = EMBED_SIZEOF(before);
+    Auth.mint_nonce(protocore_http_auth_span());
+    AuthV.nonce_args.nonce = before;
+    Auth.verify_nonce(protocore_http_auth_span());
+    TEST_ASSERT_TRUE(AuthV.ok);
+    Auth.rekey(protocore_http_auth_span());
+    Auth.verify_nonce(protocore_http_auth_span());
+    TEST_ASSERT_FALSE(AuthV.ok);
+    AuthV.nonce_args.out = after;
+    Auth.mint_nonce(protocore_http_auth_span());
+    AuthV.nonce_args.nonce = after;
+    Auth.verify_nonce(protocore_http_auth_span());
+    TEST_ASSERT_TRUE(AuthV.ok);
+    Auth.rekey(protocore_http_auth_span());
+    Auth.verify_nonce(protocore_http_auth_span());
+    TEST_ASSERT_FALSE(AuthV.ok);
+}
+
+// A nonce that does not fit in the buffer of the caller is an empty text, and not a part of a nonce.
+void test_a_nonce_that_does_not_fit_is_empty()
+{
+    char small[16] = "x";
+    AuthV.nonce_args.out = small;
+    AuthV.nonce_args.cap = EMBED_SIZEOF(small);
+    Auth.mint_nonce(protocore_http_auth_span());
+    TEST_ASSERT_EQUAL_STRING("", small);
+}
+
+// An id with no row gets no access, and its challenge closes the connection. A full table gives no id.
+void test_an_id_with_no_row_gets_no_access()
+{
+    AuthV.id = 0u;
+    AuthV.slot = 0u;
+    AuthV.req = &http_pool[0];
+    Auth.check(protocore_http_auth_span());
+    TEST_ASSERT_FALSE(AuthV.ok);
+    Auth.challenge(protocore_http_auth_span());
+    TEST_ASSERT_EQUAL_STRING("", tcp_captured());
+
+    AuthV.cred.realm = kRealm;
+    AuthV.cred.user = kUser;
+    AuthV.cred.pass = kPass;
+    AuthV.cred.digest = EMBED_TRUE;
+    for (embed_u8 row = 0u; row < MAX_ROUTES; row++)
+    {
+        Auth.add(protocore_http_auth_span());
+        TEST_ASSERT_EQUAL_UINT8(row, AuthV.u8);
+    }
+    Auth.add(protocore_http_auth_span());
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_AUTH_NONE, AuthV.u8);
+}
+
+// A field that the end of the header cuts gives no value. The header has no NUL here. Thus each search stops at the
+// end of the buffer.
+void test_a_field_at_the_end_of_the_header()
+{
+    static const char *const ENDS[] = {" username", " username=", " username=\"", " username=admin", "xusername=a"};
+    static HttpReq request;
+    on_http_auth("/secure", HTTP_GET, h_secure, kRealm, kUser, kPass, EMBED_TRUE);
+    for (embed_word at = 0u; at < EMBED_SIZEOF(ENDS) / EMBED_SIZEOF(ENDS[0]); at++)
+    {
+        const embed_word length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ENDS[at], .cap = PROTOCORE_AUTH_HDR_CAP);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = request.authorization, .val = (embed_u8)' ',
+                   .bytes = PROTOCORE_AUTH_HDR_CAP);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.authorization, .src = "Digest ", .bytes = 7u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.authorization + PROTOCORE_AUTH_HDR_CAP - length,
+                   .src = ENDS[at], .bytes = length);
+        AuthV.id = 0u;
+        AuthV.slot = 0u;
+        AuthV.req = &request;
+        Auth.check(protocore_http_auth_span());
+        TEST_ASSERT_FALSE(AuthV.ok);
+    }
+}
+
+// The headers of a challenge that do not fit the buffer of a response give an error. A cut challenge does not go out.
+void test_a_challenge_too_long_for_its_buffer_is_an_error()
+{
+    on_http_auth("/secure", HTTP_GET, h_secure, kRealm, kUser, kPass, EMBED_TRUE);
+    set_cors("https://a-long-name-of-an-origin.example");
+    feed_and_handle(0, "GET /secure HTTP/1.1\r\nHost: x\r\n\r\n");
+    set_cors(EMBED_NULL);
+    TEST_ASSERT_FALSE(g_called);
+    TEST_ASSERT_NOT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(),
+                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = " 500 ",
+                                    .other_cap = EMBED_SIZEOF(" 500 "), .ci = EMBED_FALSE));
+    TEST_ASSERT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                .other = "WWW-Authenticate", .other_cap = EMBED_SIZEOF("WWW-Authenticate"),
+                                .ci = EMBED_FALSE));
+}
+
+// A client that asks for a close gets the whole challenge first. A challenge that the send storage cannot take ends the
+// connection, also with keep-alive on.
+void test_a_challenge_with_no_room_ends_the_connection()
+{
+    on_http_auth("/secure", HTTP_GET, h_secure, kRealm, kUser, kPass, EMBED_TRUE);
+    feed_and_handle(0, "GET /secure HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+    TEST_ASSERT_NOT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(),
+                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = "Unauthorized",
+                                    .other_cap = EMBED_SIZEOF("Unauthorized"), .ci = EMBED_FALSE));
+    rearm_slot(1);
+    push_str(1, "GET /secure HTTP/1.1\r\nHost: x\r\n\r\n");
+    HttpConnV.slot = 1;
+    HttpConn.parse(protocore_http_conn_span());
+    protocore_pcb *const room = conn_pool[1].pcb;
+    TEST_ASSERT_TRUE(host_peer_room(room, 16u));
+    AuthV.id = 0u;
+    AuthV.slot = 1u;
+    AuthV.nonce_args.stale = EMBED_FALSE;
+    Auth.challenge(protocore_http_auth_span());
+    TEST_ASSERT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                .other = "401", .other_cap = EMBED_SIZEOF("401"), .ci = EMBED_FALSE));
+    TEST_ASSERT_NOT_EQUAL(CONN_ACTIVE,
+                          EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[1].state));
+    host_peer_hold(host_peer_conn_of(room), EMBED_FALSE);
 }
 
 void test_challenge_is_digest_sha256()
@@ -563,9 +689,12 @@ void test_stale_nonce_triggers_transparent_retry()
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(kUser)), MMGR_VSTR((const char *)(kRealm)),
                                     MMGR_VSTR((const char *)(nonce)), MMGR_VSTR((const char *)(resp))},
         .nvals = 4u));
-    rearm_slot(0);
-    conn_pool[0].last_activity_ms = g_fake_ms;
-    feed_and_handle(0, authreq);
+    // The first connection is still open, and the server closes it for its long silence. Thus the client comes back on
+    // another one.
+    rearm_slot(1);
+    conn_pool[1].pcb = host_peer_test_open();
+    conn_pool[1].last_activity_ms = g_fake_ms;
+    feed_and_handle(1, authreq);
     TEST_ASSERT_FALSE(g_called);
     const char *chal = tcp_captured();
     TEST_ASSERT_NOT_NULL(
@@ -600,9 +729,9 @@ void test_stale_nonce_triggers_transparent_retry()
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(kUser)), MMGR_VSTR((const char *)(kRealm)),
                                     MMGR_VSTR((const char *)(nonce2)), MMGR_VSTR((const char *)(resp))},
         .nvals = 4u));
-    rearm_slot(0);
-    conn_pool[0].last_activity_ms = g_fake_ms;
-    feed_and_handle(0, authreq);
+    rearm_slot(1);
+    conn_pool[1].last_activity_ms = g_fake_ms;
+    feed_and_handle(1, authreq);
     TEST_ASSERT_TRUE(g_called);
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
                                                             .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"),

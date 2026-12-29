@@ -1663,9 +1663,9 @@
 #define PROTOCORE_PARTITION_MAX 16
 #endif
 
-/** @brief Stack buffer for the partition-map JSON (bytes). */
+/** @brief Temporary cell for the partition-map JSON (bytes). An entry takes 128 bytes or less with a plain label. */
 #ifndef PROTOCORE_PARTITION_JSON_BUF
-#define PROTOCORE_PARTITION_JSON_BUF 1024
+#define PROTOCORE_PARTITION_JSON_BUF ((PROTOCORE_PARTITION_MAX * 128) + 32)
 #endif
 
 /** @brief Maximum GPIO pins the mapper reports (BSS table). */
@@ -3701,6 +3701,12 @@
 #else
 #define PROTOCORE_PLAIN_WORK_DASHBOARD 0u
 #endif
+// The report of the partition route.
+#if PROTOCORE_ENABLE_PARTITION_MONITOR
+#define PROTOCORE_PLAIN_WORK_PARTITION (PROTOCORE_PARTITION_JSON_BUF + PROTOCORE_CELL_COST)
+#else
+#define PROTOCORE_PLAIN_WORK_PARTITION 0u
+#endif
 // One line of the web terminal.
 #if PROTOCORE_ENABLE_WEB_TERMINAL
 #define PROTOCORE_PLAIN_WORK_TERMINAL (TERM_TX_BUF_SIZE + PROTOCORE_CELL_COST)
@@ -3768,9 +3774,9 @@
      (PROTOCORE_PLAIN_WORK_WS_SEND > PROTOCORE_PLAIN_WORK_WS_RECV ? PROTOCORE_PLAIN_WORK_WS_SEND                       \
                                                                   : PROTOCORE_PLAIN_WORK_WS_RECV) +                    \
      PROTOCORE_PLAIN_WORK_DASHBOARD + PROTOCORE_PLAIN_WORK_TERMINAL + PROTOCORE_PLAIN_WORK_FILE +                      \
-     PROTOCORE_PLAIN_WORK_EDGE_CACHE + PROTOCORE_PLAIN_WORK_JWT + PROTOCORE_PLAIN_WORK_OIDC +                          \
-     PROTOCORE_PLAIN_WORK_WAMP + PROTOCORE_PLAIN_WORK_THREAD + PROTOCORE_PLAIN_WORK_REGEX +                            \
-     PROTOCORE_PLAIN_WORK_COAPS)
+     PROTOCORE_PLAIN_WORK_PARTITION + PROTOCORE_PLAIN_WORK_EDGE_CACHE + PROTOCORE_PLAIN_WORK_JWT +                     \
+     PROTOCORE_PLAIN_WORK_OIDC + PROTOCORE_PLAIN_WORK_WAMP + PROTOCORE_PLAIN_WORK_THREAD +                             \
+     PROTOCORE_PLAIN_WORK_REGEX + PROTOCORE_PLAIN_WORK_COAPS)
 
 /**
  * @brief The room for each body that waits for the send window of its connection, and for a DNS answer over TCP.

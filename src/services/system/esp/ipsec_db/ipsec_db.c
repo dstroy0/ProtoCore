@@ -305,10 +305,7 @@ void protocore_ipsec_db_protocore_ipsec_sad_remove(const embed_u8 *work)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = e, .val = 0,
                .bytes = EMBED_SIZEOF(*e)); // wipe the key material with the slot
     e->valid = EMBED_FALSE;
-    if (sad->count)
-    {
-        sad->count--;
-    }
+    sad->count--; // the entry was valid, and the count has each valid entry
     IpsecDbV.ok = EMBED_TRUE;
 }
 

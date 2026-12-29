@@ -492,9 +492,9 @@ src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_send_fr
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_set_frag_size	8	none
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_span	56	(*persistent_buf_alloc) 48
 src/network_drivers/presentation/http/websocket/websocket.c:ws_reset_frame	8	none
-src/network_drivers/presentation/presentation.c:protocore_http_conn_conn_open	104	(*close_handler) 32; (*persistent_buf_alloc) 96
+src/network_drivers/presentation/presentation.c:protocore_http_conn_conn_open	104	(*close_handler) 48; (*persistent_buf_alloc) 96
 src/network_drivers/presentation/presentation.c:protocore_http_conn_keepalive_eval	8	none
-src/network_drivers/presentation/presentation.c:protocore_http_conn_parse	3240	(*buf_release) 1624; (*cache_clean) 1984; (*conn_end) 608; (*persistent_buf_alloc) 1648; (*seed) 656; (*spat.from) 1624; (*tx_claim) 1840; (*tx_commit) 1984; (*write) 560; pointer 1200
+src/network_drivers/presentation/presentation.c:protocore_http_conn_parse	1256	(*persistent_buf_alloc) 160
 src/network_drivers/presentation/presentation.c:protocore_http_conn_proto_handler	8	none
 src/network_drivers/presentation/presentation.c:protocore_http_conn_reset	88	(*persistent_buf_alloc) 80
 src/network_drivers/presentation/presentation.c:protocore_http_conn_set_poll	8	none
@@ -1294,7 +1294,7 @@ src/server/peripherals/rcwl0516/rcwl0516.c:protocore_rcwl0516_span	56	(*persiste
 src/server/peripherals/rtc/rtc.c:protocore_rtc_begin	8	none
 src/server/peripherals/rtc/rtc.c:protocore_rtc_epoch_to_regs	24	none
 src/server/peripherals/rtc/rtc.c:protocore_rtc_read_epoch	64	(*txn) 64
-src/server/peripherals/rtc/rtc.c:protocore_rtc_regs_to_epoch	32	none
+src/server/peripherals/rtc/rtc.c:protocore_rtc_regs_to_epoch	24	none
 src/server/peripherals/rtc/rtc.c:protocore_rtc_set_epoch	48	(*txn) 48
 src/server/peripherals/rtc/rtc.c:protocore_rtc_span	56	(*persistent_buf_alloc) 48
 src/server/peripherals/rtc/rtc.c:protocore_rtc_time_source	80	(*persistent_buf_alloc) 64; (*txn) 80
@@ -1484,7 +1484,7 @@ src/server/storage/partition_monitor/partition_monitor.c:protocore_partition_mon
 src/server/storage/partition_monitor/partition_monitor.c:protocore_partition_monitor_collect	824	none
 src/server/storage/partition_monitor/partition_monitor.c:protocore_partition_monitor_json	648	(*fn) 560
 src/server/storage/partition_monitor/partition_monitor.c:protocore_partition_monitor_kind	8	none
-src/server/storage/partition_monitor/partition_monitor_routes/partition_monitor_routes.c:partition_route_handler	6736	(*buf_available) 4080; (*buf_release) 4096; (*cache_clean) 5816; (*conn_end) 4440; (*fn) 4288; (*log_cb) 4144; (*persistent_buf_alloc) 4328; (*room) 4096; (*tx_claim) 5672; (*tx_commit) 5816; (*write) 4392; pointer 4504
+src/server/storage/partition_monitor/partition_monitor_routes/partition_monitor_routes.c:partition_route_handler	5728	(*buf_available) 3072; (*buf_release) 3088; (*cache_clean) 4808; (*conn_end) 3432; (*fn) 3280; (*log_cb) 3136; (*persistent_buf_alloc) 3320; (*room) 3088; (*temporary_buf_alloc) 560; (*tx_claim) 4664; (*tx_commit) 4808; (*write) 3384; pointer 3496
 src/server/storage/wearlevel/wearlevel.c:protocore_wearlevel_imbalance	8	none
 src/server/storage/wearlevel/wearlevel.c:protocore_wearlevel_mark	8	none
 src/server/storage/wearlevel/wearlevel.c:protocore_wearlevel_pick	8	none

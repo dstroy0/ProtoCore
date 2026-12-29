@@ -198,16 +198,19 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 ## coverage/
 
-| Script                     | W | Flags                                      | Shells out to        |
-| -------------------------- | - | ------------------------------------------ | -------------------- |
-| `cmake_coverage.py`        |   | `--cc --envs --jobs --report-only`         | cmake, gcovr, python |
-| `cov_gate.py`              | W | `--check --lower --record --report --root` |                      |
-| `covmap.py`                |   | `--cov --limit --summary`                  |                      |
-| `covplan.py`               | W | `--cov --json`                             |                      |
-| `dedupe_sonar_cov.py`      | W |                                            |                      |
-| `test_cov_gate.py`         | W |                                            |                      |
-| `test_coverage_scripts.py` | W | `--json`                                   |                      |
-| `test_kept_coverage.py`    | W |                                            |                      |
+| Script                     | W | Flags                                                   | Shells out to        |
+| -------------------------- | - | ------------------------------------------------------- | -------------------- |
+| `branch_ids.py`            | W |                                                         |                      |
+| `cmake_coverage.py`        |   | `--cc --envs --jobs --report-only`                      | cmake, gcovr, python |
+| `conditions.py`            | W |                                                         |                      |
+| `cov_gate.py`              | W | `--check --conditions --lower --record --report --root` |                      |
+| `covmap.py`                |   | `--cov --limit --summary`                               |                      |
+| `covplan.py`               | W | `--cov --json`                                          |                      |
+| `dedupe_sonar_cov.py`      | W |                                                         |                      |
+| `test_branch_ids.py`       |   |                                                         | gcc, gcovr           |
+| `test_cov_gate.py`         | W |                                                         |                      |
+| `test_coverage_scripts.py` | W | `--json`                                                |                      |
+| `test_kept_coverage.py`    | W |                                                         |                      |
 
 `test/harness.py run --coverage` writes the coverage report, for named envs or for the whole matrix. covmap, covplan and dedupe_sonar_cov read a report. Reachable as `harness.py ci cov <name>`.
 

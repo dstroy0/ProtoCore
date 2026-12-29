@@ -35,9 +35,7 @@ static embed_u8 int2bcd(int v)
 static long days_from_civil(int y, int m, int d)
 {
     y -= m <= 2;
-    long era = (y >= 0 ? y : y - 399) / 400;
-    // feeds year = 2000 + bcd2int(r[6]) (embed_u8. Thus
-    // bcd2int >= 0) minus at most 1 for m<=2. Thus y >= 1999
+    const long era = y / 400; // the year is 1999 or later, because the part counts from 2000
     unsigned yoe = (unsigned)(y - era * 400);
     unsigned doy = (153u * (unsigned)(m + (m > 2 ? -3 : 9)) + 2u) / 5u + (unsigned)d - 1u;
     unsigned doe = yoe * 365u + yoe / 4u - yoe / 100u + doy;
@@ -46,9 +44,7 @@ static long days_from_civil(int y, int m, int d)
 static void civil_from_days(long z, int *y, int *m, int *d)
 {
     z += 719468;
-    long era = (z >= 0 ? z : z - 146096) / 146097;
-    // caller passes days = epoch/86400u, and epoch
-    // is embed_u32 so days is always >= 0
+    const long era = z / 146097; // the days of an epoch are never negative
     unsigned doe = (unsigned)(z - era * 146097);
     unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
     long yy = (long)yoe + era * 400;
@@ -114,20 +110,14 @@ embed_bool protocore_rtc_regs_to_epoch(const embed_u8 *work, const embed_u8 *reg
     }
     int date = bcd2int(r[4] & 0x3F);
     int month = bcd2int(r[5] & 0x1F); // mask the DS3231 century bit
-    int year = 2000 + bcd2int(r[6]);
-    if (sec > 59 || min > 59 || hour > 23 || date < 1 || date > 31 || month < 1 || month > 12)
+    const int year = bcd2int(r[6]);   // the part holds the last two digits of the year
+    if (sec > 59 || min > 59 || hour > 23 || date < 1 || date > 31 || month < 1 || month > 12 || year > 99)
     {
         return EMBED_FALSE;
     }
     // int64: days*86400 exceeds a 32-bit long (Windows host and ESP32 both) past ~2038.
-    embed_i64 t = (embed_i64)days_from_civil(year, month, date) * 86400 + hour * 3600 + min * 60 + sec;
-    if (t < 0 || t > 0xFFFFFFFFLL)
-    // is always >= 2000. Thus days_from_civil (and t) is always positive;
-    // t > 0xFFFFFFFF (year rollover past 2106) is real and tested below
-    {
-        return EMBED_FALSE;
-    }
-    *epoch = (embed_u32)t;
+    embed_i64 t = (embed_i64)days_from_civil(2000 + year, month, date) * 86400 + hour * 3600 + min * 60 + sec;
+    *epoch = (embed_u32)t; // Explicit cast: the years 2000 to 2099 fit in 32 bits
     return EMBED_TRUE;
 }
 

@@ -1059,7 +1059,6 @@ src/shared/utf8/utf8.c:utf8_take constant
 [open]
 src/network_drivers/datalink/rsn/rsn.c:protocore_rsn_password
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_parse
-src/network_drivers/presentation/presentation.c:protocore_http_conn_parse
 src/network_drivers/presentation/ssh/transport/transport/transport.c:ssh_pkt_recv
 src/network_drivers/presentation/telnet/telnet.c:protocore_telnet_rx
 src/network_drivers/session/session.c:protocore_session_tick

@@ -571,3 +571,44 @@ void test_read_mfr_string_reads_the_block_of_the_part(void)
     TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(id), len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(id, out, EMBED_SIZEOF(id));
 }
+
+// The smallest values take the lowest exponent, 2^-16, and keep the resolution of its step of 15.26 micro-units.
+void test_linear11_encode_goes_to_the_lowest_exponent(void)
+{
+    static const embed_i32 VALS[4] = {1000, -1000, 16, -15000};
+    for (embed_word i = 0; i < EMBED_SIZEOF(VALS) / EMBED_SIZEOF(VALS[0]); i++)
+    {
+        Pmbus.linear11_encode_args.micro = VALS[i];
+        Pmbus.linear11_encode(pmbus_work);
+        const embed_u16 word = Pmbus.word;
+        Pmbus.l11_exponent_args.word = word;
+        Pmbus.l11_exponent(pmbus_work);
+        TEST_ASSERT_EQUAL_INT8(-16, Pmbus.exp);
+        Pmbus.linear11_micro_args.word = word;
+        Pmbus.linear11_micro(pmbus_work);
+        TEST_ASSERT_INT32_WITHIN(16, VALS[i], Pmbus.micro);
+    }
+}
+
+// Each value of the range keeps its mantissa in 11 bits, at both ends of the range too.
+void test_linear11_encode_at_the_ends_of_the_range(void)
+{
+    static const embed_i32 VALS[2] = {2147483647, -2147483647};
+    for (embed_word i = 0; i < EMBED_SIZEOF(VALS) / EMBED_SIZEOF(VALS[0]); i++)
+    {
+        Pmbus.linear11_encode_args.micro = VALS[i];
+        Pmbus.linear11_encode(pmbus_work);
+        Pmbus.linear11_micro_args.word = Pmbus.word;
+        Pmbus.linear11_micro(pmbus_work);
+        TEST_ASSERT_INT32_WITHIN(4000000, VALS[i], Pmbus.micro);
+    }
+}
+
+// An exponent of zero leaves the value as it is.
+void test_ulinear16_with_an_exponent_of_zero(void)
+{
+    Pmbus.linear16_encode_args.micro = 42000000;
+    Pmbus.linear16_encode_args.exponent = 0;
+    Pmbus.linear16_encode(pmbus_work);
+    TEST_ASSERT_EQUAL_UINT16(42u, Pmbus.word);
+}

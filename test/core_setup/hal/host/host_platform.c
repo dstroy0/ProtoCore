@@ -48,10 +48,12 @@ typedef struct
     embed_u8 img_state;
     int img_committed;
     int img_rolled_back;
-    int ota_open;            ///< an image write is open
-    embed_u32 ota_bytes;     ///< bytes the open write took
-    int ota_ended;           ///< the last write closed and asked to boot the image
-    int ota_fail_next_write; ///< a test sets it, and the next write fails
+    int ota_open;                                   ///< an image write is open
+    embed_u32 ota_bytes;                            ///< bytes the open write took
+    int ota_ended;                                  ///< the last write closed and asked to boot the image
+    int ota_fail_next_write;                        ///< a test sets it, and the next write fails
+    const protocore_platform_partition *partitions; ///< the flash table of the test, or EMBED_NULL
+    embed_u8 partition_count;
 #endif
 #if PROTOCORE_HAS_VENDOR_COREDUMP
     embed_u8 crash[PROTOCORE_HOST_CRASHDUMP_CAP];
@@ -156,6 +158,12 @@ embed_u32 protocore_host_ota_bytes(void)
 int protocore_host_ota_ended(void)
 {
     return s_hp.ota_ended;
+}
+
+void protocore_host_set_partitions(const protocore_platform_partition *table, embed_u8 count)
+{
+    s_hp.partitions = table;
+    s_hp.partition_count = count;
 }
 
 void protocore_host_ota_fail_next_write(void)
@@ -357,11 +365,14 @@ void protocore_platform_img_rollback(void)
 
 embed_u8 protocore_platform_partition_walk(protocore_platform_partition *out, embed_u8 max)
 {
-    // The host has no flash and no partition table. Thus the walk reports none and not inventing
-    // entries a caller would then serve as though they described real storage.
-    (void)out;
-    (void)max;
-    return 0;
+    // The host has no flash. Thus the walk reports the table that a test gives, and none without one.
+    embed_u8 count = 0u;
+    while (count < max && count < s_hp.partition_count)
+    {
+        out[count] = s_hp.partitions[count];
+        count++;
+    }
+    return count;
 }
 #endif
 

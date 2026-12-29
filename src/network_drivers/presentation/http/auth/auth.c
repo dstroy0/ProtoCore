@@ -43,16 +43,11 @@ static embed_bool digest_field(const char *hdr, embed_word hdr_cap, const char *
     // when a cursor passes the end. An unsigned underflow gives the search a bound of nearly the whole address space.
     const embed_word klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = 32);
     const char *const end = hdr + hdr_cap;
-    const char *p = hdr;
+    const char *p = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hdr, .cap = hdr_cap, .other = key,
+                               .other_cap = klen + 1u, .ci = EMBED_FALSE);
 
-    while (p < end)
+    while (p != EMBED_NULL)
     {
-        p = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = p, .cap = (embed_word)(end - p), .other = key,
-                       .other_cap = klen + 1u, .ci = EMBED_FALSE);
-        if (p == EMBED_NULL)
-        {
-            return EMBED_FALSE;
-        }
         const char *after = p + klen;
         if (after >= end)
         {
@@ -61,7 +56,8 @@ static embed_bool digest_field(const char *hdr, embed_word hdr_cap, const char *
         embed_bool left_ok = (p == hdr) || p[-1] == ' ' || p[-1] == ',';
         if (!left_ok || *after != '=')
         {
-            p = after;
+            p = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = after, .cap = (embed_word)(end - after), .other = key,
+                           .other_cap = klen + 1u, .ci = EMBED_FALSE);
             continue;
         }
         after++;
@@ -337,6 +333,11 @@ void protocore_auth_challenge(embed_u8 *work)
     // + NUL is ~161 bytes; MAX_AUTH_LEN + 160 clears that with margin. (A truncated WWW-Authenticate
     // would be a malformed challenge that breaks Digest auth - a real, if narrow, defect.)
     char challenge[MAX_AUTH_LEN + 160];
+    EMBED_STATIC_ASSERT(EMBED_SIZEOF("WWW-Authenticate: Digest realm=\"") + (MAX_AUTH_LEN - 1u) +
+                                EMBED_SIZEOF("\", qop=\"auth\", algorithm=SHA-256, nonce=\"") + 41u +
+                                EMBED_SIZEOF("\", stale=true\r\n") <=
+                            EMBED_SIZEOF(challenge),
+                        "a challenge must fit with the longest realm");
     if (c->digest)
     {
         char nonce[48];
@@ -358,11 +359,8 @@ void protocore_auth_challenge(embed_u8 *work)
                                   .at = sb_challenge, .text = stale ? ", stale=true" : "");
         sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
                                   .at = sb_challenge, .text = "\r\n");
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
-                       .at = sb_challenge) == 0)
-        {
-            challenge[0] = '\0';
-        }
+        (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
+                         .at = sb_challenge);
     }
     else
     {
@@ -373,11 +371,8 @@ void protocore_auth_challenge(embed_u8 *work)
                                    .at = sb_challenge2, .text = c->realm);
         sb_challenge2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
                                    .at = sb_challenge2, .text = "\"\r\n");
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
-                       .at = sb_challenge2) == 0)
-        {
-            challenge[0] = '\0';
-        }
+        (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
+                         .at = sb_challenge2);
     }
 
     embed_bool keep;
@@ -528,6 +523,8 @@ static embed_bool check_digest(embed_u8 *work, embed_u8 slot_id, HttpReq *req, c
     // attacker can capture a Digest response for one route. The attacker can then replay it against another route under
     // the same `realm` and nonce.
     char target[MAX_PATH_LEN + MAX_QUERY_LEN + 2];
+    EMBED_STATIC_ASSERT(EMBED_SIZEOF(req->path) + EMBED_SIZEOF(req->query) <= EMBED_SIZEOF(target),
+                        "a target must fit with the longest path and the longest query");
     if (req->query[0])
     {
         embed_word sb_target = 0;
@@ -537,22 +534,16 @@ static embed_bool check_digest(embed_u8 *work, embed_u8 slot_id, HttpReq *req, c
                                .at = sb_target, .text = "?");
         sb_target = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = target, .cap = EMBED_SIZEOF(target),
                                .at = sb_target, .text = req->query);
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = target, .cap = EMBED_SIZEOF(target),
-                       .at = sb_target) == 0)
-        {
-            target[0] = '\0';
-        }
+        (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = target, .cap = EMBED_SIZEOF(target),
+                         .at = sb_target);
     }
     else
     {
         embed_word sb_target2 = 0;
         sb_target2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = target, .cap = EMBED_SIZEOF(target),
                                 .at = sb_target2, .text = req->path);
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = target, .cap = EMBED_SIZEOF(target),
-                       .at = sb_target2) == 0)
-        {
-            target[0] = '\0';
-        }
+        (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = target, .cap = EMBED_SIZEOF(target),
+                         .at = sb_target2);
     }
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = uri, .other = target, .cap = EMBED_SIZEOF(uri),
                     .ci = EMBED_FALSE))

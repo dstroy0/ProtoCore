@@ -290,6 +290,34 @@
         "env/peripherals/test_bus_wire"
       ]
     },
+    "native_bus_failures": {
+      "desc": "The I2C sensor drivers on a bus that stops at each transfer of a call. Each driver reports the failure.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_ADS1115=1",
+        "-DPROTOCORE_ENABLE_FDC2214=1",
+        "-DPROTOCORE_ENABLE_INA219=1",
+        "-DPROTOCORE_ENABLE_MPR121=1",
+        "-DPROTOCORE_ENABLE_RTC=1",
+        "-DPROTOCORE_ENABLE_SHT3X=1",
+        "-DPROTOCORE_ENABLE_VL53L0X=1"
+      ],
+      "src": [
+        "+<server/peripherals/ads1115/ads1115.c>",
+        "+<server/peripherals/fdc2214/fdc2214.c>",
+        "+<server/peripherals/ina219/ina219.c>",
+        "+<server/peripherals/mpr121/mpr121.c>",
+        "+<server/peripherals/rtc/rtc.c>",
+        "+<server/peripherals/sht3x/sht3x.c>",
+        "+<server/peripherals/vl53l0x/vl53l0x.c>",
+        "+<server/clock/clock.c>",
+        "+<shared/crc/crc.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<server/core/worker/worker.c>"
+      ],
+      "tests": [
+        "env/peripherals/test_bus_failures"
+      ]
+    },
     "native_c37118": {
       "desc": "IEEE C37.118.2 synchrophasor frame codec (services/energy/c37118): CRC-CCITT, the frame\nbuilder + Command frame, and the CRC-validating parser (type / ids / timestamp / payload).\nPure host tests.",
       "flags": ["-DPROTOCORE_ENABLE_C37118=1"],
@@ -1132,6 +1160,9 @@
       "flags": [
         "-DPROTOCORE_ENABLE_AUTH=1",
         "-DPROTOCORE_ENABLE_AUTH_LOCKOUT=1",
+        "-DPROTOCORE_ENABLE_KEEPALIVE=1",
+        "-DEXTRA_HDR_BUF_SIZE=32",
+        "-DRESP_HDR_BUF_SIZE=320",
         "-DPROTOCORE_ENABLE_WEBSOCKET=1",
         "-DPROTOCORE_ENABLE_SSE=1"
       ],
