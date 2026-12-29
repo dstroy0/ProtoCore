@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`632c79c`](https://github.com/dstroy0/ProtoCore/commit/632c79cd729d19f67819861538361c33c3f5397d))
 - update CHANGELOG.md [skip ci] ([`1c34b3b`](https://github.com/dstroy0/ProtoCore/commit/1c34b3be9d53779911a6857ebded0521b2ea3f03))
 - update CHANGELOG.md [skip ci] ([`7e8222a`](https://github.com/dstroy0/ProtoCore/commit/7e8222a7108ea69fc6422feda3a88e5c5457acb9))
 - update test report + coverage [skip ci] ([`c9099e3`](https://github.com/dstroy0/ProtoCore/commit/c9099e3a29ee2ca620110f8abd0c15c76f6803ea))
@@ -41,6 +42,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- TLS, mail and the HTTP client have a test for each line, and CI refuses a gate that no test proves. ([`d61d76b`](https://github.com/dstroy0/ProtoCore/commit/d61d76bd1010be5ecbd938781269c6187f33ca3b))
 - A start that fails leaves no listener behind, and CI runs the 32-bit tests and counts the turns of each loop on each push. ([`3fbeca9`](https://github.com/dstroy0/ProtoCore/commit/3fbeca9b7e3696705a905ccc195e7e5c01da8a63))
 - The response, dispatch and random number modules have a test for each line, and a PMBus value below zero has a defined result. ([`213bd67`](https://github.com/dstroy0/ProtoCore/commit/213bd678ed731d209fae623e5baae4018e7b2c68))
 - Seven more modules have a test for each line and each branch. ([`d52b36e`](https://github.com/dstroy0/ProtoCore/commit/d52b36e1548faaa327ec4941bbbda32cbc7e8f1f))
@@ -97,6 +99,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`c2bef59`](https://github.com/dstroy0/ProtoCore/commit/c2bef59bcf8a9f604be1e4c967b29c04d75c3205))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`d88277e`](https://github.com/dstroy0/ProtoCore/commit/d88277ed9da7e5addb303e6e92913510952f7b4d))
 - update the ESP32 build footprint table [skip ci] ([`f332ea0`](https://github.com/dstroy0/ProtoCore/commit/f332ea0bddf430b9b55131a624b05f67735121c7))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`d63c788`](https://github.com/dstroy0/ProtoCore/commit/d63c78863b53e092f76600f6e75677078784e981))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`ab34ab9`](https://github.com/dstroy0/ProtoCore/commit/ab34ab912e596faca3a3b3673c4a3e48db80d005))
