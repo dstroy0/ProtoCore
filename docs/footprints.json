@@ -3,7 +3,7 @@
     "example": "L4-Transport/AcceptThrottle",
     "flags": "-DPROTOCORE_ENABLE_ACCEPT_THROTTLE=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 825736,
+    "flash_bytes": 825744,
     "flash_capacity": 1310720,
     "ram_bytes": 77096,
     "ram_capacity": 327680
@@ -1065,7 +1065,7 @@
     "example": "Drivers/Rtc",
     "flags": "-DPROTOCORE_ENABLE_RTC=1 -DPROTOCORE_ENABLE_TIME_SOURCE=1 -DPROTOCORE_ENABLE_NTP=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 844988,
+    "flash_bytes": 845000,
     "flash_capacity": 1310720,
     "ram_bytes": 88832,
     "ram_capacity": 327680
@@ -1189,7 +1189,7 @@
     "example": "L5-Session/SSHPostQuantum",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_PQC_KEX=1 -DPROTOCORE_SSH_KEX_HYBRID_ONLY=1 -DMAX_CONNS=4",
     "board": "esp32-s3-devkitc1-n8r8",
-    "flash_bytes": 851660,
+    "flash_bytes": 851668,
     "flash_capacity": 3342336,
     "ram_bytes": 204496,
     "ram_capacity": 327680
@@ -1207,7 +1207,7 @@
     "example": "L5-Session/SSHSftp",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_SSH_SCP=1 -DPROTOCORE_ENABLE_MNT=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 959964,
+    "flash_bytes": 959968,
     "flash_capacity": 1310720,
     "ram_bytes": 123248,
     "ram_capacity": 327680
@@ -1457,7 +1457,7 @@
     "example": "L7-Application/CORS",
     "flags": "-DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 826032,
+    "flash_bytes": 826040,
     "flash_capacity": 1310720,
     "ram_bytes": 77096,
     "ram_capacity": 327680
@@ -1565,7 +1565,7 @@
     "example": "Foundation/Sysadmin",
     "flags": "-DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 840004,
+    "flash_bytes": 840008,
     "flash_capacity": 1310720,
     "ram_bytes": 76992,
     "ram_capacity": 327680
