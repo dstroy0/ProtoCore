@@ -764,7 +764,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7458 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7460 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -18919,7 +18919,7 @@ A full directory of all **7458 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_esp_stdlib (5 tests)</b></summary>
+<summary><b>test_esp_stdlib (7 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_sort_gives_the_result_of_qsort</b></summary>
@@ -18963,6 +18963,22 @@ A full directory of all **7458 test cases**, in **388** test suite directories. 
     * **Assertions**:
       * `Assert equal int (0, memcmp(&ours, &library, EMBED_SIZEOF(ours)))`
       * `Assert true (isnan(protocore_esp_floor(NAN)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_number_is_that_of_the_c_library</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT64_MESSAGE(library, protocore_esp_number(TEXTS[k]), TEXTS[k]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_letter_and_space_is_that_of_the_c_library</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (isspace(character) != 0, protocore_esp_is_space(character))`
+      * `Assert equal int (tolower(character), protocore_esp_to_lower(character))`
+      * `Assert equal int (toupper(character), protocore_esp_to_upper(character))`
   </details>
 
 </details>
