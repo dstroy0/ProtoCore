@@ -978,7 +978,11 @@ src/ports/esp/esp_platform.c:protocore_platform_context_id	no loop	6	6	below 100
 src/ports/esp/esp_platform.c:protocore_platform_heap_free	no loop	58	58	below 100 ns in native_guardrails.test_check_judges_what_the_sampler_read	none
 src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_digits	1: 32 (constant); 2: 33 (constant)	1221	1221	500 ns in native_esp_stdlib.test_the_digits_are_those_of_printf	none
 src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_floor	no loop	36	36	below 100 ns in native_esp_stdlib.test_the_floor_is_that_of_the_math_library	none
+src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_is_space	no loop	24 + (*ascii.in)	24	none	none
+src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_number	no loop	122 + 3*(*cellul.span) + (*cellul.to_ulong) + (*memor.cmp)	122	none	none
 src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_sort	1: (count/2u) (caller); 2: count (caller)	10880 + 5373*(count/2u) + 2871*(count/2u)*(size/4+1) + 5829*(size/4+1) + 2958*(size/4+1)*count + 5486*count + 268*(*memor.cpy) + 132*(count/2u)*(*memor.cpy) + 132*(count/2u)*(size/4+1)*(*memor.cpy) + 268*(size/4+1)*(*memor.cpy) + 136*(size/4+1)*count*(*memor.cpy) + 136*count*(*memor.cpy) + 132*pointer + 66*(count/2u)*pointer + 66*count*pointer	10880 + 5373*(count/2u) + 2871*(count/2u)*(size/4+1) + 5829*(size/4+1) + 2958*(size/4+1)*count + 5486*count	127 us in native_esp_stdlib.test_the_sort_gives_the_result_of_qsort	none
+src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_to_lower	no loop	21 + (*ascii.lower)	21	none	none
+src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_to_upper	no loop	21 + (*ascii.upper)	21	none	none
 src/ports/esp/esp_time/esp_time.c:protocore_esp_civil	no loop	421	421	300 ns in native_esp_time.test_an_instant_has_its_fields_in_utc	none
 src/ports/esp/esp_time/esp_time.c:protocore_esp_civil_in	no loop	726 + 2*protocore_esp_civil	726	600 ns in native_esp_time.test_a_zone_changes_at_its_instant	none
 src/ports/esp/esp_time/esp_time.c:protocore_esp_epoch	no loop	956 + protocore_esp_civil + protocore_esp_civil_in	956	1.1 us in native_esp_time.test_a_local_time_gives_its_instant	none

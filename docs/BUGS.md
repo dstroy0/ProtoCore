@@ -8,6 +8,17 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## An ESP32 image runs functions of the C library from the ROM
+
+- **Status:** FIXED 2026-12-29. A question about `memcpy` on the ESP32-S3 found it.
+- **What happens:** an image of the ESP32-S3 took 39 names from the C library in the ROM, and `memcpy` was one of them.
+  The ESP32-C6 took 35. The classic ESP32 took `open`. The link map check gave no message.
+- **Root cause:** the linker files of Espressif give these names a ROM address, and that comes before the function of this
+  library. The check read the archives alone, and the ROM is not an archive.
+- **A slow copy:** `memcpy` of this library had a memory barrier for each word on an Xtensa die.
+- **Fix:** `src/<die>/protocore_names.ld` binds each name. `check_libc.py` reads the address of each name, and refuses a
+  ROM address that a part of the image calls.
+
 ## One SNMP packet stops the SNMP agent for a long time
 
 - **Status:** FIXED 2026-12-29. The fuzz job of CI found it. No report from a device names it.

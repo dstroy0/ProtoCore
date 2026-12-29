@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -88,32 +88,36 @@ extern int esp_runtime_fcntl(struct _reent *state, int file, int command, int ar
 extern int esp_runtime_clock(struct _reent *state, struct timeval *now, void *zone) __asm__("_gettimeofday_r");
 
 /** @brief open: opens a file of the virtual file system. */
-int protocore_esp_open(const char *path, int flags, int rights) PROTOCORE_ESP_VENDOR_NAME("open");
+int protocore_esp_open(const char *path, int flags, int rights) PROTOCORE_ESP_LINKER_NAME;
 int protocore_esp_open(const char *path, int flags, int rights)
 {
     return esp_vfs_open(__getreent(), path, flags, rights);
 }
+PROTOCORE_ESP_C_NAME(protocore_esp_open, "open");
 
 /** @brief close: closes a descriptor. */
-int protocore_esp_close(int file) PROTOCORE_ESP_VENDOR_NAME("close");
+int protocore_esp_close(int file) PROTOCORE_ESP_LINKER_NAME;
 int protocore_esp_close(int file)
 {
     return esp_vfs_close(__getreent(), file);
 }
+PROTOCORE_ESP_C_NAME(protocore_esp_close, "close");
 
 /** @brief read: reads from a descriptor. */
-int protocore_esp_read(int file, void *bytes, embed_size size) PROTOCORE_ESP_VENDOR_NAME("read");
+int protocore_esp_read(int file, void *bytes, embed_size size) PROTOCORE_ESP_LINKER_NAME;
 int protocore_esp_read(int file, void *bytes, embed_size size)
 {
     return esp_vfs_read(__getreent(), file, bytes, size);
 }
+PROTOCORE_ESP_C_NAME(protocore_esp_read, "read");
 
 /** @brief write: writes to a descriptor. */
-int protocore_esp_write(int file, const void *bytes, embed_size size) PROTOCORE_ESP_VENDOR_NAME("write");
+int protocore_esp_write(int file, const void *bytes, embed_size size) PROTOCORE_ESP_LINKER_NAME;
 int protocore_esp_write(int file, const void *bytes, embed_size size)
 {
     return esp_vfs_write(__getreent(), file, bytes, size);
 }
+PROTOCORE_ESP_C_NAME(protocore_esp_write, "write");
 
 /** @brief lseek: moves the position of a descriptor. */
 off_t protocore_esp_lseek(int file, off_t offset, int origin) PROTOCORE_ESP_VENDOR_NAME("lseek");
@@ -358,15 +362,15 @@ embed_bool protocore_esp_shared_tag(const void *type)
 }
 
 /** @brief qsort. The heap of the vendor sorts its memory regions with it at the start. */
-void protocore_esp_qsort(void *base, embed_size count, embed_size size, EspOrder order)
-    PROTOCORE_ESP_VENDOR_NAME("qsort");
+void protocore_esp_qsort(void *base, embed_size count, embed_size size, EspOrder order) PROTOCORE_ESP_LINKER_NAME;
 void protocore_esp_qsort(void *base, embed_size count, embed_size size, EspOrder order)
 {
     protocore_esp_sort(base, count, size, order);
 }
+PROTOCORE_ESP_C_NAME(protocore_esp_qsort, "qsort");
 
 /** @brief itoa: the text of @p value. A minus sign is in base 10 alone, as in the C library of the vendor. */
-char *protocore_esp_itoa(int value, char *out, int base) PROTOCORE_ESP_VENDOR_NAME("itoa");
+char *protocore_esp_itoa(int value, char *out, int base) PROTOCORE_ESP_LINKER_NAME;
 char *protocore_esp_itoa(int value, char *out, int base)
 {
     const embed_bool negative = (embed_bool)(base == 10 && value < 0);
@@ -375,22 +379,81 @@ char *protocore_esp_itoa(int value, char *out, int base)
 
     return protocore_esp_digits(negative ? 0u - bits : bits, negative, out, base);
 }
+PROTOCORE_ESP_C_NAME(protocore_esp_itoa, "itoa");
 
 /** @brief utoa: the text of @p value. */
-char *protocore_esp_utoa(unsigned int value, char *out, int base) PROTOCORE_ESP_VENDOR_NAME("utoa");
+char *protocore_esp_utoa(unsigned int value, char *out, int base) PROTOCORE_ESP_LINKER_NAME;
 char *protocore_esp_utoa(unsigned int value, char *out, int base)
 {
     return protocore_esp_digits(value, EMBED_FALSE, out, base);
 }
+PROTOCORE_ESP_C_NAME(protocore_esp_utoa, "utoa");
 
 /** @brief div: the quotient and the remainder. */
-div_t protocore_esp_div(int number, int divisor) PROTOCORE_ESP_VENDOR_NAME("div");
+div_t protocore_esp_div(int number, int divisor) PROTOCORE_ESP_LINKER_NAME;
 div_t protocore_esp_div(int number, int divisor)
 {
     const div_t result = {.quot = number / divisor, .rem = number % divisor};
 
     return result;
 }
+PROTOCORE_ESP_C_NAME(protocore_esp_div, "div");
+
+/** @brief abs: the magnitude of @p value. */
+int protocore_esp_abs(int value) PROTOCORE_ESP_LINKER_NAME;
+int protocore_esp_abs(int value)
+{
+    return value < 0 ? -value : value;
+}
+PROTOCORE_ESP_C_NAME(protocore_esp_abs, "abs");
+
+/** @brief labs: the magnitude of @p value. */
+long protocore_esp_labs(long value) PROTOCORE_ESP_LINKER_NAME;
+long protocore_esp_labs(long value)
+{
+    return value < 0 ? -value : value;
+}
+PROTOCORE_ESP_C_NAME(protocore_esp_labs, "labs");
+
+/** @brief isspace: 1 for white space, else 0. */
+int protocore_esp_isspace(int value) PROTOCORE_ESP_LINKER_NAME;
+int protocore_esp_isspace(int value)
+{
+    return protocore_esp_is_space(value) ? 1 : 0;
+}
+PROTOCORE_ESP_C_NAME(protocore_esp_isspace, "isspace");
+
+/** @brief tolower: the small letter of a large ASCII letter. */
+int protocore_esp_tolower(int value) PROTOCORE_ESP_LINKER_NAME;
+int protocore_esp_tolower(int value)
+{
+    return protocore_esp_to_lower(value);
+}
+PROTOCORE_ESP_C_NAME(protocore_esp_tolower, "tolower");
+
+/** @brief toupper: the large letter of a small ASCII letter. */
+int protocore_esp_toupper(int value) PROTOCORE_ESP_LINKER_NAME;
+int protocore_esp_toupper(int value)
+{
+    return protocore_esp_to_upper(value);
+}
+PROTOCORE_ESP_C_NAME(protocore_esp_toupper, "toupper");
+
+/** @brief atoi: the decimal number at the start of @p text. */
+int protocore_esp_atoi(const char *text) PROTOCORE_ESP_LINKER_NAME;
+int protocore_esp_atoi(const char *text)
+{
+    return protocore_esp_number(text);
+}
+PROTOCORE_ESP_C_NAME(protocore_esp_atoi, "atoi");
+
+/** @brief atol: the decimal number at the start of @p text. */
+long protocore_esp_atol(const char *text) PROTOCORE_ESP_LINKER_NAME;
+long protocore_esp_atol(const char *text)
+{
+    return protocore_esp_number(text);
+}
+PROTOCORE_ESP_C_NAME(protocore_esp_atol, "atol");
 
 /** @brief floor. The radio library of the ESP32-C6 calls it. */
 double protocore_esp_floor_name(double value) PROTOCORE_ESP_VENDOR_NAME("floor");

@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Fail if an image has code or data of the C library in it, or if a host object calls that library.
 
 The link map of an image names the archive of each section that the linker placed. This check reads
 the map. It fails on the first byte that comes from the C, C++, math, WPA or mbedTLS library of the
 vendor. There is no list of permitted names, and no recorded floor.
+
+The ROM of a die has functions of the C library too. The linker files of the vendor give their names an
+address there, and then no archive member shows it. The map has the last address of each name, and its cross
+reference table has the callers. An object that calls a name of rom_libc_names.txt at such an address is a
+failure.
 
 Usage:
 
@@ -49,6 +54,12 @@ NOT_LOADED = re.compile(r"^\.(debug|comment|xt\.|xtensa|riscv|note|stab|gnu\.war
 START = "Linker script and memory map"
 # The first part of a map: a member at the start of a line, and then who asked for it, with the symbol. The two are on
 # one line where the name of the member is short.
+# A name that a linker file gives a fixed address, or the value of another name.
+ASSIGNED = re.compile(r"^\s+(?:\[!provide\]|0x[0-9a-f]+)\s+(?:PROVIDE \()?(\w+) = (\w+)\)?\s*$")
+REFERENCES = "Cross Reference Table"
+# The archives of the C library. A call from one of them counts only when the image has the member that calls.
+OF_LIBC = re.compile(r"[\\/]lib(?:c|c_nano|g|g_nano|m|m_nano)\.a\(")
+ROM_NAMES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rom_libc_names.txt")
 MEMBER = re.compile(r"^(\S.*?)\(([^()]+)\)(?:\s+(\S.*))?$")
 
 
@@ -72,6 +83,31 @@ def placed(path):
             if library and int(part[2], 16) and int(part[3], 16):
                 found[(library[1], part[5], section)] += int(part[3], 16)
     return found if started else None
+
+
+def from_rom(path):
+    """Give {name: its callers} for each C library function that the image of the map at @p path takes from the ROM."""
+    with open(ROM_NAMES, encoding="utf-8") as source:
+        names = {line.strip() for line in source if not line.startswith("#")}
+    value = {}
+    callers = {}
+    table = False
+    name = ""
+    with open(path, encoding="utf-8", errors="replace") as lines:
+        for line in lines:
+            if not table:
+                table = line.startswith(REFERENCES)
+                given = ASSIGNED.match(line)
+                if given and given[1] in names and "[!provide]" not in line:
+                    value[given[1]] = given[2]
+                continue
+            row = line.split(None, 1)
+            if row and not line[0].isspace():
+                name = row[0]
+            place = row[1] if row and not line[0].isspace() and len(row) == 2 else line
+            if name in value and place.strip() and not OF_LIBC.search(place):
+                callers.setdefault(name, []).append(os.path.basename(place.strip().replace("\\", "/")))
+    return {name: found for name, found in callers.items() if value[name].startswith("0x4")}
 
 
 def askers(path):
@@ -223,8 +259,14 @@ def main(argv):
             if found is None:
                 continue
             read += 1
-            if not found:
+            taken = from_rom(name)
+            for function, callers in sorted(taken.items()):
+                status = 1
+                print("check_libc: %s takes %s from the ROM for %s" % (name, function, callers[0]), file=sys.stderr)
+            if not found and not taken:
                 print("check_libc: OK - %s has no byte of the C library" % name)
+                continue
+            if not found:
                 continue
             status = 1
             print("check_libc: %s has %d bytes of banned libraries" % (name, sum(found.values())), file=sys.stderr)

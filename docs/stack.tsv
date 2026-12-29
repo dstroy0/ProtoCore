@@ -974,7 +974,11 @@ src/ports/esp/esp_platform.c:protocore_platform_context_id	8	none
 src/ports/esp/esp_platform.c:protocore_platform_heap_free	8	none
 src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_digits	8	none
 src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_floor	8	none
+src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_is_space	40	none
+src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_number	536	none
 src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_sort	824	pointer 144
+src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_to_lower	40	none
+src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_to_upper	40	none
 src/ports/esp/esp_time/esp_time.c:protocore_esp_civil	32	none
 src/ports/esp/esp_time/esp_time.c:protocore_esp_civil_in	176	none
 src/ports/esp/esp_time/esp_time.c:protocore_esp_epoch	232	none

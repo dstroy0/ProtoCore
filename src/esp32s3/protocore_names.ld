@@ -1,4 +1,4 @@
-/* ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+/* ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
  * SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
  */
 /* The names that an image of the ESP32-S3 takes from this library.
@@ -20,6 +20,49 @@ _fclose_r = protocore_esp_fclose_state;
 fflush = protocore_esp_fflush;
 __swbuf_r = protocore_esp_putc_state;
 __swsetup_r = protocore_esp_stream_setup;
+
+/* The string, number, letter and descriptor names. The files of the core give an image the functions of the ROM for these, and
+ * the ROM has the C library.
+ */
+memset = protocore_esp_memset;
+memcpy = protocore_esp_memcpy;
+memmove = protocore_esp_memmove;
+memcmp = protocore_esp_memcmp;
+strlen = protocore_esp_strlen;
+strnlen = protocore_esp_strnlen;
+strcmp = protocore_esp_strcmp;
+strncmp = protocore_esp_strncmp;
+strchr = protocore_esp_strchr;
+strncpy = protocore_esp_strncpy;
+strlcpy = protocore_esp_strlcpy;
+strcat = protocore_esp_strcat;
+strcpy = protocore_esp_strcpy;
+strrchr = protocore_esp_strrchr;
+strstr = protocore_esp_strstr;
+bzero = protocore_esp_bzero;
+memchr = protocore_esp_memchr;
+strspn = protocore_esp_strspn;
+strcspn = protocore_esp_strcspn;
+strlcat = protocore_esp_strlcat;
+strcasestr = protocore_esp_strcasestr;
+strcasecmp = protocore_esp_strcasecmp;
+strncasecmp = protocore_esp_strncasecmp;
+qsort = protocore_esp_qsort;
+itoa = protocore_esp_itoa;
+utoa = protocore_esp_utoa;
+div = protocore_esp_div;
+abs = protocore_esp_abs;
+labs = protocore_esp_labs;
+atoi = protocore_esp_atoi;
+atol = protocore_esp_atol;
+isspace = protocore_esp_isspace;
+tolower = protocore_esp_tolower;
+toupper = protocore_esp_toupper;
+strdup = protocore_esp_text_copy;
+open = protocore_esp_open;
+close = protocore_esp_close;
+read = protocore_esp_read;
+write = protocore_esp_write;
 
 /* The release 2.0.3 put these names in the archives of the installed ESP32 package of PlatformIO. An archive that has them
  * takes the same functions here. PROVIDE gives a name only where an archive calls it.

@@ -68,8 +68,8 @@ CI does that on each push. A loop that no test enters has no check.
 
 | What                         | Count |
 | ---------------------------- | ----- |
-| Entries of the library       | 2897  |
-| With a formula               | 2872  |
+| Entries of the library       | 2901  |
+| With a formula               | 2876  |
 | Open                         | 25    |
 | Ceilings that a person wrote | 451   |
 
@@ -81,7 +81,7 @@ CI does that on each push. A loop that no test enters has no check.
 | `table`         | 19              |
 | `packet`        | 329             |
 | `config`        | 31              |
-| `caller`        | 200             |
+| `caller`        | 199             |
 | `rows`          | 44              |
 
 | Wait                                                               | Limit in milliseconds              | Reason                                                               |

@@ -1,14 +1,16 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file esp_stdlib.c
- * @brief The sort, the integer text and the floor that the vendor objects of an ESP die call.
+ * @brief The sort, the numbers, the letters and the floor that the vendor objects of an ESP die call.
  */
 
 #include "ports/esp/esp_stdlib/esp_stdlib.h"
 
-#include "memoria_operor/memoria_operor.h" // The exchange of two elements (memor.cpy).
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h" // The classes and the two folds of a letter.
+#include "cellularum_laboro/cellularum_laboro.h"         // The spans and the digits of a number.
+#include "memoria_operor/memoria_operor.h"               // The exchange of two elements (memor.cpy).
 
 EMBED_BEGIN_DECLS
 
@@ -107,6 +109,62 @@ char *protocore_esp_digits(embed_u32 value, embed_bool negative, char *out, int 
         out[0] = '-';
     }
     return out;
+}
+
+// The digits of the largest positive number of 32 bits, and of the magnitude of the smallest negative one.
+#define ESP_NUMBER_DIGITS 10u
+#define ESP_NUMBER_MAX 0x7FFFFFFF
+static const char ESP_NUMBER_MOST[] = "2147483647";
+static const char ESP_NUMBER_LEAST[] = "2147483648";
+
+embed_i32 protocore_esp_number(const char *text)
+{
+    const embed_word room = PROTOCORE_WORD_MAX;
+    const char *const first =
+        text + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = room, .other = " \t\n\v\f\r");
+    const embed_bool negative = (embed_bool)(*first == '-');
+    const char *const digits = first + ((negative || *first == '+') ? 1u : 0u);
+    const char *const number =
+        digits + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = digits, .cap = room, .other = "0");
+    const embed_word count =
+        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = number, .cap = room, .other = "0123456789");
+    const char *const limit = negative ? ESP_NUMBER_LEAST : ESP_NUMBER_MOST;
+
+    if (count == 0u)
+    {
+        return 0;
+    }
+    if (count > ESP_NUMBER_DIGITS ||
+        (count == ESP_NUMBER_DIGITS &&
+         EMBED_CALL(memor.cmp, MemoriaCfg, .src = number, .other = limit, .bytes = ESP_NUMBER_DIGITS) >= 0))
+    {
+        return negative ? -ESP_NUMBER_MAX - 1 : ESP_NUMBER_MAX;
+    }
+    // Explicit cast: the test above holds the magnitude below 2^31
+    const embed_i32 magnitude = (embed_i32)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = number);
+
+    return negative ? -magnitude : magnitude;
+}
+
+embed_bool protocore_esp_is_space(int character)
+{
+    // Explicit cast: the test holds the value in one octet
+    return (embed_bool)(character > 0 && character < 0x80 &&
+                        EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_SPACE, .byte = (embed_u8)character));
+}
+
+int protocore_esp_to_lower(int character)
+{
+    // Explicit cast: the test holds the value in one octet
+    return (character > 0 && character < 0x80) ? EMBED_CALL(ascii.lower, AsciiCfg, .byte = (embed_u8)character)
+                                               : character;
+}
+
+int protocore_esp_to_upper(int character)
+{
+    // Explicit cast: the test holds the value in one octet
+    return (character > 0 && character < 0x80) ? EMBED_CALL(ascii.upper, AsciiCfg, .byte = (embed_u8)character)
+                                               : character;
 }
 
 double protocore_esp_floor(double value)

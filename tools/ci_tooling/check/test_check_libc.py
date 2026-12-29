@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for check_libc.
 
@@ -28,6 +28,12 @@ GONE = " .text.strlcat  0x00000000       0x5a /lib/libc.a(libc_a-strlcat.o)\n"
 SHORT = " .text.strdup   0x400d1000       0x15 /lib/libc.a(libc_a-strdup.o)\n"
 LONG = " .text._tzset_unlocked_r\n                0x400d2000      0x479 C:\\tools\\lib\\libc.a(libc_a-tzset_r.o)\n"
 SHARED = " COMMON         0x3ffb0000        0x4 /lib/libstdc++.a(eh_globals.o)\n"
+ROM = "                0x400011f4                        memcpy = 0x400011f4\n"
+BOUND = "                0x42001000                        memcpy = protocore_esp_memcpy\n"
+CALLS = (
+    "\nCross Reference Table\n\nSymbol            File\n"
+    "memcpy            /tmp/esp_string.c.o\n                  /lib/libpp.a(wdev.o)\n"
+)
 DEBUG = " .debug_info    0x00001234      0x100 /lib/libc.a(libc_a-strdup.o)\n"
 
 
@@ -103,6 +109,20 @@ class TheMapOfAnImage(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn("a.map has no byte", out)
         self.assertNotIn("c.txt", err)
+
+    def test_a_function_of_the_rom_fails(self):
+        status, _, err = said([self.write("a.map", HEAD + START + OURS + ROM + CALLS)])
+        self.assertEqual(status, 1)
+        self.assertIn("takes memcpy from the ROM for esp_string.c.o", err)
+
+    def test_the_last_assignment_of_a_name_counts(self):
+        self.assertEqual(said([self.write("a.map", HEAD + START + OURS + ROM + BOUND + CALLS)])[0], 0)
+        self.assertEqual(said([self.write("b.map", HEAD + START + OURS + BOUND + ROM + CALLS)])[0], 1)
+
+    def test_a_name_of_the_rom_with_no_caller_in_the_image_passes(self):
+        table = "\nCross Reference Table\n\nmemcpy            /lib/libc.a(libc_a-memcpy.o)\n"
+        self.assertEqual(said([self.write("a.map", HEAD + START + OURS + ROM + table)])[0], 0)
+        self.assertEqual(said([self.write("b.map", HEAD + START + OURS + ROM)])[0], 0)
 
     def test_no_map_fails(self):
         self.assertEqual(said([])[0], 1)

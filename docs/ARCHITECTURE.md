@@ -560,8 +560,9 @@ no engine, idemIP runs the same operation in software. Thus the crypto never nam
 
 An ESP image of this library has no code from the C library, the C++ library, mbedTLS or the WPA library. The objects
 of Espressif call names of those libraries. `src/ports/esp/` defines each name, and the linker takes a member of an
-archive only for a name that no object defines. `src/<die>/protocore_names.ld` binds the names that the linker files of
-Espressif give to the ROM.
+archive only for a name that no object defines. The ROM of a die has a C library too, and the linker files of Espressif
+give its addresses to names such as `memcpy`. `src/<die>/protocore_names.ld` binds each of those names to a function
+of this library.
 
 | File                | The names                                                                                    |
 | ------------------- | -------------------------------------------------------------------------------------------- |
@@ -569,7 +570,7 @@ Espressif give to the ROM.
 | `esp_file.c`        | `fopen` and its group, on the virtual file system of Espressif                               |
 | `esp_runtime.c`     | the descriptor calls, the clock, the state of a task, `operator new` and `std::shared_ptr`   |
 | `esp_wifi_start.c`  | the key exchange of `rsn.c` on the radio, and the check of an application image              |
-| `esp_string.c`      | `memcpy` and its group, from the string shim of MMgr, with seven of them in RAM              |
+| `esp_string.c`      | `memcpy` and its group, from the string shim of MMgr, with eight of them in RAM              |
 | `esp_format_words/` | the order of the argument words, which a host test covers                                    |
 | `esp_stdlib/`       | the sort, the integer text and the floor, which a host test covers                           |
 | `esp_time/`         | the calendar and the POSIX time zone, which a host test covers                               |

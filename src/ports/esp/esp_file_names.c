@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -137,7 +137,7 @@ void protocore_esp_tzset_unlocked(void)
 }
 
 /** @brief strdup: a copy of @p text on the heap of the vendor, and EMBED_NULL for no memory. */
-char *protocore_esp_text_copy(const char *text) PROTOCORE_ESP_VENDOR_NAME("strdup");
+char *protocore_esp_text_copy(const char *text) PROTOCORE_ESP_LINKER_NAME;
 char *protocore_esp_text_copy(const char *text)
 {
     const embed_word bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PROTOCORE_WORD_MAX) + 1u;
@@ -150,6 +150,7 @@ char *protocore_esp_text_copy(const char *text)
     }
     return copy;
 }
+PROTOCORE_ESP_C_NAME(protocore_esp_text_copy, "strdup");
 
 /** @brief The octets of the text of an error: "error ", 11 octets of a number, and the terminator. */
 #define ESP_ERROR_TEXT_MAX 18u

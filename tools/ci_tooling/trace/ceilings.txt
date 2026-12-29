@@ -660,7 +660,6 @@ src/ports/esp/esp_runtime.c:protocore_esp_state_end table
 src/ports/esp/esp_sha_hal.h:protocore_sha_hw_run caller
 src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_sort caller
 src/ports/esp/esp_stdlib/esp_stdlib.c:sort_exchange caller
-src/ports/esp/esp_string.c:memcpy caller
 src/ports/esp/esp_time/esp_time.c:zone_number constant
 src/ports/esp/esp_wifi_start.c:protocore_esp_wifi_hex_read caller
 src/ports/host/win_tap/win_tap_driver.c:win_tap_in_multicast_list config

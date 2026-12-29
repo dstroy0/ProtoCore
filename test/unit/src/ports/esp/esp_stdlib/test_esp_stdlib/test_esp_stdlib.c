@@ -1,10 +1,11 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
-// The sort, the integer text and the floor of the ESP port, against the functions of the C library.
+// The sort, the numbers, the letters and the floor of the ESP port, against the functions of the C library.
 
 #include "ports/esp/esp_stdlib/esp_stdlib.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -109,4 +110,48 @@ void test_the_floor_is_that_of_the_math_library(void)
         TEST_ASSERT_EQUAL_INT(0, memcmp(&ours, &library, EMBED_SIZEOF(ours))); // the sign of a zero counts too
     }
     TEST_ASSERT_TRUE(isnan(protocore_esp_floor(NAN)));
+}
+
+// strtol of the host has 64 bits, and the two limits of 32 bits bound its answer here.
+void test_a_number_is_that_of_the_c_library(void)
+{
+    static const char *const TEXTS[] = {"0",
+                                        "",
+                                        "-",
+                                        "+7",
+                                        "-0",
+                                        "  \t\n\v\f\r42x",
+                                        "--5",
+                                        "+-5",
+                                        "abc",
+                                        "007",
+                                        "-0000000000000000000012",
+                                        "2147483646",
+                                        "2147483647",
+                                        "2147483648",
+                                        "-2147483647",
+                                        "-2147483648",
+                                        "-2147483649",
+                                        "1999999999",
+                                        "9999999999",
+                                        "123456789012345678",
+                                        "-123456789012345678",
+                                        "12 34"};
+
+    for (size_t k = 0u; k < EMBED_SIZEOF(TEXTS) / EMBED_SIZEOF(TEXTS[0]); k++)
+    {
+        long long library = strtoll(TEXTS[k], NULL, 10);
+        library = library > INT32_MAX ? INT32_MAX : library < INT32_MIN ? INT32_MIN : library;
+        TEST_ASSERT_EQUAL_INT64_MESSAGE(library, protocore_esp_number(TEXTS[k]), TEXTS[k]);
+    }
+}
+
+void test_each_letter_and_space_is_that_of_the_c_library(void)
+{
+    for (int character = -1; character < 256; character++)
+    {
+        TEST_ASSERT_EQUAL_INT(isspace(character) != 0, protocore_esp_is_space(character));
+        TEST_ASSERT_EQUAL_INT(tolower(character), protocore_esp_to_lower(character));
+        TEST_ASSERT_EQUAL_INT(toupper(character), protocore_esp_to_upper(character));
+    }
 }
