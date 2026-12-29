@@ -764,7 +764,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7452 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7458 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -30124,7 +30124,7 @@ A full directory of all **7452 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_dhcp4 (10 tests)</b></summary>
+<summary><b>test_idemip_net_dhcp4 (15 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_lease_is_probed_before_the_interface_takes_it</b></summary>
@@ -30219,6 +30219,53 @@ A full directory of all **7452 test cases**, in **388** test suite directories. 
       * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u))`
       * `Assert equal uint (EMBED_SIZEOF(expected), host_peer_dhcp_client_id(sent, EMBED_SIZEOF(sent)))`
       * `Assert equal memory (expected, sent, EMBED_SIZEOF(expected))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_default_route_of_option_121_goes_before_option_3</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u))`
+      * `Assert true (protocore_net_get_addr4(EMBED_NULL, EMBED_NULL, &gateway))`
+      * `TEST_ASSERT_EQUAL_HEX32(router, gateway);`
+      * `TEST_ASSERT_EQUAL_HEX32(router, host_peer_arp_target());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_option_121_route_with_no_router_is_on_the_link</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u))`
+      * `TEST_ASSERT_EQUAL_HEX32(0xC6336409u, host_peer_arp_target());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_renewal_with_a_new_address_ends_the_old_one</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u))`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, held_address());`
+      * `Assert true (host_peer_dhcp_declines() >= 1u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_conflict_in_a_renewal_starts_the_client_again</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u))`
+      * `TEST_ASSERT_EQUAL_HEX32(HOST_PEER_STACK_IP, held_address());`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, held_address());`
+      * `TEST_ASSERT_EQUAL_HEX32(HOST_PEER_STACK_IP, held_address());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_new_link_starts_the_client_again</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u))`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, held_address());`
+      * `TEST_ASSERT_EQUAL_HEX32(HOST_PEER_STACK_IP, held_address());`
+      * `Assert equal uint (probes + IDEMIP_ACD_PROBE_NUM, host_peer_arp_probes())`
   </details>
 
 </details>
@@ -65901,7 +65948,7 @@ A full directory of all **7452 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_snmp_agent (51 tests)</b></summary>
+<summary><b>test_snmp_agent (52 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_get_string_v2c</b></summary>
@@ -66364,6 +66411,20 @@ A full directory of all **7452 test cases**, in **388** test suite directories. 
       * `Assert true (parse_resp(resp, n, &rv))`
       * `Assert equal int ((int)SNMP_ERR_NO_ERROR, rv.err_status)`
       * `Assert equal uint (SNMP_MAX_VARBINDS, rv.nvb)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_getbulk_with_no_binding_that_repeats</b></summary>
+
+    * **Assertions**:
+      * `Assert true (rl > 0)`
+      * `Assert true (parse_resp(resp, n, &rv))`
+      * `Assert equal int ((int)SNMP_ERR_NO_ERROR, rv.err_status)`
+      * `Assert equal uint (1u, rv.nvb)`
+      * `Assert true (rl > 0)`
+      * `Assert true (parse_resp(resp, n, &rv))`
+      * `Assert equal int ((int)SNMP_ERR_NO_ERROR, rv.err_status)`
+      * `Assert equal uint (0u, rv.nvb)`
   </details>
 
   <details style="margin-left: 20px;">
