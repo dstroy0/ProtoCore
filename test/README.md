@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **429 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **430 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -100,6 +100,7 @@ The native test matrix has **429 environments**, one for each feature. [`harness
 | `native_auth_lockout` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/security/auth_lockout/test_auth_lockout` | Per-IP brute-force auth lockout (server/security/auth_lockout): exponential-backoff lockout state machine. |
 | `native_bacnet` | `PROTOCORE_ENABLE_BACNET=1` | `unit/src/services/fieldbus/bacnet/test_bacnet` | BACnet/IP BVLC + NPDU codec (services/fieldbus/bacnet). |
 | `native_base64` | default | `unit/src/network_drivers/presentation/codec/base64/test_base64` | test_base64 against the native_stack_l46 stack. |
+| `native_begin` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/server/test_begin` | The start and the stop of the server (protocore). |
 | `native_binary_asset_blobs` | `PROTOCORE_ENABLE_THEMES=1` | `unit/src/network_drivers/application/binary_asset_blobs/test_binary_asset_blobs` | Embedded theme registry (network_drivers/application/binary_asset_blobs). |
 | `native_ble_gatt_att` | `PROTOCORE_ENABLE_BLE_GATT=1` | `unit/src/services/radio/ble_gatt/test_ble_gatt` | Bluetooth ATT codec and GATT characteristic bridge (services/radio/ble_gatt/ble_gatt.c). |
 | `native_boot` | default | `unit/core_setup/boot/test_boot` | The reset handler's loops (test/core_setup/boot): the .data copy, the .bss zero and the stack paint that protocore_platform_stack_free() reads back. |
@@ -186,10 +187,10 @@ The native test matrix has **429 environments**, one for each feature. [`harness
 | `native_fins` | `PROTOCORE_ENABLE_FINS=1` | `unit/src/services/fieldbus/fins/test_fins` | Omron FINS frame codec (services/fieldbus/fins). |
 | `native_flow_export` | `PROTOCORE_ENABLE_FLOW_EXPORT=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/net/flow_export/test_flow_export` | Flow-record export codec (services/net/flow_export): NetFlow v5 fixed header/record builders + the NetFlow v9 / IPFIX template-then-data cursor (length/count patches, v9 4-octet padding). |
 | `native_focas` | `PROTOCORE_ENABLE_FOCAS=1` | `unit/src/services/machine_tool/focas/test_focas` | FANUC FOCAS Ethernet codec (services/machine_tool/focas). |
-| `native_form_params` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_form_params` | test_form_params against the native_stack_http stack. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_form_params` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_form_params` | test_form_params against the native_stack_http stack. |
 | `native_forward` | `PROTOCORE_ENABLE_FORWARD=1`, `PROTOCORE_PHY_MAX_IFACES=4`, `PROTOCORE_FWD_MAX_RULES=4`, `PROTOCORE_FWD_MAX_ACL=4`, `PROTOCORE_FWD_MAX_ROUTES=4`, `PROTOCORE_FWD_INSPECT=1` | `unit/src/network_drivers/network/forward/test_forward` | Interface forwarding plane (network_drivers/network/forward), v5 bridge / router. |
 | `native_forwarded_trust` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_FORWARDED_TRUST=1` | `unit/src/server/security/forwarded_trust/test_forwarded_trust` | Trusted-reverse-proxy forwarded-client resolver (server/security/forwarded_trust). |
 | `native_ftp` | `PROTOCORE_ENABLE_FTP=1` | `unit/src/services/file_transfer/ftp/test_ftp` | FTP client wire codec (services/file_transfer/ftp, RFC 959 + RFC 2428). |
@@ -289,10 +290,10 @@ The native test matrix has **429 environments**, one for each feature. [`harness
 | `native_melsec` | `PROTOCORE_ENABLE_MELSEC=1` | `unit/src/services/fieldbus/melsec/test_melsec` | Mitsubishi MELSEC MC protocol binary 3E codec (services/fieldbus/melsec). |
 | `native_middleware` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/io/middleware/test_middleware` | test_middleware against the native_stack_http stack. |
 | `native_mms` | `PROTOCORE_ENABLE_MMS=1` | `unit/src/services/energy/mms/test_mms` | IEC 61850 MMS PDU codec (services/energy/mms): the BER confirmed-request/response Read PDUs (invokeID + read service + named ObjectName), build + parse. |
-| `native_mnt` | `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_MNT_RAM_FILES=16` | `unit/src/server/storage/mnt/test_mnt` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_mnt` | `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_MNT_RAM_FILES=16` | `unit/src/server/storage/mnt/test_mnt` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
 | `native_modbus` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_MODBUS_COILS=256`, `PROTOCORE_MODBUS_DISCRETE_INPUTS=256`, `PROTOCORE_MODBUS_HOLDING_REGS=256`, `PROTOCORE_MODBUS_INPUT_REGS=256`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/test_modbus` | Modbus TCP slave core + RTU framing (services/fieldbus/modbus). |
 | `native_modbus_master` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/modbus_master/test_modbus_master` | Modbus master codec + scanner (services/fieldbus/modbus/modbus_master): build read requests, parse responses; host-tested as a round-trip against the slave codec. |
 | `native_mpr121` | `PROTOCORE_ENABLE_MPR121=1` | `unit/src/server/peripherals/mpr121/test_mpr121` | MPR121 12-channel capacitive touch (server/peripherals/mpr121). |
@@ -392,10 +393,10 @@ The native test matrix has **429 environments**, one for each feature. [`harness
 | `native_sb_modbus` | `PROTOCORE_ENABLE_SOUTHBOUND=1`, `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/southbound/sb_modbus/test_sb_modbus` | Modbus-master southbound driver adapter (services/southbound/sb_modbus): binds the transport-agnostic Modbus TCP master codec into the southbound driver framework. |
 | `native_scp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (RCP) protocol wire codec (network_drivers/application/scp). |
 | `native_scp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_MNT_RAM_FILES=8`, `PROTOCORE_MNT_RAM_FILE_SIZE=2048` | `unit/src/network_drivers/application/scp/test_ssh_scp` | The SCP server (application/scp/ssh_scp/ssh_scp.c) on a live connection of the host link. |
-| `native_scp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (rcp) wire codec (network_drivers/application/scp). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_scp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (rcp) wire codec (network_drivers/application/scp). |
 | `native_scpi` | `PROTOCORE_ENABLE_SCPI=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/instrumentation/scpi/test_scpi` | SCPI / IEEE 488.2 instrument-control codec (services/instrumentation/scpi). |
 | `native_sdi12` | `PROTOCORE_ENABLE_SDI12=1` | `unit/src/server/peripherals/sdi12/test_sdi12` | SDI-12 sensor-bus codec (server/peripherals/sdi12): the command builders, the measurement response parser (atttn), the data-value splitter, and the SDI-12 CRC (compute/encode/verify). |
 | `native_security_totp` | `PROTOCORE_ENABLE_TOTP=1` | `unit/src/services/security/totp/test_totp` | One-time passwords (services/security/totp). |
@@ -495,10 +496,10 @@ The native test matrix has **429 environments**, one for each feature. [`harness
 | `native_tsan` | `g`, `O1`, `fsanitize=thread`, `pthread` | `env/transport/test_concurrency` | Same harness under ThreadSanitizer. |
 | `native_ubx_codec` | `PROTOCORE_ENABLE_UBX=1` | `unit/src/services/timing_position/ubx/test_ubx` | u-blox UBX binary protocol codec (services/timing_position/ubx). |
 | `native_udp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/transport/udp/test_udp` | The UDP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host. |
-| `native_udp_telemetry` | `PROTOCORE_ENABLE_UDP_TELEMETRY=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/udp_telemetry/test_udp_telemetry` | UDP telemetry line builder (services/iot/udp_telemetry): InfluxDB line-protocol formatting, host-tested. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_udp_telemetry` | `PROTOCORE_ENABLE_UDP_TELEMETRY=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/udp_telemetry/test_udp_telemetry` | UDP telemetry line builder (services/iot/udp_telemetry): InfluxDB line-protocol formatting, host-tested. |
 | `native_udp_transport` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_UDP_RX_BUF_SIZE=512` | `env/transport/test_udp_transport` | UDP transport (network_drivers/transport/udp). |
 | `native_umati` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_UMATI=1` | `unit/src/services/opcua/models/umati/test_umati` | umati / OPC UA for Machine Tools (OPC 40501-1) MachineTool model (services/machine_tool/umati). |
 | `native_upload` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_UPLOAD=1`, `BODY_BUF_SIZE=64`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1` | `env/server/test_upload` | Streaming file upload: POST body -> FS file via the parser streaming hook. |
@@ -761,7 +762,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7338 test cases**, in **383** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7347 test cases**, in **384** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -4089,6 +4090,92 @@ A full directory of all **7338 test cases**, in **383** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(len, Base64V.n);`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(in, dec, len);`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(in, udec, len);`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_begin (8 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_start_that_fails_can_be_tried_again</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_LISTEN_FAILED, begin_http(8080u, EMBED_NULL));`
+      * `Assert equal uint (0u, listeners_open())`
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_NO_LISTENERS, proto_begin(EMBED_NULL));`
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, begin_http(8080u, EMBED_NULL));`
+      * `Assert equal uint (1u, listeners_open())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_start_opens_each_port_or_none</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(0, listen(8080u, PROTO_HTTP));`
+      * `TEST_ASSERT_EQUAL_INT32(1, listen(8080u, PROTO_HTTP)); // the port has an owner: the listener before it`
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_LISTEN_FAILED, proto_begin(EMBED_NULL));`
+      * `Assert equal uint (0u, listeners_open())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_idle_limit_of_the_configuration</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, begin_http(8080u, &CONFIG));`
+      * `TEST_ASSERT_EQUAL_UINT32(1234u, SessionV.conn_timeout_ms);`
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, restart(EMBED_NULL));`
+      * `TEST_ASSERT_EQUAL_UINT32(CONN_TIMEOUT_MS, SessionV.conn_timeout_ms);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_ssh_port_has_its_own_idle_limit</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(0, listen(8022u, PROTO_SSH));`
+      * `TEST_ASSERT_EQUAL_INT32(1, listen(8080u, PROTO_HTTP));`
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, proto_begin(EMBED_NULL));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_IDLE_MS, listener_pool[0].idle_ms);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, listener_pool[1].idle_ms);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_start_ends_the_nonces_from_before</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, begin_http(8080u, EMBED_NULL));`
+      * `Assert true (AuthV.ok)`
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, restart(EMBED_NULL));`
+      * `Assert false (AuthV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_worker_task_runs_the_pipeline</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, begin_http(8080u, EMBED_NULL));`
+      * `Assert equal uint (0u, g_calls)`
+      * `Assert true (protocore_platform_host_tasks_run_all() > 0)`
+      * `Assert equal uint (1u, g_calls)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_deferred_call_needs_a_connection</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, begin_http(8080u, EMBED_NULL));`
+      * `Assert false (defer(MAX_CONNS, set_flag, &flag))`
+      * `Assert true (defer(0u, set_flag, &flag))`
+      * `Assert true (protocore_platform_host_tasks_run_all() > 0)`
+      * `Assert true (flag)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_route_table_takes_no_route</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (route)`
+      * `Assert equal string ("/kept", route->path)`
   </details>
 
 </details>
@@ -12617,7 +12704,7 @@ A full directory of all **7338 test cases**, in **383** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_diag (2 tests)</b></summary>
+<summary><b>test_diag (3 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_diag_serves_build_info_json</b></summary>
@@ -12636,6 +12723,14 @@ A full directory of all **7338 test cases**, in **383** test suite directories. 
     * **Assertions**:
       * `Assert equal int (0, depth)`
       * `Assert equal int (0, min_depth)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_diag_with_a_full_pool_is_a_503</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (taken)`
+      * `Assert not null (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured()`
   </details>
 
 </details>
