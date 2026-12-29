@@ -145,6 +145,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `compile_examples.sh`          | W | `--remote`                     | arduino-cli, rsync, sed, ssh |
 | `prove_fuzz.py`                | W |                                |                              |
 | `prove_sanitizers.py`          | W |                                |                              |
+| `prove_threads.py`             | W |                                |                              |
 | `stamp_version.py`             | W | `--check --list --write`       |                              |
 | `test_check_coverage_xml.py`   | W |                                | python                       |
 | `test_check_feature_needs.py`  |   |                                |                              |

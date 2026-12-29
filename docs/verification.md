@@ -23,6 +23,7 @@ The numbers in brackets are the objectives of DO-178C Tables A-5 to A-7.
 | Do two compilers make programs that do the same              | The job `behavior` compares the text of each test program of GCC and of Clang                                                                              | done    |
 | Do the tests pass on a processor of 32 bits                  | The workflow `32-bit tests` builds and runs each test program with 32 bits                                                                                 | done    |
 | Does the program read or write past its memory (A-6 2, 4)    | The workflow `Sanitizers` runs each test program with the address and the undefined behavior sanitizer of GCC                                              | done    |
+| Do two tasks use the same data at one time                   | The job `threads` runs the test programs that have threads with the thread sanitizer of GCC                                                                | done    |
 | Does a parser survive the octets of an attacker              | The workflow `Fuzz` gives octets that a fuzzer changes to the parsers of a message                                                                         | in work |
 | How deep is the stack (A-5 6)                                | `trace/stack.py`: the deepest call of each entry, from the frames of GCC 13. CI fails over 7168 octets, and for a function that calls itself with no limit | done    |
 | Is a quotation of a document right                           | `python -m tools.ci_tooling.trace.quotes`                                                                                                                  | done    |
@@ -54,6 +55,7 @@ fails for a gate of CI with no such test.
 | The behavior            | `machine prove-behavior` makes one test fail in the build of one compiler                                           |
 | The faults              | `test_mutate.py` has a weak test, and the tool must say that this test finds nothing                                |
 | The sanitizers          | `prove_sanitizers.py` puts a defect of each kind into the parser of HTTP, and a test program must stop at it        |
+| The thread sanitizer    | `prove_threads.py` reads each program for the sanitizer, and puts a race into the calls of the stack task           |
 | The fuzzer              | `prove_fuzz.py` puts a read past the message into the parser of DNS, and the replay of the corpus must stop at it   |
 | The coverage            | `test_cov_gate.py` takes the test of a line, of a branch and of a condition away                                    |
 | The worst case          | `wcet --prove` compiles functions whose formula a person can count, a loop with no limit, and one that calls itself |

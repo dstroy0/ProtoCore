@@ -1056,6 +1056,17 @@ static inline void mock_task_start_fail_once(void)
     protocore_platform_task_start_fail_once = 1;
 }
 
+// With PROTOCORE_HOST_THREADS, the suite has the four functions below, and each task is a thread.
+#ifndef PROTOCORE_HOST_THREADS
+#define PROTOCORE_HOST_THREADS 0
+#endif
+#if PROTOCORE_HOST_THREADS
+int protocore_platform_task_start(protocore_platform_task_fn fn, const char *name, embed_u32 stack, void *arg, int prio,
+                                  protocore_platform_task *out, int core);
+void protocore_platform_task_notify(protocore_platform_task t);
+embed_u32 protocore_platform_task_wait(int clear, embed_u32 ticks);
+protocore_platform_task protocore_platform_task_self(void);
+#else
 static inline int protocore_platform_task_start(protocore_platform_task_fn fn, const char *name, embed_u32 stack,
                                                 void *arg, int prio, protocore_platform_task *out, int core)
 {
@@ -1088,6 +1099,7 @@ static inline int protocore_platform_task_start(protocore_platform_task_fn fn, c
     }
     return PROTOCORE_PLATFORM_FALSE;
 }
+#endif // PROTOCORE_HOST_THREADS
 static inline void protocore_platform_task_stop(protocore_platform_task t)
 {
     int slot = protocore_task_slot(t);
@@ -1160,6 +1172,7 @@ static inline void protocore_platform_host_tasks_reset(void)
                .val = (embed_u8)(0));
     protocore_platform_task_start_fail_once = 0;
 }
+#if !PROTOCORE_HOST_THREADS
 static inline void protocore_platform_task_notify(protocore_platform_task t)
 {
     (void)t;
@@ -1177,6 +1190,7 @@ static inline embed_u32 protocore_platform_task_wait(int clear, embed_u32 ticks)
     }
     return 0;
 }
+#endif // !PROTOCORE_HOST_THREADS
 // protocore_platform_task_delay() moves the virtual clock forward by the tick count. The host has
 // no tick timer. Thus a wait that passes through here moves time forward. With no step, the pcdelay
 // of a driver spins on a millisecond count that never changes. A test that drives the clock with
@@ -1203,10 +1217,12 @@ static inline void protocore_platform_task_yield_from_isr(int woke)
 {
     (void)woke;
 }
+#if !PROTOCORE_HOST_THREADS
 static inline protocore_platform_task protocore_platform_task_self(void)
 {
     return (void *)1;
 }
+#endif
 
 #include "ports/idemip/idemip_answers.h" // PROTOCORE_ALLOW_LATE_INCLUDE: ordered - the protocore_net_* calls over idemIP
 #include "test/core_setup/hal/host/host_peer.h" // PROTOCORE_ALLOW_LATE_INCLUDE: ordered - the peer the suites drive

@@ -865,8 +865,8 @@
       ]
     },
     "native_concurrency": {
-      "desc": "Concurrency proof for the cross-thread connection fields (protocore_atomic state / rx_head /\nrx_tail). Two threads drive the SPSC ring of one connection with the production access\npattern; asserts byte-exact in-order delivery. Portable (-pthread), runs on any\nhost including Windows - this verifies the data integrity / logic.",
-      "flags": ["-O1", "-pthread"],
+      "desc": "The fields of a connection that two threads share: its state, and the head and the tail of its receive ring. One thread writes and the other one reads, and each octet arrives in its order. The build with PROTOCORE_SANITIZE_THREADS finds a data race in it.",
+      "flags": [],
       "src": [
         "-<*>"
       ],
@@ -8456,15 +8456,6 @@
       "base": "env:native_stack_l46",
       "tests": ["unit/src/network_drivers/presentation/ssh/transport/transport/test_transport"]
     },
-    "native_tsan": {
-      "desc": "Same harness under ThreadSanitizer. The suite covers proves ZERO data races on the connection fields\n(the protocore_atomic acquire/release happens-before lets the plain rx_buffer[] writes\nbe read on the other core safely). TSan ships with clang/gcc on Linux, so this\nenv is run by the test CI (ubuntu); it is not buildable on the Windows host.",
-      "flags": ["-g", "-O1", "-fsanitize=thread", "-pthread"],
-      "src": [
-        "-<*>"
-      ],
-      "tests": ["env/transport/test_concurrency"],
-      "test_build_src": "no"
-    },
     "native_ubx_codec": {
       "desc": "u-blox UBX binary protocol codec (services/timing_position/ubx). The suite covers B5 62 framing, the 8-bit Fletcher checksum over the class..payload span, build / poll / parse, the CFG-MSG and CFG-RATE commands, the NAV-PVT / NAV-TIMEUTC / NAV-SAT decoders against the published u-blox field offsets, and the streaming NMEA+UBX demultiplexer. KATs are the published poll frames UBX-MON-VER (B5 62 0A 04 00 00 0E 34) and UBX-CFG-PRT (B5 62 06 00 00 00 06 18) plus the published 1 Hz CFG-RATE and NAV-PVT CFG-MSG commands, each checksum re-derived from the Fletcher definition. Pure host tests.",
       "flags": ["-DPROTOCORE_ENABLE_UBX=1"],
@@ -8857,6 +8848,31 @@
       ],
       "tests": [
         "unit/ports/idemip/test_idemip_net_time_wait"
+      ]
+    },
+    "native_idemip_net_tasks": {
+      "desc": "The calls of other tasks into the stack task of the idemIP adapter, with a thread for each task. More callers than the call ring has entries each get the result of their own call. No call runs beside another one, and the wait for a call loses no notification of another source.",
+      "flags": [
+        "-DPROTOCORE_HOST_THREADS=1",
+        "-DPROTOCORE_NET_STACK_TASK=1",
+        "-DPROTOCORE_NET_CALL_SHIFT=1u",
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_ENABLE_TCP=1"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/mnt/mnt.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_tasks"
       ]
     },
     "native_idemip_net_congestion": {

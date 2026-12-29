@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Tests for gen_cmake, which writes test/CMakeLists.txt from test/test_matrix.json.
@@ -91,10 +91,13 @@ class TheEnvFields(unittest.TestCase):
         self.assertEqual([], gc.inherited(envs, "absent", "src"))
 
     def test_split_flags_takes_includes_and_defines(self):
-        incs, defs = gc.split_flags(["${env.flags}", "; note", "-Ione", "-I", "two", "-DX=1", "-Wall", "-Isrc"])
+        incs, defs = gc.split_flags(["${env.flags}", "; note", "-Ione", "-I", "two", "-DX=1", "-Isrc"])
         self.assertEqual(["one", "two", "src"], incs[:3])
         self.assertEqual(len(gc.BASE_INCLUDES) + 2, len(incs))
         self.assertEqual(["X=1"], defs)
+        with self.assertRaises(SystemExit) as stopped:
+            gc.split_flags(["-DX=1", "-fsanitize=thread"])
+        self.assertIn("-fsanitize=thread", str(stopped.exception))
 
     def test_expand_interpolation_follows_each_env_once(self):
         envs = {

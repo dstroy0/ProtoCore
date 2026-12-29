@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Write test/CMakeLists.txt from test/test_matrix.json.
 
@@ -66,7 +66,11 @@ def inherited(envs, name, key, seen=None):
 
 
 def split_flags(flags):
-    """The flags of an env as (include dirs, defines), with no ini interpolation."""
+    """The flags of an env as (include dirs, defines), with no ini interpolation.
+
+    Another flag stops the generator. The build has no place for it, and a program with no sanitizer must not have
+    a name that promises one.
+    """
     incs, defs = [], []
     it = iter(flags)
     for f in it:
@@ -76,6 +80,8 @@ def split_flags(flags):
             incs.append((f[2:] if len(f) > 2 else next(it, "")).strip())
         elif f.startswith("-D"):
             defs.append(f[2:])
+        else:
+            sys.exit("gen_cmake: the matrix has the flag %s, and the build takes only -I and -D" % f)
     for b in BASE_INCLUDES:
         if b not in incs:
             incs.append(b)

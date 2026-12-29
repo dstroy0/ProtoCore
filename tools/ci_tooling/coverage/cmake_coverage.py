@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Coverage from the CMake build: configure instrumented, run ctest, gcovr, union.
 
@@ -38,8 +38,8 @@ BUILD = os.path.join(ROOT, "build", "cov")
 REPORTS = os.path.join(ROOT, "coverage_reports")
 OUT = os.path.join(ROOT, "test", "coverage.xml")
 
-# gcov and ThreadSanitizer do not mix: tsan replaces the runtime that writes the counters.
-SKIP = {"native_tsan"}
+# This program needs a server that a person starts.
+SKIP = {"native_pentest"}
 
 
 def run(cmd, **kw):

@@ -132,7 +132,7 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_codec_rfc1951` | `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/codec/deflate/test_rfc1951` | The RFC 1951 code tables (network_drivers/presentation/codec/deflate/rfc1951). |
 | `native_codeql` | `PROTOCORE_ENABLE_CSRF=1`, `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_IP_ALLOWLIST=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_TIME_SOURCE=1`, `PROTOCORE_ENABLE_CONFIG_STORE=1`, `PROTOCORE_ENABLE_DEVICE_ID=1`, `PROTOCORE_ENABLE_TELEMETRY=1`, `PROTOCORE_ENABLE_DASHBOARD=1`, `PROTOCORE_ENABLE_PARTITION_MONITOR=1`, `PROTOCORE_ENABLE_CBOR=1`, `PROTOCORE_ENABLE_MSGPACK=1`, `PROTOCORE_ENABLE_GPIO_MAP=1`, `PROTOCORE_ENABLE_UDP_TELEMETRY=1`, `PROTOCORE_ENABLE_GUARDRAILS=1`, `PROTOCORE_ENABLE_FAILSAFE=1`, `PROTOCORE_ENABLE_SLEEP_SCHED=1`, `PROTOCORE_ENABLE_WEARLEVEL=1`, `PROTOCORE_ENABLE_NETADAPT=1`, `PROTOCORE_ENABLE_DSHOT=1`, `PROTOCORE_ENABLE_HART=1`, `PROTOCORE_ENABLE_NTS=1`, `PROTOCORE_ENABLE_DDS=1`, `PROTOCORE_ENABLE_XMPP=1`, `PROTOCORE_ENABLE_RAWL2=1`, `PROTOCORE_ENABLE_SPA_ROUTER=1`, `PROTOCORE_ENABLE_GOOSE=1`, `PROTOCORE_ENABLE_MTCONNECT=1`, `PROTOCORE_ENABLE_J2735=1`, `PROTOCORE_ENABLE_NEMA_TS2=1`, `PROTOCORE_ENABLE_SNP=1`, `PROTOCORE_ENABLE_DIRECTNET=1`, `PROTOCORE_ENABLE_SEP2=1`, `PROTOCORE_ENABLE_PROFINET=1`, `PROTOCORE_ENABLE_NTCIP=1`, `PROTOCORE_ENABLE_OPENADR=1`, `PROTOCORE_ENABLE_MMS=1`, `PROTOCORE_ENABLE_CCLINK=1`, `PROTOCORE_ENABLE_POWERLINK=1`, `PROTOCORE_ENABLE_SERCOS=1`, `PROTOCORE_ENABLE_PROFIBUS=1`, `PROTOCORE_ENABLE_LONWORKS=1`, `PROTOCORE_ENABLE_MBPLUS=1`, `PROTOCORE_ENABLE_INTERBUS=1`, `PROTOCORE_ENABLE_ICCP=1`, `PROTOCORE_ENABLE_WAVE=1`, `PROTOCORE_ENABLE_UTMC=1`, `PROTOCORE_ENABLE_OCIT=1`, `PROTOCORE_ENABLE_ATC=1`, `PROTOCORE_ENABLE_SOUTHBOUND=1`, `PROTOCORE_ENABLE_EXC_DECODER=1`, `PROTOCORE_ENABLE_HTTP_DELIVERY=1`, `PROTOCORE_ENABLE_HW_HEALTH=1`, `PROTOCORE_ENABLE_MDNS_ADAPTIVE=1`, `PROTOCORE_ENABLE_SOCKPOOL=1`, `PROTOCORE_ENABLE_PSRAM_POOL=1`, `PROTOCORE_ENABLE_HAPPY_EYEBALLS=1`, `PROTOCORE_ENABLE_WIFI_SNIFFER=1`, `PROTOCORE_ENABLE_LINK_MANAGER=1`, `PROTOCORE_ENABLE_CC1101=1`, `PROTOCORE_ENABLE_FDC2214=1`, `PROTOCORE_ENABLE_LDC1614=1`, `PROTOCORE_ENABLE_VL53L0X=1`, `PROTOCORE_ENABLE_RADIO_SNIFF=1`, `PROTOCORE_ENABLE_BLE_GATT=1`, `PROTOCORE_ENABLE_TLS_POLICY=1`, `PROTOCORE_ENABLE_WISUN=1`, `PROTOCORE_ENABLE_LOGBUF=1`, `PROTOCORE_ENABLE_OTA_ROLLBACK=1`, `PROTOCORE_ENABLE_TOTP=1`, `PROTOCORE_ENABLE_WEBHOOK=1`, `PROTOCORE_ENABLE_RADIO_POWER=1`, `PROTOCORE_ENABLE_AUDIT_LOG=1`, `PROTOCORE_ENABLE_OIDC=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_GRAPHQL=1`, `PROTOCORE_ENABLE_ESPNOW=1`, `PROTOCORE_ENABLE_OAUTH2=1`, `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_OPCUA_CLIENT=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_ENABLE_PROMISC=1`, `PROTOCORE_PHYSICAL_HAS_BACKEND=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1`, `PROTOCORE_ENABLE_UDP=1` | `env/fieldbus/test_dispatch` | CodeQL coverage env. |
 | `native_compliance` | default | `env/http/test_compliance` | RFC-compliance suite: builds with all enforcement at production defaults (PROTOCORE_ENFORCE_HOST_HEADER=1) and exercises the strict behaviors. |
-| `native_concurrency` | `O1`, `pthread` | `env/transport/test_concurrency` | Concurrency proof for the cross-thread connection fields (protocore_atomic state / rx_head / rx_tail). |
+| `native_concurrency` | default | `env/transport/test_concurrency` | The fields of a connection that two threads share: its state, and the head and the tail of its receive ring. |
 | `native_config_io` | `PROTOCORE_ENABLE_CONFIG_STORE=1`, `PROTOCORE_ENABLE_CONFIG_IO=1` | `unit/src/server/storage/config_io/test_config_io` | Schema-driven config export/restore (server/storage/config_io) over the config store; round-trip host-tested against the in-memory backend. |
 | `native_config_store` | `PROTOCORE_ENABLE_CONFIG_STORE=1` | `unit/src/server/storage/config_store/test_config_store` | Typed NVS config store (server/storage/config_store). |
 | `native_console` | default | `unit/src/shared/console/test_console` | The console line (shared/console). |
@@ -250,6 +250,7 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_idemip_net_pmtu4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/ports/idemip/test_idemip_net_pmtu4` | Path MTU Discovery over IPv4 in the idemIP adapter on the host, against the peer as a gateway. |
 | `native_idemip_net_refusals` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_refusals` | The errors of the idemIP adapter. |
 | `native_idemip_net_static4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_static4` | The static IPv4 address of the idemIP adapter on the host, against the peer. |
+| `native_idemip_net_tasks` | `PROTOCORE_HOST_THREADS=1`, `PROTOCORE_NET_STACK_TASK=1`, `PROTOCORE_NET_CALL_SHIFT=1u`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/ports/idemip/test_idemip_net_tasks` | The calls of other tasks into the stack task of the idemIP adapter, with a thread for each task. |
 | `native_idemip_net_tcp_icmp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/ports/idemip/test_idemip_net_tcp_icmp` | The ICMP errors of a TCP connection in the idemIP adapter on the host, against the peer as a gateway. |
 | `native_idemip_net_time_wait` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/ports/idemip/test_idemip_net_time_wait` | A connection that a SYN opens from TIME-WAIT in the idemIP adapter on the host (RFC 9293 sec 3.6.1, RFC 6191). |
 | `native_iec60870` | `PROTOCORE_ENABLE_IEC60870=1` | `unit/src/services/energy/iec60870/test_iec60870` | IEC 60870-5-101/-104 codec (services/energy/iec60870): the -104 APCI (I/S/U), the ASDU header + 3-octet IOA, and the -101 FT1.2 fixed/variable link frames (sum checksum). |
@@ -289,10 +290,10 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_mdns_adaptive` | `PROTOCORE_ENABLE_MDNS_ADAPTIVE=1`, `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_ENABLE_PROMISC=1`, `PROTOCORE_PHYSICAL_HAS_BACKEND=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_adaptive/test_mdns_adaptive` | Adaptive mDNS beacon scheduling (network_drivers/application/mdns_adaptive). |
 | `native_mdns_service` | `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_service/test_mdns_service` | The portable mDNS / DNS-SD responder (network_drivers/application/mdns_service, RFC 6762 / RFC 6763) on the build where PROTOCORE_HAS_VENDOR_MDNS is 0. |
 | `native_melsec` | `PROTOCORE_ENABLE_MELSEC=1` | `unit/src/services/fieldbus/melsec/test_melsec` | Mitsubishi MELSEC MC protocol binary 3E codec (services/fieldbus/melsec). |
-| `native_middleware` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/io/middleware/test_middleware` | test_middleware against the native_stack_http stack. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_middleware` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/io/middleware/test_middleware` | test_middleware against the native_stack_http stack. |
 | `native_mms` | `PROTOCORE_ENABLE_MMS=1` | `unit/src/services/energy/mms/test_mms` | IEC 61850 MMS PDU codec (services/energy/mms): the BER confirmed-request/response Read PDUs (invokeID + read service + named ObjectName), build + parse. |
 | `native_mnt` | `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_MNT_RAM_FILES=16` | `unit/src/server/storage/mnt/test_mnt` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
 | `native_modbus` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_MODBUS_COILS=256`, `PROTOCORE_MODBUS_DISCRETE_INPUTS=256`, `PROTOCORE_MODBUS_HOLDING_REGS=256`, `PROTOCORE_MODBUS_INPUT_REGS=256`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/test_modbus` | Modbus TCP slave core + RTU framing (services/fieldbus/modbus). |
@@ -392,10 +393,10 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_rsn_unwrap` | default | `unit/src/network_drivers/datalink/rsn_unwrap/test_rsn_unwrap` | The AES key unwrap of RFC 3394 with a key of 128 bits. |
 | `native_rtc` | `PROTOCORE_ENABLE_RTC=1` | `unit/src/server/peripherals/rtc/test_rtc` | DS1307/DS3231 RTC conversions (server/peripherals/rtc). |
 | `native_s7comm` | `PROTOCORE_ENABLE_S7COMM=1` | `unit/src/services/fieldbus/s7comm/test_s7comm` | Siemens S7comm PDU codec (services/fieldbus/s7comm). |
-| `native_safety_scl` | `PROTOCORE_ENABLE_SAFETY_SCL=1` | `unit/src/services/machine_tool/safety_scl/test_safety_scl` | IEC 61784-3 black-channel Safety Communication Layer primitives (services/machine_tool/safety_scl): the monitoring-counter state machine, the receive watchdog, and the fail-safe latch the four safety ... |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_safety_scl` | `PROTOCORE_ENABLE_SAFETY_SCL=1` | `unit/src/services/machine_tool/safety_scl/test_safety_scl` | IEC 61784-3 black-channel Safety Communication Layer primitives (services/machine_tool/safety_scl): the monitoring-counter state machine, the receive watchdog, and the fail-safe latch the four safety ... |
 | `native_sb_modbus` | `PROTOCORE_ENABLE_SOUTHBOUND=1`, `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/southbound/sb_modbus/test_sb_modbus` | Modbus-master southbound driver adapter (services/southbound/sb_modbus): binds the transport-agnostic Modbus TCP master codec into the southbound driver framework. |
 | `native_scp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (RCP) protocol wire codec (network_drivers/application/scp). |
 | `native_scp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_MNT_RAM_FILES=8`, `PROTOCORE_MNT_RAM_FILE_SIZE=2048` | `unit/src/network_drivers/application/scp/test_ssh_scp` | The SCP server (application/scp/ssh_scp/ssh_scp.c) on a live connection of the host link. |
@@ -495,11 +496,10 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_tls_seam` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TCP=1`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `MAX_TLS_CONNS=2` | `unit/src/network_drivers/tls/test_tls_seam` | The connection-indexed TLS surface (network_drivers/tls/tls.c). |
 | `native_tpm` | `PROTOCORE_ENABLE_TPM=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/server/peripherals/tpm/test_tpm` | TPM 2.0 driver on the FIFO interface of the PTP, on SPI and I2C (server/peripherals/tpm). |
 | `native_trace_capture` | `PROTOCORE_ENABLE_TRACE_CAPTURE=1`, `PROTOCORE_TC_MAX_WINDOW_SAMPLES=32` | `unit/src/server/signaling/test_trace_capture` | Pre/post-trigger sample-window assembler (`server/signaling/trace_capture`), v5 high-rate acquisition. |
-| `native_transport` | default | `unit/src/network_drivers/presentation/ssh/transport/transport/test_transport` | test_transport against the native_stack_l46 stack. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
-| `native_tsan` | `g`, `O1`, `fsanitize=thread`, `pthread` | `env/transport/test_concurrency` | Same harness under ThreadSanitizer. |
+| `native_transport` | default | `unit/src/network_drivers/presentation/ssh/transport/transport/test_transport` | test_transport against the native_stack_l46 stack. |
 | `native_ubx_codec` | `PROTOCORE_ENABLE_UBX=1` | `unit/src/services/timing_position/ubx/test_ubx` | u-blox UBX binary protocol codec (services/timing_position/ubx). |
 | `native_udp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/transport/udp/test_udp` | The UDP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host. |
 | `native_udp_telemetry` | `PROTOCORE_ENABLE_UDP_TELEMETRY=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/udp_telemetry/test_udp_telemetry` | UDP telemetry line builder (services/iot/udp_telemetry): InfluxDB line-protocol formatting, host-tested. |
@@ -627,7 +627,7 @@ python test/harness.py run --report-out test/TEST_REPORT.md
 ### Running on Windows (PowerShell) and Linux (WSL)
 
 The native suite runs only on the host. Thus on Windows, almost each environment runs directly. Some tests
-use POSIX interfaces (`gmtime_r`, ThreadSanitizer, the `snmpget` interop) that the Windows MinGW toolchain
+use POSIX interfaces (`gmtime_r`, threads, the `snmpget` interop) that the Windows MinGW toolchain
 does not have, and thus those build only on Linux. CI runs on Linux. Thus a passed run under **WSL
 (Ubuntu)** is the run that matches CI.
 
@@ -655,7 +655,7 @@ with a bad format can pass a local check, and then fail the Code Formatting job 
 cd /mnt/c/Users/<you>/.../ProtoCore
 export PATH="$HOME/.pio-venv/bin:$PATH"
 
-python test/harness.py run native_tsan   # a Linux-only environment (ThreadSanitizer)
+python test/harness.py run native_concurrency   # an environment with threads
 python test/harness.py run --report-out test/TEST_REPORT.md   # full suite + regenerates the report
 ```
 
@@ -731,24 +731,23 @@ python test/harness.py runners gen test/unit/src/network_drivers/presentation/ht
 When you develop C code as native code, you can compile each suite with a compiler such as `gcc` or `clang`. You can
 then attach advanced sanitizer tools, which cannot run on an actual ESP32 chip.
 
-### AddressSanitizer (ASan)
+### The sanitizers
 
-Use AddressSanitizer to find a segmentation fault, or to make sure that your code has no memory leak.
-`test/test_matrix.json` makes the environment blocks of `platformio.ini`. Thus the flags go in the matrix
-entry, and not in the `.ini`.
-
-Add them with `harness.py env add` (or `env update` on a current environment), with one `--flags` for each
-flag, in the attached form. Then make the `.ini` again:
+Two options of the CMake build put a sanitizer into each test program and into its libraries. CI runs the two, in the
+workflow `Sanitizers`.
 
 ```bash
-python test/harness.py env update <env> --flags=-g --flags=-O1 --flags=-fsanitize=address,undefined
-python test/harness.py env gen
+# the address and the undefined behavior sanitizer
+cmake -S test -B build/sanitize -G Ninja -DPROTOCORE_SANITIZE=ON
+ninja -C build/sanitize env/native_http_parser && build/sanitize/env/native_http_parser
+
+# the thread sanitizer, for the programs that have threads
+cmake -S test -B build/threads -G Ninja -DPROTOCORE_SANITIZE_THREADS=ON
+ninja -C build/threads env/native_idemip_net_tasks && build/threads/env/native_idemip_net_tasks
 ```
 
-`native_tsan` is the example of the same pattern in the tree. Its matrix flags are `-g`, `-O1`,
-`-fsanitize=thread` and `-pthread`. When you run `python test/harness.py run <env>`, your host compiler
-puts instrumentation checks around each pointer access. If a buffer overflow or a use after free occurs,
-the test runner stops immediately. It writes a stack trace that points directly to the line of the error.
+The program stops at the first defect, and writes the line of the source. The flags of an environment in
+`test/test_matrix.json` are only `-D` and `-I`. The generator stops at another flag.
 
 ### Simulating Race Conditions
 
@@ -765,7 +764,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7446 test cases**, in **387** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7449 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -31376,6 +31375,40 @@ A full directory of all **7446 test cases**, in **387** test suite directories. 
       * `Assert true (protocore_net_set_addr4(HOST_PEER_STACK_IP, HOST_PEER_MASK, HOST_PEER_GATEWAY))`
       * `TEST_ASSERT_EQUAL_HEX32(HOST_PEER_STACK_IP, held_address());`
       * `Assert equal uint (0u, host_peer_arp_probes())`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_idemip_net_tasks (3 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_calls_of_more_tasks</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, pthread_create(&threads[at], EMBED_NULL, caller_main, &callers[at]))`
+      * `Assert equal int (0, pthread_join(threads[at], EMBED_NULL))`
+      * `TEST_ASSERT_EQUAL_UINT32(TURNS, callers[at].good);`
+      * `TEST_ASSERT_EQUAL_UINT32(CALLERS * TURNS, g_calls);`
+      * `TEST_ASSERT_EQUAL_UINT32(sum, g_sum);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wait_for_a_call_loses_no_event</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)events, (int)protocore_net_call_marshal(work_run, &work.base))`
+      * `Assert true message (events == 0u || left > 0u, "the event is lost")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_edges_of_the_marshal</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_call_marshal(EMBED_NULL, &work.base))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_call_marshal(work_run, EMBED_NULL))`
+      * `Assert equal int (3, (int)protocore_net_call_marshal(work_run, &work.base))`
+      * `Assert true (protocore_net_start())`
   </details>
 
 </details>

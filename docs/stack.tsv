@@ -39,7 +39,7 @@ src/network_drivers/application/dns/dns_resolver/dns_resolver.c:protocore_resolv
 src/network_drivers/application/dns/dns_resolver/dns_resolver.c:protocore_resolver_set_server	2616	(*buf_release) 336; (*cache_clean) 1696; (*link) 320; (*mac) 304; (*persistent_buf_alloc) 224; (*rx_release) 568; (*temporary_buf_alloc) 304; (*tx_claim) 1552; (*tx_commit) 1696; pointer 544
 src/network_drivers/application/dns/dns_resolver/dns_resolver.c:protocore_resolver_verify	16	none
 src/network_drivers/application/dns/dns_server/dns_server.c:protocore_dns_server_add	344	none
-src/network_drivers/application/dns/dns_server/dns_server.c:protocore_dns_server_begin	480	(*persistent_buf_alloc) 64; pointer 320
+src/network_drivers/application/dns/dns_server/dns_server.c:protocore_dns_server_begin	408	(*persistent_buf_alloc) 64; pointer 320
 src/network_drivers/application/dns/dns_server/dns_server.c:protocore_dns_server_build_response	376	(*persistent_buf_alloc) 288; (*resolve) 240
 src/network_drivers/application/dns/dns_server/dns_server.c:protocore_dns_server_clear	8	none
 src/network_drivers/application/dns/dns_server/dns_server.c:protocore_dns_server_lookup	72	none
@@ -75,7 +75,7 @@ src/network_drivers/application/mdns_service/mdns_service.c:protocore_mdns_servi
 src/network_drivers/application/mdns_service/mdns_service.c:protocore_mdns_service_begin	1000	(*persistent_buf_alloc) 992; pointer 368
 src/network_drivers/application/mdns_service/mdns_service.c:protocore_mdns_service_span	56	(*persistent_buf_alloc) 48
 src/network_drivers/application/mdns_service/mdns_service.c:protocore_mdns_service_txt	1176	(*persistent_buf_alloc) 1168
-src/network_drivers/application/ntp_server/ntp_server.c:protocore_ntp_server_begin	480	(*persistent_buf_alloc) 64; pointer 320
+src/network_drivers/application/ntp_server/ntp_server.c:protocore_ntp_server_begin	408	(*persistent_buf_alloc) 64; pointer 320
 src/network_drivers/application/ntp_server/ntp_server.c:protocore_ntp_server_build_response	760	none
 src/network_drivers/application/ntp_server/ntp_server.c:protocore_ntp_server_span	56	(*persistent_buf_alloc) 48
 src/network_drivers/application/ntp_service/ntp_service.c:protocore_ntp_service_begin	2840	(*buf_release) 560; (*cache_clean) 1920; (*link) 544; (*mac) 528; (*millis) 288; (*persistent_buf_alloc) 448; (*rx_release) 792; (*temporary_buf_alloc) 528; (*tx_claim) 1776; (*tx_commit) 1920; pointer 768
@@ -632,13 +632,13 @@ src/network_drivers/presentation/ssh/connection/connection.c:protocore_ssh_sig_b
 src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_chan_adopt	136	(*persistent_buf_alloc) 128
 src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_chan_avail	144	(*available) 128; (*millis) 144; (*persistent_buf_alloc) 112
 src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_chan_by_cid	104	(*persistent_buf_alloc) 96
-src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_chan_close	448	(*end) 160; (*persistent_buf_alloc) 112; pointer 288
-src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_chan_close_all	480	(*end) 192; (*persistent_buf_alloc) 144; pointer 320
+src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_chan_close	376	(*end) 160; (*persistent_buf_alloc) 112; pointer 288
+src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_chan_close_all	408	(*end) 192; (*persistent_buf_alloc) 144; pointer 320
 src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_chan_connect	120	(*ended) 48; (*failed) 48; (*millis) 64; (*persistent_buf_alloc) 112
 src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_chan_drained	144	(*available) 128; (*ended) 48; (*failed) 48; (*millis) 144; (*persistent_buf_alloc) 112
-src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_chan_read	560	(*millis) 288; (*persistent_buf_alloc) 128; (*read) 48; pointer 400
+src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_chan_read	488	(*millis) 288; (*persistent_buf_alloc) 128; (*read) 48; pointer 400
 src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_chan_room	120	(*persistent_buf_alloc) 112; (*room) 32
-src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_chan_write	496	(*persistent_buf_alloc) 128; (*send) 48; pointer 336
+src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_chan_write	424	(*persistent_buf_alloc) 128; (*send) 48; pointer 336
 src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_claim	104	(*persistent_buf_alloc) 96
 src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_emit	1968	(*buf_release) 544; (*ended) 112; (*failed) 112; (*millis) 128; (*persistent_buf_alloc) 624; (*seed) 704; (*step) 112; (*temporary_buf_alloc) 544
 src/network_drivers/presentation/ssh/network/network.c:protocore_ssh_network_owns	104	(*persistent_buf_alloc) 96
@@ -861,20 +861,20 @@ src/network_drivers/transport/proxy_protocol/proxy_protocol.c:protocore_proxy_pr
 src/network_drivers/transport/proxy_protocol/proxy_protocol.c:protocore_proxy_protocol_v1_build	1208	none
 src/network_drivers/transport/proxy_protocol/proxy_protocol.c:protocore_proxy_protocol_v2_build	456	none
 src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_available	128	(*available) 112; (*millis) 128
-src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_close	432	(*end) 144; pointer 272
+src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_close	360	(*end) 144; pointer 272
 src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_connected	48	(*millis) 48; (*step) 32
 src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_ended	32	(*ended) 16; (*millis) 32
 src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_is_closed	48	(*ended) 32; (*failed) 32; (*millis) 48
 src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_open	552	(*begin) 272; (*millis) 256; pointer 384
 src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_opened	32	(*millis) 32
-src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_read	528	(*millis) 256; (*read) 16; pointer 368
+src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_read	456	(*millis) 256; (*read) 16; pointer 368
 src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_secure	144	(*begin) 144
-src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_send	464	(*send) 16; pointer 304
+src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_send	392	(*send) 16; pointer 304
 src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_sndbuf	24	(*room) 16
 src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_span	56	(*persistent_buf_alloc) 48
-src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_wire_read	544	(*millis) 272; (*persistent_buf_alloc) 80; pointer 384
+src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_wire_read	472	(*millis) 272; (*persistent_buf_alloc) 80; pointer 384
 src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_wire_room	72	(*persistent_buf_alloc) 64
-src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_wire_send	480	(*persistent_buf_alloc) 80; pointer 320
+src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_wire_send	408	(*persistent_buf_alloc) 80; pointer 320
 src/network_drivers/transport/tcp/lower/lower.c:protocore_tcp_lower_abort	2448	(*cache_clean) 1528; (*conn_end) 168; (*tx_claim) 1384; (*tx_commit) 1528; (*write) 120; pointer 232
 src/network_drivers/transport/tcp/lower/lower.c:protocore_tcp_lower_apply_ttl	2448	(*cache_clean) 1528; (*conn_end) 168; (*tx_claim) 1384; (*tx_commit) 1528; (*write) 120; pointer 232
 src/network_drivers/transport/tcp/lower/lower.c:protocore_tcp_lower_detach	2448	(*cache_clean) 1528; (*conn_end) 168; (*tx_claim) 1384; (*tx_commit) 1528; (*write) 120; pointer 232
@@ -929,8 +929,8 @@ src/network_drivers/transport/tcp/server/server.c:listener_accept_cb	2504	(*cach
 src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_accept_allowed	8	none
 src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_accept_allowed_ip	624	none
 src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_accept_throttle_reset	8	none
-src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_add	384	pointer 224
-src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_add_dynamic	384	pointer 224
+src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_add	272	pointer 224
+src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_add_dynamic	272	pointer 224
 src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_enqueue	456	(*persistent_buf_alloc) 168
 src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_ip_allow_add	8	none
 src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_ip_allow_add_cidr	920	none
@@ -942,20 +942,20 @@ src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_post	44
 src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_set_dscp	8	none
 src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_set_idle	8	none
 src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_span	56	(*persistent_buf_alloc) 48
-src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_stop	368	pointer 208
-src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_stop_all	384	pointer 224
-src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_stop_dynamic	368	pointer 208
-src/network_drivers/transport/udp/client/client.c:protocore_udp_client_sendto	352	pointer 192
+src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_stop	256	pointer 208
+src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_stop_all	272	pointer 224
+src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_stop_dynamic	256	pointer 208
+src/network_drivers/transport/udp/client/client.c:protocore_udp_client_sendto	240	pointer 192
 src/network_drivers/transport/udp/client/client.c:protocore_udp_client_span	56	(*persistent_buf_alloc) 48
-src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_close	392	pointer 232
+src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_close	280	pointer 232
 src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_joined_group	712	none
-src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_leave_multicast	408	pointer 248
-src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_listen	464	pointer 304
+src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_leave_multicast	296	pointer 248
+src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_listen	392	pointer 304
 src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_listen_multicast	936	(*persistent_buf_alloc) 176; pointer 336
 src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_peer_addr	696	none
 src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_poll	728	(*handler) 608
-src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_reply	384	pointer 224
-src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_sendto	400	pointer 240
+src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_reply	272	pointer 224
+src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_sendto	288	pointer 240
 src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_span	56	(*persistent_buf_alloc) 48
 src/ports/esp/esp_format_words/esp_format_words.c:protocore_esp_words_align	424	none
 src/ports/esp/esp_nvs.c:protocore_nvs_clear	424	none
@@ -986,14 +986,14 @@ src/ports/host/tap_link.c:protocore_tap_link_up	8	none
 src/ports/idemip/idemip_net.c:protocore_net_abort	2312	(*cache_clean) 1392; (*tx_claim) 1248; (*tx_commit) 1392; pointer 64
 src/ports/idemip/idemip_net.c:protocore_net_arg	8	none
 src/ports/idemip/idemip_net.c:protocore_net_bind	392	none
-src/ports/idemip/idemip_net.c:protocore_net_call_marshal	288	pointer 128
+src/ports/idemip/idemip_net.c:protocore_net_call_marshal	176	pointer 128
 src/ports/idemip/idemip_net.c:protocore_net_close	2280	(*cache_clean) 1360; (*tx_claim) 1216; (*tx_commit) 1360
 src/ports/idemip/idemip_net.c:protocore_net_connect	2200	(*cache_clean) 1280; (*tx_claim) 1136; (*tx_commit) 1280
 src/ports/idemip/idemip_net.c:protocore_net_dns_lookup	2616	(*buf_release) 336; (*cache_clean) 1696; (*link) 320; (*mac) 304; (*persistent_buf_alloc) 224; (*rx_release) 568; (*temporary_buf_alloc) 304; (*tx_claim) 1552; (*tx_commit) 1696; pointer 544
 src/ports/idemip/idemip_net.c:protocore_net_dns_server_get	2568	(*buf_release) 288; (*cache_clean) 1648; (*link) 272; (*mac) 256; (*persistent_buf_alloc) 176; (*rx_release) 520; (*temporary_buf_alloc) 256; (*tx_claim) 1504; (*tx_commit) 1648; pointer 496
 src/ports/idemip/idemip_net.c:protocore_net_dns_server_set	2568	(*buf_release) 288; (*cache_clean) 1648; (*link) 272; (*mac) 256; (*persistent_buf_alloc) 176; (*rx_release) 520; (*temporary_buf_alloc) 256; (*tx_claim) 1504; (*tx_commit) 1648; pointer 496
-src/ports/idemip/idemip_net.c:protocore_net_get_addr4	384	pointer 224
-src/ports/idemip/idemip_net.c:protocore_net_get_addr6	368	pointer 208
+src/ports/idemip/idemip_net.c:protocore_net_get_addr4	272	pointer 224
+src/ports/idemip/idemip_net.c:protocore_net_get_addr6	256	pointer 208
 src/ports/idemip/idemip_net.c:protocore_net_igmp_join	1896	(*cache_clean) 1088; (*tx_claim) 944; (*tx_commit) 1088
 src/ports/idemip/idemip_net.c:protocore_net_igmp_leave	1912	(*cache_clean) 1104; (*tx_claim) 960; (*tx_commit) 1104
 src/ports/idemip/idemip_net.c:protocore_net_in_stack_context	8	none
@@ -1020,7 +1020,7 @@ src/ports/idemip/idemip_net.c:protocore_net_rcv_wnd_update	8	none
 src/ports/idemip/idemip_net.c:protocore_net_recved	1992	(*cache_clean) 1072; (*tx_claim) 928; (*tx_commit) 1072
 src/ports/idemip/idemip_net.c:protocore_net_reset	2432	(*buf_release) 152; (*cache_clean) 1512; (*link) 136; (*mac) 120; (*rx_release) 384; (*temporary_buf_alloc) 120; (*tx_claim) 1368; (*tx_commit) 1512
 src/ports/idemip/idemip_net.c:protocore_net_rx_frames	8	none
-src/ports/idemip/idemip_net.c:protocore_net_set_addr4	352	pointer 192
+src/ports/idemip/idemip_net.c:protocore_net_set_addr4	240	pointer 192
 src/ports/idemip/idemip_net.c:protocore_net_sndbuf	8	none
 src/ports/idemip/idemip_net.c:protocore_net_start	2488	(*buf_release) 208; (*cache_clean) 1568; (*link) 192; (*mac) 176; (*persistent_buf_alloc) 96; (*rx_release) 440; (*temporary_buf_alloc) 176; (*tx_claim) 1424; (*tx_commit) 1568; pointer 416
 src/ports/idemip/idemip_net.c:protocore_net_tcp_find	8	none
@@ -1985,7 +1985,7 @@ src/services/iot/amqp/amqp.c:protocore_amqp_protocol_header	424	none
 src/services/iot/cloudevents/cloudevents.c:protocore_cloud_events_build_structured	600	none
 src/services/iot/cloudevents/cloudevents.c:protocore_cloud_events_read_binary	440	(*persistent_buf_alloc) 64
 src/services/iot/coap/coap/coap.c:protocore_coap_add_resource	8	none
-src/services/iot/coap/coap/coap.c:protocore_coap_begin	480	(*persistent_buf_alloc) 64; (*seed) 176; pointer 320
+src/services/iot/coap/coap/coap.c:protocore_coap_begin	440	(*persistent_buf_alloc) 64; (*seed) 176; pointer 320
 src/services/iot/coap/coap/coap.c:protocore_coap_dedup_lookup	568	none
 src/services/iot/coap/coap/coap.c:protocore_coap_dedup_store	696	none
 src/services/iot/coap/coap/coap.c:protocore_coap_notify	1032	(*handler) 224; (*persistent_buf_alloc) 272; pointer 464
@@ -1995,7 +1995,7 @@ src/services/iot/coap/coap/coap.c:protocore_coap_reset	296	none
 src/services/iot/coap/coap/coap.c:protocore_coap_span	56	(*persistent_buf_alloc) 48
 src/services/iot/coap/coaps/coaps.c:protocore_coaps_process	4688	(*buf_release) 3072; (*handler) 472; (*persistent_buf_alloc) 144; (*spat.from) 3072; (*temporary_buf_alloc) 96
 src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_active_conns	8	none
-src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_begin	592	(*persistent_buf_alloc) 176; pointer 432
+src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_begin	520	(*persistent_buf_alloc) 176; pointer 432
 src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_poll	5024	(*buf_release) 3408; (*handler) 808; (*persistent_buf_alloc) 480; (*rng) 336; (*spat.from) 3408; (*temporary_buf_alloc) 432; pointer 656
 src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_span	56	(*persistent_buf_alloc) 48
 src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_stop	8	none
@@ -2034,7 +2034,7 @@ src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_build_unsubscribe	688	none
 src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_connect	2744	(*begin) 336; (*buf_release) 464; (*cache_clean) 1824; (*end) 256; (*link) 448; (*mac) 432; (*millis) 320; (*persistent_buf_alloc) 352; (*rx_release) 696; (*temporary_buf_alloc) 432; (*tx_claim) 1680; (*tx_commit) 1824; pointer 672
 src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_connected	8	none
 src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_decode_remaining_length	48	none
-src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_disconnect	544	(*end) 256; (*ended) 80; (*failed) 80; (*millis) 96; (*persistent_buf_alloc) 160; (*room) 80; (*send) 80; pointer 384
+src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_disconnect	472	(*end) 256; (*ended) 80; (*failed) 80; (*millis) 96; (*persistent_buf_alloc) 160; (*room) 80; (*send) 80; pointer 384
 src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_encode_remaining_length	8	none
 src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_loop	2744	(*begin) 336; (*buf_release) 464; (*cache_clean) 1824; (*end) 384; (*ended) 208; (*failed) 208; (*link) 448; (*mac) 432; (*millis) 416; (*on_message) 160; (*persistent_buf_alloc) 352; (*read) 176; (*room) 208; (*rx_release) 696; (*send) 208; (*step) 48; (*temporary_buf_alloc) 432; (*tx_claim) 1680; (*tx_commit) 1824; pointer 672
 src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_on_message	8	none
@@ -2137,11 +2137,11 @@ src/services/iot/udp_telemetry/udp_telemetry.c:protocore_udp_telemetry_field_flo
 src/services/iot/udp_telemetry/udp_telemetry.c:protocore_udp_telemetry_field_int	648	none
 src/services/iot/udp_telemetry/udp_telemetry.c:protocore_udp_telemetry_field_uint	648	none
 src/services/iot/udp_telemetry/udp_telemetry.c:protocore_udp_telemetry_measurement	536	none
-src/services/iot/udp_telemetry/udp_telemetry.c:protocore_udp_telemetry_send	368	(*persistent_buf_alloc) 64; pointer 208
+src/services/iot/udp_telemetry/udp_telemetry.c:protocore_udp_telemetry_send	256	(*persistent_buf_alloc) 64; pointer 208
 src/services/iot/udp_telemetry/udp_telemetry.c:protocore_udp_telemetry_span	56	(*persistent_buf_alloc) 48
 src/services/iot/udp_telemetry/udp_telemetry.c:protocore_udp_telemetry_tag	568	none
 src/services/iot/udp_telemetry/udp_telemetry.c:protocore_udp_telemetry_timestamp	632	none
-src/services/iot/udp_telemetry/udp_telemetry.c:protocore_udp_telemetry_write	376	(*persistent_buf_alloc) 72; pointer 216
+src/services/iot/udp_telemetry/udp_telemetry.c:protocore_udp_telemetry_write	264	(*persistent_buf_alloc) 72; pointer 216
 src/services/iot/wamp/wamp.c:protocore_wamp_build_call	632	(*buf_release) 160; (*temporary_buf_alloc) 160
 src/services/iot/wamp/wamp.c:protocore_wamp_build_goodbye	600	none
 src/services/iot/wamp/wamp.c:protocore_wamp_build_hello	600	none
@@ -2287,7 +2287,7 @@ src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_add_integer	3
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_add_string	392	none
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_dispatch_pdu	616	(*getter) 232; (*persistent_buf_alloc) 432; (*setter) 224
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_init	504	none
-src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_listen	480	(*persistent_buf_alloc) 64; pointer 320
+src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_listen	408	(*persistent_buf_alloc) 64; pointer 320
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_process	2312	(*getter) 872; (*persistent_buf_alloc) 1072; (*setter) 864
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_set_rw_community	504	none
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_set_system	440	none
@@ -2333,14 +2333,14 @@ src/services/net/ws_client/ws_client.c:protocore_ws_client_accept_for_key	952	(*
 src/services/net/ws_client/ws_client.c:protocore_ws_client_build_frame	456	none
 src/services/net/ws_client/ws_client.c:protocore_ws_client_build_opening_handshake	1256	none
 src/services/net/ws_client/ws_client.c:protocore_ws_client_check_server_handshake	984	none
-src/services/net/ws_client/ws_client.c:protocore_ws_client_close	552	(*end) 168; (*millis) 40; (*persistent_buf_alloc) 136; (*seed) 248; (*send) 104; pointer 392
+src/services/net/ws_client/ws_client.c:protocore_ws_client_close	544	(*end) 168; (*millis) 40; (*persistent_buf_alloc) 136; (*seed) 248; (*send) 104; pointer 392
 src/services/net/ws_client/ws_client.c:protocore_ws_client_connect	3496	(*begin) 1088; (*buf_release) 1264; (*cache_clean) 2576; (*end) 944; (*ended) 1104; (*failed) 1104; (*link) 1200; (*mac) 1184; (*millis) 1328; (*persistent_buf_alloc) 1120; (*read) 1088; (*rx_release) 1448; (*seed) 1024; (*send) 880; (*spat.from) 1264; (*step) 816; (*temporary_buf_alloc) 1184; (*tx_claim) 2432; (*tx_commit) 2576; pointer 1440
 src/services/net/ws_client/ws_client.c:protocore_ws_client_connected	8	none
-src/services/net/ws_client/ws_client.c:protocore_ws_client_loop	976	(*end) 320; (*ended) 480; (*failed) 480; (*millis) 704; (*on_message) 208; (*persistent_buf_alloc) 496; (*read) 464; (*seed) 456; (*send) 312; pointer 816
+src/services/net/ws_client/ws_client.c:protocore_ws_client_loop	904	(*end) 320; (*ended) 480; (*failed) 480; (*millis) 704; (*on_message) 208; (*persistent_buf_alloc) 496; (*read) 464; (*seed) 456; (*send) 312; pointer 816
 src/services/net/ws_client/ws_client.c:protocore_ws_client_on_message	8	none
 src/services/net/ws_client/ws_client.c:protocore_ws_client_parse_frame	8	none
-src/services/net/ws_client/ws_client.c:protocore_ws_client_send_binary	544	(*persistent_buf_alloc) 128; (*seed) 240; (*send) 96; pointer 384
-src/services/net/ws_client/ws_client.c:protocore_ws_client_send_text	608	(*persistent_buf_alloc) 192; (*seed) 304; (*send) 160; pointer 448
+src/services/net/ws_client/ws_client.c:protocore_ws_client_send_binary	536	(*persistent_buf_alloc) 128; (*seed) 240; (*send) 96; pointer 384
+src/services/net/ws_client/ws_client.c:protocore_ws_client_send_text	600	(*persistent_buf_alloc) 192; (*seed) 304; (*send) 160; pointer 448
 src/services/net/ws_client/ws_client.c:protocore_ws_client_span	56	(*persistent_buf_alloc) 48
 src/services/opcua/models/euromap77/euromap77.c:protocore_euromap77_bind	424	none
 src/services/opcua/models/euromap77/euromap77.c:protocore_euromap77_install	440	none

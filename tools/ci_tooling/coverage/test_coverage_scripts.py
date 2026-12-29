@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for covmap, covplan, dedupe_sonar_cov and cmake_coverage.
 
@@ -86,7 +86,7 @@ MATRIX = {
         "native_a": {"src": ["+<src/a/one.c>", "-<a/two.c>", "plain", "+<a/b[1].c>"], "tests": ["test_a"]},
         "native_b": {"src": ["+<d/>"], "tests": ["test_b", "test_a"]},
         "native_c": {"src": ["+<a/one.c>", "+<d/>"], "tests": ["test_c"]},
-        "native_tsan": {"src": ["+<a/one.c>"]},
+        "native_pentest": {"src": ["+<a/one.c>"]},
         "native_none": {"src": None},
     }
 }
@@ -129,9 +129,9 @@ class TheMap(unittest.TestCase):
         self.assertTrue(covmap.env_covers(self.envs["native_a"], "a/b[1].c"))
         self.assertTrue(covmap.env_covers(self.envs["native_b"], "src/d/x.c"))
         self.assertFalse(covmap.env_covers(self.envs["native_b"], "src/a/one.c"))
-        self.assertEqual(["native_a", "native_c", "native_tsan"], covmap.owners(self.envs, "src/a/one.c"))
-        self.assertEqual(["native_a", "native_c", "native_tsan"], covmap.owners(self.envs, "src/a/one.h"))
-        self.assertEqual(["native_a", "native_c", "native_tsan"], covmap.owners(self.envs, "src/a/one.hpp"))
+        self.assertEqual(["native_a", "native_c", "native_pentest"], covmap.owners(self.envs, "src/a/one.c"))
+        self.assertEqual(["native_a", "native_c", "native_pentest"], covmap.owners(self.envs, "src/a/one.h"))
+        self.assertEqual(["native_a", "native_c", "native_pentest"], covmap.owners(self.envs, "src/a/one.hpp"))
         self.assertEqual([], covmap.owners(self.envs, "src/q/none.c"))
 
     def test_the_report(self):
@@ -150,7 +150,7 @@ class TheMap(unittest.TestCase):
 
     def test_the_envs_and_the_sources(self):
         _, out, _ = self.run_main("envs", "src\\a\\one.c", "src/q/none.c")
-        self.assertIn("src/a/one.c: native_a native_c native_tsan", out)
+        self.assertIn("src/a/one.c: native_a native_c native_pentest", out)
         self.assertIn("src/q/none.c: <none>", out)
         _, out, _ = self.run_main("srcs", "native_b", "native_gone")
         self.assertIn("native_b:\n  src/d/\n", out)
@@ -209,7 +209,7 @@ class ThePlan(unittest.TestCase):
                 "native_p": {"src": ["+<p/>"], "tests": ["test_p"]},
                 "native_q": {"src": ["+<p/>"], "tests": ["test_q"]},
                 "native_r": {"src": ["+<r.c>"], "tests": ["test_r"]},
-                "native_tsan": {"src": ["+<r.c>"], "tests": ["test_tsan"]},
+                "native_pentest": {"src": ["+<r.c>"], "tests": ["test_pentest"]},
             }
         }
         write(os.path.join(where, "test", "test_matrix.json"), json.dumps(matrix))
@@ -290,7 +290,7 @@ class Tools(object):
         if cmd[0] == "cmake":
             return Result(self.configure if "-S" in cmd else self.build)
         if cmd[0] == "ctest" and "-N" in cmd:
-            listing = "  Test #1: native_a\n  Test #2: native_tsan\n  Test #3: native_b\nTotal Tests: 3\n"
+            listing = "  Test #1: native_a\n  Test #2: native_pentest\n  Test #3: native_b\nTotal Tests: 3\n"
             return Result(0, listing)
         if cmd[0] == "gcovr" and "--json" in cmd:
             out = cmd[cmd.index("--json") + 1]
@@ -334,7 +334,7 @@ class TheCmakeCoverage(unittest.TestCase):
         self.assertIn("no data: native_b", err)
         self.assertIn("wrote ", out)
         self.assertFalse(os.path.exists(os.path.join(self.reports, "stale.json")))
-        self.assertNotIn("native_tsan", " ".join(" ".join(cmd) for cmd in tools.commands))
+        self.assertNotIn("native_pentest", " ".join(" ".join(cmd) for cmd in tools.commands))
 
     def test_a_report_of_named_envs(self):
         tools = Tools()

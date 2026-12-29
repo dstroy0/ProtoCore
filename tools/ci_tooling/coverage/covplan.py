@@ -19,7 +19,7 @@ import sys
 
 from tools.ci_tooling.coverage import covmap
 
-SKIP_ENVS = {"native_pentest", "native_codeql", "native_tsan"}
+SKIP_ENVS = {"native_pentest", "native_codeql"}
 
 
 def build_units(cov_path: str):

@@ -11,6 +11,19 @@
 
 option(PROTOCORE_SANITIZE "Build the test programs with the address and undefined behavior sanitizers" OFF)
 
+# The thread sanitizer, for the test programs with threads. A program cannot have it beside the address sanitizer.
+#
+#   cmake -S test -B build/threads -G Ninja -DPROTOCORE_SANITIZE_THREADS=ON
+option(PROTOCORE_SANITIZE_THREADS "Build the test programs with the thread sanitizer" OFF)
+if(PROTOCORE_SANITIZE_THREADS)
+  if(PROTOCORE_SANITIZE)
+    message(FATAL_ERROR "PROTOCORE_SANITIZE_THREADS and PROTOCORE_SANITIZE need two builds")
+  endif()
+  # LTO makes a part of the code at the link. Thus the link has the option too.
+  add_compile_options(-g1 -fno-omit-frame-pointer -fsanitize=thread)
+  add_link_options(-fsanitize=thread)
+endif()
+
 # The harness of libFuzzer. It needs Clang, and it takes the sanitizers too. Build the target native_fuzz_messages alone,
 # because libFuzzer has the main function.
 #

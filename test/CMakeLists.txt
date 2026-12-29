@@ -1763,7 +1763,7 @@ protocore_env(native_compliance
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# Concurrency proof for the cross-thread connection fields (protocore_atomic state / rx_head / rx_tail).
+# The fields of a connection that two threads share: its state, and the head and the tail of its receive ring.
 protocore_env(native_concurrency
   SUITE env/transport/test_concurrency
   SOURCES
@@ -5188,6 +5188,36 @@ protocore_env(native_idemip_net_static4
   DEFINES
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_UDP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The calls of other tasks into the stack task of the idemIP adapter, with a thread for each task.
+protocore_env(native_idemip_net_tasks
+  SUITE unit/ports/idemip/test_idemip_net_tasks
+  SOURCES
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+  DEFINES
+    "PROTOCORE_HOST_THREADS=1"
+    "PROTOCORE_NET_STACK_TASK=1"
+    "PROTOCORE_NET_CALL_SHIFT=1u"
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_UDP=1"
+    "PROTOCORE_ENABLE_TCP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -13695,20 +13725,6 @@ protocore_env(native_transport
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_MULTIPART=1"
     "PROTOCORE_ENABLE_TCP=1"
-  LIBS
-    pc_idemip
-  INCLUDES
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-    "${PROTOCORE_ROOT}/test/support"
-    "${PROTOCORE_ROOT}/src"
-    "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
-)
-
-# Same harness under ThreadSanitizer.
-protocore_env(native_tsan
-  SUITE env/transport/test_concurrency
-  SOURCES
   LIBS
     pc_idemip
   INCLUDES

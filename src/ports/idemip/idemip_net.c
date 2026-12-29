@@ -57,7 +57,7 @@ EMBED_BEGIN_DECLS
 
 /**
  * @brief The entries of the call ring as a power of two: the least 2^shift above PROTOCORE_NET_CALL_DEPTH. A call that
- *        finds its entry still kept waits for the release. Thus a deeper burst is slower and not wrong.
+ *        finds its entry still in use waits for its turn. Thus a deeper burst is slower and not wrong.
  */
 #ifndef PROTOCORE_NET_CALL_SHIFT
 #if PROTOCORE_NET_CALL_DEPTH < 8u
@@ -2729,9 +2729,12 @@ static void net_calls_run(struct IdemipNetStorage *n)
         if (popped)
         {
             protocore_net_call *const call = (protocore_net_call *)job;
+            // The call is a local of its caller. The caller can return as soon as done has its value, and the octets of
+            // the call then belong to other code. Thus the handle of the caller comes out first.
+            const protocore_platform_task caller = (protocore_platform_task)call->caller;
             call->result = call->fn(call);
             EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &call->done, .value = 1u);
-            protocore_platform_task_notify((protocore_platform_task)call->caller);
+            protocore_platform_task_notify(caller);
         }
         (void)EMBED_CALL(embed_ticket_ring_table.drain_release, EmbedTicketRingDrainReleaseCfg,
                          .set = &s_net_call_turnstiles, .ring = &s_net_call_ring, .stamp = stamp,
@@ -2964,11 +2967,14 @@ embed_bool protocore_net_start(void)
 #if PROTOCORE_NET_STACK_TASK
     EMBED_CALL(embed_ticket_ring_table.begin, EmbedTicketRingBeginCfg, .ring = &s_net_call_ring,
                .slots = s_net_call_slots, .shift = PROTOCORE_NET_CALL_SHIFT);
+    // The task reads this in its first pass, and that pass can run before the start returns. Thus the value comes
+    // first.
+    n->task_runs = EMBED_TRUE;
     if (protocore_platform_task_start(net_task, "protocore_net", PROTOCORE_NET_TASK_STACK, EMBED_NULL,
                                       PROTOCORE_NET_TASK_PRIO, &n->task,
-                                      PROTOCORE_NET_TASK_CORE) == PROTOCORE_PLATFORM_OK)
+                                      PROTOCORE_NET_TASK_CORE) != PROTOCORE_PLATFORM_OK)
     {
-        n->task_runs = EMBED_TRUE;
+        n->task_runs = EMBED_FALSE; // the caller of protocore_net_pass runs the stack
     }
 #else
     (void)&net_task;
@@ -2986,6 +2992,25 @@ int protocore_net_in_stack_context(void)
     return n == EMBED_NULL || !n->task_runs || protocore_platform_task_self() == n->task;
 }
 
+// Whether the entry of @p ticket waits for this ticket. That is an entry with no call before it, or one that the call
+// of the ticket 2^shift back released. The stack task runs the calls in ticket order, and waits for the older one. A
+// newer call must not take the entry first, because its turn would never come.
+static embed_bool net_call_is_next(embed_word ticket)
+{
+    const embed_word entries = (embed_word)1u << PROTOCORE_NET_CALL_SHIFT;
+    const embed_word place = EMBED_CALL(embed_ticket_ring_table.place, EmbedTicketRingPlaceCfg,
+                                        .ring = &s_net_call_ring, .stamp = ticket & EMBED_TICKET_MASK);
+    const embed_word word =
+        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_net_call_slots[place].stamp);
+    if (word == 0u)
+    {
+        return (embed_bool)(ticket < entries);
+    }
+    return (embed_bool)((word & EMBED_TICKET_RELEASED_BIT) != 0u &&
+                        EMBED_CALL(embed_ticket_ring_table.ticket_of_stamp, EmbedTicketOfStampCfg, .stamp = word) ==
+                            ((ticket - entries) & EMBED_TICKET_MASK));
+}
+
 // The grant of the entry of @p stamp for the call at @p address, in a pass of the turnstiles.
 static embed_bool net_call_grant(embed_atomic_uptr_value address, embed_word stamp)
 {
@@ -2994,10 +3019,12 @@ static embed_bool net_call_grant(embed_atomic_uptr_value address, embed_word sta
                       .address = address, .ring = &s_net_call_ring, .stamp = stamp, .found_stamp = &found_stamp);
 }
 
-// Posts call @p c on the call ring. The call of the ticket 2^shift back can still hold the entry. The grant then
-// refuses, and the caller waits one tick and grants again. The stack task runs the calls in ticket order. Thus the
-// release of that entry comes. False where the push refuses, which only a damaged entry word causes.
-static embed_bool net_call_post(protocore_net_call *c)
+// Posts call @p c on the call ring. The call of the ticket 2^shift back can still hold the entry. The caller then waits
+// one tick and looks again. The stack task runs the calls in ticket order. Thus the release of that entry comes.
+//
+// The waits add their notifications to @p woken. False where the grant or the push refuses, which only a damaged entry
+// word causes.
+static embed_bool net_call_post(protocore_net_call *c, embed_u32 *woken)
 {
     const embed_word ticket = EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg,
                                          .word = &s_net_call_next, .value = 1u);
@@ -3009,14 +3036,13 @@ static embed_bool net_call_post(protocore_net_call *c)
     // Explicit cast carries the address of the call, the constant place of this caller, as the integer that the
     // entry takes
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_address)c;
-    embed_bool granted = net_call_grant(address, stamp);
-    while (!granted)
+    while (!net_call_is_next(ticket))
     {
-        (void)protocore_platform_task_wait(1, 1u);
-        granted = net_call_grant(address, stamp);
+        *woken += protocore_platform_task_wait(1, 1u);
     }
     embed_word found_stamp = 0u;
-    return EMBED_CALL(embed_ticket_ring_table.pass_push, EmbedTicketRingPassPushCfg, .set = &s_net_call_turnstiles,
+    return net_call_grant(address, stamp) &&
+           EMBED_CALL(embed_ticket_ring_table.pass_push, EmbedTicketRingPassPushCfg, .set = &s_net_call_turnstiles,
                       .address = address, .ring = &s_net_call_ring, .stamp = stamp, .job = c,
                       .found_stamp = &found_stamp);
 }
@@ -3040,14 +3066,21 @@ protocore_net_err protocore_net_call_marshal(protocore_net_err (*fn)(protocore_n
     c->fn = fn;
     c->caller = (void *)protocore_platform_task_self();
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->done, .value = 0u);
-    if (!net_call_post(c))
+    embed_u32 woken = 0u;
+    if (!net_call_post(c, &woken))
     {
         return PROTOCORE_NET_ERR_MEM;
     }
     protocore_platform_task_notify(n->task);
     while (!EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &c->done))
     {
-        (void)protocore_platform_task_wait(1, PROTOCORE_PLATFORM_WAIT_FOREVER);
+        woken += protocore_platform_task_wait(1, PROTOCORE_PLATFORM_WAIT_FOREVER);
+    }
+    // One notification is of this call. Each other one is of another source, as of the transport that has data for this
+    // task. The waits above took it. Thus the task gets one back, and its own next wait finds it.
+    if (woken > 1u)
+    {
+        protocore_platform_task_notify((protocore_platform_task)c->caller);
     }
     return c->result;
 }

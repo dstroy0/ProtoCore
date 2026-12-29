@@ -43,10 +43,9 @@ jobs:
           git ls-files 'test/**/test_*.c' | xargs -n1 dirname | sort -u | xargs python3 test/harness.py runners gen
           cmake -S test -B build/sanitize -G Ninja -DPROTOCORE_SANITIZE=ON
 
-      # native_tsan has the thread sanitizer, and a program cannot have both.
       - name: Build an eighth of the test programs
         run: |
-          ninja -C build/sanitize -t targets all | sed -n 's#^\(env/native[^:]*\): .*#\1#p' | grep -v '^env/native_tsan$' |
+          ninja -C build/sanitize -t targets all | sed -n 's#^\(env/native[^:]*\): .*#\1#p' |
               sort -u | awk -v part=${{ matrix.part }} 'NR % 8 == part' > programs.txt
           test -s programs.txt
           xargs ninja -k 0 -j2 -C build/sanitize < programs.txt
@@ -84,3 +83,29 @@ jobs:
 
       - name: Prove that the program stops at a defect of each kind
         run: python3 -m tools.ci_tooling.check.prove_sanitizers build/sanitize
+
+  # The programs with more threads than one, under the thread sanitizer.
+  threads:
+    name: threads
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Install Ninja and PlatformIO
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y ninja-build
+          pip install --upgrade platformio
+
+      - name: Prepare the build
+        run: |
+          python3 test/harness.py libs
+          git ls-files 'test/**/test_*.c' | xargs -n1 dirname | sort -u | xargs python3 test/harness.py runners gen
+          cmake -S test -B build/threads -G Ninja -DPROTOCORE_SANITIZE_THREADS=ON
+
+      # The map of the memory of the runner can have more random bits than the thread sanitizer takes.
+      - name: Run the programs, and prove that a race stops one
+        run: |
+          sudo sysctl vm.mmap_rnd_bits=28
+          python3 -m tools.ci_tooling.check.prove_threads build/threads

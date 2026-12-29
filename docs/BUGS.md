@@ -8,6 +8,31 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## The network can stop when many tasks call it at one time
+
+- **Status:** FIXED 2026-12-29. A test with real threads found it. No report from a device names it.
+- **What happens:** each task gives its network call to the stack task, through a ring with 8 entries or more. With more
+  calls at one time than entries, the stack task can wait for a call that never gets its entry. Each network call then
+  waits, and only a restart helps. A device needs more tasks in a network call than the ring has entries for this.
+- **Root cause:** a call takes its number first, and its entry later. A newer call for the same entry could take it in
+  between. The stack task runs the calls by their numbers.
+- **Two more faults of the same calls:** the stack task read the handle of the caller after it told the caller of the end.
+  On a chip with two processors, the caller can go on before that read. The stack task then wakes a wrong address. A wait for a call
+  also removed the wake of another source. The worker then found its data one tick later.
+- **A fault at the start:** `protocore_net_start` told that the stack task runs after that task started.
+- **Fix:** each entry waits for its own call, the handle comes out first, and a wake of another source goes back.
+  `native_idemip_net_tasks` covers it, and CI runs it with the thread sanitizer.
+
+## The test build with the thread sanitizer had no sanitizer
+
+- **Status:** FIXED 2026-12-29. The test did not find a race that a person put into the code.
+- **What happens:** `native_tsan` passed, and its description told that there is no data race. The program did not have the
+  sanitizer in it.
+- **Root cause:** the build took only the flags `-D` and `-I` out of `test/test_matrix.json`, and gave no message for
+  another flag.
+- **Fix:** `PROTOCORE_SANITIZE_THREADS` builds a program and its libraries with the thread sanitizer. `prove_threads.py`
+  reads the program for the sanitizer, and plants a race. Another flag in the matrix now stops the generator.
+
 ## An SFTP client that goes on with an upload loses the first part of the file
 
 - **Status:** FIXED 2026-12-29. A test with a write of no bytes found it.
