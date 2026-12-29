@@ -764,7 +764,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7449 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7452 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -30124,7 +30124,7 @@ A full directory of all **7449 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_dhcp4 (7 tests)</b></summary>
+<summary><b>test_idemip_net_dhcp4 (10 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_lease_is_probed_before_the_interface_takes_it</b></summary>
@@ -30179,10 +30179,37 @@ A full directory of all **7449 test cases**, in **388** test suite directories. 
 
     * **Assertions**:
       * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u))`
-      * `Assert not null (pcb)`
-      * `Assert not null (b)`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_sendto(pcb, b, &to, 9u))`
       * `TEST_ASSERT_EQUAL_HEX32(router, host_peer_arp_target());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_renewal_changes_the_mask_and_the_router</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u))`
+      * `Assert true (protocore_net_get_addr4(&address, &mask, &gateway))`
+      * `TEST_ASSERT_EQUAL_HEX32(HOST_PEER_STACK_IP, address);`
+      * `TEST_ASSERT_EQUAL_HEX32(0xFFFF0000u, mask);`
+      * `TEST_ASSERT_EQUAL_HEX32(router, gateway);`
+      * `Assert equal uint (probes, host_peer_arp_probes())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_renewal_changes_the_routes</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u))`
+      * `TEST_ASSERT_EQUAL_HEX32(HOST_PEER_STACK_IP, held_address());`
+      * `TEST_ASSERT_EQUAL_HEX32(router, host_peer_arp_target());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_end_of_a_lease_takes_the_address_away</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u))`
+      * `TEST_ASSERT_EQUAL_HEX32(HOST_PEER_STACK_IP, held_address());`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, held_address());`
   </details>
 
   <details style="margin-left: 20px;">
