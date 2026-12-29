@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-29 09:53:19
+**Generated:** 2026-12-29 11:39:27
 **Command:** `harness.py run` over 429 native envs
-**Result:** ✅ 9177 passed, 0 failed - 3607s
+**Result:** ✅ 9178 passed, 0 failed - 2820s
 
 ---
 
@@ -403,7 +403,6 @@
 | test_trace_capture         | native_trace_capture            |    11 |   ✅   |        - |
 | test_tpm                   | native_tpm                      |    21 |   ✅   |        - |
 | test_transport             | native_transport                |    84 |   ✅   |        - |
-| test_concurrency           | native_tsan                     |     2 |   ✅   |        - |
 | test_ubx                   | native_ubx_codec                |    21 |   ✅   |        - |
 | test_udp                   | native_udp                      |    25 |   ✅   |        - |
 | test_idemip_net_dhcp4      | native_idemip_net_dhcp4         |     7 |   ✅   |        - |
@@ -425,6 +424,7 @@
 | test_idemip_net_refusals   | native_idemip_net_refusals      |    21 |   ✅   |        - |
 | test_idemip_net_tcp_icmp   | native_idemip_net_tcp_icmp      |     4 |   ✅   |        - |
 | test_idemip_net_time_wait  | native_idemip_net_time_wait     |     3 |   ✅   |        - |
+| test_idemip_net_tasks      | native_idemip_net_tasks         |     3 |   ✅   |        - |
 | test_idemip_net_congestion | native_idemip_net_congestion    |     2 |   ✅   |        - |
 | test_worker_arena          | native_worker_arena             |     3 |   ✅   |        - |
 | test_udp_telemetry         | native_udp_telemetry            |    17 |   ✅   |        - |
@@ -13580,20 +13580,6 @@
 
 ---
 
-## test_concurrency - native_tsan - ✅ 2 passed
-
-<details>
-<summary><b>Expand Suite Details</b></summary>
-
-|   # | Test                         | Status | Description |
-| --: | :--------------------------- | :----: | :---------- |
-|   1 | `test_spsc_ring_no_race`     |   ✅   |             |
-|   2 | `test_state_handoff_no_race` |   ✅   |             |
-
-</details>
-
----
-
 ## test_ubx - native_ubx_codec - ✅ 21 passed
 
 <details>
@@ -14073,6 +14059,21 @@
 |   1 | `test_a_newer_syn_opens_a_new_connection` |   ✅   |             |
 |   2 | `test_an_older_syn_opens_nothing`         |   ✅   |             |
 |   3 | `test_a_reset_goes_back_to_time_wait`     |   ✅   |             |
+
+</details>
+
+---
+
+## test_idemip_net_tasks - native_idemip_net_tasks - ✅ 3 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                    | Status | Description |
+| --: | :-------------------------------------- | :----: | :---------- |
+|   1 | `test_the_calls_of_more_tasks`          |   ✅   |             |
+|   2 | `test_a_wait_for_a_call_loses_no_event` |   ✅   |             |
+|   3 | `test_the_edges_of_the_marshal`         |   ✅   |             |
 
 </details>
 
