@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -1432,6 +1432,28 @@ void test_getbulk_saturates_varbind_table()
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ERROR, rv.err_status);
     TEST_ASSERT_EQUAL_UINT(SNMP_MAX_VARBINDS, rv.nvb);
+}
+
+// RFC 3416 sec 4.2.3: R is the count of the bindings that repeat. With an R of 0, no repetition adds a binding, and the
+// answer has the non-repeaters alone. The count of the repetitions comes from the packet. The build that counts the
+// turns of each loop stops here if the agent takes a turn for each of them.
+void test_getbulk_with_no_binding_that_repeats()
+{
+    embed_u8 req[256], resp[512];
+    embed_word rl = build_getbulk_multi(req, EMBED_SIZEOF(req), 68, 7, 0x7FFFFFFF, OID_SYSPREFIX, 7, 1);
+    TEST_ASSERT_TRUE(rl > 0);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
+    RespView rv;
+    TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
+    TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ERROR, rv.err_status);
+    TEST_ASSERT_EQUAL_UINT(1u, rv.nvb);
+
+    rl = build_getbulk_multi(req, EMBED_SIZEOF(req), 69, 0, 0x7FFFFFFF, OID_SYSPREFIX, 7, 0);
+    TEST_ASSERT_TRUE(rl > 0);
+    n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
+    TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
+    TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ERROR, rv.err_status);
+    TEST_ASSERT_EQUAL_UINT(0u, rv.nvb);
 }
 
 void test_dispatch_truncated_pdu_fields()

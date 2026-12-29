@@ -391,7 +391,7 @@ src/services/net/snmp/snmp_agent/snmp_agent.c:decode_varbinds:1 (SNMP_MAX_VARBIN
 src/services/net/snmp/snmp_agent/snmp_agent.c:mib_find_exact:1 SNMP_MAX_MIB_ENTRIES the count is of the rows of that table
 src/services/net/snmp/snmp_agent/snmp_agent.c:mib_find_next:1 SNMP_MAX_MIB_ENTRIES the count is of the rows of that table
 src/services/net/snmp/snmp_agent/snmp_agent.c:mib_object_exists:1 SNMP_MAX_MIB_ENTRIES the count is of the rows of that table
-src/services/net/snmp/snmp_agent/snmp_agent.c:run_bulk:3 SNMP_MAX_VARBINDS each turn adds a row, or ends the loop
+src/services/net/snmp/snmp_agent/snmp_agent.c:run_bulk:3 SNMP_MAX_VARBINDS a turn needs a binding that repeats, and adds a row for it
 src/services/net/snmp/snmp_agent/snmp_agent.c:run_get:2 SNMP_AGENT_CTX(work)->mib_count each turn goes to a later row of the table
 src/services/net/snmp/snmp_ber/snmp_ber.c:enc_len:1 EMBED_SIZEOF(embed_word) each turn takes one digit or group of the number
 src/services/net/snmp/snmp_ber/snmp_ber.c:oid_emit_arc:1 5 each turn takes one digit or group of the number

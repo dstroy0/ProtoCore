@@ -233,18 +233,24 @@ void host_peer_ip4_options_send(embed_u16 dst_port, const embed_u8 *options, emb
  */
 embed_bool host_peer_dhcp_lease(embed_u32 address, embed_u32 dns);
 
+/** @brief The DHCP server of the peer gives @p address in each later answer. The clock does not move. */
+void host_peer_dhcp_serve(embed_u32 address);
+
 /** @brief Stop the DHCP server of the peer. It answers no later message, and the lease of the stack runs on. */
 void host_peer_dhcp_off(void);
 
 /** @brief Answer each of the next @p count DHCPREQUEST messages with a DHCPNAK (RFC 2131 sec 4.3.2). */
 void host_peer_dhcp_nak(unsigned count);
 
+/** @brief The route of option 121 has a width of 0. RFC 3442 makes it the default route. */
+#define HOST_PEER_ROUTE_DEFAULT 0xFFu
+
 /**
  * @brief Add two options to each later DHCPOFFER and DHCPACK of the peer. The call comes before host_peer_dhcp_lease.
  *
  * @param ntp          the time server of option 42 (RFC 2132 sec 8.3), host order, 0 for no option 42
  * @param route_dest   the subnet of one RFC 3442 option 121 route, host order
- * @param route_bits   the width of that route, 0 for no option 121
+ * @param route_bits   the width of that route, 0 for no option 121, HOST_PEER_ROUTE_DEFAULT for a width of 0
  * @param route_router the router of that route, host order, 0 for a subnet on the link
  */
 void host_peer_dhcp_options(embed_u32 ntp, embed_u32 route_dest, embed_u8 route_bits, embed_u32 route_router);

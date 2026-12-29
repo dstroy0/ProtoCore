@@ -634,14 +634,15 @@ static void peer_dhcp_answer(const embed_u8 *msg, embed_word len)
     }
     if (!nak && s_peer.dhcp_route_bits != 0u)
     {
+        const embed_u8 bits = s_peer.dhcp_route_bits == HOST_PEER_ROUTE_DEFAULT ? 0u : s_peer.dhcp_route_bits;
         // RFC 3442: the width, the significant octets of the subnet number, then the router.
         // Explicit casts narrow counts that are at most 9 octets
-        const embed_u8 octets = (embed_u8)((s_peer.dhcp_route_bits + 7u) / 8u);
+        const embed_u8 octets = (embed_u8)((bits + 7u) / 8u);
         embed_u8 dest[4];
         peer_wr32(dest, s_peer.dhcp_route_dest);
         out[at] = IDEMIP_DHCP4_OPT_ROUTES;
         out[at + 1u] = (embed_u8)(1u + octets + 4u);
-        out[at + 2u] = s_peer.dhcp_route_bits;
+        out[at + 2u] = bits;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + at + 3u, .src = dest, .bytes = octets);
         peer_wr32(out + at + 3u + octets, s_peer.dhcp_route_router);
         at += 3u + octets + 4u;
@@ -2875,10 +2876,15 @@ embed_bool host_peer_dhcp_lease(embed_u32 address, embed_u32 dns)
     return EMBED_FALSE;
 }
 
-void host_peer_dhcp_off(void)
+void host_peer_dhcp_serve(embed_u32 address)
 {
     peer_ensure();
-    s_peer.dhcp_address = 0u;
+    s_peer.dhcp_address = address;
+}
+
+void host_peer_dhcp_off(void)
+{
+    host_peer_dhcp_serve(0u);
 }
 
 void host_peer_dhcp_nak(unsigned count)

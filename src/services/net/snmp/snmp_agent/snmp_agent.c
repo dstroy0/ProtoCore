@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -792,8 +792,10 @@ static embed_word run_bulk(embed_u8 *work, embed_word nvb, long non_repeaters, l
         SNMP_AGENT_CTX(work)->cur_len[r] = SNMP_AGENT_CTX(work)->in[non_rep + r].oid_len;
         SNMP_AGENT_CTX(work)->ended[r] = EMBED_FALSE;
     }
+    // A repetition adds one row for each binding that repeats. With none of them, it adds no row, and the count of the
+    // repetitions comes from the packet. Thus the walk needs one binding or more.
     long rep = 0;
-    while (rep < max_rep && nout < SNMP_MAX_VARBINDS)
+    while (nrep != 0u && rep < max_rep && nout < SNMP_MAX_VARBINDS)
     {
         for (embed_word r = 0; r < nrep; r++)
         {

@@ -11,7 +11,7 @@
 #include "ports/idemip/idemip_net.h" // protocore_net_set_addr4, protocore_net_get_addr4
 #include "protocore_net_host.h"
 #include "src/idemip.h"                         // IDEMIP_ACD_PROBE_NUM, IDEMIP_ACD_ANNOUNCE_NUM
-#include "test/core_setup/hal/host/host_link.h" // protocore_host_link_mac
+#include "test/core_setup/hal/host/host_link.h" // protocore_host_link_mac, protocore_host_link_set_up
 
 #include <unity.h>
 
@@ -186,4 +186,71 @@ void test_each_message_carries_the_rfc_4361_client_identifier(void)
     embed_u8 sent[255];
     TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(expected), host_peer_dhcp_client_id(sent, EMBED_SIZEOF(sent)));
     TEST_ASSERT_EQUAL_MEMORY(expected, sent, EMBED_SIZEOF(expected));
+}
+
+// RFC 3442: a client that gets option 121 ignores the router of option 3. The route of width 0 gives the default
+// router.
+void test_the_default_route_of_option_121_goes_before_option_3(void)
+{
+    const embed_u32 router = 0xC000024Du;
+    host_peer_dhcp_options(0u, 0u, HOST_PEER_ROUTE_DEFAULT, router);
+    TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
+    embed_u32 gateway = 0u;
+    TEST_ASSERT_TRUE(protocore_net_get_addr4(EMBED_NULL, EMBED_NULL, &gateway));
+    TEST_ASSERT_EQUAL_HEX32(router, gateway);
+    send_off_link();
+    TEST_ASSERT_EQUAL_HEX32(router, host_peer_arp_target());
+}
+
+// RFC 3442: a route with a router of 0.0.0.0 is a subnet on the link. The stack then resolves the destination itself.
+void test_an_option_121_route_with_no_router_is_on_the_link(void)
+{
+    host_peer_dhcp_options(0u, 0xC6336400u, 24u, 0u);
+    TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
+    send_off_link();
+    TEST_ASSERT_EQUAL_HEX32(0xC6336409u, host_peer_arp_target());
+}
+
+// RFC 2131 sec 4.4.5: a server can answer a renewal with a new address. The old address goes away. Another host holds
+// the new one here, and the client declines it (sec 4.4.1).
+void test_a_renewal_with_a_new_address_ends_the_old_one(void)
+{
+    TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
+    host_peer_dhcp_serve(HOST_PEER_STACK_IP + 1u);
+    host_peer_advance(DHCP_T1_MS);
+    TEST_ASSERT_EQUAL_HEX32(0u, held_address());
+    TEST_ASSERT_TRUE(host_peer_dhcp_declines() >= 1u);
+}
+
+// RFC 5227 sec 2.4 (b): two conflicts end the use of the address while the client renews its lease also. The client
+// starts again from INIT, and the next exchange gives it an address (RFC 2131 Figure 5).
+void test_a_conflict_in_a_renewal_starts_the_client_again(void)
+{
+    TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
+    host_peer_dhcp_off();
+    host_peer_advance(DHCP_T1_MS);
+    TEST_ASSERT_EQUAL_HEX32(HOST_PEER_STACK_IP, held_address());
+    host_peer_arp_announce(HOST_PEER_STACK_IP);
+    host_peer_advance(500u);
+    host_peer_arp_announce(HOST_PEER_STACK_IP);
+    host_peer_advance(500u);
+    TEST_ASSERT_EQUAL_HEX32(0u, held_address());
+    host_peer_dhcp_serve(HOST_PEER_STACK_IP);
+    host_peer_advance(90000u);
+    TEST_ASSERT_EQUAL_HEX32(HOST_PEER_STACK_IP, held_address());
+}
+
+// A link that goes down ends the use of the address. The next link can be another network, and the client starts again
+// there (RFC 2131 sec 3.7).
+void test_a_new_link_starts_the_client_again(void)
+{
+    TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
+    const unsigned probes = host_peer_arp_probes();
+    protocore_host_link_set_up(EMBED_FALSE);
+    host_peer_advance(500u);
+    TEST_ASSERT_EQUAL_HEX32(0u, held_address());
+    protocore_host_link_set_up(EMBED_TRUE);
+    host_peer_advance(40000u);
+    TEST_ASSERT_EQUAL_HEX32(HOST_PEER_STACK_IP, held_address());
+    TEST_ASSERT_EQUAL_UINT(probes + IDEMIP_ACD_PROBE_NUM, host_peer_arp_probes());
 }

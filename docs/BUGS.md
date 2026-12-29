@@ -8,6 +8,19 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## One SNMP packet stops the SNMP agent for a long time
+
+- **Status:** FIXED 2026-12-29. The fuzz job of CI found it. No report from a device names it.
+- **The first release with this fault:** v2.0.0.
+- **What happens:** a client sends a GetBulk request with no binding that repeats, and with a large count of repetitions.
+  The agent then takes one empty turn for each repetition, and a packet can ask for 2147483647 of them. The device does
+  not answer other clients in that time. The packet needs a read community that the agent accepts.
+- **Root cause:** `run_bulk` ended its walk at a full answer or at the last repetition. With no binding that repeats, no
+  turn added to the answer.
+- **Until your build has the fix:** change the read community from its default value, or build with no SNMP.
+- **Fix:** the walk needs a binding that repeats. `test_getbulk_with_no_binding_that_repeats` covers it in the build that
+  counts the turns of each loop, and the packet is a seed of the fuzz job.
+
 ## A DHCP renewal does not change the mask or the router
 
 - **Status:** FIXED 2026-12-29. A test of the renewal found it. No report from a device names it.
