@@ -764,7 +764,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7460 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7476 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -21953,7 +21953,7 @@ A full directory of all **7460 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ftp (17 tests)</b></summary>
+<summary><b>test_ftp (21 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc959_multiline_reply_example</b></summary>
@@ -22027,6 +22027,16 @@ A full directory of all **7460 test cases**, in **388** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(132, ip[0]);`
       * `TEST_ASSERT_EQUAL_UINT8(235, ip[1]);`
       * `TEST_ASSERT_EQUAL_UINT8(1, ip[2]);`
+      * `TEST_ASSERT_EQUAL_UINT8(2, ip[3]);`
+      * `TEST_ASSERT_EQUAL_UINT16(6275, port);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_pasv_needs_no_parentheses</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (FtpV.ok, FORMS[i])`
+      * `TEST_ASSERT_EQUAL_UINT8(132, ip[0]);`
       * `TEST_ASSERT_EQUAL_UINT8(2, ip[3]);`
       * `TEST_ASSERT_EQUAL_UINT16(6275, port);`
   </details>
@@ -22139,10 +22149,35 @@ A full directory of all **7460 test cases**, in **388** test suite directories. 
       * `Assert false (FtpV.ok)`
   </details>
 
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_reply_code_has_three_digits</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (FtpV.ok, BAD[i])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_cut_of_a_reply_needs_more</b></summary>
+
+    * **Assertions**:
+      * `Assert false (FtpV.ok)`
+      * `Assert true (FtpV.ok)`
+      * `Assert equal int (220, code)`
+      * `Assert equal uint (whole, consumed)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_address_commands_refuse_each_short_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert true (port_len > 0u)`
+      * `Assert equal uint (0u, FtpV.n)`
+  </details>
+
 </details>
 
 <details>
-<summary><b>test_ftp_session (22 tests)</b></summary>
+<summary><b>test_ftp_session (25 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_span_carves_the_session</b></summary>
@@ -22264,6 +22299,34 @@ A full directory of all **7460 test cases**, in **388** test suite directories. 
 
     * **Assertions**:
       * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)step())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_file_larger_than_the_send_buffer_arrives_whole</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step_large())`
+      * `Assert true (calls > 1u)`
+      * `Assert equal uint (FTP_LARGE_BYTES, tcp_captured_len())`
+      * `TEST_ASSERT_EQUAL_HEX8(large_octet(i), protocore_net_host_tx[i]);`
+      * `Assert equal int ((int)PROTOCORE_FTP_READY, (int)step_large())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_peer_that_takes_no_data_times_out</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step_large())`
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step_large())`
+      * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)step_large())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_data_connection_that_the_server_ends_fails_the_transfer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step_large())`
+      * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)step_large())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -23821,7 +23884,7 @@ A full directory of all **7460 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_grpcweb (14 tests)</b></summary>
+<summary><b>test_grpcweb (17 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_message_length_is_four_octets_big_endian</b> &mdash; <i>The same octets read back give the length again.</i></summary>
@@ -23985,6 +24048,37 @@ A full directory of all **7460 test cases**, in **388** test suite directories. 
       * `Assert true (GrpcWebV.ok)`
       * `Assert equal uint (6u, GrpcWebV.n)`
       * `TEST_ASSERT_EQUAL_HEX8(0x81, g_buf[0]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_with_a_raw_control_octet_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, frame_trailers(13, BAD[i]))`
+      * `Assert false (GrpcWebV.ok)`
+      * `Assert true (frame_trailers(13, "no%0D%0A ~!") > 0)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_trailers_frame_with_no_room_for_its_message_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (5u + 15u + 18u, whole)`
+      * `Assert false (GrpcWebV.ok)`
+      * `Assert equal uint (0u, GrpcWebV.n)`
+      * `Assert false (GrpcWebV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_reads_of_a_trailer_section_have_their_limits</b></summary>
+
+    * **Assertions**:
+      * `Assert equal message (CASES[i].ok, GrpcWebV.ok, CASES[i].section)`
+      * `TEST_ASSERT_EQUAL_INT32(CASES[i].status, GrpcWebV.i32);`
+      * `Assert true (GrpcWebV.ok)`
+      * `Assert equal uint (3u, GrpcWebV.text_len)`
+      * `Assert false (GrpcWebV.ok)`
+      * `Assert false (GrpcWebV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -27100,7 +27194,7 @@ A full directory of all **7460 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_hostlink (10 tests)</b></summary>
+<summary><b>test_hostlink (14 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_fcs_is_a_running_xor</b> &mdash; <i>'@' ^ '0' ^ '0' = 0x40 ^ 0x30 ^ 0x30 = 0x40</i></summary>
@@ -27210,6 +27304,45 @@ A full directory of all **7460 test cases**, in **388** test suite directories. 
       * `Assert true (HostlinkV.ok)`
       * `Assert true (HostlinkV.ok)`
       * `TEST_ASSERT_EQUAL_HEX8(0x1Au, code);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_word_that_is_not_in_the_response_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert true (HostlinkV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX16(0x5678u, word);`
+      * `Assert false (HostlinkV.ok)`
+      * `Assert false (HostlinkV.ok)`
+      * `Assert false (HostlinkV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_word_with_a_character_that_is_not_hexadecimal_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (HostlinkV.ok, BAD[i])`
+      * `Assert true (HostlinkV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX16(0xABCFu, word);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_end_code_with_no_place_and_with_a_bad_second_character</b></summary>
+
+    * **Assertions**:
+      * `Assert true (HostlinkV.ok)`
+      * `Assert false (HostlinkV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_frame_with_no_text_and_a_write_with_too_many_words</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (9u, HostlinkV.n)`
+      * `Assert equal string len ("@00MS", buf, 5)`
+      * `Assert equal uint (0u, HostlinkV.n)`
+      * `Assert equal uint (0u, HostlinkV.n)`
+      * `Assert equal uint (0u, HostlinkV.n)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -71011,7 +71144,7 @@ A full directory of all **7460 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tcp_client (26 tests)</b></summary>
+<summary><b>test_tcp_client (28 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_open_to_an_address_connects_in_the_opening_call</b></summary>
@@ -71101,6 +71234,11 @@ A full directory of all **7460 test cases**, in **388** test suite directories. 
       * `Assert false (TcpClientV.ok)`
       * `Assert equal uint (0, TcpClientV.n)`
       * `Assert equal uint (0, TcpClientV.n)`
+      * `Assert false (TcpClientV.ok)`
+      * `Assert false (TcpClientV.ok)`
+      * `Assert equal uint (0, TcpClientV.n)`
+      * `Assert false (TcpClientV.ok)`
+      * `Assert null (TcpClientV.dial.secure_name)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -71118,6 +71256,24 @@ A full directory of all **7460 test cases**, in **388** test suite directories. 
       * `Assert true (TcpClientV.ok)`
       * `Assert equal uint (before + 4, tcp_captured_len())`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY("PING", protocore_net_host_tx + before, 4);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_send_past_the_count_of_the_stack_is_refused_whole</b></summary>
+
+    * **Assertions**:
+      * `Assert false (TcpClientV.ok)`
+      * `Assert equal uint (before, tcp_captured_len())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_tls_does_not_start_with_no_name_or_no_connection</b> &mdash; <i>The connection stays usable with no TLS</i></summary>
+
+    * **Objective**: The connection stays usable with no TLS
+    * **Assertions**:
+      * `Assert false (TcpClientV.ok)`
+      * `Assert false (TcpClientV.ok)`
+      * `Assert true (TcpClientV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
