@@ -764,7 +764,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7476 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7515 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7663,7 +7663,7 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_coaps (8 tests)</b></summary>
+<summary><b>test_coaps (10 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_coap_over_dtls</b></summary>
@@ -7697,6 +7697,24 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
     * **Assertions**:
       * `Assert true (CoapsV.i32 > 0)`
       * `Assert equal int (0, CoapsV.i32)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_datagram_of_more_records</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_TRUE(DtlsRecord.unprotect(dtls_record_work, &cli_app_read, i + 1u, out + at, whole, plain,`
+      * `TEST_ASSERT_EQUAL_UINT8(EXPECTED[i], info.content_type);`
+      * `TEST_ASSERT_EQUAL_size_t(sent, at);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_datagram_that_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, coaps_answers(CUT, 1u, out, EMBED_SIZEOF(out)));`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_DONE, g_dtls.state);`
+      * `Assert equal int (-1, CoapsV.i32)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -15440,7 +15458,7 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dtls_conn (44 tests)</b></summary>
+<summary><b>test_dtls_conn (59 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_full_handshake</b></summary>
@@ -15665,8 +15683,8 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
       * `Assert true (drive_server_flight(&g_dtls2, &cfg, &tr, flight, EMBED_SIZEOF(flight)) > 0)`
       * `Assert true (DtlsServerV.n >= 0)`
       * `Assert true (rl > 0)`
-      * `Assert equal int (-1, DtlsServerV.n)`
-      * `TEST_ASSERT_EQUAL_UINT8(10, DtlsServerV.value);`
+      * `Assert equal int (0, DtlsServerV.n)`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_WAIT_FINISHED, g_dtls2.state);`
       * `Assert equal int (-1, DtlsServerV.n)`
       * `Assert equal int (0, DtlsServerV.n)`
   </details>
@@ -15879,18 +15897,6 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_timer_stopped_by_done_state</b></summary>
-
-    * **Assertions**:
-      * `Assert true (run_to_finished(&g_dtls, &cfg, &st))`
-      * `Assert true (feed_client_finished(&g_dtls, &st, 0, out, EMBED_SIZEOF(out)) > 0)`
-      * `Assert true (DtlsServerV.ok)`
-      * `Assert equal int (-1, DtlsServerV.n)`
-      * `Assert equal int (0, DtlsServerV.n)`
-      * `TEST_ASSERT_EQUAL_UINT8(0, DtlsServerV.value);`
-  </details>
-
-  <details style="margin-left: 20px;">
     <summary><b>test_established_requires_app_keys</b></summary>
 
     * **Assertions**:
@@ -15967,8 +15973,182 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
       * `Assert equal memory (PAYLOAD, plain, EMBED_SIZEOF(PAYLOAD))`
       * `Assert true (DtlsServerV.n > 0)`
       * `Assert equal memory (CLIENT_ID, record + 1, EMBED_SIZEOF(CLIENT_ID))`
-      * `Assert true (DtlsRecord.unprotect(dtls_record_work, &g_dtls.ep3_srv, 1, record, (embed_word)`
+      * `Assert true (DtlsRecord.unprotect(dtls_record_work, &g_dtls.app_write, 1, record, (embed_word)`
       * `Assert equal memory (PAYLOAD, plain, EMBED_SIZEOF(PAYLOAD))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s8_the_server_follows_a_key_update</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_acks(0u, epoch, seq));`
+      * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_acks(0u, epoch, seq + 1u));`
+      * `TEST_ASSERT_EQUAL_UINT64(epoch + 1u, g_dtls.read_epoch);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_out_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s8_a_request_gets_a_key_update_back</b> &mdash; <i>The second request gets its answer now, under the first new key.</i></summary>
+
+    * **Objective**: The second request gets its answer now, under the first new key.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(at, HS_KEY_UPDATE, QUIET, 1u, &first));`
+      * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_acks(0u, 4u, 0u));`
+      * `Assert equal int (PROTOCORE_DTLS_PTO_INITIAL_MS, DtlsServerV.n)`
+      * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(0u, HS_KEY_UPDATE, QUIET, 1u, &copy));`
+      * `TEST_ASSERT_GREATER_THAN_UINT64(first, copy);`
+      * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(0u, HS_KEY_UPDATE, QUIET, 1u, &first));`
+      * `TEST_ASSERT_EQUAL_UINT64(0u, first);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_out_len);`
+      * `Assert equal int (-1, DtlsServerV.n)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_key_update_with_no_ack_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_DONE, g_dtls.state);`
+      * `Assert equal (copy < PROTOCORE_DTLS_MAX_RETRANSMITS, DtlsServerV.n > 0)`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s9_a_malformed_message_ends_the_connection</b> &mdash; <i>Sec 9: a client that has an empty ID can send no new one.</i></summary>
+
+    * **Objective**: Sec 9: a client that has an empty ID can send no new one.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_out_len);`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);`
+      * `TEST_ASSERT_EQUAL_UINT8(BAD[i].alert, DtlsServerV.value);`
+      * `TEST_ASSERT_EQUAL_UINT8(10u, g_dtls.alert);`
+      * `Assert true (kept > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT8(10u, g_dtls.alert);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_record_of_broken_messages_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(50u, g_dtls.alert);`
+      * `TEST_ASSERT_EQUAL_UINT8(50u, g_dtls.alert);`
+      * `TEST_ASSERT_EQUAL_UINT8(10u, g_dtls.alert);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s9_the_connection_id_messages</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX8(0xC1u, g_dtls.peer_cid[0]);`
+      * `TEST_ASSERT_EQUAL_UINT8(3u, g_dtls.peer_cid_len);`
+      * `Assert equal memory (NEW_ID, g_out + 1u, 3u)`
+      * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(at, HS_NEW_CID, NO_ID, EMBED_SIZEOF(NO_ID), &seq));`
+      * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(0u, HS_KEY_UPDATE, QUIET, 1u, &seq)); // It had to wait.`
+      * `TEST_ASSERT_EQUAL_UINT64(3u, g_dtls.app_write.epoch);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s7_a_message_ahead_of_its_turn_gets_no_ack</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_out_len);`
+      * `TEST_ASSERT_EQUAL_UINT64(3u, g_dtls.read_epoch);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s4_5_3_the_limits_of_a_key</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_out_len);`
+      * `Assert true (DtlsServerV.n > 0)`
+      * `Assert equal (turn == 1u, g_dtls.update_due)`
+      * `Assert equal int (0, DtlsServerV.n)`
+      * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(0u, HS_KEY_UPDATE, ASKS, 1u, &seq));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_out_len);`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_DONE, g_dtls.state);`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s8_the_last_epoch_gets_no_key_update</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_acks(0u, 3u, 0u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s5_10_the_alerts_of_the_client</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_said(0u, &info, plain));`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_ALERT, info.content_type);`
+      * `Assert equal memory (CLOSE, plain, 2u)`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);`
+      * `Assert false (g_is_data)`
+      * `Assert false (g_is_data)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_out_len);`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s4_5_2_a_forged_plaintext_record_changes_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert true (len > 0u)`
+      * `Assert equal int (0, DtlsServerV.n)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_records_of_an_application_epoch</b> &mdash; <i>After a KeyUpdate the epochs are 4 and 3.</i></summary>
+
+    * **Objective**: After a KeyUpdate the epochs are 4 and 3.
+    * **Assertions**:
+      * `Assert equal (i == 0u, DtlsServerV.ok)`
+      * `Assert false (g_is_data)`
+      * `Assert false (g_is_data)`
+      * `Assert false (g_is_data)`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_DONE, g_dtls.state);`
+      * `Assert equal (bits == 0u || bits == 3u, DtlsServerV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s7_an_ack_that_names_nothing_changes_nothing</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT64(3u, g_dtls.app_write.epoch);`
+      * `Assert true (g_dtls.awaiting_reply)`
+      * `TEST_ASSERT_EQUAL_UINT64(3u, g_dtls.app_write.epoch);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_more_requests_get_one_key_update</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(0u, HS_KEY_UPDATE, QUIET, 1u, &seq));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_out_len);`
+      * `Assert false (g_dtls.awaiting_reply)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s9_the_first_id_of_a_list_goes_first</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(1u, g_dtls.peer_cid_len);`
+      * `TEST_ASSERT_EQUAL_HEX8(0xA1u, g_dtls.peer_cid[0]);`
+      * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(at, HS_NEW_CID, NO_ID, EMBED_SIZEOF(NO_ID), &seq));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_out_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_handshake_epoch_after_the_handshake</b></summary>
+
+    * **Assertions**:
+      * `Assert true (run_to_finished(&g_dtls, &cfg, &st))`
+      * `Assert true (feed_client_finished(&g_dtls, &st, 0, g_out, EMBED_SIZEOF(g_out)) > 0)`
+      * `Assert true (g_dtls.awaiting_reply)`
+      * `Assert equal int (0, feed_epoch2_ack(&g_dtls, &st, 1u, body, len, g_out, EMBED_SIZEOF(g_out)))`
+      * `Assert true (g_dtls.awaiting_reply)`
+      * `TEST_ASSERT_EQUAL_INT(`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_DONE, g_dtls.state);`
   </details>
 
 </details>
@@ -25399,7 +25579,7 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_h3_conn (37 tests)</b></summary>
+<summary><b>test_h3_conn (42 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_request_dispatch_and_response</b></summary>
@@ -25586,6 +25766,59 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
     * **Assertions**:
       * `Assert equal int (0, g_requests)`
       * `Assert false (g_qc.close_queued)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_frame_of_a_request_on_the_control_stream_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_FRAME_UNEXPECTED, g_qc.close_error);`
+      * `Assert false (g_qc.close_queued)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_push_id_that_the_rules_do_not_permit_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false (g_qc.close_queued)`
+      * `Assert true (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_ID_ERROR, g_qc.close_error);`
+      * `Assert false (g_qc.close_queued)`
+      * `Assert true (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_ID_ERROR, g_qc.close_error);`
+      * `Assert true (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_ID_ERROR, g_qc.close_error);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_push_id_with_another_length_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_FRAME_ERROR, g_qc.close_error);`
+      * `Assert true (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_FRAME_ERROR, g_qc.close_error);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_push_stream_and_a_second_qpack_stream_close_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_STREAM_CREATION_ERROR, g_qc.close_error);`
+      * `Assert false (g_qc.close_queued)`
+      * `Assert true (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_STREAM_CREATION_ERROR, g_qc.close_error);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_qpack_instruction_that_needs_a_table_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false (g_qc.close_queued)`
+      * `Assert true (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(BAD[i].error, g_qc.close_error);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -31241,7 +31474,7 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_refusals (21 tests)</b></summary>
+<summary><b>test_idemip_net_refusals (22 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_each_call_refuses_before_the_stack_starts</b></summary>
@@ -31482,6 +31715,19 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
       * `Assert not null (listener)`
       * `Assert equal int (resets + 1, mock_abort_call_count())`
       * `Assert true (conn < 0 || host_peer_stack_pcb(conn) == EMBED_NULL)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_write_of_no_octets_adds_nothing_to_the_queue</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (block)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_write(block, "x", 0u, 0u))`
+      * `Assert equal uint (0u, block->snd_queuelen)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_write(block, "x", 1u, 0u))`
+      * `Assert equal uint (1u, block->snd_queuelen)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_write(block, "x", 0u, 0u))`
+      * `Assert equal uint (1u, block->snd_queuelen)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -54553,7 +54799,7 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_quic_conn (103 tests)</b></summary>
+<summary><b>test_quic_conn (109 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_full_handshake_and_stream</b></summary>
@@ -55707,6 +55953,67 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
 
     * **Assertions**:
       * `Assert equal (i < 2u, QuicConnV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9001_s6_2_the_server_follows_a_key_update</b></summary>
+
+    * **Assertions**:
+      * `Assert true (g_qc.space[QUIC_ENC_APP].ack_eliciting_rx)`
+      * `Assert true (send_app() > 0u)`
+      * `Assert true (g_qc.phase_old)`
+      * `Assert false (g_qc.phase_old)`
+      * `Assert false (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(0u, g_qc.open_failed);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9001_s6_4_old_keys_on_a_later_packet_close_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false (g_qc.close_queued)`
+      * `Assert true (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(PROTOCORE_QUIC_ERR_KEY_UPDATE, g_qc.close_error);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9001_s6_6_the_server_updates_before_the_limit</b></summary>
+
+    * **Assertions**:
+      * `Assert true (g_qc.phase_old)`
+      * `TEST_ASSERT_EQUAL_UINT64(15u, g_qc.phase_rx_pn);`
+      * `Assert false (g_qc.close_queued)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9001_s6_6_a_connection_that_cannot_update_closes</b></summary>
+
+    * **Assertions**:
+      * `Assert true (send_app() > 0u)`
+      * `Assert true (sent_frame(QUIC_FT_CONNECTION_CLOSE, &f))`
+      * `TEST_ASSERT_EQUAL_UINT64(PROTOCORE_QUIC_ERR_AEAD_LIMIT, g_qc.close_error);`
+      * `Assert true (g_qc.closed)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, send_app());`
+      * `Assert not equal (0u, QuicConnV.n)`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_qc.tls.key_phase);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9001_s6_6_too_many_forged_packets_close_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false (g_qc.close_queued)`
+      * `Assert true (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(PROTOCORE_QUIC_ERR_AEAD_LIMIT, g_qc.close_error);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9001_s5_4_2_a_packet_too_short_for_the_sample_is_dropped</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT64(1u, g_qc.open_failed);`
+      * `Assert false (g_qc.close_queued)`
+      * `Assert true (g_qc.space[QUIC_ENC_APP].ack_eliciting_rx)`
   </details>
 
 </details>
@@ -74762,7 +75069,7 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_client (26 tests)</b></summary>
+<summary><b>test_tls_client (28 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_an_https_request_gets_its_answer</b></summary>
@@ -74889,10 +75196,32 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
 
     * **Assertions**:
       * `Assert true (dial(SERVER, &cid))`
-      * `TEST_ASSERT_EQUAL_size_t(1000u - PROTOCORE_TLS_RECORD_ADDS, TcpClientV.n);`
+      * `TEST_ASSERT_EQUAL_size_t(1000u - PROTOCORE_TLS_KEY_UPDATE_REC - PROTOCORE_TLS_RECORD_ADDS, TcpClientV.n);`
       * `Assert false (TcpClientV.ok)`
       * `Assert true (TcpClientV.ok)`
       * `TEST_ASSERT_EQUAL_size_t(room, g_request_length);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s4_6_3_a_server_asks_for_new_keys</b></summary>
+
+    * **Assertions**:
+      * `Assert true (dial(SERVER, &cid))`
+      * `TEST_ASSERT_EQUAL_size_t(4u, TcpClientV.n);`
+      * `Assert equal string ("data", got)`
+      * `Assert true (TcpClientV.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(6u, g_request_length);`
+      * `Assert equal memory ("answer", g_request, 6u)`
+      * `Assert false (g_server.key_update_due)`
+      * `TEST_ASSERT_EQUAL_UINT64(1u, g_server.ap_rx.seq); // the one record that came under the new key`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_key_update_with_no_connection_fails_the_send</b></summary>
+
+    * **Assertions**:
+      * `Assert true (dial(SERVER, &cid))`
+      * `Assert false (TcpClientV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -75013,7 +75342,7 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_conn (47 tests)</b></summary>
+<summary><b>test_tls_conn (53 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8446_cert_verify_content_worked_example</b> &mdash; <i>Same section: the context string of the client differs by one word.</i></summary>
@@ -75564,6 +75893,62 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_CERTIFICATE, client_alert());`
   </details>
 
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s4_6_3_a_key_update_moves_the_keys</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, opened_by(into, sealed_by(from, PROTOCORE_TLS_CT_HANDSHAKE, QUIET, 5u)))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, update_of(into));`
+      * `Assert equal int (0, opened_by(into, sealed_by(from, PROTOCORE_TLS_CT_HANDSHAKE, ASKS, 5u)))`
+      * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_TLS_KEY_UPDATE_REC, answer);`
+      * `Assert equal int (0, opened_by(from, answer))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, update_of(into));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, update_of(from)); // The answer asks for nothing.`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s4_6_3_a_malformed_key_update_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, opened_by(&g_conn, len))`
+      * `TEST_ASSERT_EQUAL_UINT8(BAD[at].alert, server_alert());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s5_1_an_empty_record_behind_the_handshake_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, opened_by(&g_conn, sealed_by(&g_cli_conn, 0u, TYPE, 1u)))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, server_alert());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s4_6_3_a_key_update_before_the_finished_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, opened_by(&g_conn, sealed_by(&g_cli_conn, PROTOCORE_TLS_CT_HANDSHAKE, QUIET, 5u)))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, server_alert());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s5_5_a_key_ends_before_its_limit</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, update_of(&g_conn));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, TlsConnectionV.n);`
+      * `Assert equal int (0, opened_by(&g_cli_conn, update_of(&g_conn)))`
+      * `TEST_ASSERT_EQUAL_UINT64(0u, g_conn.ap_tx.seq);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, update_of(&g_conn));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s5_an_unknown_record_type_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, opened_by(&g_conn, sealed_by(&g_cli_conn, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, ONE, 1u)))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, server_alert());`
+  </details>
+
 </details>
 
 <details>
@@ -76064,7 +76449,10 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
       * `Assert equal uint (0u, info.pt_len)`
       * `Assert true (n > 0)`
       * `Assert false (unprotect(rec, n, pt, EMBED_SIZEOF(pt), &info))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, TlsRecordV.alert);`
       * `TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);`
+      * `Assert false (unprotect(rec, n, pt, EMBED_SIZEOF(pt), &info))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, TlsRecordV.alert);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -76072,6 +76460,7 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
 
     * **Assertions**:
       * `Assert false message (unprotect(rec, EMBED_SIZEOF(rec), pt, EMBED_SIZEOF(pt), &info)`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_BAD_RECORD_MAC, TlsRecordV.alert);`
       * `TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);`
   </details>
 
@@ -76084,6 +76473,7 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
       * `Assert false (unprotect(APP_RECORD, EMBED_SIZEOF(APP_RECORD) - 1, pt, EMBED_SIZEOF(pt), &info))`
       * `Assert false (unprotect(TAG_ONLY, EMBED_SIZEOF(TAG_ONLY), pt, EMBED_SIZEOF(pt), &info))`
       * `Assert false (unprotect(APP_RECORD, EMBED_SIZEOF(APP_RECORD), pt, 4, &info))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_RECORD_OVERFLOW, TlsRecordV.alert);`
       * `TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);`
       * `Assert equal uint (0u, protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, EMBED_SIZEOF(APP_PAYLOAD)`
       * `Assert equal uint (EMBED_SIZEOF(APP_RECORD)`
@@ -76346,11 +76736,11 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
       * `Assert equal memory (&kept, &g_ticket, EMBED_SIZEOF(kept))`
       * `Assert true (client_reads_message(message, new_ticket_write(message, 60u, PROTOCORE_TLS_TICKET_MAX + 1u)))`
       * `Assert equal memory (&kept, &g_ticket, EMBED_SIZEOF(kept))`
-      * `Assert false (client_reads_message(message, new_ticket_write(message, 60u, 0u)))`
-      * `Assert equal memory (&kept, &g_ticket, EMBED_SIZEOF(kept))`
       * `Assert true (client_reads_message(message, new_ticket_write(message, 0xFFFFFFFFu, 32u)))`
       * `TEST_ASSERT_EQUAL_UINT32(604800u, g_ticket.lifetime_seconds);`
       * `TEST_ASSERT_EQUAL_size_t(32u, g_ticket.ticket_length);`
+      * `Assert false (client_reads_message(message, new_ticket_write(message, 60u, 0u)))`
+      * `Assert equal memory (&last, &g_ticket, EMBED_SIZEOF(last))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -76388,7 +76778,7 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_seam (36 tests)</b></summary>
+<summary><b>test_tls_seam (38 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_nothing_starts_before_a_credential</b></summary>
@@ -76783,7 +77173,7 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
     <summary><b>test_rfc8446_s5_3_a_send_with_no_room_takes_no_record_number</b></summary>
 
     * **Assertions**:
-      * `Assert true (host_peer_room(conn_pool[0].pcb, EMBED_SIZEOF(DATA) + 21u))`
+      * `Assert true (host_peer_room(conn_pool[0].pcb, PROTOCORE_TLS_KEY_UPDATE_REC + EMBED_SIZEOF(DATA) + 21u))`
       * `Assert equal int (-1, protocore_tls_write(0, DATA, EMBED_SIZEOF(DATA)))`
       * `Assert equal uint (0u, len)`
       * `Assert equal int ((int)EMBED_SIZEOF(DATA) - 1, protocore_tls_write(0, DATA, EMBED_SIZEOF(DATA) - 1u))`
@@ -76798,6 +77188,29 @@ A full directory of all **7476 test cases**, in **388** test suite directories. 
       * `Assert equal int (-1, protocore_tls_write(0, "x", 1u))`
       * `Assert false (protocore_tls_established(0))`
       * `Assert equal int (-1, protocore_tls_write(0, "x", 1u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s4_6_3_a_key_update_goes_ahead_of_the_data</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (4, protocore_tls_write(0, "data", 4u))`
+      * `Assert equal uint (PROTOCORE_TLS_KEY_UPDATE_REC + 4u + PROTOCORE_TLS_RECORD_ADDS, len)`
+      * `Assert true (TlsConnectionV.ok)`
+      * `Assert equal uint (record == 0u ? 0u : 4u, opened)`
+      * `Assert equal memory ("data", plain, 4u)`
+      * `Assert equal int (-1, protocore_tls_write(0, "x", 1u))`
+      * `Assert false (protocore_tls_established(0))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_room_for_data_leaves_room_for_a_key_update</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, protocore_tls_room(0u))`
+      * `Assert equal uint (0u, protocore_tls_room(PROTOCORE_TLS_KEY_UPDATE_REC))`
+      * `Assert equal uint (0u, protocore_tls_room(none))`
+      * `Assert equal uint (1u, protocore_tls_room(none + 1u))`
   </details>
 
 </details>
