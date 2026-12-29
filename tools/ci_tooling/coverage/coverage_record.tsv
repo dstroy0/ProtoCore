@@ -50,7 +50,7 @@ src/network_drivers/presentation/ssh/app/client/client.c	11	1
 src/network_drivers/presentation/ssh/app/server/server.c	2	16
 src/network_drivers/presentation/ssh/auth/auth.c	0	2
 src/network_drivers/presentation/ssh/client/client.c	9	58
-src/network_drivers/presentation/ssh/common/common.h	5	34
+src/network_drivers/presentation/ssh/common/common.h	5	32
 src/network_drivers/presentation/ssh/connection/connection.c	0	27
 src/network_drivers/presentation/ssh/network/network.c	2	15
 src/network_drivers/presentation/ssh/server/server.c	2	10
@@ -114,7 +114,7 @@ src/server/core/exc_decoder/exc_decoder.c	3	13
 src/server/core/power_mgmt/power_mgmt.c	27	10
 src/server/core/preempt_queue/preempt_queue.c	10	7
 src/server/core/sleep_sched/sleep_sched.c	2	2
-src/server/core/worker/worker.c	25	39
+src/server/core/worker/worker.c	25	38
 src/server/io/middleware/middleware.c	0	2
 src/server/io/response/response.c	16	24
 src/server/io/webdav_handler/webdav_handler.c	2	4
@@ -181,7 +181,6 @@ src/services/net/ws_client/ws_client.c	8	32
 src/services/opcua/models/euromap77/euromap77.c	8	3
 src/services/opcua/models/robotics/robotics.c	8	7
 src/services/opcua/models/umati/umati.c	7	1
-src/services/radio/lora/lora.c	0	1
 src/services/radio/thread/thread.c	0	21
 src/services/radio/zigbee/zigbee.c	7	9
 src/services/security/ikev2/ikev2/ikev2.c	3	3

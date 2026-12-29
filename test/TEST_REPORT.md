@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-28 22:32:53
-**Command:** `harness.py run` over 422 native envs
-**Result:** ✅ 8941 passed, 0 failed - 3917s
+**Generated:** 2026-12-29 00:50:55
+**Command:** `harness.py run` over 423 native envs
+**Result:** ✅ 8963 passed, 0 failed - 3242s
 
 ---
 
@@ -43,7 +43,7 @@
 | test_coap                  | native_coap_observe             |    81 |   ✅   |        - |
 | test_coaps                 | native_coaps                    |     8 |   ✅   |        - |
 | test_coaps_server          | native_coaps_server             |    18 |   ✅   |        - |
-| test_coaps_server          | native_coaps_server_nostack     |    22 |   ✅   |        - |
+| test_coaps_server          | native_coaps_server_nostack     |    23 |   ✅   |        - |
 | test_compliance            | native_compliance               |    15 |   ✅   |        - |
 | test_concurrency           | native_concurrency              |     2 |   ✅   |        - |
 | test_config_io             | native_config_io                |    12 |   ✅   |        - |
@@ -178,7 +178,8 @@
 | test_log                   | native_log_frames               |    11 |   ✅   |        - |
 | test_logbuf                | native_logbuf                   |    15 |   ✅   |        - |
 | test_lonworks              | native_lonworks                 |    11 |   ✅   |        - |
-| test_lora                  | native_lora                     |    19 |   ✅   |        - |
+| test_lora                  | native_lora                     |    20 |   ✅   |        - |
+| test_lora                  | native_lora_small               |    20 |   ✅   |        - |
 | test_lsv2                  | native_lsv2                     |    16 |   ✅   |        - |
 | test_lwm2m_tlv             | native_lwm2m_tlv_codec          |    11 |   ✅   |        - |
 | test_mbplus                | native_mbplus                   |     9 |   ✅   |        - |
@@ -1560,7 +1561,7 @@
 
 ---
 
-## test_coaps_server - native_coaps_server_nostack - ✅ 22 passed
+## test_coaps_server - native_coaps_server_nostack - ✅ 23 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -1577,18 +1578,19 @@
 |   8 | `test_poll_when_stopped`                        |   ✅   |             |
 |   9 | `test_ingest_rejects_bad_len`                   |   ✅   |             |
 |  10 | `test_ingest_ring_full`                         |   ✅   |             |
-|  11 | `test_ingest_addr_copy_edges`                   |   ✅   |             |
-|  12 | `test_malformed_peer_addr`                      |   ✅   |             |
-|  13 | `test_a_cookie_names_the_address_of_its_client` |   ✅   |             |
-|  14 | `test_a_server_with_no_sink`                    |   ✅   |             |
-|  15 | `test_fatal_handshake_frees_slot`               |   ✅   |             |
-|  16 | `test_pool_full_rejects_new_peer`               |   ✅   |             |
-|  17 | `test_pto_ceiling_frees_slot`                   |   ✅   |             |
-|  18 | `test_unknown_cid_dropped`                      |   ✅   |             |
-|  19 | `test_slot_lookup_same_port_different_ip`       |   ✅   |             |
-|  20 | `test_slot_by_cid_skips_and_bounds`             |   ✅   |             |
-|  21 | `test_cid_no_migration_when_address_unchanged`  |   ✅   |             |
-|  22 | `test_cid_migration_same_port_different_ip`     |   ✅   |             |
+|  11 | `test_one_borrow_has_the_ring`                  |   ✅   |             |
+|  12 | `test_ingest_addr_copy_edges`                   |   ✅   |             |
+|  13 | `test_malformed_peer_addr`                      |   ✅   |             |
+|  14 | `test_a_cookie_names_the_address_of_its_client` |   ✅   |             |
+|  15 | `test_a_server_with_no_sink`                    |   ✅   |             |
+|  16 | `test_fatal_handshake_frees_slot`               |   ✅   |             |
+|  17 | `test_pool_full_rejects_new_peer`               |   ✅   |             |
+|  18 | `test_pto_ceiling_frees_slot`                   |   ✅   |             |
+|  19 | `test_unknown_cid_dropped`                      |   ✅   |             |
+|  20 | `test_slot_lookup_same_port_different_ip`       |   ✅   |             |
+|  21 | `test_slot_by_cid_skips_and_bounds`             |   ✅   |             |
+|  22 | `test_cid_no_migration_when_address_unchanged`  |   ✅   |             |
+|  23 | `test_cid_migration_same_port_different_ip`     |   ✅   |             |
 
 </details>
 
@@ -5593,7 +5595,7 @@
 
 ---
 
-## test_lora - native_lora - ✅ 19 passed
+## test_lora - native_lora - ✅ 20 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -5618,7 +5620,40 @@
 |  16 | `test_frame_build_null_and_size_guards`            |   ✅   |             |
 |  17 | `test_init_rejects_incomplete_bus`                 |   ✅   |             |
 |  18 | `test_init_sets_low_data_rate_optimize_at_high_sf` |   ✅   |             |
-|  19 | `test_driver_entry_points_reject_null_bus`         |   ✅   |             |
+|  19 | `test_send_refuses_a_frame_past_the_limit`         |   ✅   |             |
+|  20 | `test_driver_entry_points_reject_null_bus`         |   ✅   |             |
+
+</details>
+
+---
+
+## test_lora - native_lora_small - ✅ 20 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                               | Status | Description |
+| --: | :------------------------------------------------- | :----: | :---------- |
+|   1 | `test_frame_build_then_parse`                      |   ✅   |             |
+|   2 | `test_frame_parse_rejects_short`                   |   ✅   |             |
+|   3 | `test_frame_build_bounds`                          |   ✅   |             |
+|   4 | `test_init_verifies_chip_and_lands_in_standby`     |   ✅   |             |
+|   5 | `test_init_fails_on_wrong_version`                 |   ✅   |             |
+|   6 | `test_init_programs_frequency`                     |   ✅   |             |
+|   7 | `test_send_loads_fifo_and_starts_tx`               |   ✅   |             |
+|   8 | `test_tx_done_flag`                                |   ✅   |             |
+|   9 | `test_set_rx_enters_continuous`                    |   ✅   |             |
+|  10 | `test_recv_reads_frame_and_rssi`                   |   ✅   |             |
+|  11 | `test_recv_no_packet`                              |   ✅   |             |
+|  12 | `test_recv_crc_error_dropped`                      |   ✅   |             |
+|  13 | `test_recv_truncates_to_cap`                       |   ✅   |             |
+|  14 | `test_frame_parse_build_guards`                    |   ✅   |             |
+|  15 | `test_frame_parse_null_guards_and_optional_outs`   |   ✅   |             |
+|  16 | `test_frame_build_null_and_size_guards`            |   ✅   |             |
+|  17 | `test_init_rejects_incomplete_bus`                 |   ✅   |             |
+|  18 | `test_init_sets_low_data_rate_optimize_at_high_sf` |   ✅   |             |
+|  19 | `test_send_refuses_a_frame_past_the_limit`         |   ✅   |             |
+|  20 | `test_driver_entry_points_reject_null_bus`         |   ✅   |             |
 
 </details>
 
