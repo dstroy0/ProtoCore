@@ -8,6 +8,17 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## The build check of the functions in RAM did not see the flash
+
+- **Status:** FIXED 2026-12-29. A test with a fault in a real image found it. The images of three dies have no fault of this type.
+- **What happens:** the flash driver calls `memcpy` and its group while the die cannot read its flash. The build must stop
+  where such a function uses the flash. The check found a function that was not in RAM, but it did not find a call from
+  RAM into the flash. It did not read an image of the ESP32, the ESP32-S2 or the ESP32-S3.
+- **Root cause:** the check asked `objdump` for one section, and the list of the sections then had that section alone. The
+  tests gave the check a list with the flash in it.
+- **Fix:** the list of the sections has a run of its own, and an image that shows no flash stops the build. The check reads
+  each die. On an Xtensa die it also reads the address that an `l32r` gets from RAM.
+
 ## An ESP32 image runs functions of the C library from the ROM
 
 - **Status:** FIXED 2026-12-29. A question about `memcpy` on the ESP32-S3 found it.

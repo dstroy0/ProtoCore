@@ -1,4 +1,4 @@
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The PlatformIO extra script of the library: the headers of idemIP, the optimization at the link, and the
 names of the C library.
@@ -24,9 +24,11 @@ Import("env")  # noqa: F821 - PlatformIO gives Import to an extra script
 LTO_FLAGS = ["-flto=auto", "-ffat-lto-objects"]
 LTO_LIBRARIES = ("idemIP", "MMgr")
 
-# The flash driver of Espressif calls these while the die cannot read its flash.
-RAM_FUNCTIONS = ("memcpy", "memmove", "memcmp", "strcpy", "strncpy", "strcmp", "strncmp")
-XTENSA_DIES = ("esp32", "esp32s2", "esp32s3")
+# The flash driver of Espressif calls the first seven while the die cannot read its flash. The start of a die calls
+# memset.
+RAM_FUNCTIONS = ("memcpy", "memmove", "memcmp", "strcpy", "strncpy", "strcmp", "strncmp", "memset")
+# memcpy calls this one. The link can put it in line, and then the image has no function with this name.
+RAM_PARTS = ("string_words_copy",)
 
 
 def add_idemip_includes(shared):
@@ -80,25 +82,45 @@ def add_link_time_optimization(shared, own):
     )
 
 
+def words_of(listing):
+    """{address: word} of the octets that objdump -s writes: an address, and four groups of four octets."""
+    words = {}
+    for address, groups in re.findall(r"^ ([0-9a-f]{8}) ((?:[0-9a-f]{8} ){1,4})", listing, re.MULTILINE):
+        for number, group in enumerate(groups.split()):
+            words[int(address, 16) + 4 * number] = int.from_bytes(bytes.fromhex(group), "little")
+    return words
+
+
 def flash_uses(listing):
     """The lines of @p listing in which a function of RAM_FUNCTIONS uses an address in the flash.
 
     @p listing is the output of objdump: the sections of the image, and the code in RAM. A function that is not in the
-    listing is a line too. A call to the ROM is good, because the ROM stays readable.
+    listing is a line too. A call to the ROM is good, because the ROM stays readable. Two names of a function have one
+    address, and the listing shows one of them: memcpy or protocore_esp_memcpy.
+
+    The flash is too far for a call instruction of an Xtensa die. An l32r loads the address from a word in RAM there,
+    and thus the words of the image are in the listing too.
     """
     sections = re.findall(r"^ *\d+ \.flash\S* +([0-9a-f]+) +([0-9a-f]+) ", listing, re.MULTILINE)
     flash = [range(int(address, 16), int(address, 16) + int(size, 16)) for size, address in sections]
+    if not flash:
+        return ["the image shows no section in the flash"]
+    words = words_of(listing)
     found = []
     inside = None
     missing = set(RAM_FUNCTIONS)
     for line in listing.splitlines():
         start = re.match(r"[0-9a-f]+ <([^>]+)>:$", line)
         if start:
-            inside = start[1] if start[1] in RAM_FUNCTIONS else None
+            name = re.sub(r"^protocore_esp_|\..*$", "", start[1])
+            inside = name if name in RAM_FUNCTIONS + RAM_PARTS else None
             missing.discard(inside)
         elif inside:
-            for address in re.findall(r"\b([0-9a-f]+) <", line):
-                if any(int(address, 16) in part for part in flash):
+            used = [int(address, 16) for address in re.findall(r"\b([0-9a-f]+) <", line)]
+            if "l32r" in line:
+                used = [words.get(address, 0) for address in used]
+            for address in used:
+                if any(address in part for part in flash):
                     found.append("%s: %s" % (inside, " ".join(line.split())))
     return found + ["%s: not in RAM" % name for name in sorted(missing)]
 
@@ -109,15 +131,17 @@ def check_ram_functions(target, source, env):
     Such an image stops with a cache error before setup(). The link puts the code of MMgr into each function, and a
     link with no optimization cannot do that.
     """
-    if env.BoardConfig().get("build.mcu", "esp32") in XTENSA_DIES:
-        return 0  # the ROM of the die has them
     tool = re.sub(r"gcc(?=(\.exe)?$)", "objdump", env.subst("$CC"))
-    command = [tool, "-h", "-d", "--no-show-raw-insn", "-j", ".iram0.text", str(target[0])]
-    run = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, env=env["ENV"])
-    if run.returncode:
-        sys.stderr.write("ProtoCore: %s does not read the image\n" % tool)
-        return 1
-    found = flash_uses(run.stdout.decode("utf-8", "replace"))
+    # With -j, objdump shows the one section in the list of the sections too. Thus the list has a run of its own.
+    listing = ""
+    for options in (["-h"], ["-s", "-d", "--no-show-raw-insn", "-j", ".iram0.text"]):
+        command = [tool] + options + [str(target[0])]
+        run = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, env=env["ENV"])
+        if run.returncode:
+            sys.stderr.write("ProtoCore: %s does not read the image\n" % tool)
+            return 1
+        listing += run.stdout.decode("utf-8", "replace")
+    found = flash_uses(listing)
     for line in found:
         sys.stderr.write("ProtoCore: a string function of this image is not whole in RAM: %s\n" % line)
     return 1 if found else 0

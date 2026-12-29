@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Tests for pio_library_build, the PlatformIO extra script of the library.
@@ -185,7 +185,7 @@ class TheNamesOfTheCLibrary(unittest.TestCase):
             self.assertTrue(os.path.isfile(path))
 
 
-NAMES = ("memcpy", "memmove", "memcmp", "strcpy", "strncpy", "strcmp", "strncmp")
+NAMES = ("memcpy", "memmove", "memcmp", "strcpy", "strncpy", "strcmp", "strncmp", "memset")
 SECTIONS = """
 Idx Name          Size      VMA       LMA       File off  Algn
   2 .iram0.text   0001a000  408002dc  408002dc  000192dc  2**2
@@ -199,7 +199,7 @@ OTHER = "\n\n40800700 <vendor>:\n40800700:\tjal\t42000000 <in_flash>\n"
 
 
 class TheStringFunctionsInRam(unittest.TestCase):
-    """The check of a RISC-V image. A stand-in for objdump gives the listing."""
+    """The check of an image. A stand-in for objdump gives the listing."""
 
     def check(self, listing, die="esp32c6", code=0):
         shared = Shared()
@@ -208,14 +208,21 @@ class TheStringFunctionsInRam(unittest.TestCase):
         env = Flags(ENV={"PATH": "bin"})
         env.subst = lambda name: {"$CC": "riscv32-esp-elf-gcc"}[name]
         env.BoardConfig = lambda: {"build.mcu": die}
-        ran = types.SimpleNamespace(returncode=code, stdout=listing.encode() + b"\x90")
-        with mock.patch("subprocess.run", return_value=ran) as run:
+        # As objdump does: a run with -j shows no other section
+        rest = listing.replace(SECTIONS, SECTIONS.replace(" .flash.text", " .gone"))
+        head = SECTIONS if SECTIONS in listing else ""
+
+        def objdump(command, **_):
+            text = rest if "-j" in command else head
+            return types.SimpleNamespace(returncode=code, stdout=text.encode() + b"\x90")
+
+        with mock.patch("subprocess.run", side_effect=objdump) as run:
             with contextlib.redirect_stderr(io.StringIO()) as said:
                 status = action(["firmware.elf"], None, env)
         return status, said.getvalue(), [call[0][0][0] for call in run.call_args_list]
 
     def test_an_image_with_whole_functions_passes(self):
-        self.assertEqual(self.check(WHOLE + OTHER), (0, "", ["riscv32-esp-elf-objdump"]))
+        self.assertEqual(self.check(WHOLE + OTHER), (0, "", ["riscv32-esp-elf-objdump"] * 2))
 
     def test_a_call_to_another_function_stops_the_build(self):
         call = "408002fa:\tjalr\t-612(ra) # 42007092 <mmgr_memor_cpy>\n40800306:\tret"
@@ -224,15 +231,41 @@ class TheStringFunctionsInRam(unittest.TestCase):
         self.assertIn("memcpy: 408002fa: jalr -612(ra) # 42007092 <mmgr_memor_cpy>", said)
 
     def test_a_function_that_is_not_in_ram_stops_the_build(self):
-        status, said, _ = self.check(OTHER)
-        self.assertEqual((status, said.count("not in RAM")), (1, 7))
+        status, said, _ = self.check(SECTIONS + OTHER)
+        self.assertEqual((status, said.count("not in RAM")), (1, 8))
+
+    def test_an_image_that_shows_no_flash_stops_the_build(self):
+        status, said, _ = self.check(WHOLE.replace(SECTIONS, ""))
+        self.assertEqual(status, 1)
+        self.assertIn("the image shows no section in the flash", said)
 
     def test_a_tool_that_fails_stops_the_build(self):
         status, said, _ = self.check(WHOLE, code=1)
         self.assertEqual((status, said), (1, "ProtoCore: riscv32-esp-elf-objdump does not read the image\n"))
 
-    def test_an_xtensa_die_has_them_in_rom(self):
-        self.assertEqual(self.check("", "esp32s3"), (0, "", []))
+    def test_the_name_of_this_library_counts_too(self):
+        listing = WHOLE.replace("<mem", "<protocore_esp_mem").replace("<strcpy>", "<protocore_esp_strcpy>")
+        self.assertEqual(self.check(listing + OTHER)[0], 0)
+        self.assertEqual(self.check(listing.replace("<protocore_esp_memset>", "<vendor_set>"))[0], 1)
+
+    def test_a_part_of_memcpy_in_the_flash_stops_the_build(self):
+        part = "\n\n40800800 <string_words_copy.isra.0>:\n40800800:\tjal\t42000100 <in_flash>\n"
+        status, said, _ = self.check(WHOLE + part)
+        self.assertEqual(status, 1)
+        self.assertIn("string_words_copy: 40800800: jal 42000100 <in_flash>", said)
+
+    def test_an_address_from_a_word_in_ram_stops_the_build(self):
+        words = "\nContents of section .iram0.text:\n 40800a00 00000000 00100042 01000000 00000000  .......B........\n"
+        load = "408002fa:\tl32r\ta8, 40800a04 <vectors+0x4>\n408002fd:\tcallx8\ta8\n40800306:\tret"
+        listing = words + WHOLE.replace("40800306:\tret", load, 1)
+        status, said, _ = self.check(listing, "esp32s3")
+        self.assertEqual(status, 1)
+        self.assertIn("memcpy: 408002fa: l32r a8, 40800a04", said)
+        self.assertEqual(self.check(listing.replace("40800a04", "40800a08"), "esp32s3")[0], 0)
+
+    def test_an_xtensa_die_has_the_same_check(self):
+        self.assertEqual(self.check(WHOLE + OTHER, "esp32s3")[0], 0)
+        self.assertEqual(self.check(SECTIONS + OTHER, "esp32s3")[0], 1)
 
 
 if __name__ == "__main__":
