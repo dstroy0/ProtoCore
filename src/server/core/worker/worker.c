@@ -27,14 +27,19 @@
 // each block with malloc and calls abort when it cannot. A build that owns no heap after boot
 // cannot link that. Thus the identity is held here instead.
 //
-// One entry per worker plus the ghost slot, which is every context that can ever bind one. The
-// count is fixed at build time. Thus this is BSS and the claim is a bounded walk. `s_bound` is the
-// counter: a context that has never bound reads worker 0.
+// One entry for each worker, and one for the ghost. The index is the worker, and the value is its context. Thus no two
+// tasks claim one entry when they start together, and a worker that starts again takes the entry that it had. The value
+// 0 is no context.
 #define PROTOCORE_WORKER_BINDINGS (PROTOCORE_WORKER_COUNT + 1)
 
-static embed_address s_ctx[PROTOCORE_WORKER_BINDINGS];
-static int s_ctx_worker[PROTOCORE_WORKER_BINDINGS];
-static int s_bound;
+#if PROTOCORE_WORKER_COUNT != 1
+static embed_atomic_uptr s_ctx[PROTOCORE_WORKER_BINDINGS];
+
+static embed_address context_of(int id)
+{
+    return (embed_address)EMBED_CALL(embed_atomic_uptr_table.load, EmbedAtomicUptrLoadCfg, .word = &s_ctx[id]);
+}
+#endif
 
 int protocore_worker_count(void)
 {
@@ -45,11 +50,11 @@ int protocore_worker_count(void)
 int protocore_worker_self(void)
 {
     const embed_address me = protocore_platform_context_id();
-    for (int i = 0; i < s_bound; i++)
+    for (int i = 0; i < PROTOCORE_WORKER_BINDINGS; i++)
     {
-        if (s_ctx[i] == me)
+        if (context_of(i) == me)
         {
-            return s_ctx_worker[i];
+            return i;
         }
     }
     return 0;
@@ -58,34 +63,22 @@ int protocore_worker_self(void)
 
 void protocore_worker_set_self(int id)
 {
+#if PROTOCORE_WORKER_COUNT != 1
     const embed_address me = protocore_platform_context_id();
-    for (int i = 0; i < s_bound; i++)
+    for (int i = 0; i < PROTOCORE_WORKER_BINDINGS; i++)
     {
-        if (s_ctx[i] == me)
+        if (context_of(i) == me)
         {
-            s_ctx_worker[i] = id; // this context rebinding itself
-            return;
+            EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &s_ctx[i], .value = 0u);
         }
     }
-    if (s_bound < PROTOCORE_WORKER_BINDINGS)
+    if (id >= 0 && id < PROTOCORE_WORKER_BINDINGS)
     {
-        s_ctx[s_bound] = me;
-        s_ctx_worker[s_bound] = id;
-        s_bound++;
+        EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &s_ctx[id], .value = me);
     }
-}
-
-embed_bool protocore_worker_is_bound(int id)
-{
-    const embed_address me = protocore_platform_context_id();
-    for (int i = 0; i < s_bound; i++)
-    {
-        if (s_ctx[i] == me)
-        {
-            return s_ctx_worker[i] == id;
-        }
-    }
-    return EMBED_FALSE;
+#else
+    (void)id; // one worker: each context is that worker
+#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -121,7 +114,7 @@ void protocore_cellblocks_bind(int worker, const MinimumSecurityGuard *plain, co
 const MinimumSecurityGuard *protocore_plain_guard(void)
 {
     const int w = protocore_worker_self();
-    if (w >= 0 && w < PROTOCORE_WORKER_COUNT && s_plain[w] != EMBED_NULL)
+    if (w < PROTOCORE_WORKER_COUNT && s_plain[w] != EMBED_NULL)
     {
         return s_plain[w];
     }
@@ -131,7 +124,7 @@ const MinimumSecurityGuard *protocore_plain_guard(void)
 const MaxSecurityGuard *protocore_secure_guard(void)
 {
     const int w = protocore_worker_self();
-    if (w >= 0 && w < PROTOCORE_WORKER_COUNT && s_secure[w] != EMBED_NULL)
+    if (w < PROTOCORE_WORKER_COUNT && s_secure[w] != EMBED_NULL)
     {
         return s_secure[w];
     }
@@ -277,6 +270,7 @@ static void worker_task(void *arg)
         protocore_platform_task_wait(PROTOCORE_PLATFORM_OK,
                                      PROTOCORE_WORKER_POLL_TICKS); // wake on event, else idle-sweep timeout
     }
+    protocore_worker_set_self(PROTOCORE_WORKER_NONE); // the kernel can give the handle of this task to another one
     WORKER_CTX(protocore_worker_span())->tasks[id] = EMBED_NULL;
     protocore_platform_task_stop(EMBED_NULL);
 }
@@ -371,10 +365,7 @@ void protocore_workers_run_deferred(embed_u8 *work)
     DeferCmd cmd;
     while (protocore_platform_queue_recv(WORKER_CTX(work)->dq[WorkersV.worker_id], &cmd, 0) == PROTOCORE_PLATFORM_OK)
     {
-        if (cmd.fn)
-        {
-            cmd.fn(cmd.arg);
-        }
+        cmd.fn(cmd.arg); // never null: the queue takes no command without a function
     }
 }
 

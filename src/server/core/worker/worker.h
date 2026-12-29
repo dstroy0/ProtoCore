@@ -56,11 +56,11 @@ EMBED_INLINE int protocore_worker_self(void)
 int protocore_worker_self(void);
 #endif
 
-/** @brief Bind the task/thread that calls to worker id @p id (worker entry / tests). */
-void protocore_worker_set_self(int id);
+/** @brief The id that takes the binding of a context away. */
+#define PROTOCORE_WORKER_NONE (-1)
 
-/** @brief True when the task that calls bound itself to @p id. A context with no binding gives false for each id. */
-embed_bool protocore_worker_is_bound(int id);
+/** @brief Bind the task/thread that calls to worker id @p id (worker entry / tests), or to none. */
+void protocore_worker_set_self(int id);
 
 // ---------------------------------------------------------------------------
 // Cellblocks - the memory that each worker borrows

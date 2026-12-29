@@ -17,6 +17,7 @@
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
 #include "server/clock/clock.h" // Clock.millis(): refresh the stamp a record carries
+#include "server/core/worker/worker.h"
 #include "server/security/audit_log/audit_log.h"
 #include "shared/octets/octets.h"
 #include "src/sha256.h"
@@ -692,4 +693,59 @@ void test_dump_of_an_empty_log(void)
     int n = AuditLogV.n;
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_STRING("{\"intact\":true,\"count\":0,\"entries\":[]}", out);
+}
+
+// The log needs no bytes of the pool. Thus an append with a full pool still makes a record that verifies.
+void test_an_append_with_a_full_pool_keeps_the_chain(void)
+{
+    const MaxSecurityGuard *const guard = protocore_secure_guard();
+    void *const taken = guard->temporary_buf_alloc(guard->buf_available() - 64u, protocore_secure_owner());
+    TEST_ASSERT_NOT_NULL(taken);
+    for (int i = 0; i < 3; i++)
+    {
+        AuditLogV.append_args.category = PROTOCORE_AUDIT_AUTH;
+        AuditLogV.append_args.msg = "login refused";
+        AuditLog.append(protocore_audit_log_span());
+    }
+    AuditLogV.verify_args.first_broken_seq = EMBED_NULL;
+    AuditLog.verify(protocore_audit_log_span());
+    guard->buf_release(taken, protocore_secure_owner());
+    TEST_ASSERT_TRUE(AuditLogV.ok);
+    AuditLog.verify(protocore_audit_log_span());
+    TEST_ASSERT_TRUE(AuditLogV.ok);
+}
+
+// A document that does not fit is no document, for a log with no record too.
+void test_dump_of_an_empty_log_fails_closed(void)
+{
+    char out[64];
+    const int need = (int)EMBED_SIZEOF("{\"intact\":true,\"count\":0,\"entries\":[]}") - 1;
+    for (int cap = 1; cap <= need + 1; cap++)
+    {
+        AuditLogV.dump_json_args.out = out;
+        AuditLogV.dump_json_args.cap = (embed_word)cap; // Explicit cast: a positive count
+        AuditLog.dump_json(protocore_audit_log_span());
+        TEST_ASSERT_EQUAL_INT(cap > need ? need : 0, AuditLogV.n);
+    }
+}
+
+// Each capacity cuts a record at another place, in an escape too. No cut record goes out.
+void test_format_of_a_message_with_escapes_fails_closed(void)
+{
+    char out[512];
+    AuditLogV.append_args.category = PROTOCORE_AUDIT_ADMIN;
+    AuditLogV.append_args.msg = "a\"\\\n\r\t\x01z";
+    AuditLog.append(protocore_audit_log_span());
+    AuditLogV.format_args.entry = mutable_at(0u);
+    AuditLogV.format_args.out = out;
+    AuditLogV.format_args.cap = EMBED_SIZEOF(out);
+    AuditLog.format(protocore_audit_log_span());
+    const int need = AuditLogV.n;
+    TEST_ASSERT_TRUE(need > 0);
+    for (int cap = 1; cap <= need; cap++)
+    {
+        AuditLogV.format_args.cap = (embed_word)cap; // Explicit cast: a positive count
+        AuditLog.format(protocore_audit_log_span());
+        TEST_ASSERT_EQUAL_INT(0, AuditLogV.n);
+    }
 }

@@ -181,7 +181,7 @@ src/network_drivers/presentation/http/http3/quic_server/quic_server.h	1
 src/network_drivers/presentation/http/http3/quic_tp/quic_tp.c	4
 src/network_drivers/presentation/http/http3/quic_tp/quic_tp.h	7
 src/network_drivers/presentation/http/http3/quic_varint/quic_varint.h	4
-src/network_drivers/presentation/http/httpcache/httpcache.c	9
+src/network_drivers/presentation/http/httpcache/httpcache.c	8
 src/network_drivers/presentation/http/httpcache/httpcache.h	13
 src/network_drivers/presentation/http/route/http_route/http_route.c	5
 src/network_drivers/presentation/http/route/http_route/http_route.h	6
@@ -253,7 +253,7 @@ src/server/core/proto_handler/proto_handler.h	16
 src/server/core/provisioning_service/provisioning_service.h	6
 src/server/core/sleep_sched/sleep_sched.c	3
 src/server/core/sleep_sched/sleep_sched.h	8
-src/server/core/worker/worker.c	19
+src/server/core/worker/worker.c	17
 src/server/core/worker/worker.h	2
 src/server/io/http_clock/http_clock.c	7
 src/server/io/http_clock/http_clock.h	12
@@ -306,7 +306,7 @@ src/server/peripherals/uart/uart.h	6
 src/server/peripherals/vl53l0x/vl53l0x.c	7
 src/server/peripherals/vl53l0x/vl53l0x.h	12
 src/server/regex/regex.c	1
-src/server/security/audit_log/audit_log.c	13
+src/server/security/audit_log/audit_log.c	3
 src/server/security/audit_log/audit_log.h	7
 src/server/security/auth_lockout/auth_lockout.c	13
 src/server/security/auth_lockout/auth_lockout.h	13
@@ -519,7 +519,7 @@ src/services/system/esp/ipsec_db/ipsec_db.c	2
 src/services/system/esp/ipsec_db/ipsec_db.h	7
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c	3
 src/services/timing_position/gnss/gnss_survey/gnss_survey.h	15
-src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c	5
+src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c	2
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.h	11
 src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c	6
 src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.h	9

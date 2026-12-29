@@ -10,8 +10,10 @@
 
 #if PROTOCORE_ENABLE_NTRIP_CASTER
 
+#include "cellularum_laboro/cellularum_laboro.h" // cellul.find: the version of the Ntrip-Version header
 #include "memoria_operor/memoria_operor.h"
 #include "services/timing_position/gnss/ntrip_caster/ntrip_caster.h"
+#include "shared/octets/octets.h"      // protocore_octet_find: the end of a header line
 #include "verba_scribo/verba_scribo.h" // verba_*: the text and number writers the builders chain
 
 EMBED_BEGIN_DECLS
@@ -46,7 +48,8 @@ static const char *skip_ws(const char *s, const char *end)
     return s;
 }
 
-// Format a degree value to 2 decimals with integer math (newlib-nano often stubs %f).
+// Format a degree value to 2 decimals with integer math (newlib-nano often stubs %f). The caller checked the value.
+// Thus the hundredths fit an int, and the text fits 16 characters.
 static void fmt_deg2(char *out, embed_word cap, double v)
 {
     int hundredths = (int)(v * 100.0 + (v >= 0.0 ? 0.5 : -0.5));
@@ -64,10 +67,7 @@ static void fmt_deg2(char *out, embed_word cap, double v)
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = ".");
     sb_out = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
                         .val = (embed_u32)(frac), .min = 2);
-    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out) == 0)
-    {
-        out[0] = '\0';
-    }
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
 }
 
 // Find the request header block terminator (CRLFCRLF, or bare LFLF fallback). On success sets *hend
@@ -96,14 +96,8 @@ static void scan_headers(const char *buf, const char *end, NtripRequest *out)
     const char *line = buf;
     while (line < end)
     {
-        const char *le = line;
-        // find_header_end only ever reports a block that ends ON the terminating '\n' (hend = i+4 past
-        // CRLFCRLF, or i+2 past LFLF). Thus end[-1] == '\n' and every line in [buf,end) is LF-terminated:
-        // the scan always stops on a newline and the `le < end` bound has no true exit to reach.
-        while (le < end && *le != '\n')
-        {
-            le++;
-        }
+        // The block ends on a newline (find_header_end). Thus each line has one, and the search finds it.
+        const char *const le = (const char *)protocore_octet_find(line, (embed_word)(end - line), '\n');
         const char *lend = le; // exclusive; trim a trailing '\r'
         if (lend > line && *(lend - 1) == '\r')
         {
@@ -112,12 +106,9 @@ static void scan_headers(const char *buf, const char *end, NtripRequest *out)
 
         if (ci_prefix(line, lend, "ntrip-version:"))
         {
-            const char *v = line + 14;
-            while (v + 2 < lend && !(v[0] == '2' && v[1] == '.' && v[2] == '0'))
-            {
-                v++;
-            }
-            if (v + 2 < lend) // found "Ntrip/2.0"
+            const char *const v = line + 14;
+            if (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = v, .cap = (embed_word)(lend - v), .other = "2.0",
+                           .other_cap = EMBED_SIZEOF("2.0"), .ci = EMBED_FALSE)) // "Ntrip/2.0"
             {
                 out->version = NTRIP_V2;
             }
@@ -161,9 +152,8 @@ embed_bool protocore_ntrip_request_parse(const char *buf, embed_word len, NtripR
     out->is_get = EMBED_TRUE;
     p = skip_ws(p + 4, end);
     const char *target = p;
-    // Same invariant as scan_headers: end[-1] is the '\n' that closed the header block. Thus the target
-    // scan always stops on that newline at the latest and the `p < end` bound never fires.
-    while (p < end && *p != ' ' && *p != '\r' && *p != '\n' && *p != '?')
+    // The block ends on a newline (find_header_end). Thus the scan stops there at the latest.
+    while (*p != ' ' && *p != '\r' && *p != '\n' && *p != '?')
     {
         p++;
     }
@@ -268,6 +258,11 @@ embed_word protocore_ntrip_build_unauthorized_response(char *out, embed_word cap
 embed_word protocore_ntrip_build_str_record(char *out, embed_word cap, const NtripMount *m)
 {
     if (!m || !m->mountpoint)
+    {
+        return 0;
+    }
+    // A NaN fails each compare. Thus it gets no record, as a coordinate that is not on the Earth does.
+    if (!(m->lat_deg >= -90.0 && m->lat_deg <= 90.0 && m->lon_deg >= -360.0 && m->lon_deg <= 360.0))
     {
         return 0;
     }

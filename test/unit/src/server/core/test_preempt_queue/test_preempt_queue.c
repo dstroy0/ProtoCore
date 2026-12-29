@@ -520,3 +520,59 @@ void test_a_full_lane_drops_the_completion_in_the_isr(void)
     TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_PQ_DEPTH, g_dma_n);
     TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_PQ_DEPTH, lane_high_water(PROTOCORE_PQ_LANE_DMA));
 }
+
+// Each lane with no name of its own gets a name that says what the lane is for.
+void test_each_lane_has_a_name(void)
+{
+    static const struct
+    {
+        protocore_pq_lane lane;
+        const char *name;
+    } LANES[] = {{PROTOCORE_PQ_LANE_DMA, "protocore_pq_dma"},
+                 {PROTOCORE_PQ_LANE_FORWARD, "protocore_pq_fwd"},
+                 {PROTOCORE_PQ_LANE_DEVICE, "protocore_pq_dev"},
+                 {PROTOCORE_PQ_LANE_USER, "protocore_pq_user"}};
+    const protocore_pq_config cfg = {.handler = on_user};
+    for (embed_word at = 0u; at < EMBED_SIZEOF(LANES) / EMBED_SIZEOF(LANES[0]); at++)
+    {
+        lane_stop(LANES[at].lane);
+        TEST_ASSERT_TRUE(lane_start(LANES[at].lane, &cfg));
+        const PqItem item = item_u32(1u + (embed_u32)at); // Explicit cast: a small count
+        TEST_ASSERT_TRUE(lane_post(LANES[at].lane, &item));
+        pump(LANES[at].name);
+        TEST_ASSERT_EQUAL_UINT(at + 1u, g_user_n);
+        TEST_ASSERT_EQUAL_UINT32(at + 1u, g_user[at].v);
+    }
+}
+
+// A kernel with no room for the queue or for the task starts no lane. The next start gets both.
+void test_a_start_with_no_room_starts_no_lane(void)
+{
+    static EMBED_ALIGN(16) embed_u8 fresh[PROTOCORE_PREEMPT_QUEUE_BORROW];
+    const protocore_pq_config cfg = {.handler = on_user};
+    PreemptQueueV.queue_lane = PROTOCORE_PQ_LANE_FORWARD;
+    PreemptQueueV.cfg = &cfg;
+    mock_queue_create_fail_once();
+    PreemptQueue.start(fresh);
+    TEST_ASSERT_FALSE(PreemptQueueV.ok);
+    PreemptQueue.running(fresh);
+    TEST_ASSERT_FALSE(PreemptQueueV.ok);
+    mock_task_start_fail_once();
+    PreemptQueue.start(fresh);
+    TEST_ASSERT_FALSE(PreemptQueueV.ok);
+    PreemptQueue.running(fresh);
+    TEST_ASSERT_FALSE(PreemptQueueV.ok);
+    PreemptQueue.start(fresh);
+    TEST_ASSERT_TRUE(PreemptQueueV.ok);
+    PreemptQueue.stop(fresh);
+}
+
+// A drain takes nothing: only the task of the lane consumes the items.
+void test_a_drain_leaves_the_items_to_the_task(void)
+{
+    TEST_ASSERT_TRUE(post_user(7u));
+    PreemptQueue.drain(protocore_preempt_queue_span());
+    TEST_ASSERT_EQUAL_UINT(0u, g_user_n);
+    pump("test_pq");
+    TEST_ASSERT_EQUAL_UINT(1u, g_user_n);
+}

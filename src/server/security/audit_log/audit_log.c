@@ -17,7 +17,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "shared/hex/hex.h"
 #include "shared/octets/octets.h"
-#include "spatium/spatium.h"
 #include "verba_scribo/verba_scribo.h" // verba_scribo frame builder
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -25,7 +24,7 @@
 #if PROTOCORE_ENABLE_AUDIT_LOG
 
 #include "server/clock/clock.h"
-#include "server/core/worker/worker.h" // the chain hash's working set, wiped on release
+#include "server/core/worker/worker.h" // the persistent end that holds the records
 #include "src/sha256.h"                // sha256: the digest of a record
 
 EMBED_BEGIN_DECLS
@@ -33,8 +32,11 @@ EMBED_BEGIN_DECLS
 // All audit-log state, owned by one instance (internal linkage): the record ring, its
 // head/count/seq cursors, the moving chain anchor, and the sink, grouped so it is one
 // named owner, unreachable from any other translation unit.
+// The hash has its bytes here, and not in a pool. Thus a full pool cannot leave a record with no hash, which reads as a
+// changed record for the rest of the chain.
 typedef struct
 {
+    EMBED_ALIGN(IDEMIP_ALIGN) embed_u8 hash_work[IDEMIP_SHA256_STREAM_BYTES]; // the state of one SHA-256
     protocore_audit_entry ring[PROTOCORE_AUDIT_LOG_ENTRIES];
     embed_u16 head;                            // index of the oldest retained record
     embed_u16 count;                           // records currently retained
@@ -282,18 +284,7 @@ void protocore_audit_log_append(embed_u8 *work)
     {
         e->msg[0] = '\0';
     }
-    {
-        // One borrow for this entry's chain hash, returned before the sink runs.
-        mmgr_span ws = EMBED_CALL(spat.from, SpatiumCfg,
-                                  .buf = (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(
-                                      IDEMIP_SHA256_STREAM_BYTES, protocore_secure_owner()),
-                                  .cap = IDEMIP_SHA256_STREAM_BYTES);
-        if (EMBED_CALL(spat.ok, SpatiumCfg, .span = ws))
-        {
-            chain_hash(ws.buf, prev, e, e->hash);
-        }
-        protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
-    }
+    chain_hash(AUDIT_LOG_CTX(work)->hash_work, prev, e, e->hash);
     AUDIT_LOG_CTX(work)->count++;
 
     if (AUDIT_LOG_CTX(work)->sink)
@@ -333,16 +324,6 @@ void protocore_audit_log_verify(embed_u8 *work)
     (void)work;
     embed_u32 *first_broken_seq = AuditLogV.verify_args.first_broken_seq;
 
-    // One borrow for the whole walk: the chain hash re-runs per entry out of the same bytes.
-    mmgr_span ws = EMBED_CALL(spat.from, SpatiumCfg,
-                              .buf = (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(
-                                  IDEMIP_SHA256_STREAM_BYTES, protocore_secure_owner()),
-                              .cap = IDEMIP_SHA256_STREAM_BYTES);
-    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = ws))
-    {
-        AuditLogV.ok = EMBED_FALSE;
-        return;
-    }
     embed_u8 expected[PROTOCORE_AUDIT_HASH_LEN];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = expected, .src = AUDIT_LOG_CTX(work)->anchor,
                .bytes = PROTOCORE_AUDIT_HASH_LEN);
@@ -350,20 +331,18 @@ void protocore_audit_log_verify(embed_u8 *work)
     {
         const protocore_audit_entry *e = &AUDIT_LOG_CTX(work)->ring[idx(AUDIT_LOG_CTX(work), i)];
         embed_u8 h[PROTOCORE_AUDIT_HASH_LEN];
-        chain_hash(ws.buf, expected, e, h);
+        chain_hash(AUDIT_LOG_CTX(work)->hash_work, expected, e, h);
         if (!protocore_octets_eq(h, e->hash, PROTOCORE_AUDIT_HASH_LEN))
         {
             if (first_broken_seq)
             {
                 *first_broken_seq = e->seq;
             }
-            protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
             AuditLogV.ok = EMBED_FALSE;
             return;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = expected, .src = e->hash, .bytes = PROTOCORE_AUDIT_HASH_LEN);
     }
-    protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
     AuditLogV.ok = EMBED_TRUE;
     return;
 }
@@ -423,20 +402,12 @@ void protocore_audit_log_format(const embed_u8 *work)
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = AuditLogV.text);
     sb_out =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = "\",\"msg\":\"");
-    int head = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
-    // Only head<0 is unreachable here: this format is fixed ("%lu%lu%s...", no floating point,
-    // no wide chars) with always-valid args (protocore_audit_cat_name never returns null; the produced
-    // text is bounded by PROTOCORE_AUDIT_MSG_LEN/PROTOCORE_AUDIT_HASH_LEN, both small fixed constants. Thus the
-    // result can never approach 2147483647 either) - snprintf cannot signal an encoding error for it.
-    // The (embed_word)head>=cap arm IS reachable and tested (test_format_fails_closed_all_stages's cap
-    // sweep); gcovr has no sub-line exclusion granularity. Thus silencing the dead head<0 arm means
-    // excluding the whole line's branch data.
-    if (head < 0 || (embed_word)head >= cap)
+    embed_word pos = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
+    if (pos == 0u) // the first part does not fit
     {
         AuditLogV.n = 0;
         return;
     }
-    embed_word pos = (embed_word)head;
     pos = json_escape(out, pos, cap, e->msg);
     if (pos > cap)
     {
@@ -492,7 +463,7 @@ void protocore_audit_log_dump_json(embed_u8 *work)
     protocore_audit_log_verify(work);
     embed_bool intact = AuditLogV.ok;
 
-    int head;
+    embed_word pos;
     if (intact)
     {
         embed_word sb_out2 = 0;
@@ -502,7 +473,7 @@ void protocore_audit_log_dump_json(embed_u8 *work)
                              .val = (embed_u32)((unsigned)AUDIT_LOG_CTX(work)->count));
         sb_out2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out2,
                              .text = ",\"entries\":[");
-        head = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out2);
+        pos = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out2);
     }
     else
     {
@@ -517,32 +488,18 @@ void protocore_audit_log_dump_json(embed_u8 *work)
                              .val = (embed_u32)((unsigned)AUDIT_LOG_CTX(work)->count));
         sb_out3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out3,
                              .text = ",\"entries\":[");
-        head = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out3);
+        pos = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out3);
     }
-    // Only head<0 is unreachable here, for the same reason as protocore_audit_format's identical guard:
-    // both snprintf formats above are fixed ("%s...:[" with %u/%lu, no floating point, no wide
-    // chars), the args are always valid, and the produced text is bounded by AUDIT_LOG_CTX(work)->count's small
-    // fixed max (PROTOCORE_AUDIT_LOG_ENTRIES). Thus it can never approach 2147483647. The (embed_word)head>=cap
-    // arm IS reachable and tested (test_dump_fails_closed_all_stages's cap sweep); gcovr has no
-    // sub-line exclusion granularity. Thus silencing the dead head<0 arm means excluding the whole
-    // line's branch data.
-    if (head < 0 || (embed_word)head >= cap)
+    if (pos == 0u) // the first part does not fit
     {
         AuditLogV.n = 0;
         return;
     }
-    embed_word pos = (embed_word)head;
-
     for (embed_u16 i = 0; i < AUDIT_LOG_CTX(work)->count; i++)
     {
         if (i > 0)
         {
-            if (pos + 1 > cap)
-            {
-                AuditLogV.n = 0;
-                return;
-            }
-            out[pos++] = ',';
+            out[pos++] = ','; // in place of the NUL of the record before
         }
         AuditLogV.format_args.entry = &AUDIT_LOG_CTX(work)->ring[idx(AUDIT_LOG_CTX(work), i)];
         AuditLogV.format_args.out = out + pos;

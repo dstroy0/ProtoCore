@@ -508,3 +508,115 @@ void test_build_refuses_a_short_buffer(void)
     Httpcache.control_build(httpcache_work);
     TEST_ASSERT_EQUAL_UINT(0u, HttpcacheV.n);
 }
+
+static protocore_cache_control g_cc;
+
+// Parse @p list into g_cc. True where the parser knows one directive of it.
+static embed_bool parse(const char *list)
+{
+    HttpcacheV.control_parse_args.s = list;
+    HttpcacheV.control_parse_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = list, .cap = MMGR_CARCER_MAX);
+    HttpcacheV.control_parse_args.cc = &g_cc;
+    Httpcache.control_parse(httpcache_work);
+    return HttpcacheV.ok;
+}
+
+// RFC 9111 sec 5.2: cache-directive = token [ "=" ( token / `quoted-string` ) ]. A comma in a `quoted-string` is a part
+// of the argument, also behind a quoted-pair. Thus no text of an argument is a directive.
+void test_rfc9111_a_comma_in_a_quoted_string_ends_no_directive(void)
+{
+    TEST_ASSERT_TRUE(parse("private=\"x-a, max-age=999, public\", max-age=5"));
+    TEST_ASSERT_TRUE(g_cc.cc_private);
+    TEST_ASSERT_FALSE(g_cc.cc_public);
+    TEST_ASSERT_EQUAL_INT32(5, g_cc.max_age);
+    TEST_ASSERT_TRUE(parse("no-cache=\"a\\\", no-store\", max-age=6"));
+    TEST_ASSERT_TRUE(g_cc.no_cache);
+    TEST_ASSERT_FALSE(g_cc.no_store);
+    TEST_ASSERT_EQUAL_INT32(6, g_cc.max_age);
+}
+
+// A quote with no partner hides no directive behind it.
+void test_a_quote_with_no_partner_hides_no_directive(void)
+{
+    TEST_ASSERT_TRUE(parse("private=\"x, no-store, max-age=7"));
+    TEST_ASSERT_TRUE(g_cc.cc_private);
+    TEST_ASSERT_TRUE(g_cc.no_store);
+    TEST_ASSERT_EQUAL_INT32(7, g_cc.max_age);
+    TEST_ASSERT_FALSE(parse("x=\""));
+    TEST_ASSERT_FALSE(parse("x=\"\\"));
+}
+
+// Spaces and tabs go at each side of a name and of a list. A name must be whole: a longer one and a shorter one are
+// other names. A list of separators alone has no directive.
+void test_the_edges_of_a_directive(void)
+{
+    TEST_ASSERT_TRUE(parse("\tno-store\t , \t only-if-cached ,"));
+    TEST_ASSERT_TRUE(g_cc.no_store);
+    TEST_ASSERT_TRUE(g_cc.only_if_cached);
+    TEST_ASSERT_TRUE(parse("max-age \t=5"));
+    TEST_ASSERT_EQUAL_INT32(5, g_cc.max_age);
+    TEST_ASSERT_FALSE(parse("publicx, publi, =5, \t=6"));
+    TEST_ASSERT_FALSE(g_cc.cc_public);
+    TEST_ASSERT_FALSE(parse(" ,\t, "));
+    TEST_ASSERT_FALSE(parse(""));
+}
+
+// A number ends at the first octet that is no digit. An argument with no digit gives no number.
+void test_the_edges_of_a_number(void)
+{
+    TEST_ASSERT_TRUE(parse("max-age=\"\t 12\""));
+    TEST_ASSERT_EQUAL_INT32(12, g_cc.max_age);
+    TEST_ASSERT_TRUE(parse("max-age=12a, s-maxage=3 4"));
+    TEST_ASSERT_EQUAL_INT32(12, g_cc.max_age);
+    TEST_ASSERT_EQUAL_INT32(3, g_cc.s_maxage);
+    TEST_ASSERT_TRUE(parse("max-age, s-maxage=, min-fresh=\"\", stale-if-error=x"));
+    TEST_ASSERT_EQUAL_INT32(-1, g_cc.max_age);
+    TEST_ASSERT_EQUAL_INT32(-1, g_cc.s_maxage);
+    TEST_ASSERT_EQUAL_INT32(-1, g_cc.min_fresh);
+    TEST_ASSERT_EQUAL_INT32(-1, g_cc.stale_if_error);
+}
+
+// Each capacity below the whole text and its NUL gives nothing, wherever the text gets cut.
+void test_build_refuses_each_short_buffer(void)
+{
+    protocore_cache_control cc;
+    HttpcacheV.control_init_args.cc = &cc;
+    Httpcache.control_init(httpcache_work);
+    cc.cc_public = EMBED_TRUE;
+    cc.max_age = 31536000;
+    cc.stale_while_revalidate = 0;
+    const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = build(&cc), .cap = EMBED_SIZEOF(g_buf));
+    TEST_ASSERT_TRUE(whole > 0u);
+    for (embed_word cap = 0u; cap <= whole + 1u; cap++)
+    {
+        HttpcacheV.control_build_args.buf = g_buf;
+        HttpcacheV.control_build_args.cap = cap;
+        HttpcacheV.control_build_args.cc = &cc;
+        Httpcache.control_build(httpcache_work);
+        TEST_ASSERT_EQUAL_UINT(cap > whole ? whole : 0u, HttpcacheV.n);
+    }
+    HttpcacheV.control_build_args.cap = EMBED_SIZEOF(g_buf);
+    HttpcacheV.control_build_args.cc = EMBED_NULL;
+    Httpcache.control_build(httpcache_work);
+    TEST_ASSERT_EQUAL_UINT(0u, HttpcacheV.n);
+}
+
+// RFC 9111 sec 1.2.2: a time past 2147483647 is 2147483647.
+void test_rfc9111_presets_saturate_their_times(void)
+{
+    HttpcacheV.immutable_asset_args.cc = &g_cc;
+    HttpcacheV.immutable_asset_args.max_age = 0xFFFFFFFFu;
+    Httpcache.immutable_asset(httpcache_work);
+    TEST_ASSERT_EQUAL_INT32(2147483647, g_cc.max_age);
+    HttpcacheV.revalidatable_args.cc = &g_cc;
+    HttpcacheV.revalidatable_args.max_age = 2147483648u;
+    HttpcacheV.revalidatable_args.stale_while_revalidate = -1;
+    Httpcache.revalidatable(httpcache_work);
+    TEST_ASSERT_EQUAL_INT32(2147483647, g_cc.max_age);
+    HttpcacheV.shared_args.cc = &g_cc;
+    HttpcacheV.shared_args.max_age = 0xFFFFFFFFu;
+    HttpcacheV.shared_args.s_maxage = 0xFFFFFFFFu;
+    Httpcache.shared(httpcache_work);
+    TEST_ASSERT_EQUAL_INT32(2147483647, g_cc.max_age);
+    TEST_ASSERT_EQUAL_INT32(2147483647, g_cc.s_maxage);
+}

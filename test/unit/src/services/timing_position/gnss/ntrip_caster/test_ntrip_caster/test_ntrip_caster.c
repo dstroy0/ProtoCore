@@ -731,3 +731,103 @@ void test_ntrip_sourcetable_empty_and_overflow(void)
 
     TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)protocore_ntrip_build_sourcetable(out, 64, NTRIP_V2, mounts, 3));
 }
+
+// The target ends at a space, at a line end, or at a query. A target with no slash in front names its mountpoint too.
+void test_the_end_of_the_target(void)
+{
+    static const char *const REQUESTS[] = {
+        "GET /BASE1 HTTP/1.1\r\n\r\n", "GET /BASE1?x=1 HTTP/1.1\r\n\r\n", "GET /BASE1\r\n\r\n", "GET /BASE1\n\n",
+        "GET \t BASE1 HTTP/1.1\n\n",
+    };
+    NtripRequest r;
+    for (embed_word at = 0u; at < EMBED_SIZEOF(REQUESTS) / EMBED_SIZEOF(REQUESTS[0]); at++)
+    {
+        TEST_ASSERT_TRUE(req(REQUESTS[at], &r));
+        TEST_ASSERT_TRUE(r.is_get);
+        TEST_ASSERT_FALSE(r.want_sourcetable);
+        TEST_ASSERT_EQUAL_STRING("BASE1", r.mountpoint);
+    }
+    TEST_ASSERT_TRUE(req("GET X HTTP/1.1\r\n\r\n", &r));
+    TEST_ASSERT_EQUAL_STRING("X", r.mountpoint);
+    TEST_ASSERT_TRUE(req("GET \r\n\r\n", &r));
+    TEST_ASSERT_TRUE(r.want_sourcetable);
+}
+
+// A header block ends at an empty line alone. Each other row of CR and LF is a part of the block.
+void test_a_line_end_alone_does_not_end_the_block(void)
+{
+    static const char *const OPEN[] = {"GET /B HTTP/1.1\r\nA: b\r\n", "GET /B HTTP/1.1\r\n\rA: b\r",
+                                       "GET /B HTTP/1.1\rA\r\nB",     "GET /B HTTP/1.1\r\n\r",
+                                       "GET /B HTTP/1.1\n",           "GET /B\r\n\rx\r\n"};
+    NtripRequest r;
+    for (embed_word at = 0u; at < EMBED_SIZEOF(OPEN) / EMBED_SIZEOF(OPEN[0]); at++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(req(OPEN[at], &r), OPEN[at]);
+        TEST_ASSERT_FALSE(r.complete);
+    }
+}
+
+// An Ntrip-Version with another number is version 1. An Authorization with another scheme, or with no text, gives no
+// credentials.
+void test_headers_with_another_value(void)
+{
+    NtripRequest r;
+    TEST_ASSERT_TRUE(req("GET /B HTTP/1.1\r\nNtrip-Version: Ntrip/1.0\r\nAuthorization: Bearer abc\r\n\r\n", &r));
+    TEST_ASSERT_EQUAL_INT(NTRIP_V1, r.version);
+    TEST_ASSERT_NULL(r.auth_b64);
+    TEST_ASSERT_TRUE(req("GET /B HTTP/1.1\r\nNtrip-Version:\r\nAuthorization: \t \r\n\r\n", &r));
+    TEST_ASSERT_EQUAL_INT(NTRIP_V1, r.version);
+    TEST_ASSERT_NULL(r.auth_b64);
+    TEST_ASSERT_TRUE(req("GET /B HTTP/1.1\r\nNtrip-Version: Ntrip/2.0\r\n\r\n", &r));
+    TEST_ASSERT_EQUAL_INT(NTRIP_V2, r.version);
+}
+
+// A coordinate that is not on the Earth gets no record. A NaN and an infinity are such coordinates. A small negative
+// one keeps its sign.
+void test_a_record_needs_a_coordinate_on_the_earth(void)
+{
+    static const double ZERO = 0.0;
+    const double BAD[] = {90.01, -90.01, 1e300, -1e300, 1.0 / ZERO, ZERO / ZERO};
+    char out[256];
+    NtripMount m = {.mountpoint = "BASE1", .lat_deg = -0.25, .lon_deg = -360.0};
+    TEST_ASSERT_TRUE(protocore_ntrip_build_str_record(out, EMBED_SIZEOF(out), &m) > 0u);
+    TEST_ASSERT_NOT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = out, .cap = EMBED_SIZEOF(out),
+                                    .other = ";-0.25;-360.00;", .other_cap = EMBED_SIZEOF(";-0.25;-360.00;"),
+                                    .ci = EMBED_FALSE));
+    for (embed_word at = 0u; at < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); at++)
+    {
+        m.lat_deg = BAD[at];
+        m.lon_deg = 0.0;
+        TEST_ASSERT_EQUAL_UINT(0u, protocore_ntrip_build_str_record(out, EMBED_SIZEOF(out), &m));
+        m.lat_deg = 0.0;
+        m.lon_deg = 5.0 * BAD[at];
+        TEST_ASSERT_EQUAL_UINT(0u, protocore_ntrip_build_str_record(out, EMBED_SIZEOF(out), &m));
+    }
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_ntrip_build_str_record(out, EMBED_SIZEOF(out), EMBED_NULL));
+    m.mountpoint = EMBED_NULL;
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_ntrip_build_str_record(out, EMBED_SIZEOF(out), &m));
+}
+
+// Each capacity below the whole source-table gives nothing, wherever the table gets cut. A record that is too long for
+// its line gives no table.
+void test_a_sourcetable_fits_whole_or_not_at_all(void)
+{
+    static char out[1024];
+    static char long_text[201];
+    NtripMount mounts[2] = {{.mountpoint = "BASE1", .lat_deg = 1.0, .lon_deg = 2.0},
+                            {.mountpoint = "BASE2", .lat_deg = -1.0, .lon_deg = -2.0}};
+    static const NtripVersion VERSIONS[2] = {NTRIP_V1, NTRIP_V2};
+    for (embed_word at = 0u; at < 2u; at++)
+    {
+        const embed_word whole = protocore_ntrip_build_sourcetable(out, EMBED_SIZEOF(out), VERSIONS[at], mounts, 2u);
+        TEST_ASSERT_TRUE(whole > 0u);
+        for (embed_word cap = 1u; cap <= whole; cap++)
+        {
+            TEST_ASSERT_EQUAL_UINT(0u, protocore_ntrip_build_sourcetable(out, cap, VERSIONS[at], mounts, 2u));
+        }
+        TEST_ASSERT_EQUAL_UINT(whole, protocore_ntrip_build_sourcetable(out, whole + 1u, VERSIONS[at], mounts, 2u));
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_text, .val = 'x', .bytes = EMBED_SIZEOF(long_text) - 1u);
+    mounts[1].identifier = long_text;
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_ntrip_build_sourcetable(out, EMBED_SIZEOF(out), NTRIP_V1, mounts, 2u));
+}

@@ -1118,8 +1118,7 @@ src/server/core/worker/worker.c:protocore_secure_guard	8	none
 src/server/core/worker/worker.c:protocore_secure_owner	8	none
 src/server/core/worker/worker.c:protocore_secure_persist_from	40	(*persistent_buf_alloc) 32
 src/server/core/worker/worker.c:protocore_worker_count	8	none
-src/server/core/worker/worker.c:protocore_worker_is_bound	24	none
-src/server/core/worker/worker.c:protocore_worker_set_self	24	none
+src/server/core/worker/worker.c:protocore_worker_set_self	8	none
 src/server/core/worker/worker.c:protocore_worker_span	56	(*persistent_buf_alloc) 48
 src/server/core/worker/worker.c:protocore_workers_defer	456	(*persistent_buf_alloc) 176
 src/server/core/worker/worker.c:protocore_workers_run_deferred	456	(*fn) 112
@@ -1372,16 +1371,16 @@ src/server/peripherals/vl53l0x/vl53l0x.c:protocore_vl53l0x_read_mm	112	(*txn) 11
 src/server/peripherals/vl53l0x/vl53l0x.c:protocore_vl53l0x_span	56	(*persistent_buf_alloc) 48
 src/server/protocore_builtins/protocore_builtins.c:protocore_register_builtins	72	(*persistent_buf_alloc) 64
 src/server/regex/regex.c:regex_match	88	(*buf_release) 80; (*temporary_buf_alloc) 80
-src/server/security/audit_log/audit_log.c:protocore_audit_log_append	1432	(*buf_release) 320; (*sink) 320; (*spat.from) 320
+src/server/security/audit_log/audit_log.c:protocore_audit_log_append	1352	(*sink) 240
 src/server/security/audit_log/audit_log.c:protocore_audit_log_at	8	none
 src/server/security/audit_log/audit_log.c:protocore_audit_log_cat_name	8	none
 src/server/security/audit_log/audit_log.c:protocore_audit_log_count	8	none
-src/server/security/audit_log/audit_log.c:protocore_audit_log_dump_json	1800	(*buf_release) 688; (*persistent_buf_alloc) 768; (*spat.from) 688
+src/server/security/audit_log/audit_log.c:protocore_audit_log_dump_json	1656	(*persistent_buf_alloc) 768
 src/server/security/audit_log/audit_log.c:protocore_audit_log_format	776	(*persistent_buf_alloc) 480
 src/server/security/audit_log/audit_log.c:protocore_audit_log_reset	296	none
 src/server/security/audit_log/audit_log.c:protocore_audit_log_set_sink	8	none
 src/server/security/audit_log/audit_log.c:protocore_audit_log_span	56	(*persistent_buf_alloc) 48
-src/server/security/audit_log/audit_log.c:protocore_audit_log_verify	1512	(*buf_release) 400; (*spat.from) 400
+src/server/security/audit_log/audit_log.c:protocore_audit_log_verify	1368	none
 src/server/security/auth_lockout/auth_lockout.c:bucket_locked	8	none
 src/server/security/auth_lockout/auth_lockout.c:find_bucket	592	(*persistent_buf_alloc) 96
 src/server/security/auth_lockout/auth_lockout.c:protocore_auth_lockout_fail	624	(*persistent_buf_alloc) 128
@@ -2732,7 +2731,7 @@ src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_bu
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_build_str_record	1368	none
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_build_stream_response	472	none
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_build_unauthorized_response	440	none
-src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_request_parse	504	none
+src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_request_parse	904	none
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm3_build_1005	712	none
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm3_build_1006	712	none
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm3_crc24q	8	none

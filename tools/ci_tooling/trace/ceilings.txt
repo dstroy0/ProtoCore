@@ -142,11 +142,11 @@ src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_dire
 src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:2 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:3 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:4 len each turn takes one octet or more of the input
-src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:5 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/httpcache/httpcache.c:cc_ci_eq:1 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/httpcache/httpcache.c:cc_emit_uint:1 10 each turn takes one digit or group of a 32-bit number
 src/network_drivers/presentation/http/httpcache/httpcache.c:cc_parse_delta:1 vlen each turn takes one octet or more of the input
 src/network_drivers/presentation/http/httpcache/httpcache.c:cc_parse_delta:2 vlen each turn takes one octet or more of the input
+src/network_drivers/presentation/http/httpcache/httpcache.c:directive_end:1 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/httpcache/httpcache.c:protocore_httpcache_control_parse:1 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/sse/sse.c:sse_append_lines:1 (len+1) each turn takes one octet or more of the input
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_send_frame:1 len each turn sends one octet or more
@@ -441,8 +441,6 @@ src/services/storage/wal/wal_store/wal_store.c:tail_record_read:1 (*plen/sizeof(
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:ci_prefix:1 prefix_length=__builtin_strlen(prefix) each turn takes one octet or more of the input
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_request_parse:1 len each turn takes one octet or more of the input
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:scan_headers:1 text_length=((size_t)(end-line)) each turn takes one octet or more of the input
-src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:scan_headers:2 text_length=((size_t)(end-line)) each turn takes one octet or more of the input
-src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:scan_headers:3 text_length=((size_t)(end-line)) each turn takes one octet or more of the input
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:skip_ws:1 text_length=((size_t)(end-s)) each turn takes one octet or more of the input
 src/services/transportation/j2735/j2735.c:protocore_uper_cint_bits:1 64 the head of the loop has this limit
 src/services/transportation/utmc/utmc.c:protocore_utmc_parse_request:1 len each turn takes one octet or more of the input
@@ -591,6 +589,7 @@ src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_dire
 src/network_drivers/presentation/http/httpcache/httpcache.c:cc_ci_eq packet
 src/network_drivers/presentation/http/httpcache/httpcache.c:cc_emit_uint constant
 src/network_drivers/presentation/http/httpcache/httpcache.c:cc_parse_delta packet
+src/network_drivers/presentation/http/httpcache/httpcache.c:directive_end packet
 src/network_drivers/presentation/http/httpcache/httpcache.c:protocore_httpcache_control_parse packet
 src/network_drivers/presentation/http/sse/sse.c:sse_append_lines caller
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_send_frame caller
@@ -684,9 +683,6 @@ src/server/core/failsafe/failsafe.c:fs_put_u32 constant
 src/server/core/failsafe/failsafe.c:u32_dec constant
 src/server/core/provisioning_service/provisioning_service.c:protocore_prov_form_field packet
 src/server/core/sleep_sched/sleep_sched.c:protocore_sleep_sched_next constant
-src/server/core/worker/worker.c:protocore_worker_is_bound rows
-src/server/core/worker/worker.c:protocore_worker_self rows
-src/server/core/worker/worker.c:protocore_worker_set_self rows
 src/server/io/middleware/middleware.c:run_middleware rows
 src/server/io/response/response.c:tmpl_render caller
 src/server/io/webdav_handler/webdav_handler.c:dav_stream_put_begin config

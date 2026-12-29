@@ -148,30 +148,24 @@ static void note_depth(embed_u8 *work, protocore_pq_lane queue_lane, embed_word 
 static void pq_task(void *arg)
 {
     protocore_pq_lane queue_lane = (protocore_pq_lane)((embed_address)arg);
-    // The entry never returns. Thus this item is permanent: it comes from the persistent end, which no
-    // reset or release walks. Each lane takes its item once, and a later task of the same lane uses it again. A
-    // lane that cannot get one has nowhere to receive into and stops.
+    // The entry never returns. Thus this item is permanent: it comes from the persistent end, which no reset or release
+    // walks. Each lane takes its item once, and a later task of the same lane uses it again. The cellblock has one item
+    // for each lane. Thus a lane always gets its item.
     if (s_own.item[(embed_word)queue_lane] == EMBED_NULL)
     {
         s_own.item[(embed_word)queue_lane] = (embed_u8 *)protocore_secure_persist_from(
             &preempt_queue_text_site.preempt_queue_text_cells, PROTOCORE_PQ_ITEM_SIZE);
     }
     embed_u8 *const item = s_own.item[(embed_word)queue_lane];
-    if (item == EMBED_NULL)
-    {
-        return;
-    }
     for (;;)
     {
-        if (protocore_platform_queue_recv(
-                PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->qq.q[(embed_word)queue_lane], item,
-                PROTOCORE_PLATFORM_WAIT_FOREVER) == PROTOCORE_PLATFORM_OK &&
-            PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->pq.handler[(embed_word)queue_lane])
-        {
-            PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())
-                ->pq.handler[(embed_word)queue_lane](
-                    item, PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->pq.ctx[(embed_word)queue_lane]);
-        }
+        // A receive with no time limit comes back with an item alone. A lane with no handler has no task.
+        (void)protocore_platform_queue_recv(
+            PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->qq.q[(embed_word)queue_lane], item,
+            PROTOCORE_PLATFORM_WAIT_FOREVER);
+        PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())
+            ->pq.handler[(embed_word)queue_lane](
+                item, PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->pq.ctx[(embed_word)queue_lane]);
     }
 }
 

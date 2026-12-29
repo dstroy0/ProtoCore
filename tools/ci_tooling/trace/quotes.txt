@@ -420,7 +420,6 @@
 "there is no place to put this"
 "this counter is being sent sampled every 1/10th of the time"
 "throttle at/above this die temperature"
-"to the next comma"
 "toggle bit not alternated"
 "too many authentication failures"
 "treated as a Big Endian (network order) value"

@@ -116,9 +116,7 @@ static void command_send(embed_u8 slot, const void *data, embed_word n)
 {
     ConnPoolV.slot = slot;
     ConnPool.active(protocore_conn_pool_span());
-    if (!ConnPoolV.ok ||
-        // Each caller gives the fixed length of a literal, and that length is not zero.
-        n == 0)
+    if (!ConnPoolV.ok)
     {
         return;
     }
@@ -273,8 +271,6 @@ static void nvt_data(embed_u8 slot, Nvt *t, embed_u8 b)
 static void iac_octet(embed_u8 slot, Nvt *t, embed_u8 b)
 {
     switch (t->st)
-    // Each state (TN_NORMAL/TN_IAC/TN_OPT/TN_SB/TN_SB_IAC) has a case below. No host input can
-    // get to the "no case matched" branch of the compiler.
     {
     case TN_NORMAL:
         if (b == T_IAC)
@@ -333,6 +329,7 @@ static void iac_octet(embed_u8 slot, Nvt *t, embed_u8 b)
         }
         break;
     case TN_SB_IAC:
+    default: // no other state
         if (b == T_SE)
         {
             t->st = TN_NORMAL; // IAC SE closes the subnegotiation. This end ignores its contents.

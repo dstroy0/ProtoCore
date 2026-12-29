@@ -682,12 +682,13 @@
 #define PROTOCORE_FORWARDED_TRUST_BORROW ((embed_word)PROTOCORE_TRUSTED_PROXY_MAX * 32u)
 #endif
 
-// The audit ring: the retained records, their cursors, the chain anchor and the sink. Secure
+// The audit ring: the retained records, their cursors, the chain anchor, the sink and the state of the hash. Secure
 // because a record names who did what, and taken from the persistent end so the chain survives the
 // requests it spans. Proved against EMBED_SIZEOF(AuditCtx) by a static_assert in audit_log.c.
 #ifndef PROTOCORE_AUDIT_LOG_BORROW
 #define PROTOCORE_AUDIT_LOG_BORROW                                                                                     \
-    ((embed_word)PROTOCORE_AUDIT_LOG_ENTRIES * (PROTOCORE_AUDIT_MSG_LEN + PROTOCORE_AUDIT_HASH_LEN + 64u) + 128u)
+    ((embed_word)PROTOCORE_AUDIT_LOG_ENTRIES * (PROTOCORE_AUDIT_MSG_LEN + PROTOCORE_AUDIT_HASH_LEN + 64u) + 128u +     \
+     IDEMIP_SHA256_STREAM_BYTES)
 #endif
 
 // The command callback of the web terminal, its WebSocket path, and the connections that are terminal browsers. Taken

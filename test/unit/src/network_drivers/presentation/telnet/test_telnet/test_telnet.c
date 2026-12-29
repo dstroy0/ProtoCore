@@ -494,3 +494,62 @@ void test_protocore_handler_accessor()
     Telnet.accept(protocore_telnet_span());
     TEST_ASSERT_EQUAL_UINT(tcp_captured_len(), via_handler);
 }
+
+// RFC 854: LF or NUL follows a CR. Another octet behind a CR is data of the same line.
+void test_a_cr_with_another_octet_ends_no_line()
+{
+    TelnetV.slot = 0;
+    Telnet.accept(protocore_telnet_span());
+    push_str(0, "a\rb");
+    TelnetV.slot = 0;
+    Telnet.rx(protocore_telnet_span());
+    TEST_ASSERT_EQUAL_INT(0, g_cmd_count);
+    push_str(0, "\r\n");
+    Telnet.rx(protocore_telnet_span());
+    TEST_ASSERT_EQUAL_INT(1, g_cmd_count);
+    TEST_ASSERT_EQUAL_STRING("ab", g_last_cmd);
+}
+
+// RFC 855: IAC IAC in a subnegotiation is one octet of its data. Only IAC SE ends it.
+void test_a_doubled_iac_ends_no_subnegotiation()
+{
+    static const embed_u8 SEQUENCE[] = {IAC, 250, 24, IAC, IAC, 'x', '\n', IAC, 240, 'y', '\n'};
+    TelnetV.slot = 0;
+    Telnet.accept(protocore_telnet_span());
+    push_bytes(0, SEQUENCE, EMBED_SIZEOF(SEQUENCE));
+    TelnetV.slot = 0;
+    Telnet.rx(protocore_telnet_span());
+    TEST_ASSERT_EQUAL_INT(1, g_cmd_count);
+    TEST_ASSERT_EQUAL_STRING("y", g_last_cmd);
+}
+
+// The handler ends the connection on the last octet of a whole piece. The walk then reads no next piece.
+void test_a_handler_that_ends_the_connection_at_the_end_of_a_piece()
+{
+    TelnetV.cb = end_cb;
+    Telnet.on_command(protocore_telnet_span());
+    TelnetV.slot = 0;
+    Telnet.accept(protocore_telnet_span());
+    for (embed_word sent = 0u; sent < PROTOCORE_TELNET_RX_CHUNK - 1u; sent++)
+    {
+        push_str(0, "x");
+    }
+    push_str(0, "\nmore\n");
+    TelnetV.slot = 0;
+    Telnet.rx(protocore_telnet_span());
+    TEST_ASSERT_EQUAL_INT(1, g_cmd_count);
+}
+
+// The data arm and the close arm of the session layer do what the two entries do.
+void test_the_session_layer_gives_data_and_the_close()
+{
+    Telnet.proto_handler(protocore_telnet_span());
+    const ProtoHandler *const handler = TelnetV.handler;
+    handler->on_accept(0);
+    push_str(0, "hello\n");
+    handler->on_data(0);
+    TEST_ASSERT_EQUAL_STRING("hello", g_last_cmd);
+    handler->on_close(0);
+    Telnet.client_count(protocore_telnet_span());
+    TEST_ASSERT_EQUAL_UINT8(0, TelnetV.u8);
+}

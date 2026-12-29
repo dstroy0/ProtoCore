@@ -2023,3 +2023,140 @@ void test_a_bind_makes_and_bounds_its_roots(void)
     TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
     mount_ram();
 }
+
+// ---------------------------------------------------------------------------
+// The RAM store with no accessor in front of it. A backend checks each argument itself.
+// ---------------------------------------------------------------------------
+
+// A file and a directory are different kinds. No call for the one takes the other, by its path or by its handle.
+void test_the_ram_store_keeps_files_and_directories_apart()
+{
+    const protocore_mnt_backend *const ram = MntRam.backend(mnt_work);
+    embed_u8 data[4] = {1, 2, 3, 4};
+    protocore_mnt_stat st;
+    char name[16];
+    TEST_ASSERT_TRUE(ram->mkdir("/d"));
+    const int file = ram->open("/f", PROTOCORE_MNT_WRITE);
+    const int dir = ram->opendir("/d");
+    TEST_ASSERT_TRUE(file >= 0 && dir >= 0);
+
+    TEST_ASSERT_EQUAL_INT(-1, ram->open("/d", PROTOCORE_MNT_READ));
+    TEST_ASSERT_EQUAL_INT(-1, ram->read(dir, data, 1u));
+    TEST_ASSERT_EQUAL_INT(-1, ram->write(dir, data, 1u));
+    TEST_ASSERT_FALSE(ram->seek(dir, 0u));
+    TEST_ASSERT_EQUAL_INT32(-1, (embed_i32)ram->size("/d")); // Explicit cast: a size of the store fits 32 bits
+    TEST_ASSERT_FALSE(ram->remove("/d"));
+    TEST_ASSERT_EQUAL_INT(-1, ram->opendir("/f"));
+    TEST_ASSERT_FALSE(ram->rmdir("/f"));
+    TEST_ASSERT_FALSE(ram->readdir(file, &st, name, EMBED_SIZEOF(name)));
+    TEST_ASSERT_FALSE(ram->mkdir("/f"));
+    TEST_ASSERT_EQUAL_INT(4, ram->write(file, data, 4u));
+    TEST_ASSERT_EQUAL_INT32(4, (embed_i32)ram->size("/f")); // Explicit cast: as above
+}
+
+// A path that is not there, no path at all, and a handle that is not open each give a refusal.
+void test_the_ram_store_refuses_what_is_not_there()
+{
+    const protocore_mnt_backend *const ram = MntRam.backend(mnt_work);
+    embed_u8 data[1] = {0};
+    protocore_mnt_stat st;
+    char name[16];
+    TEST_ASSERT_EQUAL_INT(-1, ram->open(EMBED_NULL, PROTOCORE_MNT_READ));
+    TEST_ASSERT_EQUAL_INT(-1, ram->opendir(EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(-1, ram->opendir("/gone"));
+    TEST_ASSERT_EQUAL_INT(-1, ram->opendir("gone"));
+    TEST_ASSERT_FALSE(ram->mkdir(EMBED_NULL));
+    TEST_ASSERT_FALSE(ram->rmdir("/gone"));
+    TEST_ASSERT_FALSE(ram->remove("/gone"));
+    TEST_ASSERT_FALSE(ram->rename(EMBED_NULL, "/a"));
+    TEST_ASSERT_FALSE(ram->rename("/a", EMBED_NULL));
+    TEST_ASSERT_FALSE(ram->stat(EMBED_NULL, &st));
+    TEST_ASSERT_FALSE(ram->stat("/", EMBED_NULL));
+    TEST_ASSERT_FALSE(ram->stat("/gone", &st));
+    TEST_ASSERT_FALSE(ram->stat("gone", &st));
+    TEST_ASSERT_EQUAL_INT32(-1, (embed_i32)ram->size("/gone")); // Explicit cast: a size of the store fits 32 bits
+
+    const int root = ram->opendir("/");
+    TEST_ASSERT_TRUE(root >= 0);
+    TEST_ASSERT_FALSE(ram->readdir(root, EMBED_NULL, name, EMBED_SIZEOF(name)));
+    TEST_ASSERT_FALSE(ram->readdir(root, &st, EMBED_NULL, EMBED_SIZEOF(name)));
+    TEST_ASSERT_FALSE(ram->readdir(root, &st, name, 0u));
+    ram->close(root);
+    static const int NO_HANDLE[] = {-1, PROTOCORE_MNT_MAX_OPEN};
+    for (embed_word at = 0u; at < 3u; at++)
+    {
+        const int handle = at < 2u ? NO_HANDLE[at] : root;
+        TEST_ASSERT_EQUAL_INT(-1, ram->read(handle, data, 1u));
+        TEST_ASSERT_EQUAL_INT(-1, ram->write(handle, data, 1u));
+        TEST_ASSERT_FALSE(ram->seek(handle, 0u));
+        TEST_ASSERT_FALSE(ram->readdir(handle, &st, name, EMBED_SIZEOF(name)));
+        ram->close(handle);
+    }
+}
+
+// Each open handle in use: neither an open nor a listing gets one. A name of the longest length and one octet more has
+// no room. A seek past the end of the longest file has no place.
+void test_the_ram_store_at_its_limits()
+{
+    const protocore_mnt_backend *const ram = MntRam.backend(mnt_work);
+    char name[PROTOCORE_MNT_NAME_MAX + 1];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = name, .val = 'n', .bytes = EMBED_SIZEOF(name));
+    name[PROTOCORE_MNT_NAME_MAX] = '\0';
+    TEST_ASSERT_FALSE(ram->mkdir(name));
+    name[PROTOCORE_MNT_NAME_MAX - 1] = '\0';
+    TEST_ASSERT_TRUE(ram->mkdir(name));
+    int file = -1;
+    for (int at = 0; at < PROTOCORE_MNT_MAX_OPEN; at++)
+    {
+        file = ram->open("/f", PROTOCORE_MNT_WRITE);
+        TEST_ASSERT_TRUE(file >= 0);
+    }
+    TEST_ASSERT_EQUAL_INT(-1, ram->open("/f", PROTOCORE_MNT_WRITE));
+    TEST_ASSERT_EQUAL_INT(-1, ram->opendir("/"));
+    TEST_ASSERT_TRUE(ram->seek(file, PROTOCORE_MNT_RAM_FILE_SIZE));
+    TEST_ASSERT_FALSE(ram->seek(file, PROTOCORE_MNT_RAM_FILE_SIZE + 1u));
+}
+
+// A listing of a directory has the entries one level below it, each with its own name. An entry whose name does not fit
+// the buffer of the caller is not in the listing, and the next one is.
+void test_the_ram_store_lists_one_level()
+{
+    const protocore_mnt_backend *const ram = MntRam.backend(mnt_work);
+    protocore_mnt_stat st;
+    char name[4];
+    TEST_ASSERT_TRUE(ram->mkdir("/d"));
+    TEST_ASSERT_TRUE(ram->mkdir("/d/long_name"));
+    TEST_ASSERT_TRUE(ram->mkdir("/d/s"));
+    TEST_ASSERT_TRUE(ram->mkdir("/d/s/x"));
+    TEST_ASSERT_TRUE(ram->mkdir("/dd"));
+    const int dir = ram->opendir("/d");
+    TEST_ASSERT_TRUE(ram->readdir(dir, &st, name, EMBED_SIZEOF(name)));
+    TEST_ASSERT_EQUAL_STRING("s", name);
+    TEST_ASSERT_TRUE(st.is_dir);
+    TEST_ASSERT_FALSE(ram->readdir(dir, &st, name, EMBED_SIZEOF(name)));
+    TEST_ASSERT_FALSE(ram->rmdir("/d"));
+    TEST_ASSERT_TRUE(ram->rmdir("/dd"));
+}
+
+// A listing of the root has the entries of the root alone. A path with no name behind its last separator is no entry of
+// a listing.
+void test_the_ram_store_lists_the_root()
+{
+    const protocore_mnt_backend *const ram = MntRam.backend(mnt_work);
+    protocore_mnt_stat st;
+    char name[16];
+    TEST_ASSERT_TRUE(ram->mkdir("/d"));
+    TEST_ASSERT_TRUE(ram->mkdir("/d/s"));
+    TEST_ASSERT_TRUE(ram->mkdir("/d/"));
+    TEST_ASSERT_TRUE(ram->mkdir("/e"));
+    const int root = ram->opendir("/");
+    TEST_ASSERT_TRUE(ram->readdir(root, &st, name, EMBED_SIZEOF(name)));
+    TEST_ASSERT_EQUAL_STRING("d", name);
+    TEST_ASSERT_TRUE(ram->readdir(root, &st, name, EMBED_SIZEOF(name)));
+    TEST_ASSERT_EQUAL_STRING("e", name);
+    TEST_ASSERT_FALSE(ram->readdir(root, &st, name, EMBED_SIZEOF(name)));
+    const int dir = ram->opendir("/d");
+    TEST_ASSERT_TRUE(ram->readdir(dir, &st, name, EMBED_SIZEOF(name)));
+    TEST_ASSERT_EQUAL_STRING("s", name);
+    TEST_ASSERT_FALSE(ram->readdir(dir, &st, name, EMBED_SIZEOF(name)));
+}

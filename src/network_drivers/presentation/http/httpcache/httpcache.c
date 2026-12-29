@@ -336,6 +336,29 @@ static embed_bool cc_match(protocore_cache_control *cc, const char *name, embed_
     return EMBED_TRUE;
 }
 
+// The end of the directive that starts at @p at: the next comma, or the end of the list. RFC 9111 sec 5.2: an argument
+// can be a `quoted-string`, and a comma in it is a part of the argument. A quote with no partner is a plain character.
+// Then each comma counts, and no directive behind the quote gets lost.
+static embed_word directive_end(const char *s, embed_word len, embed_word at)
+{
+    embed_word end = at;
+    embed_word first_comma = len;
+    embed_bool quoted = EMBED_FALSE;
+    while (end < len && (quoted || s[end] != ','))
+    {
+        if (s[end] == ',' && first_comma == len)
+        {
+            first_comma = end;
+        }
+        if (s[end] == '"')
+        {
+            quoted = (embed_bool)!quoted;
+        }
+        end += (quoted && s[end] == '\\' && end + 1u < len) ? 2u : 1u; // a quoted-pair has two octets
+    }
+    return quoted ? first_comma : end;
+}
+
 // Parse one comma-separated directive starting at *i (advancing past it) and apply it; returns true
 // if a known directive matched.
 static embed_bool cache_parse_one_directive(const char *s, embed_word len, embed_word *i, protocore_cache_control *cc)
@@ -348,17 +371,11 @@ static embed_bool cache_parse_one_directive(const char *s, embed_word len, embed
     {
         return EMBED_FALSE;
     }
-    embed_word start = *i;
-    while (*i < len && s[*i] != ',')
-    {
-        (*i)++; // to the next comma
-    }
+    const embed_word start = *i;
+    *i = directive_end(s, len, start);
     embed_word end = *i;
-    // `end > start` cannot go false: the skip-separators loop above already advanced *i past every
-    // leading ',', ' ', and '\t'. Thus s[start] is never one of those, which forces the "to the next
-    // comma" loop to advance *i at least one past start - end is always >= start+1 on entry, and
-    // since s[start] itself is never a space/tab, this trim can never step end back down to start.
-    while (end > start && (s[end - 1] == ' ' || s[end - 1] == '\t'))
+    // The first octet of the directive is no space and no tab. Thus the loop stops there at the latest.
+    while (s[end - 1] == ' ' || s[end - 1] == '\t')
     {
         end--; // trim trailing OWS
     }
