@@ -2026,9 +2026,12 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False, run
         #
         # -MMD writes a depfile beside each object. The kept measurement of an env names each file that the depfiles
         # list, and env_inputs reads them.
+        #
+        # EMBED_INLINE puts a copy of a header function at each call, and each copy has its own branches. Their number
+        # then depends on the callers, and not on the code. The definition here gives each file one copy.
         if coverage:
             opt = ["-g", "-O0", "--coverage", "-fprofile-update=atomic", "-fprofile-abs-path", "-MMD"]
-            opt += condition_flags(cc)
+            opt += ["-DEMBED_INLINE=static inline"] + condition_flags(cc)
         # -O0 writes the unused static dispatch table of each header. A table names the entries of its module, whether
         # the env gates that module in or not. Section GC drops the unreferenced tables at link, the way -O1 drops them
         # at compile. Thus their relocations are never resolved.

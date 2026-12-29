@@ -32,7 +32,8 @@ add_compile_definitions(PROTOCORE_HAS_SCHEDULER=0)
 # counters. Thus test/harness.py host-coverage can run the checks of an example and measure the lines that they run.
 option(PROTOCORE_HOST_COVERAGE "Build the example for gcov, and write the counters at SIGTERM (Linux)" OFF)
 if(PROTOCORE_HOST_COVERAGE)
-  add_compile_options(-g -O0 --coverage -fprofile-update=atomic -ffunction-sections -fdata-sections)
+  add_compile_options(-g -O0 --coverage -fprofile-update=atomic -ffunction-sections -fdata-sections
+                      "-DEMBED_INLINE=static inline")
   add_link_options(--coverage)
 else()
   add_compile_options(-O1 -ffunction-sections -fdata-sections)

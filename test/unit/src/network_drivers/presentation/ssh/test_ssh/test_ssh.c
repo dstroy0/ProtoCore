@@ -212,3 +212,39 @@ void test_the_wire_holds_two_packets_and_keeps_the_alignment(void)
     TEST_ASSERT_TRUE(SSH_WIRE_CAP >= 2u * SSH_PKT_WIRE_MAX);
     TEST_ASSERT_EQUAL_UINT32(0u, (embed_u32)(SSH_WIRE_CAP % 16u));
 }
+
+// RFC 4251 sec 5, mpint: the examples of the section for zero and for the two positive values. A zero octet at the
+// front of the input is not in the output.
+void test_rfc4251_s5_the_examples_of_an_mpint(void)
+{
+    static const embed_u8 VALUES[4][9] = {{0},
+                                          {0x09, 0xa3, 0x78, 0xf9, 0xb2, 0xe3, 0x32, 0xa7},
+                                          {0x80},
+                                          {0x00, 0x00, 0x09, 0xa3, 0x78, 0xf9, 0xb2, 0xe3, 0x32}};
+    static const embed_word LENGTHS[4] = {1u, 8u, 1u, 9u};
+    static const embed_u8 WIRE[4][12] = {{0, 0, 0, 0},
+                                         {0, 0, 0, 8, 0x09, 0xa3, 0x78, 0xf9, 0xb2, 0xe3, 0x32, 0xa7},
+                                         {0, 0, 0, 2, 0x00, 0x80},
+                                         {0, 0, 0, 7, 0x09, 0xa3, 0x78, 0xf9, 0xb2, 0xe3, 0x32}};
+    static const embed_word WIRE_LENGTHS[4] = {4u, 12u, 6u, 11u};
+    embed_u8 out[16];
+    for (unsigned at = 0u; at < 4u; at++)
+    {
+        mmgr_span w = {.buf = out, .cap = EMBED_SIZEOF(out)};
+        protocore_ssh_wr_mpint(&w, VALUES[at], LENGTHS[at]);
+        TEST_ASSERT_EQUAL_UINT(WIRE_LENGTHS[at], w.pos);
+        TEST_ASSERT_EQUAL_HEX8_ARRAY(WIRE[at], out, WIRE_LENGTHS[at]);
+    }
+}
+
+// A read past the payload gives zero, and the reader records it.
+void test_a_read_past_the_payload(void)
+{
+    static const embed_u8 ONE[1] = {7u};
+    Rd r = {.buf = ONE, .len = 1u, .off = 0u, .ok = EMBED_TRUE};
+    TEST_ASSERT_EQUAL_UINT8(7u, protocore_ssh_rd_u8(&r));
+    TEST_ASSERT_TRUE(r.ok);
+    TEST_ASSERT_EQUAL_UINT8(0u, protocore_ssh_rd_u8(&r));
+    TEST_ASSERT_FALSE(r.ok);
+    TEST_ASSERT_EQUAL_UINT(1u, r.off);
+}

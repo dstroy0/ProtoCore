@@ -11,6 +11,7 @@
 #if PROTOCORE_ENABLE_NTRIP_CASTER
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.find: the version of the Ntrip-Version header
+#include "config/mmgr_config.h"                  // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
 #include "services/timing_position/gnss/ntrip_caster/ntrip_caster.h"
 #include "shared/octets/octets.h"      // protocore_octet_find: the end of a header line
