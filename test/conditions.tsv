@@ -119,7 +119,7 @@ src/ports/esp/esp_aes_hal.c	8	0
 src/ports/esp/esp_crypto_reset.h	16	1
 src/ports/esp/esp_format_words/esp_format_words.c	34	1
 src/ports/esp/esp_sha_hal.c	8	0
-src/ports/esp/esp_stdlib/esp_stdlib.c	38	0
+src/ports/esp/esp_stdlib/esp_stdlib.c	70	0
 src/ports/esp/esp_time/esp_time.c	160	12
 src/ports/host/host_nvs.c	64	9
 src/ports/idemip/idemip_answers.h	12	4

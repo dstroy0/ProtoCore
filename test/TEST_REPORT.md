@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-29 15:41:59
+**Generated:** 2026-12-29 18:19:24
 **Command:** `harness.py run` over 429 native envs
-**Result:** ✅ 9187 passed, 0 failed - 4226s
+**Result:** ✅ 9189 passed, 0 failed - 4381s
 
 ---
 
@@ -412,7 +412,7 @@
 | test_idemip_net_iid_eui64  | native_idemip_net_iid_eui64     |     3 |   ✅   |        - |
 | test_idemip_net_static4    | native_idemip_net_static4       |     4 |   ✅   |        - |
 | test_esp_format_words      | native_esp_format_words         |    11 |   ✅   |        - |
-| test_esp_stdlib            | native_esp_stdlib               |     5 |   ✅   |        - |
+| test_esp_stdlib            | native_esp_stdlib               |     7 |   ✅   |        - |
 | test_esp_time              | native_esp_time                 |    10 |   ✅   |        - |
 | test_channel_switch        | native_channel_switch           |     4 |   ✅   |        - |
 | test_rsn_unwrap            | native_rsn_unwrap               |     4 |   ✅   |        - |
@@ -13814,18 +13814,20 @@
 
 ---
 
-## test_esp_stdlib - native_esp_stdlib - ✅ 5 passed
+## test_esp_stdlib - native_esp_stdlib - ✅ 7 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                             | Status | Description |
-| --: | :----------------------------------------------- | :----: | :---------- |
-|   1 | `test_the_sort_gives_the_result_of_qsort`        |   ✅   |             |
-|   2 | `test_the_sort_writes_nothing_past_the_elements` |   ✅   |             |
-|   3 | `test_the_digits_are_those_of_printf`            |   ✅   |             |
-|   4 | `test_a_base_out_of_the_bounds_gives_no_digits`  |   ✅   |             |
-|   5 | `test_the_floor_is_that_of_the_math_library`     |   ✅   |             |
+|   # | Test                                                  | Status | Description |
+| --: | :---------------------------------------------------- | :----: | :---------- |
+|   1 | `test_the_sort_gives_the_result_of_qsort`             |   ✅   |             |
+|   2 | `test_the_sort_writes_nothing_past_the_elements`      |   ✅   |             |
+|   3 | `test_the_digits_are_those_of_printf`                 |   ✅   |             |
+|   4 | `test_a_base_out_of_the_bounds_gives_no_digits`       |   ✅   |             |
+|   5 | `test_the_floor_is_that_of_the_math_library`          |   ✅   |             |
+|   6 | `test_a_number_is_that_of_the_c_library`              |   ✅   |             |
+|   7 | `test_each_letter_and_space_is_that_of_the_c_library` |   ✅   |             |
 
 </details>
 
