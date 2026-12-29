@@ -1,4 +1,4 @@
-/* ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+/* ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
  * SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
  */
 /* The names that an image of the ESP32-H2 takes from this library.
@@ -20,6 +20,9 @@ _fclose_r = protocore_esp_fclose_state;
 fflush = protocore_esp_fflush;
 __swbuf_r = protocore_esp_putc_state;
 __swsetup_r = protocore_esp_stream_setup;
+ungetc = protocore_esp_ungetc;
+_ungetc_r = protocore_esp_ungetc_state;
+__submore = protocore_esp_scan_room;
 
 /* The string, number, letter and descriptor names. The files of the core give an image the functions of the ROM for these, and
  * the ROM has the C library.

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -13,6 +13,7 @@
  * Only the stack task touches a cell of idemIP. A call from another task goes through protocore_net_call_marshal.
  */
 
+#include "embed_clock.h" // EMBED_CLOCK_TICKS_PER_MICRO
 #include "protocore_config.h"
 
 #include "ports/idemip/idemip_net.h"
@@ -825,6 +826,14 @@ EMBED_STATIC_ASSERT(IDEMIP_ENABLE_ND6_SOURCE_ROUTER,
 // ---------------------------------------------------------------------------
 // TCP
 // ---------------------------------------------------------------------------
+
+// Reads the clock for each call that follows. RFC 8985 sec 4 needs the time of a segment finer than a quarter of the
+// smallest round trip. Thus TcpOut gets the microseconds of the same moment, in the ticks that EMBED_CLOCK_HZ states.
+static void net_clock_read(struct IdemipNetStorage *n)
+{
+    n->now_ms = protocore_platform_millis();
+    IDEMIP_TCP_OUT_IO(n->u.tcp_out)->now_ticks = protocore_platform_micros() * EMBED_CLOCK_TICKS_PER_MICRO;
+}
 
 // The control block of TCB @p tcb.
 static protocore_pcb *net_pcb_of(struct IdemipNetStorage *n, embed_u16 tcb)
@@ -2754,7 +2763,7 @@ void protocore_net_pass(void)
         return;
     }
     // Each call of the ring and each step of the pass uses this time.
-    n->now_ms = protocore_platform_millis();
+    net_clock_read(n);
     if (n->task_runs)
     {
         net_calls_run(n);
@@ -3062,7 +3071,7 @@ protocore_net_err protocore_net_call_marshal(protocore_net_err (*fn)(protocore_n
         // With no stack task, a call can come long after the last pass.
         if (n != EMBED_NULL)
         {
-            n->now_ms = protocore_platform_millis();
+            net_clock_read(n);
         }
         return fn(c);
     }
@@ -3133,7 +3142,7 @@ static protocore_net_err net_set_addr4_do(protocore_net_call *c)
         return PROTOCORE_NET_OK;
     }
     // The call can run outside a pass. Thus it reads the clock for the deadlines of the probe.
-    n->now_ms = protocore_platform_millis();
+    net_clock_read(n);
     (void)net_addr4_put(n, 0u, 0u, 0u);
     net_acd_claim(n, k->address);
     return PROTOCORE_NET_OK;
@@ -4159,7 +4168,7 @@ static protocore_net_err net_dns_lookup_do(protocore_net_call *c)
 {
     NetDnsLookupCall *const k = (NetDnsLookupCall *)c;
     struct IdemipNetStorage *const n = s_net;
-    n->now_ms = protocore_platform_millis();
+    net_clock_read(n);
     n->dns_default = k->fallback;
     if (!net_dns_server_use(n))
     {

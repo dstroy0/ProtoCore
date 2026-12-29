@@ -308,6 +308,7 @@ src/ports/idemip/idemip_net.c:net_acd_pass c64aef24bcf9 faefe97eb661
 src/ports/idemip/idemip_net.c:net_acd_send dbb214aa7da7 faefe97eb661
 src/ports/idemip/idemip_net.c:net_addr4_put 91cde1d8ede7 faefe97eb661
 src/ports/idemip/idemip_net.c:net_calls_run 39ad439867aa faefe97eb661
+src/ports/idemip/idemip_net.c:net_clock_read 2cdf737c2262 faefe97eb661
 src/ports/idemip/idemip_net.c:net_dhcp6_apply a29273dae289 faefe97eb661
 src/ports/idemip/idemip_net.c:net_dhcp6_duplicate 02e4d0ade890 faefe97eb661
 src/ports/idemip/idemip_net.c:net_dhcp6_left 74a672c6bb52 faefe97eb661
@@ -374,7 +375,7 @@ src/ports/idemip/idemip_net.c:net_tcp_taken 81f931fd8f67 faefe97eb661
 src/ports/idemip/idemip_net.c:net_udp_act 30c44318123d faefe97eb661
 src/ports/idemip/idemip_net.c:net_udp_send 993a92a495d0 faefe97eb661
 src/ports/idemip/idemip_net.c:protocore_net_connect d211d8ef6aec faefe97eb661
-src/ports/idemip/idemip_net.c:protocore_net_pass b17a7cd9f3be faefe97eb661
+src/ports/idemip/idemip_net.c:protocore_net_pass aefd4bd97f7d faefe97eb661
 src/server/io/response/response.c:body_drop 2624b2d13292 17515e5d736f
 src/server/io/response/response.c:protocore_resp_conn_hdr bbd29d352eea 44aa403f2508
 src/server/io/response/response.c:protocore_resp_end c3cf10c9d470 3d19afd585d9

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -372,7 +372,7 @@ char *protocore_esp_fgets(char *text, int capacity, void *stream)
 }
 
 /** @brief ungetc: puts one byte back in front of the stream. A second byte is a refusal. */
-int protocore_esp_ungetc(int character, void *stream) PROTOCORE_ESP_VENDOR_NAME("ungetc");
+int protocore_esp_ungetc(int character, void *stream) PROTOCORE_ESP_LINKER_NAME;
 int protocore_esp_ungetc(int character, void *stream)
 {
     EspFile *const file = (EspFile *)stream;
@@ -389,28 +389,30 @@ int protocore_esp_ungetc(int character, void *stream)
     file->flags = (short)(file->flags & ~(int)ESP_FILE_END);
     return (int)byte;
 }
+PROTOCORE_ESP_C_NAME(protocore_esp_ungetc, "ungetc");
 
 /** @brief _ungetc_r: ungetc with the state of a task. */
-int protocore_esp_ungetc_state(struct _reent *state, int character, void *stream)
-    PROTOCORE_ESP_VENDOR_NAME("_ungetc_r");
+int protocore_esp_ungetc_state(struct _reent *state, int character, void *stream) PROTOCORE_ESP_LINKER_NAME;
 int protocore_esp_ungetc_state(struct _reent *state, int character, void *stream)
 {
     (void)state;
     return protocore_esp_ungetc(character, stream);
 }
+PROTOCORE_ESP_C_NAME(protocore_esp_ungetc_state, "_ungetc_r");
 
 /**
  * @brief __submore: the C library asks it for more room when sscanf puts back more than three bytes.
  *
  * @return -1, the answer for no room. The scan then ends.
  */
-int protocore_esp_scan_room(struct _reent *state, void *stream) PROTOCORE_ESP_VENDOR_NAME("__submore");
+int protocore_esp_scan_room(struct _reent *state, void *stream) PROTOCORE_ESP_LINKER_NAME;
 int protocore_esp_scan_room(struct _reent *state, void *stream)
 {
     (void)state;
     (void)stream;
     return ESP_FILE_EOF;
 }
+PROTOCORE_ESP_C_NAME(protocore_esp_scan_room, "__submore");
 
 /** @brief fputc: writes one byte. The answer is the byte, or EOF. */
 int protocore_esp_fputc(int character, void *stream) PROTOCORE_ESP_VENDOR_NAME("fputc");

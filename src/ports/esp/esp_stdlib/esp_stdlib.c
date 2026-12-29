@@ -1,4 +1,4 @@
-// ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -111,11 +111,10 @@ char *protocore_esp_digits(embed_u32 value, embed_bool negative, char *out, int 
     return out;
 }
 
-// The digits of the largest positive number of 32 bits, and of the magnitude of the smallest negative one.
+/** @brief The digits of the largest number of 32 bits, and the largest first digit of a number with so many. */
 #define ESP_NUMBER_DIGITS 10u
+#define ESP_NUMBER_FIRST '2'
 #define ESP_NUMBER_MAX 0x7FFFFFFF
-static const char ESP_NUMBER_MOST[] = "2147483647";
-static const char ESP_NUMBER_LEAST[] = "2147483648";
 
 embed_i32 protocore_esp_number(const char *text)
 {
@@ -128,20 +127,22 @@ embed_i32 protocore_esp_number(const char *text)
         digits + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = digits, .cap = room, .other = "0");
     const embed_word count =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = number, .cap = room, .other = "0123456789");
-    const char *const limit = negative ? ESP_NUMBER_LEAST : ESP_NUMBER_MOST;
 
     if (count == 0u)
     {
         return 0;
     }
-    if (count > ESP_NUMBER_DIGITS ||
-        (count == ESP_NUMBER_DIGITS &&
-         EMBED_CALL(memor.cmp, MemoriaCfg, .src = number, .other = limit, .bytes = ESP_NUMBER_DIGITS) >= 0))
+    // Ten digits that start with 2 or less stay below 2^32
+    const embed_bool long_number =
+        (embed_bool)(count > ESP_NUMBER_DIGITS || (count == ESP_NUMBER_DIGITS && *number > ESP_NUMBER_FIRST));
+    const embed_word value = long_number ? 0u : EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = number);
+
+    if (long_number || value > ESP_NUMBER_MAX)
     {
         return negative ? -ESP_NUMBER_MAX - 1 : ESP_NUMBER_MAX;
     }
-    // Explicit cast: the test above holds the magnitude below 2^31
-    const embed_i32 magnitude = (embed_i32)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = number);
+    // Explicit cast: the test above holds the value below 2^31
+    const embed_i32 magnitude = (embed_i32)value;
 
     return negative ? -magnitude : magnitude;
 }
