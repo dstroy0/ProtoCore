@@ -70,12 +70,25 @@ static void h2_settings_defaults_run(H2Settings *s)
     s->max_header_list_size = 0xFFFFFFFFu;
 }
 
-static embed_bool h2_parse_settings_run(const embed_u8 *payload, embed_word len, H2Settings *s)
+// RFC 9113 sec 6.5: "A SETTINGS frame with a length other than a multiple of 6 octets MUST be treated as a connection
+// error (Section 5.4.1) of type FRAME_SIZE_ERROR."
+//
+// RFC 9113 sec 6.5.2, SETTINGS_ENABLE_PUSH: "Any value other than 0 or 1 MUST be treated as a connection error
+// (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.5.2, SETTINGS_INITIAL_WINDOW_SIZE: "Values above the maximum flow-control window size of 2^31-1 MUST
+// be treated as a connection error (Section 5.4.1) of type FLOW_CONTROL_ERROR."
+//
+// RFC 9113 sec 6.5.2, SETTINGS_MAX_FRAME_SIZE: "Values outside this range MUST be treated as a connection error
+// (Section 5.4.1) of type PROTOCOL_ERROR."
+static embed_bool h2_parse_settings_run(const embed_u8 *payload, embed_word len, H2Settings *s, embed_u32 *error)
 {
+    *error = H2_FRAME_SIZE_ERROR;
     if (len % 6 != 0) // each entry is 2-byte id + 4-byte value
     {
         return EMBED_FALSE;
     }
+    *error = H2_PROTOCOL_ERROR;
     for (embed_word i = 0; i < len; i += 6)
     {
         embed_u16 id = (embed_u16)(((embed_u16)payload[i] << 8) | payload[i + 1]);
@@ -98,6 +111,7 @@ static embed_bool h2_parse_settings_run(const embed_u8 *payload, embed_word len,
         case H2_SETTINGS_INITIAL_WINDOW_SIZE:
             if (val > 0x7FFFFFFF)
             {
+                *error = H2_FLOW_CONTROL_ERROR;
                 return EMBED_FALSE; // must not exceed 2^31-1
             }
             s->initial_window_size = val;
@@ -116,6 +130,7 @@ static embed_bool h2_parse_settings_run(const embed_u8 *payload, embed_word len,
             break; // unknown settings are ignored
         }
     }
+    *error = H2_NO_ERROR;
     return EMBED_TRUE;
 }
 
@@ -242,8 +257,8 @@ void protocore_h2_frame_settings_defaults(const embed_u8 *work)
 void protocore_h2_frame_parse_settings(const embed_u8 *work)
 {
     (void)work;
-    H2FrameV.ok =
-        h2_parse_settings_run(H2FrameV.settings_args.payload, H2FrameV.settings_args.len, H2FrameV.settings_args.s);
+    H2FrameV.ok = h2_parse_settings_run(H2FrameV.settings_args.payload, H2FrameV.settings_args.len,
+                                        H2FrameV.settings_args.s, &H2FrameV.error);
 }
 
 void protocore_h2_frame_build_settings(const embed_u8 *work)

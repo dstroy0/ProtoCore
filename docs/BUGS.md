@@ -8,6 +8,21 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## HTTP/2 keeps a connection open after an error, and loses the table of the headers
+
+- **Status:** FIXED 2026-12-29. The review of a branch with no test found it. It is in each build with
+  `PROTOCORE_ENABLE_HTTP2`.
+- **What happens after an error:** the server sends a GOAWAY, and the TCP connection stays open. The code in the GOAWAY is
+  always `PROTOCOL_ERROR`. The connection window becomes smaller with each DATA frame that the server rejects.
+- **What happens with a trailer section:** a section with no end of its stream does not go through the decoder of the
+  headers. Later requests on the connection can then have wrong fields. A trailer section behind a reset, or behind the
+  end of an answer, ends the connection.
+- **What happens after a GOAWAY of the client:** the server ignores each frame. Thus a large answer does not end.
+- **Root cause:** the engine had one result for each error, and no record of the streams that it left.
+- **Fix:** the engine names the code of each error, and the caller closes the connection (RFC 9113 sec 5.4.1). Each field
+  block goes through the decoder. The engine records the last streams that it left. `native_h2conn`, `native_h2server`
+  and `native_presentation_tls` cover it.
+
 ## A bare CR in an answer starts a new field
 
 - **Status:** FIXED 2026-12-29. The review of a branch with no test found it.

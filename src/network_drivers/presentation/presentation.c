@@ -235,9 +235,9 @@ void protocore_http_conn_parse(embed_u8 *work)
 // ---------------------------------------------------------------------------
 
 #if PROTOCORE_ENABLE_TLS
-// End a TLS connection that failed. ConnPool.close owns the whole close: it sends the fatal alert (RFC 8446 sec 6.2),
-// frees the TLS context, sends the FIN and frees the pool entry. An RST lets the stack of the peer throw the alert
-// away.
+// End a TLS connection that failed, or whose HTTP/2 engine sent a GOAWAY. ConnPool.close owns the whole close: it sends
+// the fatal alert (RFC 8446 sec 6.2), frees the TLS context, sends the FIN and frees the pool entry. An RST lets the
+// stack of the peer throw the alert away.
 static void tls_end(embed_u8 slot)
 {
     ConnPoolV.slot = slot;
@@ -285,7 +285,9 @@ static void tls_data(embed_u8 slot)
     {
         H2Server.slot = slot;
         H2Server.data(protocore_h2_server_span());
-        if (protocore_tls_conn_at(slot)->state == TLS_CONN_FAILED)
+        // RFC 9113 sec 5.4.1: "After sending the GOAWAY frame for an error condition, the endpoint MUST close the TCP
+        // connection."
+        if (H2Server.ended || protocore_tls_conn_at(slot)->state == TLS_CONN_FAILED)
         {
             tls_end(slot);
         }

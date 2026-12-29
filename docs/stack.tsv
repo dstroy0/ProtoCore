@@ -335,7 +335,7 @@ src/network_drivers/presentation/http/http.c:protocore_http_span	56	(*persistent
 src/network_drivers/presentation/http/http.c:protocore_http_status_text	8	none
 src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_goaway	80	(*write) 72
 src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_init	440	(*write) 136
-src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_recv	1384	(*on_data) 256; (*on_headers_end) 256; (*on_stream_reset) 288; (*write) 296; pointer 880
+src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_recv	1400	(*on_data) 272; (*on_headers_end) 272; (*on_stream_reset) 304; (*write) 312; pointer 896
 src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_respond_data	504	(*write) 168
 src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_respond_head	1096	(*write) 184
 src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_respond_reset	64	(*on_stream_reset) 48; (*write) 56
@@ -1012,7 +1012,7 @@ src/ports/idemip/idemip_net.c:protocore_net_on_recv	8	none
 src/ports/idemip/idemip_net.c:protocore_net_on_sent	8	none
 src/ports/idemip/idemip_net.c:protocore_net_opt_set	8	none
 src/ports/idemip/idemip_net.c:protocore_net_output	2232	(*cache_clean) 1312; (*tx_claim) 1168; (*tx_commit) 1312
-src/ports/idemip/idemip_net.c:protocore_net_pass	4024	(*buf_release) 624; (*cache_clean) 3104; (*cache_invalidate) 352; (*close) 240; (*fn) 576; (*link) 608; (*mac) 592; (*on_accept) 384; (*on_recv) 400; (*on_sent) 384; (*open) 240; (*persistent_buf_alloc) 512; (*read) 192; (*rx_claim) 352; (*rx_open) 192; (*rx_release) 1336; (*size) 192; (*temporary_buf_alloc) 592; (*tx_claim) 2960; (*tx_commit) 3104; (*write) 240; pointer 832
+src/ports/idemip/idemip_net.c:protocore_net_pass	4040	(*buf_release) 624; (*cache_clean) 3120; (*cache_invalidate) 352; (*close) 240; (*fn) 576; (*link) 608; (*mac) 592; (*on_accept) 384; (*on_recv) 400; (*on_sent) 384; (*open) 240; (*persistent_buf_alloc) 512; (*read) 192; (*rx_claim) 352; (*rx_open) 192; (*rx_release) 1336; (*size) 192; (*temporary_buf_alloc) 592; (*tx_claim) 2976; (*tx_commit) 3120; (*write) 240; pointer 832
 src/ports/idemip/idemip_net.c:protocore_net_pbuf_alloc	8	none
 src/ports/idemip/idemip_net.c:protocore_net_pbuf_copy	424	none
 src/ports/idemip/idemip_net.c:protocore_net_pbuf_free	8	none

@@ -118,6 +118,9 @@ typedef struct
  *                                the error a shutdown reports
  * @var H2ConnVars::ok
  *                                a call's true/false outcome
+ * @var H2ConnVars::error
+ *                                the code of the connection error, when recv gives FALSE. The caller sends it with
+ *                                goaway, and then closes the connection (RFC 9113 sec 5.4.1)
  * @var H2ConnVars::n
  *                                the octets of DATA that respond_room found
  * @var H2ConnNs::init
@@ -133,7 +136,7 @@ typedef struct
  * @var H2ConnNs::respond_reset
  *                         end the stream with a RST_STREAM of the code in error, because it has no response
  * @var H2ConnNs::goaway
- *                         send a GOAWAY to begin a graceful shutdown
+ *                         send a GOAWAY with a code. The engine then ignores each octet
  *
  * Every entry takes one connection's borrow. The code in h2_conn.c splits those bytes, and this
  * header does not name the split. ::PROTOCORE_H2_CONN_BORROW is how many a caller must hand over.
@@ -145,6 +148,7 @@ typedef struct
     H2ConnRespondArgs respond_args; ///< the members the steps of a response take
     H2ConnGoawayArgs goaway_args;   ///< the members ::H2ConnNs::goaway takes
     embed_bool ok;                  ///< a call's true/false outcome
+    embed_u32 error;                ///< the code of the connection error that recv found
     embed_word n;                   ///< the octets of DATA that respond_room found
 } H2ConnVars;
 

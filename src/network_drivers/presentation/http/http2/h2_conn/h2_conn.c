@@ -26,6 +26,13 @@ EMBED_ENUM_BYTE(H2StreamState, H2_ST_IDLE = 0,
                 H2_ST_HALF_CLOSED, ///< client finished (END_STREAM); we may still respond
                 H2_ST_CLOSED, );
 
+/** @brief What the engine takes next from the octets of the connection. */
+EMBED_ENUM_BYTE(H2Phase,
+                H2_PHASE_PREFACE = 0, ///< the octets of the client connection preface
+                H2_PHASE_SETTINGS,    ///< the SETTINGS frame that ends the preface (RFC 9113 sec 3.4)
+                H2_PHASE_FRAMES,      ///< each frame
+                H2_PHASE_CLOSED, );   ///< nothing: this end sent a GOAWAY
+
 typedef struct
 {
     embed_u32 id;                  ///< stream identifier (0 = free entry)
@@ -42,7 +49,8 @@ typedef struct
 // compute them from the pointer, and not from the context.
 typedef struct
 {
-    embed_u8 phase; ///< 0 = waits for the preface, 1 = running, 2 = closed
+    H2Phase phase;
+    embed_u32 error; ///< the code of the connection error that ended the read
     H2Callbacks cb;
 
     embed_word fhave; ///< bytes buffered for the current frame, header included
@@ -52,7 +60,8 @@ typedef struct
     embed_u32 hblock_stream;
     embed_bool hblock_end_stream;
     embed_bool hblock_trailers; ///< the block is a sec 8.1 trailer section, not the request
-    embed_bool hblock_refused;  ///< the stream table was full; the block decodes, and the stream gets REFUSED_STREAM
+    embed_bool hblock_discard;  ///< the block decodes, and reaches no callback
+    embed_u32 hblock_reset;     ///< the code of the RST_STREAM behind the block, or H2_NO_ERROR for none
     embed_u8 hblock_frames;     ///< CONTINUATION frames this block spanned
     embed_bool in_header_block; ///< between a non-END_HEADERS HEADERS and its END_HEADERS CONTINUATION
 
@@ -63,6 +72,9 @@ typedef struct
 
     H2Stream streams[PROTOCORE_H2_MAX_STREAMS];
     embed_u32 last_peer_stream; ///< highest client (odd) stream id accepted
+
+    embed_u32 left[PROTOCORE_H2_MAX_STREAMS]; ///< the last streams that this end left before the client did
+    embed_u8 left_at;                         ///< the entry of @ref left that the next one takes
 } H2ConnCtx;
 
 // The caller's borrow, split: the context, then the regions it works out of. One pointer arrives
@@ -130,6 +142,43 @@ static H2Stream *find_stream(embed_u8 *work, embed_u32 id)
     return EMBED_NULL;
 }
 
+// Records the code of a connection error (RFC 9113 sec 5.4.1), and ends the read.
+static embed_bool conn_error(embed_u8 *work, embed_u32 code)
+{
+    H2_CONN_CTX(work)->error = code;
+    return EMBED_FALSE;
+}
+
+// Whether no frame opened this stream. A client opens odd streams alone, and each one has a higher number than the
+// streams before it (RFC 9113 sec 5.1.1). This server opens none.
+static embed_bool is_idle(const embed_u8 *work, embed_u32 id)
+{
+    return (embed_bool)((id & 1u) == 0u || id > H2_CONN_CTX(work)->last_peer_stream);
+}
+
+// This end left a stream with a RST_STREAM, or with the end of its answer. The client can still send on it, because
+// its frames are on their way.
+static void stream_left(embed_u8 *work, embed_u32 id)
+{
+    H2ConnCtx *const conn = H2_CONN_CTX(work);
+    conn->left[conn->left_at] = id;
+    // Explicit cast: the remainder is below the number of the streams, and an octet holds that number
+    conn->left_at = (embed_u8)((conn->left_at + 1u) % PROTOCORE_H2_MAX_STREAMS);
+}
+EMBED_STATIC_ASSERT(PROTOCORE_H2_MAX_STREAMS <= 255, "H2ConnCtx.left_at is one octet");
+
+static embed_bool this_end_left(const embed_u8 *work, embed_u32 id)
+{
+    for (int i = 0; i < PROTOCORE_H2_MAX_STREAMS; i++)
+    {
+        if (H2_CONN_CTX(work)->left[i] == id)
+        {
+            return EMBED_TRUE;
+        }
+    }
+    return EMBED_FALSE;
+}
+
 static H2Stream *alloc_stream(embed_u8 *work, embed_u32 id)
 {
     for (int i = 0; i < PROTOCORE_H2_MAX_STREAMS; i++)
@@ -184,31 +233,6 @@ static void send_our_settings(const embed_u8 *work)
     wr(work, buf, n);
 }
 
-// send_control takes a plain builder. Thus the code gets to the entry through one.
-//
-// The borrow is the FIRST parameter, and the builder type of send_control carries it, because the builder goes to
-// send_control BY ADDRESS. A borrow parameter that the type does not carry gives a pointer mismatch. The code then
-// compiles with a warning, and reads its arguments from the wrong places.
-static embed_word build_settings_ack(embed_u8 *work, embed_u8 *out, embed_word cap)
-{
-    H2FrameV.ack_args.buf = out;
-    H2FrameV.ack_args.cap = cap;
-    H2Frame.build_settings_ack(work);
-    return H2FrameV.n;
-}
-
-static void send_control(embed_u8 *work, embed_word (*build)(embed_u8 *, embed_u8 *, embed_word))
-{
-    embed_u8 buf[H2_FRAME_HEADER_LEN + 16];
-    embed_word n = build(work, buf, EMBED_SIZEOF(buf));
-    // The builder here (SETTINGS ACK, 9 bytes) fits this 25-byte buffer. Thus the code never gets to the zero return.
-    // It stays for a builder that can fail. Such a builder must not write a short frame with no error.
-    if (n)
-    {
-        wr(work, buf, n);
-    }
-}
-
 // One size, fixed at compile time, covers every control frame that a received frame can cause. A PING ACK carries the
 // 8-byte opaque payload. RST_STREAM and WINDOW_UPDATE carry 4, and a SETTINGS ACK none.
 
@@ -233,6 +257,7 @@ static void send_rst(embed_u8 *work, embed_u32 stream_id, embed_u32 err)
     embed_word n = H2FrameV.n;
     wr(work, H2_CONN_CTL(work), n);
     // Sec 5.1: the RST_STREAM closes the stream. Thus its entry is free, and the engine delivers no frame of it.
+    stream_left(work, stream_id);
     H2Stream *const closed = find_stream(work, stream_id);
     if (closed)
     {
@@ -294,7 +319,8 @@ typedef struct
     embed_u32 stream_id;
     embed_bool end_stream;
     embed_bool trailers;
-    embed_bool refused; ///< the stream table was full: the block decodes for HPACK (sec 4.3), and reaches no callback
+    embed_bool discard; ///< the block decodes for HPACK (sec 4.3), and reaches no callback
+    embed_u32 reset;    ///< the code of the RST_STREAM behind such a block, or H2_NO_ERROR for none
     embed_bool pseudo_in_trailer;
 } H2Block;
 
@@ -339,7 +365,7 @@ static void note_content_length(embed_u8 *work, embed_u32 stream_id, const char 
 static embed_bool emit_header(void *ctx, const char *name, embed_word nl, const char *val, embed_word vl)
 {
     H2Block *b = (H2Block *)ctx;
-    if (b->refused)
+    if (b->discard)
     {
         return EMBED_TRUE;
     }
@@ -363,6 +389,9 @@ static embed_bool emit_header(void *ctx, const char *name, embed_word nl, const 
 }
 
 // Decode a complete request header block and deliver it to the application.
+//
+// RFC 9113 sec 4.3: "A decoding error in a field block MUST be treated as a connection error (Section 5.4.1) of type
+// COMPRESSION_ERROR."
 static embed_bool decode_block(H2Block *b, const embed_u8 *block, embed_word len)
 {
     embed_u8 *work = b->work;
@@ -375,13 +404,14 @@ static embed_bool decode_block(H2Block *b, const embed_u8 *block, embed_word len
     Hpack.decode(H2_CONN_CTX(work)->hdec);
     if (!(HpackV.ok))
     {
-        return EMBED_FALSE; // COMPRESSION_ERROR
+        return conn_error(work, H2_COMPRESSION_ERROR);
     }
-    if (b->refused)
+    if (b->discard)
     {
-        // RFC 9113 sec 8.7: REFUSED_STREAM tells the client that the server did no work on the request. The client can
-        // send it again.
-        send_rst(work, b->stream_id, H2_REFUSED_STREAM);
+        if (b->reset != H2_NO_ERROR)
+        {
+            send_rst(work, b->stream_id, b->reset);
+        }
         return EMBED_TRUE;
     }
     embed_bool well_formed = !b->pseudo_in_trailer;
@@ -417,11 +447,29 @@ static embed_bool decode_block(H2Block *b, const embed_u8 *block, embed_word len
     return EMBED_TRUE;
 }
 
+// One HEADERS frame.
+//
+// RFC 9113 sec 6.2: "If a HEADERS frame is received whose Stream Identifier field is 0x00, the recipient MUST respond
+// with a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 5.1.1: "An endpoint that receives an unexpected stream identifier MUST respond with a connection error
+// (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 5.1, half-closed (remote): "If an endpoint receives additional frames, other than WINDOW_UPDATE,
+// PRIORITY, or RST_STREAM, for a stream that is in this state, it MUST respond with a stream error (Section 5.4.2) of
+// type STREAM_CLOSED."
+//
+// RFC 9113 sec 5.1, closed: "An endpoint MUST minimally process and then discard any frames it receives in this state.
+// This means updating header compression state for HEADERS and PUSH_PROMISE frames."
+//
+// RFC 9113 sec 4.3: "A receiver MUST terminate the connection with a connection error (Section 5.4.1) of type
+// COMPRESSION_ERROR if it does not decompress a field block." Thus each block goes through the decoder. A block that is
+// larger than its buffer ends the connection.
 static embed_bool handle_headers(embed_u8 *work, const H2FrameHeader *h, const embed_u8 *payload)
 {
-    if (h->stream_id == 0 || (h->stream_id & 1) == 0)
+    if ((h->stream_id & 1u) == 0u) // zero, or a stream of the server
     {
-        return EMBED_FALSE; // clients start requests on odd stream ids (RFC 9113 sec 5.1.1)
+        return conn_error(work, H2_PROTOCOL_ERROR);
     }
     const embed_u8 *p = payload;
     embed_word plen = h->length;
@@ -430,7 +478,7 @@ static embed_bool handle_headers(embed_u8 *work, const H2FrameHeader *h, const e
     {
         if (plen < 1)
         {
-            return EMBED_FALSE;
+            return conn_error(work, H2_FRAME_SIZE_ERROR);
         }
         pad = p[0];
         p++;
@@ -440,42 +488,47 @@ static embed_bool handle_headers(embed_u8 *work, const H2FrameHeader *h, const e
     {
         if (plen < 5)
         {
-            return EMBED_FALSE;
+            return conn_error(work, H2_FRAME_SIZE_ERROR);
         }
         p += 5;
         plen -= 5; // priority info accepted and ignored
     }
     if (pad > plen)
     {
-        return EMBED_FALSE;
+        return conn_error(work, H2_PROTOCOL_ERROR);
     }
     plen -= pad; // strip the padding at the end
 
     embed_bool end_stream = (h->flags & H2_FLAG_END_STREAM) != 0;
     embed_bool trailers = EMBED_FALSE;
-    embed_bool refused = EMBED_FALSE;
+    embed_bool discard = EMBED_FALSE;
+    embed_u32 reset = H2_NO_ERROR;
     if (h->stream_id <= H2_CONN_CTX(work)->last_peer_stream)
     {
         // sec 5.1.1 governs a new stream; sec 8.1 lets a second HEADERS trail an open one.
         const H2Stream *const open = find_stream(work, h->stream_id);
-        if (!open || open->state != H2_ST_OPEN)
+        if (!open && !this_end_left(work, h->stream_id))
         {
-            return EMBED_FALSE; // a new stream id must exceed every one already seen
+            return conn_error(work, H2_PROTOCOL_ERROR); // a new stream id must exceed every one already seen
         }
-        if (!end_stream)
+        // sec 8.1: a trailer section is the last thing the peer sends on the stream. Thus it ends the stream.
+        trailers = (embed_bool)(open && open->state == H2_ST_OPEN && end_stream);
+        discard = !trailers;
+        if (open && discard)
         {
-            // sec 8.1: a trailer section is the last thing the peer sends on the stream.
-            send_rst(work, h->stream_id, H2_PROTOCOL_ERROR);
-            return EMBED_TRUE;
+            reset = open->state == H2_ST_OPEN ? H2_PROTOCOL_ERROR : H2_STREAM_CLOSED;
         }
-        trailers = EMBED_TRUE;
     }
     else
     {
         H2_CONN_CTX(work)->last_peer_stream = h->stream_id;
-        // RFC 9113 sec 5.1.2: a stream past the advertised limit gets REFUSED_STREAM. Its block still goes through the
-        // HPACK decoder, because each block changes the dynamic table that the peer shares (sec 4.3).
-        refused = alloc_stream(work, h->stream_id) == EMBED_NULL;
+        // RFC 9113 sec 5.1.2: a stream past the advertised limit gets REFUSED_STREAM. Sec 8.7: that code tells the
+        // client that the server did no work on the request. The client can send it again.
+        if (alloc_stream(work, h->stream_id) == EMBED_NULL)
+        {
+            discard = EMBED_TRUE;
+            reset = H2_REFUSED_STREAM;
+        }
     }
 
     if (h->flags & H2_FLAG_END_HEADERS)
@@ -484,40 +537,46 @@ static embed_bool handle_headers(embed_u8 *work, const H2FrameHeader *h, const e
                      .stream_id = h->stream_id,
                      .end_stream = end_stream,
                      .trailers = trailers,
-                     .refused = refused,
+                     .discard = discard,
+                     .reset = reset,
                      .pseudo_in_trailer = EMBED_FALSE};
         return decode_block(&b, p, plen);
     }
     // Spans CONTINUATION frames: buffer the fragment.
     if (plen > PROTOCORE_H2_HDR_BLOCK)
     {
-        return EMBED_FALSE;
+        return conn_error(work, H2_COMPRESSION_ERROR);
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = H2_CONN_HBLOCK(work), .src = p, .bytes = plen);
     H2_CONN_CTX(work)->hblock_len = plen;
     H2_CONN_CTX(work)->hblock_stream = h->stream_id;
     H2_CONN_CTX(work)->hblock_end_stream = end_stream;
     H2_CONN_CTX(work)->hblock_trailers = trailers;
-    H2_CONN_CTX(work)->hblock_refused = refused;
+    H2_CONN_CTX(work)->hblock_discard = discard;
+    H2_CONN_CTX(work)->hblock_reset = reset;
     H2_CONN_CTX(work)->hblock_frames = 0;
     H2_CONN_CTX(work)->in_header_block = EMBED_TRUE;
     return EMBED_TRUE;
 }
 
+// One CONTINUATION frame.
+//
+// RFC 9113 sec 6.10: "A CONTINUATION frame MUST be preceded by a HEADERS, PUSH_PROMISE or CONTINUATION frame without
+// the END_HEADERS flag set."
 static embed_bool handle_continuation(embed_u8 *work, const H2FrameHeader *h, const embed_u8 *payload)
 {
     if (!H2_CONN_CTX(work)->in_header_block || h->stream_id != H2_CONN_CTX(work)->hblock_stream)
     {
-        return EMBED_FALSE;
+        return conn_error(work, H2_PROTOCOL_ERROR);
     }
     H2_CONN_CTX(work)->hblock_frames++;
     if (H2_CONN_CTX(work)->hblock_frames > PROTOCORE_H2_MAX_CONTINUATION)
     {
-        return EMBED_FALSE; // sec 6.10: an empty CONTINUATION adds no bytes. Thus cap the count too
+        return conn_error(work, H2_COMPRESSION_ERROR); // an empty CONTINUATION adds no bytes. Thus cap the count too
     }
     if (H2_CONN_CTX(work)->hblock_len + h->length > PROTOCORE_H2_HDR_BLOCK)
     {
-        return EMBED_FALSE;
+        return conn_error(work, H2_COMPRESSION_ERROR);
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = H2_CONN_HBLOCK(work) + H2_CONN_CTX(work)->hblock_len, .src = payload,
                .bytes = h->length);
@@ -529,18 +588,29 @@ static embed_bool handle_continuation(embed_u8 *work, const H2FrameHeader *h, co
                      .stream_id = H2_CONN_CTX(work)->hblock_stream,
                      .end_stream = H2_CONN_CTX(work)->hblock_end_stream,
                      .trailers = H2_CONN_CTX(work)->hblock_trailers,
-                     .refused = H2_CONN_CTX(work)->hblock_refused,
+                     .discard = H2_CONN_CTX(work)->hblock_discard,
+                     .reset = H2_CONN_CTX(work)->hblock_reset,
                      .pseudo_in_trailer = EMBED_FALSE};
         return decode_block(&b, H2_CONN_HBLOCK(work), H2_CONN_CTX(work)->hblock_len);
     }
     return EMBED_TRUE;
 }
 
+// One DATA frame.
+//
+// RFC 9113 sec 6.1: "If a DATA frame is received whose Stream Identifier field is 0x00, the recipient MUST respond with
+// a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 5.1, idle: "Receiving any frame other than HEADERS or PRIORITY on a stream in this state MUST be treated
+// as a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.1: "If the length of the padding is the length of the frame payload or greater, the recipient MUST
+// treat this as a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
 static embed_bool handle_data(embed_u8 *work, const H2FrameHeader *h, const embed_u8 *payload)
 {
-    if (h->stream_id == 0)
+    if (is_idle(work, h->stream_id)) // stream 0 is even
     {
-        return EMBED_FALSE;
+        return conn_error(work, H2_PROTOCOL_ERROR);
     }
     const embed_u8 *p = payload;
     embed_word plen = h->length;
@@ -549,7 +619,7 @@ static embed_bool handle_data(embed_u8 *work, const H2FrameHeader *h, const embe
     {
         if (plen < 1)
         {
-            return EMBED_FALSE;
+            return conn_error(work, H2_FRAME_SIZE_ERROR);
         }
         pad = p[0];
         p++;
@@ -557,25 +627,22 @@ static embed_bool handle_data(embed_u8 *work, const H2FrameHeader *h, const embe
     }
     if (pad > plen)
     {
-        return EMBED_FALSE;
+        return conn_error(work, H2_PROTOCOL_ERROR);
     }
     plen -= pad;
 
+    // Each octet of the frame counts against the connection window, also when its stream has no use for it (sec 6.9).
+    // Thus the engine gives them back here, before it looks at the stream.
+    window_give(work, 0u, h->length);
+
     // The stream decides if the code can deliver these bytes. Thus the code resolves it before the application sees
-    // them. RFC 9113 sec 5.1: a DATA frame on an idle stream, which no HEADERS opened, is a connection error of type
-    // PROTOCOL_ERROR. Sec 6.1: on a stream that is no longer open, it is a stream error of type STREAM_CLOSED. There,
+    // them. Sec 6.1: on a stream that is no longer open, a DATA frame is a stream error of type STREAM_CLOSED. There,
     // the client already sent END_STREAM, and then sent more.
     H2Stream *s = find_stream(work, h->stream_id);
-    if (!s && h->stream_id > H2_CONN_CTX(work)->last_peer_stream)
-    {
-        return EMBED_FALSE;
-    }
     if (!s)
     {
         // Sec 5.1: a stream at or below the last one that the peer opened, with no entry, has the closed state. After a
         // RST_STREAM from the engine, the peer can send frames that it cannot take back. The engine must ignore them.
-        // Their octets still count against the connection window (sec 6.9). Thus the engine gives them back.
-        window_give(work, 0u, h->length);
         return EMBED_TRUE;
     }
     if (s->state != H2_ST_OPEN)
@@ -600,13 +667,42 @@ static embed_bool handle_data(embed_u8 *work, const H2FrameHeader *h, const embe
     {
         s->state = H2_ST_HALF_CLOSED;
     }
-    // Replenish flow-control windows for the bytes we consumed (whole frame length).
-    window_give(work, 0u, h->length);
+    // Replenish the window of the stream for the bytes we consumed (whole frame length).
     window_give(work, h->stream_id, h->length);
     return EMBED_TRUE;
 }
 
-// the dispatcher below takes for this frame.
+// Gives one frame to the code of its type.
+//
+// RFC 9113 sec 6.5: "Receipt of a SETTINGS frame with the ACK flag set and a length field value other than 0 MUST be
+// treated as a connection error (Section 5.4.1) of type FRAME_SIZE_ERROR."
+//
+// RFC 9113 sec 6.5: "If an endpoint receives a SETTINGS frame whose Stream Identifier field is anything other than
+// 0x00, the endpoint MUST respond with a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.7: "If a PING frame is received with a Stream Identifier field value other than 0x00, the recipient
+// MUST respond with a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.7: "Receipt of a PING frame with a length field value other than 8 MUST be treated as a connection
+// error (Section 5.4.1) of type FRAME_SIZE_ERROR."
+//
+// RFC 9113 sec 6.4: "If a RST_STREAM frame is received with a stream identifier of 0x00, the recipient MUST treat this
+// as a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.4: "If a RST_STREAM frame identifying an idle stream is received, the recipient MUST treat this as a
+// connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.4: "A RST_STREAM frame with a length other than 4 octets MUST be treated as a connection error
+// (Section 5.4.1) of type FRAME_SIZE_ERROR."
+//
+// RFC 9113 sec 6.3: "If a PRIORITY frame is received with a stream identifier of 0x00, the recipient MUST respond with
+// a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.3: "A PRIORITY frame with a length other than 5 octets MUST be treated as a stream error
+// (Section 5.4.2) of type FRAME_SIZE_ERROR."
+//
+// RFC 9113 sec 6.8: "An endpoint MUST treat a GOAWAY frame with a stream identifier other than 0x00 as a connection
+// error (Section 5.4.1) of type PROTOCOL_ERROR."
 static embed_bool dispatch_frame(embed_u8 *work, H2FrameHeader h, const embed_u8 *payload)
 {
     switch (h.type)
@@ -614,37 +710,45 @@ static embed_bool dispatch_frame(embed_u8 *work, H2FrameHeader h, const embed_u8
     case H2_SETTINGS: {
         if (h.stream_id != 0)
         {
-            return EMBED_FALSE; // sec 6.5: SETTINGS belongs to the connection, stream 0
+            return conn_error(work, H2_PROTOCOL_ERROR);
         }
         if (h.flags & H2_FLAG_ACK)
         {
-            return h.length == 0; // ACK of our settings
+            if (h.length != 0)
+            {
+                return conn_error(work, H2_FRAME_SIZE_ERROR);
+            }
+            return EMBED_TRUE;
         }
         const embed_u32 before = H2_CONN_CTX(work)->peer.initial_window_size;
         H2FrameV.settings_args.payload = payload;
         H2FrameV.settings_args.len = h.length;
         H2FrameV.settings_args.s = &H2_CONN_CTX(work)->peer;
         H2Frame.parse_settings(work);
-        if (!H2FrameV.ok || !stream_windows_move(work, before))
+        if (!H2FrameV.ok)
         {
-            return EMBED_FALSE;
+            return conn_error(work, H2FrameV.error);
         }
-        send_control(work, build_settings_ack);
+        if (!stream_windows_move(work, before))
+        {
+            return conn_error(work, H2_FLOW_CONTROL_ERROR);
+        }
+        H2FrameV.ack_args.buf = H2_CONN_CTL(work);
+        H2FrameV.ack_args.cap = H2_CTL_FRAME_MAX;
+        H2Frame.build_settings_ack(work);
+        wr(work, H2_CONN_CTL(work), H2FrameV.n);
         return EMBED_TRUE;
     }
     case H2_PING:
         if (h.stream_id != 0)
         {
-            return EMBED_FALSE; // sec 6.7: PING belongs to the connection, stream 0
-        }
-        if (h.flags & H2_FLAG_ACK)
-        {
-            return EMBED_TRUE;
+            return conn_error(work, H2_PROTOCOL_ERROR);
         }
         if (h.length != 8)
         {
-            return EMBED_FALSE;
+            return conn_error(work, H2_FRAME_SIZE_ERROR);
         }
+        if ((h.flags & H2_FLAG_ACK) == 0)
         {
             H2FrameV.ping_args.buf = H2_CONN_CTL(work);
             H2FrameV.ping_args.cap = H2_CTL_FRAME_MAX;
@@ -657,7 +761,7 @@ static embed_bool dispatch_frame(embed_u8 *work, H2FrameHeader h, const embed_u8
     case H2_WINDOW_UPDATE: {
         if (h.length != 4)
         {
-            return EMBED_FALSE;
+            return conn_error(work, H2_FRAME_SIZE_ERROR);
         }
         embed_u32 inc = rd32(payload) & 0x7FFFFFFF;
         // RFC 9113 sec 6.9: a zero increment is an error. Its sec 6.9.1 caps a window at 2^31-1, and a WINDOW_UPDATE
@@ -668,7 +772,7 @@ static embed_bool dispatch_frame(embed_u8 *work, H2FrameHeader h, const embed_u8
         {
             if (inc == 0 || H2_CONN_CTX(work)->conn_send_window > (embed_i32)(0x7FFFFFFFu - inc))
             {
-                return EMBED_FALSE;
+                return conn_error(work, inc == 0 ? H2_PROTOCOL_ERROR : H2_FLOW_CONTROL_ERROR);
             }
             H2_CONN_CTX(work)->conn_send_window += (embed_i32)inc;
         }
@@ -677,9 +781,9 @@ static embed_bool dispatch_frame(embed_u8 *work, H2FrameHeader h, const embed_u8
             // sec 5.1: a stream id past the highest opened one is idle, and WINDOW_UPDATE there is a connection error.
             // At or below it, the stream opened and then closed. There, sec 6.9 lets the frame arrive late, and the
             // code ignores it.
-            if (h.stream_id > H2_CONN_CTX(work)->last_peer_stream)
+            if (is_idle(work, h.stream_id))
             {
-                return EMBED_FALSE;
+                return conn_error(work, H2_PROTOCOL_ERROR);
             }
             H2Stream *s = find_stream(work, h.stream_id);
             if (s && (inc == 0 || s->send_window > (embed_i32)(0x7FFFFFFFu - inc)))
@@ -703,9 +807,13 @@ static embed_bool dispatch_frame(embed_u8 *work, H2FrameHeader h, const embed_u8
     case H2_RST_STREAM: {
         // sec 6.4: RST_STREAM names a stream, and is exactly four octets. RFC 9113 sec 5.1 adds that a stream id past
         // the highest opened one is idle, and only HEADERS and PRIORITY belong there. Each is a connection error.
-        if (h.stream_id == 0 || h.stream_id > H2_CONN_CTX(work)->last_peer_stream || h.length != 4)
+        if (is_idle(work, h.stream_id)) // stream 0 is even
         {
-            return EMBED_FALSE;
+            return conn_error(work, H2_PROTOCOL_ERROR);
+        }
+        if (h.length != 4)
+        {
+            return conn_error(work, H2_FRAME_SIZE_ERROR);
         }
         H2Stream *s = find_stream(work, h.stream_id);
         if (s)
@@ -718,29 +826,44 @@ static embed_bool dispatch_frame(embed_u8 *work, H2FrameHeader h, const embed_u8
     case H2_PRIORITY:
         if (h.stream_id == 0)
         {
-            return EMBED_FALSE; // sec 6.3: PRIORITY on stream 0 is a connection error
+            return conn_error(work, H2_PROTOCOL_ERROR);
         }
         if (h.length != 5)
         {
-            // sec 6.3: a wrong length is a stream error. Thus the connection survives it.
+            // A wrong length is a stream error. Thus the connection survives it. RFC 9113 sec 6.4: "RST_STREAM frames
+            // MUST NOT be sent for a stream in the "idle" state." There, it is a connection error (sec 5.4.1).
+            if (is_idle(work, h.stream_id))
+            {
+                return conn_error(work, H2_FRAME_SIZE_ERROR);
+            }
             send_rst(work, h.stream_id, H2_FRAME_SIZE_ERROR);
             return EMBED_TRUE;
         }
         return EMBED_TRUE; // priority info accepted and ignored
     case H2_GOAWAY:
-        if (h.stream_id != 0 || h.length < 8)
+        if (h.stream_id != 0)
         {
-            return EMBED_FALSE; // sec 6.8: stream 0, and at least the two 32-bit fields
+            return conn_error(work, H2_PROTOCOL_ERROR);
         }
-        H2_CONN_CTX(work)->phase = 2;
+        if (h.length < 8)
+        {
+            return conn_error(work, H2_FRAME_SIZE_ERROR); // the two fields of 32 bits
+        }
+        // The client takes no new stream of this end, and this end opens none. The streams of the client go on to their
+        // ends (sec 6.8). Thus the engine reads the frames behind it as before.
         return EMBED_TRUE;
     case H2_PUSH_PROMISE:
-        return EMBED_FALSE; // a server never receives PUSH_PROMISE (sec 8.4)
+        return conn_error(work, H2_PROTOCOL_ERROR); // a client cannot push (sec 8.4)
     default:
         return EMBED_TRUE; // ignore unknown frame types (sec 4.1)
     }
 }
 
+// RFC 9113 sec 6.2: "A receiver MUST treat the receipt of any other type of frame or a frame on a different stream as a
+// connection error (Section 5.4.1) of type PROTOCOL_ERROR." This is between a HEADERS frame and its END_HEADERS.
+//
+// RFC 9113 sec 5.5: "However, extension frames that appear in the middle of a field block (Section 4.3) are not
+// permitted; these MUST be treated as a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
 static embed_bool process_frame(embed_u8 *work)
 {
     H2FrameHeader h;
@@ -750,10 +873,19 @@ static embed_bool process_frame(embed_u8 *work)
     h = H2FrameV.header;
     const embed_u8 *payload = H2_CONN_FBUF(work);
 
-    // Only CONTINUATION on the same stream can continue a header block (sec 6.10).
     if (H2_CONN_CTX(work)->in_header_block && h.type != H2_CONTINUATION)
     {
-        return EMBED_FALSE;
+        return conn_error(work, H2_PROTOCOL_ERROR);
+    }
+    // RFC 9113 sec 3.4: the preface of the client is a sequence of octets with a SETTINGS frame behind it, and that
+    // frame can be empty. An acknowledgement is not that frame.
+    if (H2_CONN_CTX(work)->phase == H2_PHASE_SETTINGS)
+    {
+        if (h.type != H2_SETTINGS || (h.flags & H2_FLAG_ACK) != 0)
+        {
+            return conn_error(work, H2_PROTOCOL_ERROR);
+        }
+        H2_CONN_CTX(work)->phase = H2_PHASE_FRAMES;
     }
 
     // The one borrow for whatever this frame provokes us to send. It belongs here, at the frame's
@@ -766,7 +898,7 @@ void protocore_h2_conn_init(embed_u8 *work)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = H2_CONN_CTX(work), .val = 0, .bytes = EMBED_SIZEOF(H2ConnCtx));
     H2_CONN_CTX(work)->cb = *H2ConnV.init_args.cb;
-    H2_CONN_CTX(work)->phase = 0;
+    H2_CONN_CTX(work)->phase = H2_PHASE_PREFACE;
     H2FrameV.settings_args.s = &H2_CONN_CTX(work)->peer;
     H2Frame.settings_defaults(work);
     H2_CONN_CTX(work)->conn_send_window = 65535;
@@ -775,16 +907,22 @@ void protocore_h2_conn_init(embed_u8 *work)
     send_our_settings(work);
 }
 
+// RFC 9113 sec 3.4: "Clients and servers MUST treat an invalid connection preface as a connection error (Section 5.4.1)
+// of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 4.2: "An endpoint MUST send an error code of FRAME_SIZE_ERROR if a frame exceeds the size defined in
+// SETTINGS_MAX_FRAME_SIZE, exceeds any limit defined for the frame type, or is too small to contain mandatory frame
+// data."
 static embed_bool h2_recv_run(embed_u8 *work, const embed_u8 *data, embed_word len)
 {
     embed_word off = 0;
-    if (H2_CONN_CTX(work)->phase == 0)
+    if (H2_CONN_CTX(work)->phase == H2_PHASE_PREFACE)
     {
         while (off < len && H2_CONN_CTX(work)->pre < H2_PREFACE_LEN)
         {
             if (data[off] != (embed_u8)H2_PREFACE[H2_CONN_CTX(work)->pre])
             {
-                return EMBED_FALSE; // malformed preface
+                return conn_error(work, H2_PROTOCOL_ERROR);
             }
             H2_CONN_CTX(work)->pre++;
             off++;
@@ -793,9 +931,9 @@ static embed_bool h2_recv_run(embed_u8 *work, const embed_u8 *data, embed_word l
         {
             return EMBED_TRUE; // preface still incomplete
         }
-        H2_CONN_CTX(work)->phase = 1;
+        H2_CONN_CTX(work)->phase = H2_PHASE_SETTINGS;
     }
-    if (H2_CONN_CTX(work)->phase == 2)
+    if (H2_CONN_CTX(work)->phase == H2_PHASE_CLOSED)
     {
         return EMBED_TRUE; // closing; ignore further input
     }
@@ -822,7 +960,7 @@ static embed_bool h2_recv_run(embed_u8 *work, const embed_u8 *data, embed_word l
             ((embed_u32)H2_CONN_FHDR(work)[0] << 16) | ((embed_u32)H2_CONN_FHDR(work)[1] << 8) | H2_CONN_FHDR(work)[2];
         if (plen > PROTOCORE_H2_MAX_FRAME)
         {
-            return EMBED_FALSE; // FRAME_SIZE_ERROR
+            return conn_error(work, H2_FRAME_SIZE_ERROR);
         }
         embed_word total = H2_FRAME_HEADER_LEN + plen;
         embed_word take = total - H2_CONN_CTX(work)->fhave;
@@ -869,6 +1007,13 @@ static void answer_frame_send(embed_u8 *work, embed_u8 type, embed_u8 flags, emb
     wr(work, frame, H2_FRAME_HEADER_LEN + payload_len);
 }
 
+// The answer is complete, and the entry is free. The client can still send the rest of its request.
+static void answer_ends(embed_u8 *work, H2Stream *stream)
+{
+    stream_left(work, stream->id);
+    stream->id = 0u;
+}
+
 // Send the fields of an HTTP/1.1 head as the header section of the answer (RFC 9113 sec 8.3.2). @p end also ends the
 // stream. FALSE sends nothing: the stream has no entry, the head is malformed, or its fields do not fit one frame.
 static embed_bool h2_respond_head_run(embed_u8 *work, embed_u32 stream_id, const char *head, embed_word head_len,
@@ -908,7 +1053,7 @@ static embed_bool h2_respond_head_run(embed_u8 *work, embed_u32 stream_id, const
     answer_frame_send(work, H2_HEADERS, flags, stream_id, used);
     if (end)
     {
-        stream->id = 0u; // the answer is complete, and the entry is free
+        answer_ends(work, stream);
     }
     return EMBED_TRUE;
 }
@@ -959,7 +1104,7 @@ static embed_bool h2_respond_data_run(embed_u8 *work, embed_u32 stream_id, const
     }
     if (end)
     {
-        stream->id = 0u; // the answer is complete, and the entry is free
+        answer_ends(work, stream);
     }
     return EMBED_TRUE;
 }
@@ -974,7 +1119,7 @@ static void h2_goaway_run(embed_u8 *work, embed_u32 error)
     H2Frame.build_goaway(work);
     embed_word n = H2FrameV.n;
     wr(work, buf, n);
-    H2_CONN_CTX(work)->phase = 2;
+    H2_CONN_CTX(work)->phase = H2_PHASE_CLOSED;
 }
 
 // --- the entries ---
@@ -982,6 +1127,7 @@ static void h2_goaway_run(embed_u8 *work, embed_u32 error)
 void protocore_h2_conn_recv(embed_u8 *work)
 {
     H2ConnV.ok = h2_recv_run(work, H2ConnV.recv_args.data, H2ConnV.recv_args.len);
+    H2ConnV.error = H2_CONN_CTX(work)->error;
 }
 
 void protocore_h2_conn_respond_head(embed_u8 *work)

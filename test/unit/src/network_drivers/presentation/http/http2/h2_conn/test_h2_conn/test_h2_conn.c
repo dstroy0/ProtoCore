@@ -347,8 +347,7 @@ void test_ping_and_split_recv(void)
     H2Callbacks cb = mk_cb(&cap);
     (H2ConnV.init_args.cb = &cb, H2Conn.init(g_conn));
 
-    in_reset();
-    in_add(H2_PREFACE, H2_PREFACE_LEN);
+    in_preface();
     const embed_u8 op[8] = {9, 8, 7, 6, 5, 4, 3, 2};
     embed_u8 ping[9 + 8];
     H2FrameV.write_args.buf = ping;
@@ -398,6 +397,7 @@ void test_bad_preface(void)
     const embed_u8 junk[] = {'G', 'E', 'T', ' ', '/', ' ', 'H'};
     TEST_ASSERT_FALSE(
         (H2ConnV.recv_args.data = junk, H2ConnV.recv_args.len = EMBED_SIZEOF(junk), H2Conn.recv(g_conn), H2ConnV.ok));
+    TEST_ASSERT_EQUAL_HEX32(H2_PROTOCOL_ERROR, H2ConnV.error);
 }
 
 static void establish(embed_u8 *c, Cap *cap)
@@ -625,29 +625,6 @@ void test_h2_trailers_reject_pseudo_headers(void)
                                   H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
          H2Conn.recv(g_conn), H2ConnV.ok));
     TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_RST_STREAM, EMBED_NULL));
-}
-
-void test_h2_headers_on_ended_stream_is_a_connection_error(void)
-{
-    static Cap cap;
-    establish(g_conn, &cap);
-    embed_u8 block[128];
-    embed_word blen = build_request(block, EMBED_SIZEOF(block));
-    embed_u8 hf[160];
-    TEST_ASSERT_TRUE(
-        (H2ConnV.recv_args.data = hf,
-         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
-                                  H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = block,
-                                  H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_TRUE,
-                                  H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
-         H2Conn.recv(g_conn), H2ConnV.ok));
-    TEST_ASSERT_FALSE(
-        (H2ConnV.recv_args.data = hf,
-         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
-                                  H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = block,
-                                  H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_TRUE,
-                                  H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
-         H2Conn.recv(g_conn), H2ConnV.ok));
 }
 
 void test_h2_headers_bad_stream_id(void)
@@ -882,17 +859,6 @@ void test_h2_rst_priority_push(void)
     }
 }
 
-void test_h2_goaway_then_ignore(void)
-{
-    static Cap cap;
-    establish(g_conn, &cap);
-    const embed_u8 ga[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_GOAWAY, 0, 0, ga, 8));
-    const embed_u8 junk[9] = {0};
-    TEST_ASSERT_TRUE(
-        (H2ConnV.recv_args.data = junk, H2ConnV.recv_args.len = EMBED_SIZEOF(junk), H2Conn.recv(g_conn), H2ConnV.ok));
-}
-
 void test_h2_settings_ack_and_bad(void)
 {
     static Cap cap;
@@ -1023,6 +989,10 @@ void test_h2_null_callbacks(void)
 
     const embed_u8 body[3] = {'a', 'b', 'c'};
     TEST_ASSERT_TRUE(feed_frame(g_conn, H2_DATA, H2_FLAG_END_STREAM, 1, body, 3));
+    // The end of a body in a trailer section, and a reset, have no callback either.
+    open_stream(g_conn, 3u);
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, H2_FLAG_END_HEADERS | H2_FLAG_END_STREAM, 3u, EMBED_NULL, 0u));
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_RST_STREAM, 0u, 3u, (const embed_u8 *)"\0\0\0\x08", 4u));
 }
 
 void test_h2_headers_stream_zero(void)
@@ -1431,4 +1401,344 @@ void test_h2_a_response_can_reset_its_stream(void)
     TEST_ASSERT_EQUAL_UINT32(1u, cap.reset_sid);
     H2Conn.respond_reset(g_conn);
     TEST_ASSERT_FALSE(H2ConnV.ok);
+}
+
+// One frame that ends the connection, and the code of its GOAWAY. Stream 1 is open.
+typedef struct
+{
+    const char *what;
+    embed_u8 type;
+    embed_u8 flags;
+    embed_u32 stream_id;
+    embed_u8 octets[8];
+    embed_word length;
+    embed_u32 code;
+} BadFrame;
+
+// RFC 9113 sec 3.4, 4.2, 4.3, 5.1, 5.1.1, 5.5, and 6.1 to 6.10: each connection error has its code.
+//
+// RFC 9113 sec 6.1: "If a DATA frame is received whose Stream Identifier field is 0x00, the recipient MUST respond with
+// a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 5.1, idle: "Receiving any frame other than HEADERS or PRIORITY on a stream in this state MUST be treated
+// as a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.1: "If the length of the padding is the length of the frame payload or greater, the recipient MUST
+// treat this as a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.2: "If a HEADERS frame is received whose Stream Identifier field is 0x00, the recipient MUST respond
+// with a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 5.1.1: "An endpoint that receives an unexpected stream identifier MUST respond with a connection error
+// (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 4.3: "A decoding error in a field block MUST be treated as a connection error (Section 5.4.1) of type
+// COMPRESSION_ERROR."
+//
+// RFC 9113 sec 4.2: "An endpoint MUST send an error code of FRAME_SIZE_ERROR if a frame exceeds the size defined in
+// SETTINGS_MAX_FRAME_SIZE, exceeds any limit defined for the frame type, or is too small to contain mandatory frame
+// data."
+//
+// RFC 9113 sec 6.3: "If a PRIORITY frame is received with a stream identifier of 0x00, the recipient MUST respond with
+// a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.4: "If a RST_STREAM frame is received with a stream identifier of 0x00, the recipient MUST treat this
+// as a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.4: "If a RST_STREAM frame identifying an idle stream is received, the recipient MUST treat this as a
+// connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.4: "A RST_STREAM frame with a length other than 4 octets MUST be treated as a connection error
+// (Section 5.4.1) of type FRAME_SIZE_ERROR."
+//
+// RFC 9113 sec 6.5: "Receipt of a SETTINGS frame with the ACK flag set and a length field value other than 0 MUST be
+// treated as a connection error (Section 5.4.1) of type FRAME_SIZE_ERROR."
+//
+// RFC 9113 sec 6.5: "If an endpoint receives a SETTINGS frame whose Stream Identifier field is anything other than
+// 0x00, the endpoint MUST respond with a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.5: "A SETTINGS frame with a length other than a multiple of 6 octets MUST be treated as a connection
+// error (Section 5.4.1) of type FRAME_SIZE_ERROR."
+//
+// RFC 9113 sec 6.5.2, SETTINGS_ENABLE_PUSH: "Any value other than 0 or 1 MUST be treated as a connection error
+// (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.5.2, SETTINGS_INITIAL_WINDOW_SIZE: "Values above the maximum flow-control window size of 2^31-1 MUST
+// be treated as a connection error (Section 5.4.1) of type FLOW_CONTROL_ERROR."
+//
+// RFC 9113 sec 6.5.2, SETTINGS_MAX_FRAME_SIZE: "Values outside this range MUST be treated as a connection error
+// (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.7: "If a PING frame is received with a Stream Identifier field value other than 0x00, the recipient
+// MUST respond with a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 6.7: "Receipt of a PING frame with a length field value other than 8 MUST be treated as a connection
+// error (Section 5.4.1) of type FRAME_SIZE_ERROR."
+//
+// RFC 9113 sec 6.8: "An endpoint MUST treat a GOAWAY frame with a stream identifier other than 0x00 as a connection
+// error (Section 5.4.1) of type PROTOCOL_ERROR."
+void test_h2_each_connection_error_has_its_code(void)
+{
+    static const BadFrame FRAMES[] = {
+        {"DATA on stream 0", H2_DATA, 0, 0, {0}, 1, H2_PROTOCOL_ERROR},
+        {"DATA on an idle stream", H2_DATA, 0, 3, {0}, 1, H2_PROTOCOL_ERROR},
+        {"DATA on a stream of the server", H2_DATA, 0, 2, {0}, 1, H2_PROTOCOL_ERROR},
+        {"DATA with no pad length", H2_DATA, H2_FLAG_PADDED, 1, {0}, 0, H2_FRAME_SIZE_ERROR},
+        {"DATA of padding alone", H2_DATA, H2_FLAG_PADDED, 1, {2, 0}, 2, H2_PROTOCOL_ERROR},
+        {"HEADERS on stream 0", H2_HEADERS, H2_FLAG_END_HEADERS, 0, {0x82}, 1, H2_PROTOCOL_ERROR},
+        {"HEADERS on a stream of the server", H2_HEADERS, H2_FLAG_END_HEADERS, 4, {0x82}, 1, H2_PROTOCOL_ERROR},
+        {"HEADERS with no pad length", H2_HEADERS, H2_FLAG_PADDED, 3, {0}, 0, H2_FRAME_SIZE_ERROR},
+        {"HEADERS with a short priority", H2_HEADERS, H2_FLAG_PRIORITY, 3, {0}, 4, H2_FRAME_SIZE_ERROR},
+        {"HEADERS of padding alone", H2_HEADERS, H2_FLAG_PADDED, 3, {4, 0, 0}, 3, H2_PROTOCOL_ERROR},
+        {"HEADERS with a bad block", H2_HEADERS, H2_FLAG_END_HEADERS, 3, {0x80}, 1, H2_COMPRESSION_ERROR},
+        {"PRIORITY on stream 0", H2_PRIORITY, 0, 0, {0}, 5, H2_PROTOCOL_ERROR},
+        {"a short PRIORITY on an idle stream", H2_PRIORITY, 0, 9, {0}, 4, H2_FRAME_SIZE_ERROR},
+        {"RST_STREAM on stream 0", H2_RST_STREAM, 0, 0, {0}, 4, H2_PROTOCOL_ERROR},
+        {"RST_STREAM on an idle stream", H2_RST_STREAM, 0, 3, {0}, 4, H2_PROTOCOL_ERROR},
+        {"a short RST_STREAM", H2_RST_STREAM, 0, 1, {0}, 3, H2_FRAME_SIZE_ERROR},
+        {"SETTINGS on a stream", H2_SETTINGS, 0, 1, {0}, 0, H2_PROTOCOL_ERROR},
+        {"an ACK with octets", H2_SETTINGS, H2_FLAG_ACK, 0, {0}, 6, H2_FRAME_SIZE_ERROR},
+        {"SETTINGS that end early", H2_SETTINGS, 0, 0, {0}, 5, H2_FRAME_SIZE_ERROR},
+        {"ENABLE_PUSH 2", H2_SETTINGS, 0, 0, {0, 2, 0, 0, 0, 2}, 6, H2_PROTOCOL_ERROR},
+        {"a window of 2^31", H2_SETTINGS, 0, 0, {0, 4, 0x80, 0, 0, 0}, 6, H2_FLOW_CONTROL_ERROR},
+        {"a frame size of 1", H2_SETTINGS, 0, 0, {0, 5, 0, 0, 0, 1}, 6, H2_PROTOCOL_ERROR},
+        {"PUSH_PROMISE", H2_PUSH_PROMISE, H2_FLAG_END_HEADERS, 1, {0}, 4, H2_PROTOCOL_ERROR},
+        {"PING on a stream", H2_PING, 0, 1, {0}, 8, H2_PROTOCOL_ERROR},
+        {"a short PING", H2_PING, 0, 0, {0}, 7, H2_FRAME_SIZE_ERROR},
+        {"a short PING with an ACK", H2_PING, H2_FLAG_ACK, 0, {0}, 7, H2_FRAME_SIZE_ERROR},
+        {"GOAWAY on a stream", H2_GOAWAY, 0, 1, {0}, 8, H2_PROTOCOL_ERROR},
+        {"a short GOAWAY", H2_GOAWAY, 0, 0, {0}, 7, H2_FRAME_SIZE_ERROR},
+        {"a short WINDOW_UPDATE", H2_WINDOW_UPDATE, 0, 0, {0}, 3, H2_FRAME_SIZE_ERROR},
+        {"a WINDOW_UPDATE of zero", H2_WINDOW_UPDATE, 0, 0, {0}, 4, H2_PROTOCOL_ERROR},
+        {"a window past 2^31-1", H2_WINDOW_UPDATE, 0, 0, {0x7F, 0xFF, 0xFF, 0xFF}, 4, H2_FLOW_CONTROL_ERROR},
+        {"WINDOW_UPDATE on an idle stream", H2_WINDOW_UPDATE, 0, 3, {0, 0, 0, 1}, 4, H2_PROTOCOL_ERROR},
+        {"CONTINUATION with no block", H2_CONTINUATION, H2_FLAG_END_HEADERS, 1, {0x82}, 1, H2_PROTOCOL_ERROR},
+    };
+    static Cap cap;
+    for (embed_word at = 0u; at < EMBED_SIZEOF(FRAMES) / EMBED_SIZEOF(FRAMES[0]); at++)
+    {
+        const BadFrame *const bad = &FRAMES[at];
+        establish(g_conn, &cap);
+        open_stream(g_conn, 1);
+        TEST_ASSERT_FALSE_MESSAGE(feed_frame(g_conn, bad->type, bad->flags, bad->stream_id, bad->octets, bad->length),
+                                  bad->what);
+        TEST_ASSERT_EQUAL_HEX32_MESSAGE(bad->code, H2ConnV.error, bad->what);
+    }
+}
+
+// RFC 9113 sec 3.4: the first frame of a client is a SETTINGS frame, and not an acknowledgement.
+//
+// RFC 9113 sec 3.4: "Clients and servers MUST treat an invalid connection preface as a connection error (Section 5.4.1)
+// of type PROTOCOL_ERROR."
+void test_h2_the_preface_ends_with_settings(void)
+{
+    static const embed_u8 PING[8] = {0};
+    static Cap cap;
+    for (unsigned at = 0u; at < 2u; at++)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &cap, .val = 0u, .bytes = EMBED_SIZEOF(cap));
+        H2Callbacks cb = mk_cb(&cap);
+        H2ConnV.init_args.cb = &cb;
+        H2Conn.init(g_conn);
+        H2ConnV.recv_args.data = (const embed_u8 *)H2_PREFACE;
+        H2ConnV.recv_args.len = H2_PREFACE_LEN;
+        H2Conn.recv(g_conn);
+        TEST_ASSERT_TRUE(H2ConnV.ok);
+        TEST_ASSERT_FALSE(at == 0u ? feed_frame(g_conn, H2_PING, 0u, 0u, PING, 8u)
+                                   : feed_frame(g_conn, H2_SETTINGS, H2_FLAG_ACK, 0u, EMBED_NULL, 0u));
+        TEST_ASSERT_EQUAL_HEX32(H2_PROTOCOL_ERROR, H2ConnV.error);
+    }
+}
+
+// Between a HEADERS frame and its END_HEADERS, only a CONTINUATION frame of that stream can come.
+//
+// RFC 9113 sec 6.2: "A receiver MUST treat the receipt of any other type of frame or a frame on a different stream as a
+// connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 5.5: "However, extension frames that appear in the middle of a field block (Section 4.3) are not
+// permitted; these MUST be treated as a connection error (Section 5.4.1) of type PROTOCOL_ERROR."
+//
+// RFC 9113 sec 4.3: "A receiver MUST terminate the connection with a connection error (Section 5.4.1) of type
+// COMPRESSION_ERROR if it does not decompress a field block."
+void test_h2_a_field_block_is_one_sequence(void)
+{
+    static embed_u8 large[PROTOCORE_H2_HDR_BLOCK];
+    static Cap cap;
+    const embed_u8 part[1] = {0x82};
+    for (unsigned at = 0u; at < 5u; at++)
+    {
+        establish(g_conn, &cap);
+        TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, 0u, 1u, part, 1u));
+        embed_bool goes_on = EMBED_TRUE;
+        for (int count = 0; count <= PROTOCORE_H2_MAX_CONTINUATION && goes_on; count++)
+        {
+            goes_on = at == 0u   ? feed_frame(g_conn, 0x2Au, 0u, 1u, part, 1u)
+                      : at == 1u ? feed_frame(g_conn, H2_CONTINUATION, 0u, 3u, part, 1u)
+                      : at == 2u ? feed_frame(g_conn, H2_PRIORITY, 0u, 1u, large, 5u)
+                      : at == 3u ? feed_frame(g_conn, H2_CONTINUATION, 0u, 1u, large, EMBED_SIZEOF(large))
+                                 : feed_frame(g_conn, H2_CONTINUATION, 0u, 1u, EMBED_NULL, 0u);
+        }
+        TEST_ASSERT_FALSE(goes_on);
+        TEST_ASSERT_EQUAL_HEX32(at < 3u ? H2_PROTOCOL_ERROR : H2_COMPRESSION_ERROR, H2ConnV.error);
+    }
+}
+
+// A field block that no application gets still goes through the decoder, because the client uses its entries later.
+// The first two cases are a trailer section with no END_STREAM
+// and a request that ended. The other two are a stream with a RST_STREAM and one with a whole answer.
+//
+// RFC 9113 sec 5.1, half-closed (remote): "If an endpoint receives additional frames, other than WINDOW_UPDATE,
+// PRIORITY, or RST_STREAM, for a stream that is in this state, it MUST respond with a stream error (Section 5.4.2) of
+// type STREAM_CLOSED."
+//
+// RFC 9113 sec 5.1, closed: "An endpoint MUST minimally process and then discard any frames it receives in this state.
+// This means updating header compression state for HEADERS and PUSH_PROMISE frames."
+void test_h2_a_block_with_no_use_updates_the_table(void)
+{
+    static const embed_u32 RESET[4] = {H2_PROTOCOL_ERROR, H2_STREAM_CLOSED, H2_NO_ERROR, H2_NO_ERROR};
+    static const embed_u8 SHORT_PRIORITY[4] = {0};
+    static Cap cap;
+    for (unsigned at = 0u; at < 4u; at++)
+    {
+        establish(g_conn, &cap);
+        open_stream(g_conn, 1u);
+        if (at == 1u)
+        {
+            TEST_ASSERT_TRUE(feed_frame(g_conn, H2_DATA, H2_FLAG_END_STREAM, 1u, (const embed_u8 *)"x", 1u));
+        }
+        else if (at == 2u)
+        {
+            TEST_ASSERT_TRUE(feed_frame(g_conn, H2_PRIORITY, 0u, 1u, SHORT_PRIORITY, 4u)); // the engine resets it
+        }
+        else if (at == 3u)
+        {
+            TEST_ASSERT_TRUE(respond(1u, HEAD_PLAIN, "x", 1u));
+        }
+        const embed_u32 used = hpack_used();
+        const embed_word fields = cap.req_headers.n;
+        cap.out_len = 0u;
+        const embed_u8 flags = (embed_u8)(H2_FLAG_END_HEADERS | (at == 0u ? 0 : H2_FLAG_END_STREAM));
+        TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, flags, 1u, RFC7541_C31, EMBED_SIZEOF(RFC7541_C31)));
+        embed_u32 stream_id = 0u;
+        embed_u32 error = 0u;
+        last_rst(&cap, &stream_id, &error);
+        TEST_ASSERT_EQUAL_UINT32(used + 57u, hpack_used());
+        TEST_ASSERT_EQUAL_UINT(fields, cap.req_headers.n);
+        TEST_ASSERT_EQUAL_HEX32(RESET[at], error);
+        TEST_ASSERT_EQUAL_INT(RESET[at] == H2_NO_ERROR ? 0 : 1,
+                              count_frames(cap.out, cap.out_len, H2_RST_STREAM, EMBED_NULL));
+        open_stream(g_conn, 3u); // the connection goes on
+    }
+}
+
+// RFC 9113 sec 6.9: each DATA octet counts against the connection window, also when the engine rejects the frame. Thus
+// the engine gives each one back.
+void test_h2_rejected_data_returns_to_the_connection_window(void)
+{
+    static Cap cap;
+    establish(g_conn, &cap);
+    open_stream(g_conn, 1u);
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_DATA, H2_FLAG_END_STREAM, 1u, (const embed_u8 *)"x", 1u));
+    cap.out_len = 0u;
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_DATA, 0u, 1u, (const embed_u8 *)"late", 4u));
+    TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_WINDOW_UPDATE, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_RST_STREAM, EMBED_NULL));
+
+    establish(g_conn, &cap);
+    open_stream_with_content_length(g_conn, 1u, "2");
+    cap.out_len = 0u;
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_DATA, 0u, 1u, (const embed_u8 *)"long", 4u));
+    TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_WINDOW_UPDATE, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_RST_STREAM, EMBED_NULL));
+}
+
+// RFC 9113 sec 6.8: the streams that are open when a GOAWAY arrives go on to their ends. After its own GOAWAY, this end
+// ignores each octet.
+void test_h2_the_streams_go_on_behind_a_goaway_of_the_client(void)
+{
+    static const embed_u8 GOAWAY[8] = {0};
+    static Cap cap;
+    establish(g_conn, &cap);
+    open_stream(g_conn, 1u);
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_GOAWAY, 0u, 0u, GOAWAY, 8u));
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_DATA, H2_FLAG_END_STREAM, 1u, (const embed_u8 *)"hello", 5u));
+    TEST_ASSERT_EQUAL_STRING("hello", cap.body);
+    TEST_ASSERT_TRUE(respond(1u, HEAD_PLAIN, "x", 1u));
+
+    H2ConnV.goaway_args.error = H2_NO_ERROR;
+    H2Conn.goaway(g_conn);
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_DATA, 0u, 0u, GOAWAY, 1u));
+}
+
+// The settings that this end only records, and the fields that no rule of the engine reads.
+void test_h2_settings_and_fields_with_no_effect(void)
+{
+    static const embed_u8 LIST_SIZE[6] = {0, H2_SETTINGS_MAX_HEADER_LIST_SIZE, 0, 0, 0x20, 0};
+    // Literal fields with a new name (RFC 7541 sec 6.2.2): `accept-charset` has 14 octets.
+    static const embed_u8 FIELD[18] = {0x00, 14,  'a', 'c', 'c', 'e', 'p', 't', '-',
+                                       'c',  'h', 'a', 'r', 's', 'e', 't', 1,   'x'};
+    static const embed_u8 EMPTY_NAME[3] = {0x00, 0x00, 0x00};
+    static Cap cap;
+    establish(g_conn, &cap);
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_SETTINGS, 0u, 0u, LIST_SIZE, EMBED_SIZEOF(LIST_SIZE)));
+    TEST_ASSERT_EQUAL_UINT32(0x2000u, H2_CONN_CTX(g_conn)->peer.max_header_list_size);
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, H2_FLAG_END_HEADERS, 1u, FIELD, EMBED_SIZEOF(FIELD)));
+    TEST_ASSERT_EQUAL_STRING("accept-charset", cap.req_headers.f[0].name);
+    TEST_ASSERT_FALSE(find_stream(g_conn, 1u)->has_content_length);
+    // A trailer section with an empty name has no pseudo-header field, and it ends the body.
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, H2_FLAG_END_HEADERS | H2_FLAG_END_STREAM, 1u, EMPTY_NAME,
+                                EMBED_SIZEOF(EMPTY_NAME)));
+    TEST_ASSERT_TRUE(cap.data_end);
+}
+
+// The client resets a stream that this end already left: the application gets the reset, and the connection goes on.
+// An answer that ends in the middle of a field block leaves no stream for the length in that block. Stream 0 takes no
+// answer.
+void test_h2_frames_behind_the_end_of_a_stream(void)
+{
+    static const embed_u8 CODE[4] = {0, 0, 0, H2_CANCEL};
+    embed_u8 block[8];
+    static Cap cap;
+    establish(g_conn, &cap);
+    TEST_ASSERT_FALSE(respond(0u, HEAD_PLAIN, "x", 1u));
+    open_stream(g_conn, 1u);
+    TEST_ASSERT_TRUE(respond(1u, HEAD_PLAIN, "x", 1u));
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_RST_STREAM, 0u, 1u, CODE, 4u));
+    TEST_ASSERT_EQUAL_UINT(1u, cap.resets);
+
+    HpackV.encode_args.out = block;
+    HpackV.encode_args.cap = EMBED_SIZEOF(block);
+    HpackV.encode_args.name = "content-length";
+    HpackV.encode_args.name_len = 14u;
+    HpackV.encode_args.value = "9";
+    HpackV.encode_args.value_len = 1u;
+    Hpack.encode_header(EMBED_NULL);
+    const embed_word length = HpackV.n;
+    TEST_ASSERT_TRUE(length > 0u);
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, 0u, 3u, EMBED_NULL, 0u));
+    TEST_ASSERT_TRUE(respond(3u, HEAD_PLAIN, "x", 1u));
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_CONTINUATION, H2_FLAG_END_HEADERS, 3u, block, length));
+    TEST_ASSERT_NULL(find_stream(g_conn, 3u));
+}
+
+// The fields of a head that do not fit one frame send nothing, and the stream can still get another answer.
+void test_h2_a_head_larger_than_a_frame_sends_nothing(void)
+{
+    static const char LINE[] = "HTTP/1.1 200 OK\r\nx-large: ";
+    static char head[2u * PROTOCORE_H2_HDR_BLOCK];
+    static Cap cap;
+    establish(g_conn, &cap);
+    open_stream(g_conn, 1u);
+    cap.out_len = 0u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = head, .val = (embed_u8)'&', .bytes = EMBED_SIZEOF(head));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head, .src = LINE, .bytes = EMBED_SIZEOF(LINE) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head + EMBED_SIZEOF(head) - 4u, .src = "\r\n\r\n", .bytes = 4u);
+    H2ConnV.respond_args.stream_id = 1u;
+    H2ConnV.respond_args.head = head;
+    H2ConnV.respond_args.head_len = EMBED_SIZEOF(head);
+    H2ConnV.respond_args.end = EMBED_TRUE;
+    H2Conn.respond_head(g_conn);
+    TEST_ASSERT_FALSE(H2ConnV.ok);
+    TEST_ASSERT_EQUAL_UINT(0u, cap.out_len);
+    TEST_ASSERT_TRUE(respond(1u, HEAD_PLAIN, "x", 1u));
 }

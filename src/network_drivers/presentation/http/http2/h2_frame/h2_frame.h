@@ -223,6 +223,8 @@ typedef struct
  *                                   the payload a DATA frame carries
  * @var H2FrameVars::ok
  *                                   whether a parse read a well-formed frame
+ * @var H2FrameVars::error
+ *                                   the code of the connection error, when parse_settings gives FALSE
  * @var H2FrameVars::n
  *                                   bytes a build wrote, or 0 on overflow
  * @var H2FrameVars::header
@@ -269,6 +271,7 @@ typedef struct
     H2FrameHeadersArgs headers_args;              ///< the members ::H2FrameNs::build_headers takes
     H2FrameDataArgs data_args;                    ///< the members ::H2FrameNs::build_data takes
     embed_bool ok;                                ///< whether a parse read a well-formed frame
+    embed_u32 error;                              ///< the code of the error that parse_settings found
     embed_word n;                                 ///< bytes a build wrote, or 0 on overflow
     H2FrameHeader header;                         ///< the header a parse read
 } H2FrameVars;

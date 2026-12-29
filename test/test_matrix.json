@@ -2214,6 +2214,49 @@
         "unit/src/network_drivers/presentation/http/http2/h2_server/test_h2_server"
       ]
     },
+    "native_presentation_tls": {
+      "desc": "The data path of a TLS connection (network_drivers/presentation/presentation.c). No protocol runs before the end of the handshake. ALPN \"h2\" starts the HTTP/2 engine, and each other protocol is HTTP/1.1. A connection error of HTTP/2 and a failure of TLS each close the connection. The suite takes the place of TLS.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_HTTP2=1",
+        "-DPROTOCORE_ENABLE_TLS=1",
+        "-DPROTOCORE_ENABLE_JWT=1",
+        "-DPROTOCORE_ENABLE_WEBDAV=1",
+        "-DPROTOCORE_ENABLE_FILE_SERVING=1",
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_TCP=1",
+        "-DPROTOCORE_ENABLE_JSON=1"
+      ],
+      "src": [
+        "+<server/core/worker/worker.c>",
+        "+<network_drivers/presentation/presentation.c>",
+        "+<network_drivers/session/session.c>",
+        "+<network_drivers/presentation/http/http2/h2_server/h2_server.c>",
+        "+<network_drivers/presentation/http/http2/h2_conn/h2_conn.c>",
+        "+<network_drivers/presentation/http/http2/h2_frame/h2_frame.c>",
+        "+<network_drivers/presentation/codec/hpack_prim/hpack_prim.c>",
+        "+<network_drivers/presentation/http/http2/hpack/hpack.c>",
+        "+<network_drivers/presentation/http/http_parser/http_parser.c>",
+        "+<shared/ip/ip.c>",
+        "+<shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<network_drivers/presentation/http/http_fields/http_fields.c>",
+        "+<src/network_drivers/presentation/http/http_head/http_head.c>",
+        "+<src/network_drivers/transport/tcp/protocol/protocol.c>",
+        "+<src/network_drivers/transport/tcp/server/server.c>",
+        "+<src/network_drivers/transport/tcp/lower/lower.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<src/server/clock/clock.c>",
+        "+<src/ports/idemip/idemip_net.c>",
+        "+<src/server/storage/mnt/mnt.c>",
+        "+<src/crypto/rng/rng.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<test/core_setup/hal/host/host_peer_conn.c>"
+      ],
+      "tests": [
+        "unit/src/network_drivers/presentation/test_presentation_tls"
+      ]
+    },
     "native_h3_conn": {
       "desc": "HTTP/3 application engine (network_drivers/presentation/http/http3/h3_conn, RFC 9114). The suite covers drives\nh3_conn through the quic_conn callback seam - a QPACK-encoded request on a request stream dispatches\nthe right method/path (+ a POST body), the control stream sends SETTINGS on handshake completion,\nand a response (HEADERS + DATA) round-trips through the QUIC stream send buffer.",
       "flags": [

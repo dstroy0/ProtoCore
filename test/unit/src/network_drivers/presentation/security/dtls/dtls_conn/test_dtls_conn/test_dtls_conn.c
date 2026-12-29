@@ -2849,3 +2849,175 @@ void test_low_order_keyshare_one_is_refused(void)
     pub[0] = 0x01;
     low_order_share_is_refused(pub, "key share u=1");
 }
+
+// Starts a server with @p cfg, gives it one TLS message in one record, and gives the result of the call.
+static int message_to_new_server(DtlsConn *conn, const DtlsServerConfig *cfg, const embed_u8 *message,
+                                 embed_word length, embed_u8 *out, embed_word out_cap)
+{
+    embed_u8 record[400];
+    DtlsServerV.init_args.c = conn;
+    DtlsServerV.init_args.cfg = cfg;
+    DtlsServerV.init_args.peer_addr = EMBED_NULL;
+    DtlsServerV.init_args.peer_addr_len = 0;
+    DtlsServer.init(dtls_server_work);
+    const embed_word record_length = plain_hs_record(record, EMBED_SIZEOF(record), message, length, 0, 0);
+    TEST_ASSERT_TRUE(record_length > 0);
+    DtlsServerV.process_args.c = conn;
+    DtlsServerV.process_args.dgram = record;
+    DtlsServerV.process_args.len = record_length;
+    DtlsServerV.process_args.out = out;
+    DtlsServerV.process_args.out_cap = out_cap;
+    DtlsServer.process(dtls_server_work);
+    return DtlsServerV.n;
+}
+
+static void assert_alert(DtlsConn *conn, embed_u8 alert)
+{
+    DtlsServerV.alert_args.c = conn;
+    DtlsServer.alert(dtls_server_work);
+    TEST_ASSERT_EQUAL_UINT8(alert, DtlsServerV.value);
+}
+
+// RFC 9147 sec 4.3: the path sets the size of each fragment. The table of the flight has 16 entries. Thus a small path
+// fails at each message of the flight in turn, with internal_error, and a path with the room gives fragments that fit.
+void test_each_message_of_a_flight_on_a_small_path(void)
+{
+    static const embed_u8 CID[2] = {0xD1, 0xD2};
+    embed_u8 client_pub[32];
+    embed_u8 server_ed_pub[32];
+    embed_u8 out[2048];
+    embed_u8 hello[256];
+    unsigned works = 0u;
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
+    for (unsigned body = 0u; body < 40u; body++)
+    {
+        for (unsigned with_id = 0u; with_id < 2u; with_id++)
+        {
+            DtlsServerConfig cfg;
+            server_cfg(&cfg, server_ed_pub);
+            cfg.pmtu = (embed_u16)(PROTOCORE_DTLS_REC_OVERHEAD_MAX + PROTOCORE_DTLS_HS_HDR_LEN + body);
+            const embed_word length = build_client_hello_ex(
+                hello, client_pub, EMBED_TRUE, EMBED_NULL, 0, with_id != 0u ? CID : EMBED_NULL,
+                with_id != 0u ? EMBED_SIZEOF(CID) : 0u, EMBED_FALSE, TLS_GROUP_X25519, TLS_SIG_ED25519);
+            const int result = message_to_new_server(&g_dtls, &cfg, hello, length, out, EMBED_SIZEOF(out));
+            if (result < 0)
+            {
+                assert_alert(&g_dtls, 80);
+                TEST_ASSERT_EQUAL_UINT(0u, works); // when one path has the room, each larger one has it too
+                continue;
+            }
+            works++;
+            for (embed_u8 at = 0u; at < g_dtls.flight_count; at++)
+            {
+                TEST_ASSERT_TRUE(g_dtls.flight_msgs[at].len <= PROTOCORE_DTLS_HS_HDR_LEN + body);
+            }
+        }
+    }
+    TEST_ASSERT_TRUE(works > 0u);
+    // A HelloRetryRequest is a flight too.
+    DtlsServerConfig cfg;
+    server_cfg(&cfg, server_ed_pub);
+    cfg.pmtu = 1u;
+    const embed_word length = build_client_hello_ex(hello, client_pub, EMBED_FALSE, EMBED_NULL, 0, EMBED_NULL, 0,
+                                                    EMBED_FALSE, TLS_GROUP_X25519, TLS_SIG_ED25519);
+    TEST_ASSERT_EQUAL_INT(-1, message_to_new_server(&g_dtls, &cfg, hello, length, out, EMBED_SIZEOF(out)));
+    assert_alert(&g_dtls, 80);
+}
+
+// A ClientHello that ends early, one with another suite, and one whose certificate types this server does not have.
+void test_a_client_hello_that_the_server_cannot_take(void)
+{
+    embed_u8 client_pub[32];
+    embed_u8 server_ed_pub[32];
+    embed_u8 out[2048];
+    embed_u8 hello[256];
+    DtlsServerConfig cfg;
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
+    server_cfg(&cfg, server_ed_pub);
+
+    static const embed_u8 SHORT[] = {TLS_HS_CLIENT_HELLO, 0, 0, 3, 0xFE, 0xFD, 0};
+    TEST_ASSERT_EQUAL_INT(-1, message_to_new_server(&g_dtls, &cfg, SHORT, EMBED_SIZEOF(SHORT), out, EMBED_SIZEOF(out)));
+    assert_alert(&g_dtls, 50);
+
+    embed_word length = build_client_hello(hello, client_pub);
+    TEST_ASSERT_EQUAL_HEX8(0x13, hello[42]);
+    hello[43] = 0x02; // TLS_AES_256_GCM_SHA384 alone
+    TEST_ASSERT_EQUAL_INT(-1, message_to_new_server(&g_dtls, &cfg, hello, length, out, EMBED_SIZEOF(out)));
+    assert_alert(&g_dtls, 40);
+
+    // The list of the certificate types is at the end of this ClientHello: X.509 and RawPublicKey.
+    length = build_client_hello_ex(hello, client_pub, EMBED_TRUE, EMBED_NULL, 0, EMBED_NULL, 0, EMBED_TRUE,
+                                   TLS_GROUP_X25519, TLS_SIG_ED25519);
+    TEST_ASSERT_EQUAL_HEX8(0x00, hello[length - 2u]);
+    TEST_ASSERT_EQUAL_HEX8(0x02, hello[length - 1u]);
+    hello[length - 2u] = 0x02; // RawPublicKey alone
+    TEST_ASSERT_TRUE(message_to_new_server(&g_dtls, &cfg, hello, length, out, EMBED_SIZEOF(out)) > 0);
+    hello[length - 2u] = 0x01; // OpenPGP alone
+    hello[length - 1u] = 0x01;
+    TEST_ASSERT_EQUAL_INT(-1, message_to_new_server(&g_dtls, &cfg, hello, length, out, EMBED_SIZEOF(out)));
+    assert_alert(&g_dtls, 43);
+}
+
+// RFC 9147 sec 4.5.2: the server discards a record that is not whole, and the association stays.
+void test_a_plaintext_record_that_ends_early(void)
+{
+    static const embed_u8 RECORD[] = {PROTOCORE_DTLS_CT_HANDSHAKE, 0xFE, 0xFD, 0, 0};
+    embed_u8 server_ed_pub[32];
+    embed_u8 out[64];
+    DtlsServerConfig cfg;
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
+    server_cfg(&cfg, server_ed_pub);
+    DtlsServerV.init_args.c = &g_dtls;
+    DtlsServerV.init_args.cfg = &cfg;
+    DtlsServerV.init_args.peer_addr = EMBED_NULL;
+    DtlsServerV.init_args.peer_addr_len = 0;
+    DtlsServer.init(dtls_server_work);
+    DtlsServerV.process_args.c = &g_dtls;
+    DtlsServerV.process_args.dgram = RECORD;
+    DtlsServerV.process_args.len = EMBED_SIZEOF(RECORD);
+    DtlsServerV.process_args.out = out;
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
+    DtlsServer.process(dtls_server_work);
+    TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
+    assert_alert(&g_dtls, 0);
+}
+
+// RFC 9146 sec 3: with connection ids, each application record has the id that its receiver chose.
+void test_application_records_with_a_connection_id(void)
+{
+    static const embed_u8 PAYLOAD[4] = {'p', 'i', 'n', 'g'};
+    static const embed_u8 CLIENT_ID[3] = {0xC1, 0xC2, 0xC3};
+    embed_u8 record[96];
+    embed_u8 plain[64];
+    embed_word length = 0u;
+    test_cid_handshake();
+    const embed_word sent =
+        DtlsRecord.protect(dtls_record_work, &g_dtls.ep3_cli, 0, PROTOCORE_DTLS_CT_APPLICATION_DATA, PAYLOAD,
+                           EMBED_SIZEOF(PAYLOAD), record, EMBED_SIZEOF(record), g_dtls.local_cid, g_dtls.local_cid_len);
+    TEST_ASSERT_TRUE(sent > 0u);
+    DtlsServerV.open_app_args.c = &g_dtls;
+    DtlsServerV.open_app_args.rec = record;
+    DtlsServerV.open_app_args.rec_len = sent;
+    DtlsServerV.open_app_args.out = plain;
+    DtlsServerV.open_app_args.out_cap = EMBED_SIZEOF(plain);
+    DtlsServerV.open_app_args.out_len = &length;
+    DtlsServer.open_app(dtls_server_work);
+    TEST_ASSERT_TRUE(DtlsServerV.ok);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(PAYLOAD), length);
+    TEST_ASSERT_EQUAL_MEMORY(PAYLOAD, plain, EMBED_SIZEOF(PAYLOAD));
+
+    DtlsServerV.seal_app_args.c = &g_dtls;
+    DtlsServerV.seal_app_args.data = PAYLOAD;
+    DtlsServerV.seal_app_args.len = EMBED_SIZEOF(PAYLOAD);
+    DtlsServerV.seal_app_args.out = record;
+    DtlsServerV.seal_app_args.out_cap = EMBED_SIZEOF(record);
+    DtlsServer.seal_app(dtls_server_work);
+    TEST_ASSERT_TRUE(DtlsServerV.n > 0);
+    TEST_ASSERT_EQUAL_MEMORY(CLIENT_ID, record + 1, EMBED_SIZEOF(CLIENT_ID));
+    DtlsCiphertext info;
+    TEST_ASSERT_TRUE(DtlsRecord.unprotect(dtls_record_work, &g_dtls.ep3_srv, 1, record, (embed_word)DtlsServerV.n,
+                                          plain, EMBED_SIZEOF(plain), &info, CLIENT_ID, EMBED_SIZEOF(CLIENT_ID)));
+    TEST_ASSERT_EQUAL_MEMORY(PAYLOAD, plain, EMBED_SIZEOF(PAYLOAD));
+}

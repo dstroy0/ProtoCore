@@ -37,23 +37,23 @@ EMBED_BEGIN_DECLS
  *
  * @var H2ServerNs::slot
  *                                the connection a call acts on
+ * @var H2ServerNs::ended
+ *                                whether data() found a connection error. The caller then closes the connection
  * @var H2ServerNs::open
  *                           start the engine after ALPN "h2"; sends our initial SETTINGS
  * @var H2ServerNs::data
  *                           give the decrypted bytes of the connection to its engine, which fills the HttpReq
- * @var H2ServerNs::close
- *                           drop the state of a connection that closes
  *
  * Every entry takes the borrow of the module. The file h2_server.c alone sets the layout of those bytes, and
  * this file never names it. A caller gets one from ::protocore_h2_server_span.
  */
 typedef struct
 {
-    embed_u8 slot; ///< the connection a call acts on
+    embed_u8 slot;    ///< the connection a call acts on
+    embed_bool ended; ///< data() sent a GOAWAY for a connection error, and the caller closes the connection
 
     void (*const open)(embed_u8 *work);
     void (*const data)(const embed_u8 *work);
-    void (*const close)(const embed_u8 *work);
 
 } H2ServerNs;
 

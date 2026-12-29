@@ -8024,6 +8024,54 @@ protocore_env(native_presentation
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The data path of a TLS connection (network_drivers/presentation/presentation.c).
+protocore_env(native_presentation_tls
+  SUITE unit/src/network_drivers/presentation/test_presentation_tls
+  SOURCES
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/presentation.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/session/session.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http2/h2_server/h2_server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http2/h2_frame/h2_frame.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http2/hpack/hpack.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_fields/http_fields.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_head/http_head.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+  DEFINES
+    "PROTOCORE_ENABLE_HTTP2=1"
+    "PROTOCORE_ENABLE_TLS=1"
+    "PROTOCORE_ENABLE_JWT=1"
+    "PROTOCORE_ENABLE_WEBDAV=1"
+    "PROTOCORE_ENABLE_FILE_SERVING=1"
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_TCP=1"
+    "PROTOCORE_ENABLE_JSON=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # test_presentation with WebSocket and SSE in the build.
 protocore_env(native_presentation_ws
   SUITE unit/src/network_drivers/presentation/test_presentation

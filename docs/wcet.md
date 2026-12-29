@@ -75,7 +75,7 @@ CI does that on each push. A loop that no test enters has no check.
 
 | Class of a loop | Loops of `src/` |
 | --------------- | --------------- |
-| `define`        | 402             |
+| `define`        | 403             |
 | `constant`      | 249             |
 | `clock`         | 10              |
 | `table`         | 19              |

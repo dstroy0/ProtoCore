@@ -188,10 +188,15 @@ static void open_conn(embed_u8 *work)
     HttpParser.reset(protocore_http_parser_span(), &http_pool[slot]);
 }
 
+// Gives each octet that arrived to the engine.
+//
+// RFC 9113 sec 5.4.1: "After sending the GOAWAY frame for an error condition, the endpoint MUST close the TCP
+// connection."
 static void data(const embed_u8 *work)
 {
     (void)work;
     const embed_u8 slot = H2Server.slot;
+    H2Server.ended = EMBED_FALSE;
     embed_u8 buf[512];
     for (;;)
     {
@@ -205,8 +210,9 @@ static void data(const embed_u8 *work)
         H2Conn.recv(s_conn[slot]);
         if (!H2ConnV.ok)
         {
-            H2ConnV.goaway_args.error = 1; // PROTOCOL_ERROR
+            H2ConnV.goaway_args.error = H2ConnV.error;
             H2Conn.goaway(s_conn[slot]);
+            H2Server.ended = EMBED_TRUE;
             return;
         }
     }
@@ -312,15 +318,6 @@ static embed_bool answer_end(embed_u8 slot, HttpRespEnd how)
 const HttpRespSink protocore_h2_resp_sink = {
     .head = answer_head, .interim = answer_interim, .room = answer_room, .body = answer_body, .end = answer_end};
 
-static void close_conn(const embed_u8 *work)
-{
-    (void)work;
-    const embed_u8 slot = H2Server.slot;
-    http_h2[slot] = 0;
-    http_h2_checked[slot] = 0;
-    http_resp_sink[slot] = EMBED_NULL;
-}
-
 // Designated. Thus a member's position in the struct does not decide what it binds to.
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -329,7 +326,7 @@ embed_u8 *protocore_h2_server_span(void)
     return s_work;
 }
 
-H2ServerNs H2Server = {.open = open_conn, .data = data, .close = close_conn};
+H2ServerNs H2Server = {.open = open_conn, .data = data};
 
 EMBED_END_DECLS
 

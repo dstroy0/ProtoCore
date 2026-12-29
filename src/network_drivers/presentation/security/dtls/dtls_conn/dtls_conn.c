@@ -49,11 +49,7 @@ static embed_bool is_ciphertext(embed_u8 b0)
 // connection id, or 0 if none. On the wire, the CID has no length prefix (RFC 9146).
 static embed_word ciphertext_record_len(const embed_u8 *rec, embed_word avail, embed_word cid_len)
 {
-    if (avail < 1)
-    {
-        return 0;
-    }
-    embed_u8 b0 = rec[0];
+    embed_u8 b0 = rec[0]; // the walk of the datagram stops at its end. Thus one octet is there
     embed_word off = 1;
     if (b0 & 0x10) // C bit: connection id present, cid_len bytes (known only from negotiation)
     {
@@ -128,16 +124,12 @@ static void flight_reset(DtlsConn *c)
 static embed_bool flight_add(const embed_u8 *work, DtlsConn *c, embed_u16 epoch, const embed_u8 *tls_msg,
                              embed_word tls_len)
 {
-    // tls_len < 4 is defensive. No input that the server accepts gets to it. Every caller passes the output of a
-    // builder, and a TLS handshake message is never shorter than its own 4-byte header. Thus it, and every `if
-    // (!flight_add(...))` at the call sites, carry coverage exclusions.
-    if (tls_len < 4)
-    {
-        return EMBED_FALSE;
-    }
+    // A builder gives the length zero when its message does not fit, for example a long certificate. This test is for
+    // each builder.
+    //
     // sec 4.3: what one fragment may carry is the path's datagram less the record around it and the
     // fragment's own header. A path too small to carry any body cannot carry a handshake.
-    if (c->pmtu <= PROTOCORE_DTLS_REC_OVERHEAD_MAX + PROTOCORE_DTLS_HS_HDR_LEN)
+    if (tls_len < 4 || c->pmtu <= PROTOCORE_DTLS_REC_OVERHEAD_MAX + PROTOCORE_DTLS_HS_HDR_LEN)
     {
         return EMBED_FALSE;
     }
@@ -152,19 +144,17 @@ static embed_bool flight_add(const embed_u8 *work, DtlsConn *c, embed_u16 epoch,
     embed_u32 off = 0;
     do
     {
-        if (c->flight_count >= PROTOCORE_DTLS_FLIGHT_MSGS)
-        {
-            return EMBED_FALSE;
-        }
         embed_u32 take = body_len - off;
         if (take > per_frag)
         {
             take = per_frag;
         }
-        embed_word dtls_handshake_n =
-            DtlsHandshake.frag_build(work, msg_type, msg_seq, body_len, off, tls_msg + 4 + off, take,
-                                     c->flight_buf + c->flight_len, EMBED_SIZEOF(c->flight_buf) - c->flight_len);
-        const embed_word flen = dtls_handshake_n;
+        // The table of the flight has a fixed size, and the storage of the fragments has one too.
+        const embed_word flen =
+            c->flight_count >= PROTOCORE_DTLS_FLIGHT_MSGS
+                ? 0u
+                : DtlsHandshake.frag_build(work, msg_type, msg_seq, body_len, off, tls_msg + 4 + off, take,
+                                           c->flight_buf + c->flight_len, EMBED_SIZEOF(c->flight_buf) - c->flight_len);
         if (!flen)
         {
             return EMBED_FALSE;
@@ -234,6 +224,10 @@ static void flight_disarm(DtlsConn *c)
     c->awaiting_reply = EMBED_FALSE;
 }
 
+// The hash of the first ClientHello and the cookie have a fixed size. Thus their two builders always have the room.
+EMBED_STATIC_ASSERT(PROTOCORE_DTLS_CONN_MSG_CAP >= 4u + TLS13_SECRET_MAX, "a message_hash fits the message buffer");
+EMBED_STATIC_ASSERT(PROTOCORE_DTLS_COOKIE_MAX >= 1u + 8u + 2u + IDEMIP_SHA256_LEN, "a cookie with no payload fits");
+
 // Send a HelloRetryRequest (RFC 9147 §5.1, RFC 8446 §4.1.4). It asks the client to try again with an X25519 key_share,
 // and binds a stateless return-routability cookie to the peer address. Per RFC 8446 §4.4.1, the transcript starts
 // again as the synthetic message_hash(ClientHello1), before the HRR goes into it. Thus the final transcript is
@@ -255,23 +249,13 @@ static int send_hello_retry(const embed_u8 *work, DtlsConn *c, const Tls13Client
     Tls13MsgV.build_message_hash_args.ch1_hash = ch1_hash;
     Tls13Msg.build_message_hash(work);
     embed_word n = Tls13MsgV.n;
-    if (!n)
-    {
-        return fail(c, ALERT_INTERNAL_ERROR);
-    }
     transcript_add(c, c->transcript, c->msgbuf, n); // transcript only; message_hash is never sent
 
     // Stateless cookie with an empty payload: this connection keeps its own transcript across the
     // retry. Thus the cookie only has to prove return-routability and bind the client address.
     embed_u8 cookie[PROTOCORE_DTLS_COOKIE_MAX];
-    embed_word dtls_handshake_n =
-        DtlsHandshake.cookie_make(work, c->mac_work, c->cfg.cookie_key, Clock.ms, EMBED_NULL, 0, c->peer_addr,
-                                  c->peer_addr_len, cookie, EMBED_SIZEOF(cookie));
-    embed_word clen = dtls_handshake_n;
-    if (!clen)
-    {
-        return fail(c, ALERT_INTERNAL_ERROR);
-    }
+    const embed_word clen = DtlsHandshake.cookie_make(work, c->mac_work, c->cfg.cookie_key, Clock.ms, EMBED_NULL, 0,
+                                                      c->peer_addr, c->peer_addr_len, cookie, EMBED_SIZEOF(cookie));
 
     Tls13MsgV.build_hello_retry_request_args.out = c->msgbuf;
     Tls13MsgV.build_hello_retry_request_args.cap = EMBED_SIZEOF(c->msgbuf);
@@ -284,10 +268,6 @@ static int send_hello_retry(const embed_u8 *work, DtlsConn *c, const Tls13Client
     Tls13MsgV.build_hello_retry_request_args.dtls = /*dtls=*/EMBED_TRUE;
     Tls13Msg.build_hello_retry_request(work);
     n = Tls13MsgV.n;
-    if (!n)
-    {
-        return fail(c, ALERT_INTERNAL_ERROR);
-    }
     transcript_add(c, c->transcript, c->msgbuf, n);
     flight_reset(c);
     if (!flight_add(work, c, 0, c->msgbuf, n) || !flight_transmit(work, c, out, out_cap, out_len))
@@ -433,10 +413,6 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     Tls13MsgV.build_server_hello_args.conn_id_len = c->cid_negotiated ? c->local_cid_len : 0;
     Tls13Msg.build_server_hello(work);
     embed_word n = Tls13MsgV.n;
-    if (!n)
-    {
-        return fail(c, ALERT_INTERNAL_ERROR);
-    }
     transcript_add(c, c->transcript, c->msgbuf, n);
     if (!flight_add(work, c, 0, c->msgbuf, n))
     {
@@ -511,10 +487,6 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
         Tls13Msg.build_certificate(work);
         n = Tls13MsgV.n;
     }
-    if (!n)
-    {
-        return fail(c, ALERT_INTERNAL_ERROR);
-    }
     transcript_add(c, c->transcript, c->msgbuf, n);
     if (!flight_add(work, c, 2, c->msgbuf, n))
     {
@@ -531,10 +503,6 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     Tls13MsgV.build_cert_verify_args.seed = c->cfg.ed25519_seed;
     Tls13Msg.build_cert_verify(work);
     n = Tls13MsgV.n;
-    if (!n)
-    {
-        return fail(c, ALERT_INTERNAL_ERROR);
-    }
     transcript_add(c, c->transcript, c->msgbuf, n);
     if (!flight_add(work, c, 2, c->msgbuf, n))
     {
@@ -585,9 +553,9 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
 // Verify the client's Finished and complete the handshake.
 static int handle_client_finished(const embed_u8 *work, DtlsConn *c, const embed_u8 *msg, embed_word msg_len)
 {
-    if (msg[0] != TLS_HS_FINISHED || msg_len != 4 + c->ks.len)
+    if (msg_len != 4 + c->ks.len) // the caller knows the type of the message
     {
-        return fail(c, ALERT_DECODE_ERROR); // only routes a Finished here. Thus the type arm cannot run
+        return fail(c, ALERT_DECODE_ERROR);
     }
     Tls13KsV.bind.ks = &c->ks;
     Tls13KsV.finished_args.base_secret = c->ks.s + TLS13_KS_CLIENT_HS;

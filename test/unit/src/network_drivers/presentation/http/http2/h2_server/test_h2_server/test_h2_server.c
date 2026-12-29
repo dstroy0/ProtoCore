@@ -794,7 +794,10 @@ void test_h2s_a_cancelled_response_leaves_the_next_request(void)
 void test_h2s_a_frame_that_cannot_go_out_ends_the_connection(void)
 {
     request_taken();
+    TEST_ASSERT_FALSE(SINK.interim(0, "no head", 7u));
+    TEST_ASSERT_FALSE(SINK.head(0, "no head", 7u, EMBED_FALSE));
     g_write_fails = EMBED_TRUE;
+    TEST_ASSERT_FALSE(SINK.interim(0, HEAD_200, EMBED_SIZEOF(HEAD_200) - 1u));
     TEST_ASSERT_FALSE(SINK.head(0, HEAD_200, EMBED_SIZEOF(HEAD_200) - 1u, EMBED_FALSE));
     embed_word room = 1u;
     TEST_ASSERT_FALSE(SINK.room(0, &room));
@@ -803,4 +806,65 @@ void test_h2s_a_frame_that_cannot_go_out_ends_the_connection(void)
     TEST_ASSERT_NOT_EQUAL(
         CONN_ACTIVE, (int)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].state));
     g_write_fails = EMBED_FALSE;
+}
+
+// The code of the last GOAWAY in the output, or 0xFFFFFFFF with none.
+static embed_u32 goaway_code(void)
+{
+    embed_u32 code = 0xFFFFFFFFu;
+    embed_word off = 0;
+    while (off + H2_FRAME_HEADER_LEN + 8u <= g_out_len)
+    {
+        H2FrameV.parse_args.buf = g_out + off;
+        H2FrameV.parse_args.len = H2_FRAME_HEADER_LEN;
+        H2Frame.parse_header(EMBED_NULL);
+        const embed_u8 *const payload = g_out + off + H2_FRAME_HEADER_LEN;
+        if (H2FrameV.header.type == H2_GOAWAY)
+        {
+            code = ((embed_u32)payload[4] << 24) | ((embed_u32)payload[5] << 16) | ((embed_u32)payload[6] << 8) |
+                   payload[7];
+        }
+        off += H2_FRAME_HEADER_LEN + H2FrameV.header.length;
+    }
+    return code;
+}
+
+// RFC 9113 sec 5.4.1: "After sending the GOAWAY frame for an error condition, the endpoint MUST close the TCP
+// connection." The bridge sends the GOAWAY with the code of the error, and tells its caller to close.
+void test_h2s_a_connection_error_ends_the_connection(void)
+{
+    static const embed_u8 SHORT_PING[H2_FRAME_HEADER_LEN + 1u] = {0, 0, 1, H2_PING, 0, 0, 0, 0, 0, 0};
+    const Hdr f[] = {BASE3};
+    feed_request(f, 3);
+    TEST_ASSERT_FALSE(H2Server.ended);
+    TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, goaway_code());
+    in_add(SHORT_PING, EMBED_SIZEOF(SHORT_PING));
+    wire_run();
+    TEST_ASSERT_TRUE(H2Server.ended);
+    TEST_ASSERT_EQUAL_HEX32(H2_FRAME_SIZE_ERROR, goaway_code());
+}
+
+// A block with no field is malformed. On a new connection there is no request to drop. Behind a request whose answer is
+// in progress, that request stays.
+void test_h2s_a_block_with_no_field_resets_its_stream_alone(void)
+{
+    feed_request(EMBED_NULL, 0u);
+    assert_malformed();
+
+    request_taken();
+    TEST_ASSERT_TRUE(SINK.head(0, HEAD_200, EMBED_SIZEOF(HEAD_200) - 1u, EMBED_FALSE));
+    embed_u8 frame[H2_FRAME_HEADER_LEN + 4u];
+    H2FrameV.rst_args.buf = frame;
+    H2FrameV.rst_args.cap = EMBED_SIZEOF(frame);
+    H2FrameV.rst_args.stream_id = 1u;
+    H2FrameV.rst_args.error = H2_CANCEL;
+    H2Frame.build_rst_stream(EMBED_NULL);
+    in_add(frame, H2FrameV.n);
+    headers_add(3u, EMBED_NULL, 0u, EMBED_TRUE);
+    g_out_len = 0u;
+    wire_run();
+    embed_u32 error = 0u;
+    TEST_ASSERT_EQUAL_INT(1, out_count(H2_RST_STREAM, &error));
+    TEST_ASSERT_EQUAL_UINT32(H2_PROTOCOL_ERROR, error);
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, (int)http_pool[0].parse_state);
 }

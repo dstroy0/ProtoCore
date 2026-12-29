@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **432 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **433 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -345,6 +345,7 @@ The native test matrix has **432 environments**, one for each feature. [`harness
 | `native_powerlink` | `PROTOCORE_ENABLE_POWERLINK=1` | `unit/src/services/fieldbus/powerlink/test_powerlink` | Ethernet POWERLINK basic frame codec (services/fieldbus/powerlink). |
 | `native_preempt_queue` | `PROTOCORE_ENABLE_PREEMPT_QUEUE=1`, `PROTOCORE_PQ_DEPTH=4`, `PROTOCORE_PQ_ITEM_SIZE=16`, `PROTOCORE_ENABLE_DMA=1`, `MMGR_ENABLE_DMA=1`, `MMGR_ACCEPT_DEFAULTS=1`, `PROTOCORE_DMA_BUF_SIZE=8`, `PROTOCORE_DMA_CHANNELS=2` | `unit/src/server/core/test_preempt_queue` | Preempting work queue (server/core/preempt_queue), v5 real-time ingest. |
 | `native_presentation` | default | `unit/src/network_drivers/presentation/test_presentation` | test_presentation against the native_stack_l46 stack. |
+| `native_presentation_tls` | `PROTOCORE_ENABLE_HTTP2=1`, `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_JWT=1`, `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_JSON=1` | `unit/src/network_drivers/presentation/test_presentation_tls` | The data path of a TLS connection (network_drivers/presentation/presentation.c). |
 | `native_presentation_ws` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/network_drivers/presentation/test_presentation` | test_presentation with WebSocket and SSE in the build. |
 | `native_primitives` | default | `unit/src/shared/crc/test_crc` | Shared no-stdlib primitives (shared). |
 | `native_profibus` | `PROTOCORE_ENABLE_PROFIBUS=1` | `unit/src/services/fieldbus/profibus/test_profibus` | PROFIBUS-DP FDL telegram codec (services/fieldbus/profibus). |
@@ -392,10 +393,10 @@ The native test matrix has **432 environments**, one for each feature. [`harness
 | `native_rtc` | `PROTOCORE_ENABLE_RTC=1` | `unit/src/server/peripherals/rtc/test_rtc` | DS1307/DS3231 RTC conversions (server/peripherals/rtc). |
 | `native_s7comm` | `PROTOCORE_ENABLE_S7COMM=1` | `unit/src/services/fieldbus/s7comm/test_s7comm` | Siemens S7comm PDU codec (services/fieldbus/s7comm). |
 | `native_safety_scl` | `PROTOCORE_ENABLE_SAFETY_SCL=1` | `unit/src/services/machine_tool/safety_scl/test_safety_scl` | IEC 61784-3 black-channel Safety Communication Layer primitives (services/machine_tool/safety_scl): the monitoring-counter state machine, the receive watchdog, and the fail-safe latch the four safety ... |
-| `native_sb_modbus` | `PROTOCORE_ENABLE_SOUTHBOUND=1`, `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/southbound/sb_modbus/test_sb_modbus` | Modbus-master southbound driver adapter (services/southbound/sb_modbus): binds the transport-agnostic Modbus TCP master codec into the southbound driver framework. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_sb_modbus` | `PROTOCORE_ENABLE_SOUTHBOUND=1`, `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/southbound/sb_modbus/test_sb_modbus` | Modbus-master southbound driver adapter (services/southbound/sb_modbus): binds the transport-agnostic Modbus TCP master codec into the southbound driver framework. |
 | `native_scp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (RCP) protocol wire codec (network_drivers/application/scp). |
 | `native_scp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_MNT_RAM_FILES=8`, `PROTOCORE_MNT_RAM_FILE_SIZE=2048` | `unit/src/network_drivers/application/scp/test_ssh_scp` | The SCP server (application/scp/ssh_scp/ssh_scp.c) on a live connection of the host link. |
 | `native_scp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (rcp) wire codec (network_drivers/application/scp). |
@@ -495,10 +496,10 @@ The native test matrix has **432 environments**, one for each feature. [`harness
 | `native_tpm` | `PROTOCORE_ENABLE_TPM=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/server/peripherals/tpm/test_tpm` | TPM 2.0 driver on the FIFO interface of the PTP, on SPI and I2C (server/peripherals/tpm). |
 | `native_trace_capture` | `PROTOCORE_ENABLE_TRACE_CAPTURE=1`, `PROTOCORE_TC_MAX_WINDOW_SAMPLES=32` | `unit/src/server/signaling/test_trace_capture` | Pre/post-trigger sample-window assembler (`server/signaling/trace_capture`), v5 high-rate acquisition. |
 | `native_transport` | default | `unit/src/network_drivers/presentation/ssh/transport/transport/test_transport` | test_transport against the native_stack_l46 stack. |
-| `native_tsan` | `g`, `O1`, `fsanitize=thread`, `pthread` | `env/transport/test_concurrency` | Same harness under ThreadSanitizer. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_tsan` | `g`, `O1`, `fsanitize=thread`, `pthread` | `env/transport/test_concurrency` | Same harness under ThreadSanitizer. |
 | `native_ubx_codec` | `PROTOCORE_ENABLE_UBX=1` | `unit/src/services/timing_position/ubx/test_ubx` | u-blox UBX binary protocol codec (services/timing_position/ubx). |
 | `native_udp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/transport/udp/test_udp` | The UDP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host. |
 | `native_udp_telemetry` | `PROTOCORE_ENABLE_UDP_TELEMETRY=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/udp_telemetry/test_udp_telemetry` | UDP telemetry line builder (services/iot/udp_telemetry): InfluxDB line-protocol formatting, host-tested. |
@@ -764,7 +765,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7428 test cases**, in **386** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7447 test cases**, in **387** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -15534,7 +15535,7 @@ A full directory of all **7428 test cases**, in **386** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dtls_conn (40 tests)</b></summary>
+<summary><b>test_dtls_conn (44 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_full_handshake</b></summary>
@@ -16017,6 +16018,52 @@ A full directory of all **7428 test cases**, in **386** test suite directories. 
   <details style="margin-left: 20px;">
     <summary><b>test_low_order_keyshare_one_is_refused</b></summary>
 
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_message_of_a_flight_on_a_small_path</b> &mdash; <i>A HelloRetryRequest is a flight too.</i></summary>
+
+    * **Objective**: A HelloRetryRequest is a flight too.
+    * **Assertions**:
+      * `Assert equal uint (0u, works)`
+      * `Assert true (g_dtls.flight_msgs[at].len <= PROTOCORE_DTLS_HS_HDR_LEN + body)`
+      * `Assert true (works > 0u)`
+      * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, hello, length, out, EMBED_SIZEOF(out)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_hello_that_the_server_cannot_take</b> &mdash; <i>The list of the certificate types is at the end of this ClientHello: X.509 and RawPublicKey.</i></summary>
+
+    * **Objective**: The list of the certificate types is at the end of this ClientHello: X.509 and RawPublicKey.
+    * **Assertions**:
+      * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, SHORT, EMBED_SIZEOF(SHORT), out, EMBED_SIZEOF(out)))`
+      * `TEST_ASSERT_EQUAL_HEX8(0x13, hello[42]);`
+      * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, hello, length, out, EMBED_SIZEOF(out)))`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00, hello[length - 2u]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x02, hello[length - 1u]);`
+      * `Assert true (message_to_new_server(&g_dtls, &cfg, hello, length, out, EMBED_SIZEOF(out)) > 0)`
+      * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, hello, length, out, EMBED_SIZEOF(out)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_plaintext_record_that_ends_early</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, DtlsServerV.n)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_application_records_with_a_connection_id</b></summary>
+
+    * **Assertions**:
+      * `Assert true (sent > 0u)`
+      * `Assert true (DtlsServerV.ok)`
+      * `Assert equal uint (EMBED_SIZEOF(PAYLOAD), length)`
+      * `Assert equal memory (PAYLOAD, plain, EMBED_SIZEOF(PAYLOAD))`
+      * `Assert true (DtlsServerV.n > 0)`
+      * `Assert equal memory (CLIENT_ID, record + 1, EMBED_SIZEOF(CLIENT_ID))`
+      * `Assert true (DtlsRecord.unprotect(dtls_record_work, &g_dtls.ep3_srv, 1, record, (embed_word)`
+      * `Assert equal memory (PAYLOAD, plain, EMBED_SIZEOF(PAYLOAD))`
   </details>
 
 </details>
@@ -24176,7 +24223,7 @@ A full directory of all **7428 test cases**, in **386** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_h2_conn (49 tests)</b></summary>
+<summary><b>test_h2_conn (56 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_init_and_request</b></summary>
@@ -24234,6 +24281,7 @@ A full directory of all **7428 test cases**, in **386** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_FALSE(`
+      * `TEST_ASSERT_EQUAL_HEX32(H2_PROTOCOL_ERROR, H2ConnV.error);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -24317,14 +24365,6 @@ A full directory of all **7428 test cases**, in **386** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_TRUE(`
       * `Assert equal int (1, count_frames(cap.out, cap.out_len, H2_RST_STREAM, EMBED_NULL))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_h2_headers_on_ended_stream_is_a_connection_error</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_TRUE(`
-      * `TEST_ASSERT_FALSE(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -24437,14 +24477,6 @@ A full directory of all **7428 test cases**, in **386** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_h2_goaway_then_ignore</b></summary>
-
-    * **Assertions**:
-      * `Assert true (feed_frame(g_conn, H2_GOAWAY, 0, 0, ga, 8))`
-      * `TEST_ASSERT_TRUE(`
-  </details>
-
-  <details style="margin-left: 20px;">
     <summary><b>test_h2_settings_ack_and_bad</b></summary>
 
     * **Assertions**:
@@ -24510,12 +24542,15 @@ A full directory of all **7428 test cases**, in **386** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_h2_null_callbacks</b></summary>
+    <summary><b>test_h2_null_callbacks</b> &mdash; <i>The end of a body in a trailer section, and a reset, have no callback either.</i></summary>
 
+    * **Objective**: The end of a body in a trailer section, and a reset, have no callback either.
     * **Assertions**:
       * `TEST_ASSERT_TRUE(`
       * `TEST_ASSERT_EQUAL_UINT32(1, H2_CONN_CTX(g_conn)->last_peer_stream);`
       * `Assert true (feed_frame(g_conn, H2_DATA, H2_FLAG_END_STREAM, 1, body, 3))`
+      * `Assert true (feed_frame(g_conn, H2_HEADERS, H2_FLAG_END_HEADERS | H2_FLAG_END_STREAM, 3u, EMBED_NULL, 0u))`
+      * `Assert true (feed_frame(g_conn, H2_RST_STREAM, 0u, 3u, (const embed_u8 *)"\0\0\0\x08", 4u))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -24727,6 +24762,108 @@ A full directory of all **7428 test cases**, in **386** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(H2_HTTP_1_1_REQUIRED, cap.out[H2_FRAME_HEADER_LEN + 3u]);`
       * `TEST_ASSERT_EQUAL_UINT32(1u, cap.reset_sid);`
       * `Assert false (H2ConnV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_h2_each_connection_error_has_its_code</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (feed_frame(g_conn, bad->type, bad->flags, bad->stream_id, bad->octets, bad->length)`
+      * `TEST_ASSERT_EQUAL_HEX32_MESSAGE(bad->code, H2ConnV.error, bad->what);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_h2_the_preface_ends_with_settings</b></summary>
+
+    * **Assertions**:
+      * `Assert true (H2ConnV.ok)`
+      * `Assert false (at == 0u ? feed_frame(g_conn, H2_PING, 0u, 0u, PING, 8u)`
+      * `TEST_ASSERT_EQUAL_HEX32(H2_PROTOCOL_ERROR, H2ConnV.error);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_h2_a_field_block_is_one_sequence</b></summary>
+
+    * **Assertions**:
+      * `Assert true (feed_frame(g_conn, H2_HEADERS, 0u, 1u, part, 1u))`
+      * `Assert false (goes_on)`
+      * `TEST_ASSERT_EQUAL_HEX32(at < 3u ? H2_PROTOCOL_ERROR : H2_COMPRESSION_ERROR, H2ConnV.error);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_h2_a_block_with_no_use_updates_the_table</b></summary>
+
+    * **Assertions**:
+      * `Assert true (feed_frame(g_conn, H2_DATA, H2_FLAG_END_STREAM, 1u, (const embed_u8 *)"x", 1u))`
+      * `Assert true (feed_frame(g_conn, H2_PRIORITY, 0u, 1u, SHORT_PRIORITY, 4u))`
+      * `Assert true (respond(1u, HEAD_PLAIN, "x", 1u))`
+      * `Assert true (feed_frame(g_conn, H2_HEADERS, flags, 1u, RFC7541_C31, EMBED_SIZEOF(RFC7541_C31)))`
+      * `TEST_ASSERT_EQUAL_UINT32(used + 57u, hpack_used());`
+      * `Assert equal uint (fields, cap.req_headers.n)`
+      * `TEST_ASSERT_EQUAL_HEX32(RESET[at], error);`
+      * `TEST_ASSERT_EQUAL_INT(RESET[at] == H2_NO_ERROR ? 0 : 1,`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_h2_rejected_data_returns_to_the_connection_window</b></summary>
+
+    * **Assertions**:
+      * `Assert true (feed_frame(g_conn, H2_DATA, H2_FLAG_END_STREAM, 1u, (const embed_u8 *)"x", 1u))`
+      * `Assert true (feed_frame(g_conn, H2_DATA, 0u, 1u, (const embed_u8 *)"late", 4u))`
+      * `Assert equal int (1, count_frames(cap.out, cap.out_len, H2_WINDOW_UPDATE, EMBED_NULL))`
+      * `Assert equal int (1, count_frames(cap.out, cap.out_len, H2_RST_STREAM, EMBED_NULL))`
+      * `Assert true (feed_frame(g_conn, H2_DATA, 0u, 1u, (const embed_u8 *)"long", 4u))`
+      * `Assert equal int (1, count_frames(cap.out, cap.out_len, H2_WINDOW_UPDATE, EMBED_NULL))`
+      * `Assert equal int (1, count_frames(cap.out, cap.out_len, H2_RST_STREAM, EMBED_NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_h2_the_streams_go_on_behind_a_goaway_of_the_client</b></summary>
+
+    * **Assertions**:
+      * `Assert true (feed_frame(g_conn, H2_GOAWAY, 0u, 0u, GOAWAY, 8u))`
+      * `Assert true (feed_frame(g_conn, H2_DATA, H2_FLAG_END_STREAM, 1u, (const embed_u8 *)"hello", 5u))`
+      * `Assert equal string ("hello", cap.body)`
+      * `Assert true (respond(1u, HEAD_PLAIN, "x", 1u))`
+      * `Assert true (feed_frame(g_conn, H2_DATA, 0u, 0u, GOAWAY, 1u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_h2_settings_and_fields_with_no_effect</b> &mdash; <i>Literal fields with a new name (RFC 7541 sec 6.2.2): `accept-charset` has 14 octets.</i></summary>
+
+    * **Objective**: Literal fields with a new name (RFC 7541 sec 6.2.2): `accept-charset` has 14 octets.
+    * **Assertions**:
+      * `Assert true (feed_frame(g_conn, H2_SETTINGS, 0u, 0u, LIST_SIZE, EMBED_SIZEOF(LIST_SIZE)))`
+      * `TEST_ASSERT_EQUAL_UINT32(0x2000u, H2_CONN_CTX(g_conn)->peer.max_header_list_size);`
+      * `Assert true (feed_frame(g_conn, H2_HEADERS, H2_FLAG_END_HEADERS, 1u, FIELD, EMBED_SIZEOF(FIELD)))`
+      * `Assert equal string ("accept-charset", cap.req_headers.f[0].name)`
+      * `Assert false (find_stream(g_conn, 1u)->has_content_length)`
+      * `TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, H2_FLAG_END_HEADERS | H2_FLAG_END_STREAM, 1u, EMPTY_NAME,`
+      * `Assert true (cap.data_end)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_h2_frames_behind_the_end_of_a_stream</b></summary>
+
+    * **Assertions**:
+      * `Assert false (respond(0u, HEAD_PLAIN, "x", 1u))`
+      * `Assert true (respond(1u, HEAD_PLAIN, "x", 1u))`
+      * `Assert true (feed_frame(g_conn, H2_RST_STREAM, 0u, 1u, CODE, 4u))`
+      * `Assert equal uint (1u, cap.resets)`
+      * `Assert true (length > 0u)`
+      * `Assert true (feed_frame(g_conn, H2_HEADERS, 0u, 3u, EMBED_NULL, 0u))`
+      * `Assert true (respond(3u, HEAD_PLAIN, "x", 1u))`
+      * `Assert true (feed_frame(g_conn, H2_CONTINUATION, H2_FLAG_END_HEADERS, 3u, block, length))`
+      * `Assert null (find_stream(g_conn, 3u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_h2_a_head_larger_than_a_frame_sends_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert false (H2ConnV.ok)`
+      * `Assert equal uint (0u, cap.out_len)`
+      * `Assert true (respond(1u, HEAD_PLAIN, "x", 1u))`
   </details>
 
 </details>
@@ -24946,7 +25083,7 @@ A full directory of all **7428 test cases**, in **386** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_h2_server (34 tests)</b></summary>
+<summary><b>test_h2_server (36 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_h2s_minimal_request_is_accepted</b> &mdash; <i>RFC 9113 sec 5.1.1: a client MUST use odd-numbered stream identifiers and 0 cannot establish a stream.</i></summary>
@@ -25214,11 +25351,34 @@ A full directory of all **7428 test cases**, in **386** test suite directories. 
     <summary><b>test_h2s_a_frame_that_cannot_go_out_ends_the_connection</b></summary>
 
     * **Assertions**:
+      * `Assert false (SINK.interim(0, "no head", 7u))`
+      * `Assert false (SINK.head(0, "no head", 7u, EMBED_FALSE))`
+      * `Assert false (SINK.interim(0, HEAD_200, EMBED_SIZEOF(HEAD_200) - 1u))`
       * `Assert false (SINK.head(0, HEAD_200, EMBED_SIZEOF(HEAD_200) - 1u, EMBED_FALSE))`
       * `Assert false (SINK.room(0, &room))`
       * `Assert false (SINK.body(0, "a", 1u, EMBED_TRUE))`
       * `Assert true (SINK.end(0, HTTP_RESP_CUT))`
       * `TEST_ASSERT_NOT_EQUAL(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_h2s_a_connection_error_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false (H2Server.ended)`
+      * `TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, goaway_code());`
+      * `Assert true (H2Server.ended)`
+      * `TEST_ASSERT_EQUAL_HEX32(H2_FRAME_SIZE_ERROR, goaway_code());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_h2s_a_block_with_no_field_resets_its_stream_alone</b></summary>
+
+    * **Assertions**:
+      * `Assert true (SINK.head(0, HEAD_200, EMBED_SIZEOF(HEAD_200) - 1u, EMBED_FALSE))`
+      * `Assert equal int (1, out_count(H2_RST_STREAM, &error))`
+      * `TEST_ASSERT_EQUAL_UINT32(H2_PROTOCOL_ERROR, error);`
+      * `Assert equal int (PARSE_COMPLETE, (int)http_pool[0].parse_state)`
   </details>
 
 </details>
@@ -52323,6 +52483,73 @@ A full directory of all **7428 test cases**, in **386** test suite directories. 
       * `Assert equal (PARSE_COMPLETE, http_pool[0].parse_state)`
       * `Assert equal (PARSE_COMPLETE, http_pool[0].parse_state)`
       * `Assert equal string ("GET", http_pool[0].method)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_presentation_tls (6 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_no_protocol_runs_before_the_end_of_the_handshake</b></summary>
+
+    * **Assertions**:
+      * `Assert true (connection_is_open())`
+      * `Assert equal uint (0u, g_alpn_reads)`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, http_h2[SLOT]);`
+      * `Assert false (connection_is_open())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_alpn_h2_starts_the_engine</b> &mdash; <i>The indexed fields of RFC 7541 Appendix A: ":method: GET", ":scheme: https" and ":path: /".</i></summary>
+
+    * **Objective**: The indexed fields of RFC 7541 Appendix A: ":method: GET", ":scheme: https" and ":path: /".
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(1u, http_h2[SLOT]);`
+      * `Assert equal ptr (&protocore_h2_resp_sink, http_resp_sink[SLOT])`
+      * `Assert true (frame_went_out(H2_SETTINGS))`
+      * `Assert equal uint (1u, g_alpn_reads)`
+      * `Assert equal int (PARSE_COMPLETE, (int)http_pool[SLOT].parse_state)`
+      * `Assert equal string ("GET", http_pool[SLOT].method)`
+      * `Assert true (connection_is_open())`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, http_h2[SLOT]);`
+      * `Assert null (http_resp_sink[SLOT])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connection_error_of_http2_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (frame_went_out(H2_GOAWAY))`
+      * `Assert false (connection_is_open())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_frame_that_cannot_go_out_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (TLS_CONN_FAILED, (int)g_tls.state)`
+      * `Assert false (connection_is_open())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_other_protocol_is_http1</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(0u, http_h2[SLOT]);`
+      * `Assert null (http_resp_sink[SLOT])`
+      * `Assert equal int (PARSE_COMPLETE, (int)http_pool[SLOT].parse_state)`
+      * `Assert equal string ("/a", http_pool[SLOT].path)`
+      * `Assert equal uint (6u, g_in_len - g_in_off)`
+      * `Assert equal uint (6u, g_in_len - g_in_off)`
+      * `Assert false (connection_is_open())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_close_event_clears_the_request</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PARSE_METHOD, (int)http_pool[SLOT].parse_state)`
   </details>
 
 </details>
