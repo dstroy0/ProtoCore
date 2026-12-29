@@ -25,7 +25,7 @@ src/network_drivers/presentation/http/http2/hpack/hpack.c	0	6	6
 src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c	6	16	18
 src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c	3	7	7
 src/network_drivers/presentation/http/http3/h3_server/h3_server.c	4	7	7
-src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c	5	5	5
+src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c	4	4	4
 src/network_drivers/presentation/http/http3/quic_packet/quic_packet.c	0	3	3
 src/network_drivers/presentation/http/http3/quic_server/quic_server.c	4	10	11
 src/network_drivers/presentation/http/http_fields/http_fields.c	3	8	8
@@ -34,7 +34,7 @@ src/network_drivers/presentation/http/route/http_route/http_route.c	1	1	1
 src/network_drivers/presentation/http/sse/sse.c	2	2	2
 src/network_drivers/presentation/http/websocket/websocket.c	6	11	12
 src/network_drivers/presentation/presentation.c	0	1	1
-src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.c	10	19	20
+src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.c	10	18	19
 src/network_drivers/presentation/ssh/app/client/client.c	9	0	0
 src/network_drivers/presentation/ssh/app/server/server.c	2	4	4
 src/network_drivers/presentation/ssh/client/client.c	9	41	30
@@ -49,12 +49,12 @@ src/network_drivers/presentation/ssh/transport/transport/transport.h	2	4	4
 src/network_drivers/presentation/ssh/transport/zlib/zlib.c	5	5	5
 src/network_drivers/tls/handshake/handshake.c	9	4	3
 src/network_drivers/tls/key_schedule/key_schedule.c	1	1	1
-src/network_drivers/tls/record/record.c	6	8	9
+src/network_drivers/tls/record/record.c	5	6	6
 src/network_drivers/tls/tls13_msg/tls13_msg.c	0	3	2
 src/network_drivers/tls/tls13_rpk/tls13_rpk.c	1	1	1
-src/network_drivers/tls/tls_client/tls_client.c	8	22	22
+src/network_drivers/tls/tls_client/tls_client.c	8	21	21
 src/network_drivers/transport/proxy_protocol/proxy_protocol.c	4	16	16
-src/network_drivers/transport/tcp/client/client.c	1	13	14
+src/network_drivers/transport/tcp/client/client.c	1	12	13
 src/network_drivers/transport/tcp/conn_io/conn_io.h	0	1	1
 src/network_drivers/transport/tcp/lower/lower.c	6	11	10
 src/network_drivers/transport/tcp/protocol/protocol.c	2	5	5
@@ -124,7 +124,7 @@ src/services/file_transfer/http_delivery/http_delivery_routes/http_delivery_rout
 src/services/instrumentation/gpib/gpib.c	1	10	10
 src/services/iot/amqp/amqp.c	0	10	10
 src/services/iot/coap/coap/coap.c	0	7	0
-src/services/iot/coap/coaps/coaps.c	1	3	3
+src/services/iot/coap/coaps/coaps.c	0	3	3
 src/services/iot/coap/coaps_server/coaps_server.c	0	1	1
 src/services/iot/graphql/graphql.c	0	16	16
 src/services/iot/grpcweb/grpcweb.c	0	2	2
