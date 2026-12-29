@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`c9099e3`](https://github.com/dstroy0/ProtoCore/commit/c9099e3a29ee2ca620110f8abd0c15c76f6803ea))
+- update CHANGELOG.md [skip ci] ([`9f71d6e`](https://github.com/dstroy0/ProtoCore/commit/9f71d6ea41e0c532ba0ef662c79dc8bc01b110ef))
 - update test report + coverage [skip ci] ([`3c3da63`](https://github.com/dstroy0/ProtoCore/commit/3c3da638092a6dbdfe29296bf5344989cf8ee141))
 - update CHANGELOG.md [skip ci] ([`49025d0`](https://github.com/dstroy0/ProtoCore/commit/49025d0faae0a2f2d8c042f12e93176267da4312))
 - update test report + coverage [skip ci] ([`c24845f`](https://github.com/dstroy0/ProtoCore/commit/c24845f3e8c219b17694fa7541fdfcaf52ef0b95))
@@ -37,6 +39,9 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Seven more modules have a test for each line and each branch. ([`d52b36e`](https://github.com/dstroy0/ProtoCore/commit/d52b36e1548faaa327ec4941bbbda32cbc7e8f1f))
+- Fifteen modules have a test for each line and each branch. ([`40a1cb7`](https://github.com/dstroy0/ProtoCore/commit/40a1cb714f688903954702717d0b1b6fcfd3cce4))
+- CI measures the conditions of each decision, and it counts a branch of two programs one time. ([`b56b9c5`](https://github.com/dstroy0/ProtoCore/commit/b56b9c5b1eb570b1280db31f583549f2178e9be7))
 - CI fails when a file loses line coverage or branch coverage. ([`ad70086`](https://github.com/dstroy0/ProtoCore/commit/ad70086fc4e5c113f83bc0763dffadadb35a83e5))
 - The CoAP server over DTLS fits the classic ESP32 again. ([`48f778b`](https://github.com/dstroy0/ProtoCore/commit/48f778bd63836d38d55d0a73119421bdd98bc101))
 - Seven reports of SonarCloud have a fix. ([`9c7da0c`](https://github.com/dstroy0/ProtoCore/commit/9c7da0c16f581b27a718a8edd7aee91983e5a7f6))
@@ -88,6 +93,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`866921a`](https://github.com/dstroy0/ProtoCore/commit/866921add976b9e3cd3ba61136c76460a3d6e022))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`4cf3324`](https://github.com/dstroy0/ProtoCore/commit/4cf33246a65c06f18e7102136e0c79cf5c9c3d3f))
 - update the ESP32 build footprint table [skip ci] ([`a8be058`](https://github.com/dstroy0/ProtoCore/commit/a8be058bf289fde8c47866319475b89523b3ed6f))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`25a4360`](https://github.com/dstroy0/ProtoCore/commit/25a4360b621187e52e487df3fee8a05cc8ea086b))
 - update the ESP32 build footprint table [skip ci] ([`ae7d8c5`](https://github.com/dstroy0/ProtoCore/commit/ae7d8c576f54edc2314b7ce010249b47cbe96b8b))
