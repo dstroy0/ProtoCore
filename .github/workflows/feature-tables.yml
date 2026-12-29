@@ -95,3 +95,12 @@ jobs:
             examples/*/*/build_opt.h src/ports/board_profiles/board_profile.h docs/Doxyfile
           message: "docs: regenerate feature tables + configurator + build_opt.h + example index [skip ci]"
           signing-key: ${{ secrets.CI_SIGNING_KEY }}
+          # Another job can commit to main while this one runs. Thus each attempt renders the text files again from
+          # the main that it is on.
+          generate: |
+            python -m tools.ci_tooling.ci gen
+            if [ -f docs/feature_ranges.json ]; then
+              python -m tools.ci_tooling.generate.feature_budget readme docs/feature_ranges.json docs/footprints.json README.md
+            fi
+            python test/harness.py readme gen
+            npx prettier@3.9.6 --write README.md docs/README.md docs/EXAMPLES.md docs/THEMES.md docs/FAVICONS.md

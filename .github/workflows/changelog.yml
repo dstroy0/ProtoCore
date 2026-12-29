@@ -38,9 +38,15 @@ jobs:
       - name: Format CHANGELOG.md with Prettier
         run: npx prettier@3.9.6 --write docs/CHANGELOG.md
 
+      # Another job can commit to main while this one runs. Thus each attempt renders the file again from the main
+      # that it is on. The action above leaves its program in the directory of the runner.
       - name: Commit changelog
         uses: ./.github/actions/bot-commit
         with:
           files: docs/CHANGELOG.md
           message: "chore: update CHANGELOG.md [skip ci]"
           signing-key: ${{ secrets.CI_SIGNING_KEY }}
+          generate: |
+            "$RUNNER_TEMP/git-cliff/bin/git-cliff" --config docs/cliff.toml --output docs/CHANGELOG.md
+            python -m tools.ci_tooling.generate.decorate_changelog
+            npx prettier@3.9.6 --write docs/CHANGELOG.md
