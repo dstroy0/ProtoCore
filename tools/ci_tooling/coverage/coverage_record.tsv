@@ -1,205 +1,401 @@
-file	lines	branches
-src/crypto/pqc/xmss/xmss.c	0	4
-src/crypto/rng/rng.c	4	5
-src/crypto/x509/x509/x509.c	0	2
-src/crypto/x509/x509_verify/x509_verify.c	4	6
-src/network_drivers/application/dns/dns/dns.c	none	none
-src/network_drivers/application/dns/dns_server/dns_server.c	2	2
-src/network_drivers/application/dns/dns_wire/dns_wire.c	1	2
-src/network_drivers/application/file_serving/file_serving.c	2	14
-src/network_drivers/application/http_range/http_range.c	0	1
-src/network_drivers/application/mdns_service/mdns_service.c	1	3
-src/network_drivers/application/ntp_service/ntp_service.c	3	6
-src/network_drivers/application/scp/ssh_scp/ssh_scp.c	0	1
-src/network_drivers/application/sftp/sftp/sftp.c	2	6
-src/network_drivers/application/sftp/ssh_sftp/ssh_sftp.c	3	2
-src/network_drivers/application/smb/smb2/smb2.c	0	1
-src/network_drivers/application/smb/smb_client/smb_client.c	1	1
-src/network_drivers/application/ssh_forward/ssh_forward.c	3	0
-src/network_drivers/application/upload_service/upload_service.c	0	4
-src/network_drivers/application/web_assets/web_assets.c	none	none
-src/network_drivers/datalink/datalink/datalink.c	2	0
-src/network_drivers/datalink/promisc/promisc.c	2	3
-src/network_drivers/datalink/roaming/roaming.c	1	9
-src/network_drivers/datalink/rsn/rsn.c	0	17
-src/network_drivers/network/network.c	2	0
-src/network_drivers/presentation/codec/multipart/multipart.c	0	3
-src/network_drivers/presentation/http/auth/auth.c	29	21
-src/network_drivers/presentation/http/http.c	7	67
-src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c	2	9
-src/network_drivers/presentation/http/http2/h2_server/h2_server.c	10	7
-src/network_drivers/presentation/http/http2/hpack/hpack.c	0	6
-src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c	6	16
-src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c	3	7
-src/network_drivers/presentation/http/http3/h3_server/h3_server.c	4	7
-src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c	5	5
-src/network_drivers/presentation/http/http3/quic_packet/quic_packet.c	0	3
-src/network_drivers/presentation/http/http3/quic_server/quic_server.c	4	10
-src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c	0	1
-src/network_drivers/presentation/http/http_fields/http_fields.c	3	11
-src/network_drivers/presentation/http/http_parser/http_parser.c	0	66
-src/network_drivers/presentation/http/http_tokens/http_tokens.h	0	1
-src/network_drivers/presentation/http/httpcache/httpcache.c	5	24
-src/network_drivers/presentation/http/route/http_route/http_route.c	1	1
-src/network_drivers/presentation/http/sse/sse.c	2	2
-src/network_drivers/presentation/http/websocket/websocket.c	6	11
-src/network_drivers/presentation/presentation.c	4	3
-src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c	16	21
-src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.c	10	19
-src/network_drivers/presentation/ssh/app/client/client.c	11	1
-src/network_drivers/presentation/ssh/app/server/server.c	2	16
-src/network_drivers/presentation/ssh/auth/auth.c	0	2
-src/network_drivers/presentation/ssh/client/client.c	9	58
-src/network_drivers/presentation/ssh/common/common.h	5	32
-src/network_drivers/presentation/ssh/connection/connection.c	0	27
-src/network_drivers/presentation/ssh/network/network.c	2	15
-src/network_drivers/presentation/ssh/server/server.c	2	10
-src/network_drivers/presentation/ssh/ssh.c	1	4
-src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c	0	2
-src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c	1	1
-src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c	8	7
-src/network_drivers/presentation/ssh/transport/transport/transport.c	14	78
-src/network_drivers/presentation/ssh/transport/transport/transport.h	2	4
-src/network_drivers/presentation/ssh/transport/zlib/zlib.c	5	5
-src/network_drivers/presentation/telnet/telnet.c	9	5
-src/network_drivers/session/session.c	4	3
-src/network_drivers/tls/handshake/handshake.c	9	26
-src/network_drivers/tls/key_schedule/key_schedule.c	1	1
-src/network_drivers/tls/record/record.c	6	8
-src/network_drivers/tls/tls.c	13	25
-src/network_drivers/tls/tls13_msg/tls13_msg.c	0	11
-src/network_drivers/tls/tls13_rpk/tls13_rpk.c	1	1
-src/network_drivers/tls/tls_client/tls_client.c	8	22
-src/network_drivers/transport/proxy_protocol/proxy_protocol.c	4	16
-src/network_drivers/transport/tcp/client/client.c	7	35
-src/network_drivers/transport/tcp/conn_io/conn_io.h	0	1
-src/network_drivers/transport/tcp/lower/lower.c	6	18
-src/network_drivers/transport/tcp/protocol/protocol.c	2	14
-src/network_drivers/transport/tcp/server/server.c	3	8
-src/network_drivers/transport/tcp/tcp.c	none	none
-src/network_drivers/transport/udp/common/common.h	5	9
-src/network_drivers/transport/udp/udp.c	none	none
-src/ports/esp/esp_aes_hal.c	3	0
-src/ports/esp/esp_bus.c	none	none
-src/ports/esp/esp_crypto_engines.c	none	none
-src/ports/esp/esp_crypto_hal.c	none	none
-src/ports/esp/esp_crypto_reset.h	0	1
-src/ports/esp/esp_dump_hash.c	none	none
-src/ports/esp/esp_file.c	none	none
-src/ports/esp/esp_file_names.c	none	none
-src/ports/esp/esp_format.c	none	none
-src/ports/esp/esp_format_words/esp_format_words.c	0	1
-src/ports/esp/esp_nvs.c	none	none
-src/ports/esp/esp_platform.c	none	none
-src/ports/esp/esp_runtime.c	none	none
-src/ports/esp/esp_sha_hal.c	3	0
-src/ports/esp/esp_string.c	none	none
-src/ports/esp/esp_time/esp_time.c	0	12
-src/ports/esp/esp_wifi_link.c	none	none
-src/ports/esp/esp_wifi_start.c	none	none
-src/ports/esp/physical_esp.c	none	none
-src/ports/host/host_heap_info.c	7	6
-src/ports/host/host_nvs.c	6	9
-src/ports/host/host_os.h	4	9
-src/ports/host/linux_start.c	none	none
-src/ports/host/tap_link.c	22	15
-src/ports/host/win_tap/win_tap_driver.c	none	none
-src/ports/idemip/idemip_answers.h	2	4
-src/ports/idemip/idemip_net.c	135	218
-src/protocore/protocore.c	13	29
-src/server/clock/clock.c	1	1
-src/server/clock/clock.h	0	19
-src/server/core/exc_coredump/exc_coredump.c	1	2
-src/server/core/exc_decoder/exc_decoder.c	3	13
-src/server/core/power_mgmt/power_mgmt.c	27	10
-src/server/core/preempt_queue/preempt_queue.c	10	7
-src/server/core/sleep_sched/sleep_sched.c	2	2
-src/server/core/worker/worker.c	25	38
-src/server/io/middleware/middleware.c	0	2
-src/server/io/response/response.c	16	24
-src/server/io/webdav_handler/webdav_handler.c	2	4
-src/server/io/websocket_sse/websocket_sse.c	5	10
-src/server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.c	8	20
-src/server/net/relay/relay_listener/relay_listener.c	5	10
-src/server/net/sockpool/sockpool.c	0	3
-src/server/peripherals/ads1115/ads1115.c	4	4
-src/server/peripherals/fdc2214/fdc2214.c	4	4
-src/server/peripherals/i2c/i2c.h	2	2
-src/server/peripherals/ina219/ina219.c	6	11
-src/server/peripherals/mpr121/mpr121.c	6	4
-src/server/peripherals/pmbus/pmbus.c	2	5
-src/server/peripherals/rtc/rtc.c	6	6
-src/server/peripherals/sht3x/sht3x.c	10	5
-src/server/peripherals/vl53l0x/vl53l0x.c	2	2
-src/server/protocore_builtins/protocore_builtins.c	0	1
-src/server/regex/regex.c	0	1
-src/server/security/audit_log/audit_log.c	9	8
-src/server/security/auth_lockout/auth_lockout.c	2	5
-src/server/signaling/bus_capture/bus_capture.c	14	13
-src/server/signaling/device_id/device_id.c	8	1
-src/server/signaling/gpio_map_routes/gpio_map_routes.c	0	1
-src/server/storage/mnt/mnt.c	4	3
-src/server/storage/mnt_ram/mnt_ram.c	7	30
-src/server/storage/partition_monitor/partition_monitor.c	15	6
-src/server/storage/partition_monitor/partition_monitor_routes/partition_monitor_routes.c	12	0
-src/server/update/ota_service/ota_service.c	none	none
-src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.c	0	3
-src/server/web/edge_cache/edge_fetch/edge_fetch.c	0	1
-src/server/web/edge_cache/edge_mesh/edge_mesh.c	2	2
-src/server/web/web_terminal/web_terminal.c	3	6
-src/services/energy/iccp/iccp.c	5	7
-src/services/energy/sunspec/sunspec.c	1	6
-src/services/fieldbus/cip/cip.c	6	4
-src/services/fieldbus/cotp/cotp.c	2	10
-src/services/fieldbus/hostlink/hostlink.c	4	16
-src/services/fieldbus/mbus/mbus.c	0	3
-src/services/fieldbus/modbus/modbus/modbus.c	1	14
-src/services/fieldbus/s7comm/s7comm.c	2	12
-src/services/file_transfer/ftp/ftp/ftp.c	6	15
-src/services/file_transfer/ftp/ftp_session/ftp_session.c	3	22
-src/services/file_transfer/http_delivery/http_delivery_routes/http_delivery_routes.c	none	none
-src/services/instrumentation/gpib/gpib.c	1	10
-src/services/iot/amqp/amqp.c	0	10
-src/services/iot/coap/coap/coap.c	0	29
-src/services/iot/coap/coaps/coaps.c	1	3
-src/services/iot/coap/coaps_server/coaps_server.c	0	1
-src/services/iot/graphql/graphql.c	0	16
-src/services/iot/grpcweb/grpcweb.c	3	16
-src/services/iot/mqtt/mqtt/mqtt.c	0	5
-src/services/iot/sparkplug/sparkplug.c	0	1
-src/services/iot/telemetry/telemetry.c	0	8
-src/services/iot/udp_telemetry/udp_telemetry.c	2	7
-src/services/iot/xmpp/xmpp.c	8	14
-src/services/machine_tool/fanuc_j519/fanuc_j519.c	0	9
-src/services/net/flow_export/flow_export.c	7	9
-src/services/net/http_client/http_client.c	8	7
-src/services/net/smtp/smtp.c	6	14
-src/services/net/snmp/snmp_agent/snmp_agent.c	1	26
-src/services/net/snmp/snmp_crypto/snmp_crypto.c	2	7
-src/services/net/snmp/snmp_v3/snmp_v3.c	7	7
-src/services/net/ws_client/ws_client.c	8	32
-src/services/opcua/models/euromap77/euromap77.c	8	3
-src/services/opcua/models/robotics/robotics.c	8	7
-src/services/opcua/models/umati/umati.c	7	1
-src/services/radio/thread/thread.c	0	21
-src/services/radio/zigbee/zigbee.c	7	9
-src/services/security/ikev2/ikev2/ikev2.c	3	3
-src/services/security/ikev2/ikev2_natt/ikev2_natt.c	3	3
-src/services/security/oauth2/oauth2.c	0	6
-src/services/southbound/sb_modbus/sb_modbus.c	0	1
-src/services/storage/sqlite/sqlite_format/sqlite_format.c	1	2
-src/services/storage/wal/wal/wal.c	0	1
-src/services/system/control/control.c	2	7
-src/services/system/control/control.h	0	2
-src/services/system/esp/esp/esp.c	4	22
-src/services/system/esp/ipsec_db/ipsec_db.c	10	25
-src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c	4	24
-src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c	none	none
-src/services/timing_position/gnss/rtcm3/rtcm3.c	3	14
-src/services/transportation/j2735/j2735.c	2	12
-src/shared/console/console.h	0	1
-src/shared/der/der.c	0	1
-src/shared/hex/hex.c	1	2
-src/shared/log/log.c	4	0
-src/shared/pcap/pcap.c	0	1
-src/shared/time_compat/time_compat.c	0	1
+file	lines	branches	conditions
+src/crypto/pqc/hbs_hash/hbs_hash.h	0	0	first
+src/crypto/pqc/xmss/xmss.c	0	4	first
+src/crypto/rng/rng.c	4	5	first
+src/crypto/x509/x509/x509.c	0	2	first
+src/crypto/x509/x509_verify/x509_verify.c	4	6	first
+src/network_drivers/application/binary_asset_blobs/binary_asset_blobs.c	0	0	first
+src/network_drivers/application/dns/dial/dial.c	0	0	first
+src/network_drivers/application/dns/dns/dns.c	none	none	none
+src/network_drivers/application/dns/dns_resolver/dns_resolver.c	0	0	first
+src/network_drivers/application/dns/dns_server/dns_server.c	2	2	first
+src/network_drivers/application/dns/dns_wire/dns_wire.c	1	2	first
+src/network_drivers/application/file_serving/file_serving.c	2	14	first
+src/network_drivers/application/http_range/http_range.c	0	1	first
+src/network_drivers/application/mdns_adaptive/mdns_adaptive.c	0	0	first
+src/network_drivers/application/mdns_service/mdns_service.c	1	3	first
+src/network_drivers/application/ntp_server/ntp_server.c	0	0	first
+src/network_drivers/application/ntp_service/ntp_service.c	3	6	first
+src/network_drivers/application/nts/nts.c	0	0	first
+src/network_drivers/application/ptp/ptp.c	0	0	first
+src/network_drivers/application/scp/scp/scp.c	0	0	first
+src/network_drivers/application/scp/ssh_scp/ssh_scp.c	0	1	first
+src/network_drivers/application/sftp/sftp/sftp.c	2	6	first
+src/network_drivers/application/sftp/ssh_sftp/ssh_sftp.c	3	2	first
+src/network_drivers/application/smb/ntlm/ntlm.c	0	0	first
+src/network_drivers/application/smb/ntlmssp/ntlmssp.c	0	0	first
+src/network_drivers/application/smb/smb2/smb2.c	0	1	first
+src/network_drivers/application/smb/smb2/smb2.h	0	0	first
+src/network_drivers/application/smb/smb_client/smb_client.c	1	1	first
+src/network_drivers/application/smb/spnego/spnego.c	0	0	first
+src/network_drivers/application/ssh_forward/ssh_forward.c	3	0	first
+src/network_drivers/application/upload_service/upload_service.c	0	4	first
+src/network_drivers/application/web_assets/web_assets.c	none	none	none
+src/network_drivers/application/webdav/webdav.c	0	0	first
+src/network_drivers/datalink/channel_switch/channel_switch.c	0	0	first
+src/network_drivers/datalink/datalink/datalink.c	2	0	first
+src/network_drivers/datalink/promisc/promisc.c	2	3	first
+src/network_drivers/datalink/roaming/roaming.c	1	9	first
+src/network_drivers/datalink/rsn/rsn.c	0	17	first
+src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c	0	0	first
+src/network_drivers/network/forward/forward.c	0	0	first
+src/network_drivers/network/network.c	2	0	first
+src/network_drivers/physical/physical/physical.c	0	0	first
+src/network_drivers/physical/radio_power/radio_power.c	0	0	first
+src/network_drivers/presentation/codec/base64/base64.c	0	0	first
+src/network_drivers/presentation/codec/cbor/cbor.c	0	0	first
+src/network_drivers/presentation/codec/deflate/deflate/deflate.c	0	0	first
+src/network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c	0	0	first
+src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c	0	0	first
+src/network_drivers/presentation/codec/inflate/inflate.c	0	0	first
+src/network_drivers/presentation/codec/json/json.c	0	0	first
+src/network_drivers/presentation/codec/json/json.h	0	0	first
+src/network_drivers/presentation/codec/msgpack/msgpack.c	0	0	first
+src/network_drivers/presentation/codec/multipart/multipart.c	0	3	first
+src/network_drivers/presentation/http/auth/auth.c	29	21	first
+src/network_drivers/presentation/http/http.c	7	67	first
+src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c	2	9	first
+src/network_drivers/presentation/http/http2/h2_frame/h2_frame.c	0	0	first
+src/network_drivers/presentation/http/http2/h2_server/h2_server.c	10	7	first
+src/network_drivers/presentation/http/http2/hpack/hpack.c	0	6	first
+src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c	6	16	first
+src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c	3	7	first
+src/network_drivers/presentation/http/http3/h3_server/h3_server.c	4	7	first
+src/network_drivers/presentation/http/http3/qpack/qpack.c	0	0	first
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c	0	0	first
+src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c	5	5	first
+src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c	0	0	first
+src/network_drivers/presentation/http/http3/quic_packet/quic_packet.c	0	3	first
+src/network_drivers/presentation/http/http3/quic_server/quic_server.c	4	10	first
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c	0	1	first
+src/network_drivers/presentation/http/http3/quic_tp/quic_tp.c	0	0	first
+src/network_drivers/presentation/http/http3/quic_varint/quic_varint.c	0	0	first
+src/network_drivers/presentation/http/http_fields/http_fields.c	3	11	first
+src/network_drivers/presentation/http/http_head/http_head.c	0	0	first
+src/network_drivers/presentation/http/http_parser/http_parser.c	0	66	first
+src/network_drivers/presentation/http/http_tokens/http_tokens.h	0	1	first
+src/network_drivers/presentation/http/httpcache/httpcache.c	5	24	first
+src/network_drivers/presentation/http/route/http_route/http_route.c	1	1	first
+src/network_drivers/presentation/http/sse/sse.c	2	2	first
+src/network_drivers/presentation/http/websocket/websocket.c	6	11	first
+src/network_drivers/presentation/presentation.c	4	3	first
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c	16	21	first
+src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c	0	0	first
+src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.c	10	19	first
+src/network_drivers/presentation/ssh/app/client/client.c	11	1	first
+src/network_drivers/presentation/ssh/app/server/server.c	2	16	first
+src/network_drivers/presentation/ssh/auth/auth.c	0	2	first
+src/network_drivers/presentation/ssh/client/client.c	9	58	first
+src/network_drivers/presentation/ssh/common/common.h	5	32	first
+src/network_drivers/presentation/ssh/connection/connection.c	0	27	first
+src/network_drivers/presentation/ssh/network/network.c	2	15	first
+src/network_drivers/presentation/ssh/server/server.c	2	10	first
+src/network_drivers/presentation/ssh/ssh.c	1	4	first
+src/network_drivers/presentation/ssh/transport/comp/comp.c	0	0	first
+src/network_drivers/presentation/ssh/transport/extension/extension.c	0	0	first
+src/network_drivers/presentation/ssh/transport/inflate/inflate.c	0	0	first
+src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c	0	2	first
+src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c	1	1	first
+src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c	8	7	first
+src/network_drivers/presentation/ssh/transport/transport/transport.c	14	78	first
+src/network_drivers/presentation/ssh/transport/transport/transport.h	2	4	first
+src/network_drivers/presentation/ssh/transport/zlib/zlib.c	5	5	first
+src/network_drivers/presentation/ssh/transport/zlib/zlib.h	0	0	first
+src/network_drivers/presentation/telnet/telnet.c	9	5	first
+src/network_drivers/session/session.c	4	3	first
+src/network_drivers/tls/handshake/handshake.c	9	26	first
+src/network_drivers/tls/key_schedule/key_schedule.c	1	1	first
+src/network_drivers/tls/record/record.c	6	8	first
+src/network_drivers/tls/tls.c	13	25	first
+src/network_drivers/tls/tls13_msg/tls13_msg.c	0	11	first
+src/network_drivers/tls/tls13_rpk/tls13_rpk.c	1	1	first
+src/network_drivers/tls/tls_client/tls_client.c	8	22	first
+src/network_drivers/transport/diffserv/diffserv.c	0	0	first
+src/network_drivers/transport/diffserv/diffserv.h	0	0	first
+src/network_drivers/transport/happy_eyeballs/happy_eyeballs.c	0	0	first
+src/network_drivers/transport/net_addr/net_addr.c	0	0	first
+src/network_drivers/transport/proxy_protocol/proxy_protocol.c	4	16	first
+src/network_drivers/transport/tcp/client/client.c	7	35	first
+src/network_drivers/transport/tcp/conn_io/conn_io.h	0	1	first
+src/network_drivers/transport/tcp/lower/lower.c	6	18	first
+src/network_drivers/transport/tcp/protocol/protocol.c	2	14	first
+src/network_drivers/transport/tcp/server/server.c	3	8	first
+src/network_drivers/transport/tcp/tcp.c	none	none	none
+src/network_drivers/transport/udp/client/client.c	0	0	first
+src/network_drivers/transport/udp/common/common.h	5	9	first
+src/network_drivers/transport/udp/server/server.c	0	0	first
+src/network_drivers/transport/udp/udp.c	none	none	none
+src/ports/board_profiles/dram2_pools.h	0	0	first
+src/ports/esp/esp_aes_hal.c	3	0	first
+src/ports/esp/esp_bus.c	none	none	none
+src/ports/esp/esp_crypto_engines.c	none	none	none
+src/ports/esp/esp_crypto_hal.c	none	none	none
+src/ports/esp/esp_crypto_reset.h	0	1	first
+src/ports/esp/esp_dump_hash.c	none	none	none
+src/ports/esp/esp_file.c	none	none	none
+src/ports/esp/esp_file_names.c	none	none	none
+src/ports/esp/esp_format.c	none	none	none
+src/ports/esp/esp_format_words/esp_format_words.c	0	1	first
+src/ports/esp/esp_nvs.c	none	none	none
+src/ports/esp/esp_platform.c	none	none	none
+src/ports/esp/esp_runtime.c	none	none	none
+src/ports/esp/esp_sha_hal.c	3	0	first
+src/ports/esp/esp_stdlib/esp_stdlib.c	0	0	first
+src/ports/esp/esp_string.c	none	none	none
+src/ports/esp/esp_time/esp_time.c	0	12	first
+src/ports/esp/esp_wifi_link.c	none	none	none
+src/ports/esp/esp_wifi_start.c	none	none	none
+src/ports/esp/physical_esp.c	none	none	none
+src/ports/host/host_heap_info.c	7	6	first
+src/ports/host/host_nvs.c	6	9	first
+src/ports/host/host_os.h	4	9	first
+src/ports/host/linux_call.h	0	0	first
+src/ports/host/linux_start.c	none	none	none
+src/ports/host/tap_link.c	22	15	first
+src/ports/host/win_tap/win_tap_driver.c	none	none	none
+src/ports/idemip/idemip_answers.h	2	4	first
+src/ports/idemip/idemip_net.c	135	218	first
+src/ports/portable/portable_platform.c	0	0	first
+src/protocore/protocore.c	13	29	first
+src/server/clock/clock.c	1	1	first
+src/server/clock/clock.h	0	19	first
+src/server/clock/time_source/time_source.c	0	0	first
+src/server/core/exc_coredump/exc_coredump.c	1	2	first
+src/server/core/exc_decoder/exc_decoder.c	3	13	first
+src/server/core/failsafe/failsafe.c	0	0	first
+src/server/core/failsafe/failsafe.h	0	0	first
+src/server/core/guardrails/guardrails.c	0	0	first
+src/server/core/logbuf/logbuf.c	0	0	first
+src/server/core/power_mgmt/power_mgmt.c	27	10	first
+src/server/core/preempt_queue/preempt_queue.c	10	7	first
+src/server/core/preempt_queue/preempt_queue.h	0	0	first
+src/server/core/provisioning_service/provisioning_service.c	0	0	first
+src/server/core/sleep_sched/sleep_sched.c	2	2	first
+src/server/core/worker/worker.c	25	38	first
+src/server/core/worker/worker.h	0	0	first
+src/server/io/http_clock/http_clock.c	0	0	first
+src/server/io/middleware/middleware.c	0	2	first
+src/server/io/response/response.c	16	24	first
+src/server/io/webdav_handler/webdav_handler.c	2	4	first
+src/server/io/websocket_sse/websocket_sse.c	5	10	first
+src/server/net/gateway/gateway.c	0	0	first
+src/server/net/iface_bridge/iface_bridge/iface_bridge.c	0	0	first
+src/server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.c	8	20	first
+src/server/net/netadapt/netadapt.c	0	0	first
+src/server/net/relay/relay/relay.c	0	0	first
+src/server/net/relay/relay_listener/relay_listener.c	5	10	first
+src/server/net/sockpool/sockpool.c	0	3	first
+src/server/peripherals/ad9238/ad9238.c	0	0	first
+src/server/peripherals/ads1115/ads1115.c	4	4	first
+src/server/peripherals/dmx/dmx.c	0	0	first
+src/server/peripherals/dshot/dshot.c	0	0	first
+src/server/peripherals/fdc2214/fdc2214.c	4	4	first
+src/server/peripherals/hmmd/hmmd.c	0	0	first
+src/server/peripherals/i2c/i2c.h	2	2	first
+src/server/peripherals/ina219/ina219.c	6	11	first
+src/server/peripherals/ld2410/ld2410.c	0	0	first
+src/server/peripherals/ldc1614/ldc1614.c	0	0	first
+src/server/peripherals/mpr121/mpr121.c	6	4	first
+src/server/peripherals/pca9685/pca9685.c	0	0	first
+src/server/peripherals/pmbus/pmbus.c	2	5	first
+src/server/peripherals/pn532/pn532.c	0	0	first
+src/server/peripherals/rcwl0516/rcwl0516.c	0	0	first
+src/server/peripherals/rtc/rtc.c	6	6	first
+src/server/peripherals/sdi12/sdi12.c	0	0	first
+src/server/peripherals/sen0192/sen0192.c	0	0	first
+src/server/peripherals/sht3x/sht3x.c	10	5	first
+src/server/peripherals/smbus/smbus.c	0	0	first
+src/server/peripherals/spi/spi.h	0	0	first
+src/server/peripherals/tpm/tpm.c	0	0	first
+src/server/peripherals/uart/uart.h	0	0	first
+src/server/peripherals/vl53l0x/vl53l0x.c	2	2	first
+src/server/protocore_builtins/protocore_builtins.c	0	1	first
+src/server/regex/regex.c	0	1	first
+src/server/security/audit_log/audit_log.c	9	8	first
+src/server/security/auth_lockout/auth_lockout.c	2	5	first
+src/server/security/csrf/csrf.c	0	0	first
+src/server/security/forwarded_trust/forwarded_trust.c	0	0	first
+src/server/security/tls_policy/tls_policy.c	0	0	first
+src/server/signaling/bus_capture/bus_capture.c	14	13	first
+src/server/signaling/device_id/device_id.c	8	1	first
+src/server/signaling/gpio_map/gpio_map.c	0	0	first
+src/server/signaling/gpio_map_routes/gpio_map_routes.c	0	1	first
+src/server/signaling/hw_health/hw_health.c	0	0	first
+src/server/signaling/link_manager/link_manager.c	0	0	first
+src/server/signaling/signaling/signaling.c	0	0	first
+src/server/signaling/trace_capture/trace_capture.c	0	0	first
+src/server/storage/config_io/config_io.c	0	0	first
+src/server/storage/config_store/config_store.c	0	0	first
+src/server/storage/filesystem/filesystem.c	0	0	first
+src/server/storage/hotswap/hotswap.c	0	0	first
+src/server/storage/mnt/mnt.c	4	3	first
+src/server/storage/mnt_ram/mnt_ram.c	7	30	first
+src/server/storage/partition_monitor/partition_monitor.c	15	6	first
+src/server/storage/partition_monitor/partition_monitor_routes/partition_monitor_routes.c	12	0	first
+src/server/storage/wearlevel/wearlevel.c	0	0	first
+src/server/update/ota_rollback/ota_rollback.c	0	0	first
+src/server/update/ota_service/ota_service.c	none	none	none
+src/server/web/dashboard/dashboard.c	0	0	first
+src/server/web/dashboard/dashboard_routes/dashboard_routes.c	0	0	first
+src/server/web/edge_cache/edge_cache/edge_cache.c	0	0	first
+src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.c	0	3	first
+src/server/web/edge_cache/edge_cache_sd/edge_cache_sd.c	0	0	first
+src/server/web/edge_cache/edge_fetch/edge_fetch.c	0	1	first
+src/server/web/edge_cache/edge_mesh/edge_mesh.c	2	2	first
+src/server/web/spa_router/spa_router.c	0	0	first
+src/server/web/web_terminal/web_terminal.c	3	6	first
+src/services/energy/c37118/c37118.c	0	0	first
+src/services/energy/dnp3/dnp3.c	0	0	first
+src/services/energy/goose/goose.c	0	0	first
+src/services/energy/iccp/iccp.c	5	7	first
+src/services/energy/iec60870/iec60870.c	0	0	first
+src/services/energy/mms/mms.c	0	0	first
+src/services/energy/openadr/openadr.c	0	0	first
+src/services/energy/sep2/sep2.c	0	0	first
+src/services/energy/sunspec/sunspec.c	1	6	first
+src/services/fieldbus/ads/ads.c	0	0	first
+src/services/fieldbus/bacnet/bacnet.c	0	0	first
+src/services/fieldbus/canopen/canopen.c	0	0	first
+src/services/fieldbus/cclink/cclink.c	0	0	first
+src/services/fieldbus/cia402/cia402.c	0	0	first
+src/services/fieldbus/cia402/cia402.h	0	0	first
+src/services/fieldbus/cip/cip.c	6	4	first
+src/services/fieldbus/cotp/cotp.c	2	10	first
+src/services/fieldbus/devicenet/devicenet.c	0	0	first
+src/services/fieldbus/df1/df1.c	0	0	first
+src/services/fieldbus/directnet/directnet.c	0	0	first
+src/services/fieldbus/enip/enip.c	0	0	first
+src/services/fieldbus/fins/fins.c	0	0	first
+src/services/fieldbus/hart/hart.c	0	0	first
+src/services/fieldbus/hostlink/hostlink.c	4	16	first
+src/services/fieldbus/interbus/interbus.c	0	0	first
+src/services/fieldbus/iolink/iolink.c	0	0	first
+src/services/fieldbus/j1939/j1939.c	0	0	first
+src/services/fieldbus/lonworks/lonworks.c	0	0	first
+src/services/fieldbus/mbplus/mbplus.c	0	0	first
+src/services/fieldbus/mbus/mbus.c	0	3	first
+src/services/fieldbus/melsec/melsec.c	0	0	first
+src/services/fieldbus/modbus/modbus/modbus.c	1	14	first
+src/services/fieldbus/modbus/modbus_master/modbus_master.c	0	0	first
+src/services/fieldbus/powerlink/powerlink.c	0	0	first
+src/services/fieldbus/profibus/profibus.c	0	0	first
+src/services/fieldbus/profinet/profinet.c	0	0	first
+src/services/fieldbus/rawl2/rawl2.c	0	0	first
+src/services/fieldbus/s7comm/s7comm.c	2	12	first
+src/services/fieldbus/sercos/sercos.c	0	0	first
+src/services/fieldbus/simatic/simatic.c	0	0	first
+src/services/fieldbus/snp/snp.c	0	0	first
+src/services/file_transfer/ftp/ftp/ftp.c	6	15	first
+src/services/file_transfer/ftp/ftp/ftp.h	0	0	first
+src/services/file_transfer/ftp/ftp_session/ftp_session.c	3	22	first
+src/services/file_transfer/http_delivery/http_delivery.c	0	0	first
+src/services/file_transfer/http_delivery/http_delivery_routes/http_delivery_routes.c	none	none	none
+src/services/instrumentation/gpib/gpib.c	1	10	first
+src/services/instrumentation/hislip/hislip.c	0	0	first
+src/services/instrumentation/scpi/scpi.c	0	0	first
+src/services/instrumentation/vxi11/vxi11.c	0	0	first
+src/services/iot/amqp/amqp.c	0	10	first
+src/services/iot/cloudevents/cloudevents.c	0	0	first
+src/services/iot/coap/coap/coap.c	0	29	first
+src/services/iot/coap/coaps/coaps.c	1	3	first
+src/services/iot/coap/coaps_server/coaps_server.c	0	1	first
+src/services/iot/dds/dds.c	0	0	first
+src/services/iot/graphql/graphql.c	0	16	first
+src/services/iot/grpcweb/grpcweb.c	3	16	first
+src/services/iot/lwm2m/lwm2m_tlv/lwm2m_tlv.c	0	0	first
+src/services/iot/mqtt/mqtt/mqtt.c	0	5	first
+src/services/iot/mqtt/mqtt_sn/mqtt_sn.c	0	0	first
+src/services/iot/nats/nats.c	0	0	first
+src/services/iot/protobuf/protobuf.c	0	0	first
+src/services/iot/redis_resp/redis_resp.c	0	0	first
+src/services/iot/senml/senml.c	0	0	first
+src/services/iot/sparkplug/sparkplug.c	0	1	first
+src/services/iot/statsd/statsd.c	0	0	first
+src/services/iot/stomp/stomp.c	0	0	first
+src/services/iot/telemetry/telemetry.c	0	8	first
+src/services/iot/udp_telemetry/udp_telemetry.c	2	7	first
+src/services/iot/wamp/wamp.c	0	0	first
+src/services/iot/xmpp/xmpp.c	8	14	first
+src/services/machine_tool/atc/atc.c	0	0	first
+src/services/machine_tool/dnc/dnc/dnc.c	0	0	first
+src/services/machine_tool/dnc/dnc/dnc.h	0	0	first
+src/services/machine_tool/dnc/dnc_stream/dnc_stream.c	0	0	first
+src/services/machine_tool/fanuc_j519/fanuc_j519.c	0	9	first
+src/services/machine_tool/focas/focas.c	0	0	first
+src/services/machine_tool/haas_mdc/haas_mdc.c	0	0	first
+src/services/machine_tool/lsv2/lsv2.c	0	0	first
+src/services/machine_tool/mtconnect/mtconnect.c	0	0	first
+src/services/machine_tool/packml/packml.c	0	0	first
+src/services/machine_tool/safety_scl/safety_scl.c	0	0	first
+src/services/net/flow_export/flow_export.c	7	9	first
+src/services/net/http_client/http_client.c	8	7	first
+src/services/net/smtp/smtp.c	6	14	first
+src/services/net/snmp/snmp_agent/snmp_agent.c	1	26	first
+src/services/net/snmp/snmp_ber/snmp_ber.c	0	0	first
+src/services/net/snmp/snmp_crypto/snmp_crypto.c	2	7	first
+src/services/net/snmp/snmp_notify/snmp_notify.c	0	0	first
+src/services/net/snmp/snmp_v3/snmp_v3.c	7	7	first
+src/services/net/syslog/syslog.c	0	0	first
+src/services/net/webhook/webhook.c	0	0	first
+src/services/net/ws_client/ws_client.c	8	32	first
+src/services/opcua/models/euromap77/euromap77.c	8	3	first
+src/services/opcua/models/robotics/robotics.c	8	7	first
+src/services/opcua/models/umati/umati.c	7	1	first
+src/services/opcua/opcua.c	0	0	first
+src/services/opcua/opcua_client/opcua_client.c	0	0	first
+src/services/radio/ble_gatt/ble_gatt.c	0	0	first
+src/services/radio/cc1101/cc1101.c	0	0	first
+src/services/radio/enocean/enocean.c	0	0	first
+src/services/radio/espnow/espnow.c	0	0	first
+src/services/radio/lora/lora.c	0	0	first
+src/services/radio/nrf24/nrf24.c	0	0	first
+src/services/radio/radio_sniff/radio_sniff.c	0	0	first
+src/services/radio/sigfox/sigfox.c	0	0	first
+src/services/radio/thread/thread.c	0	21	first
+src/services/radio/thread/thread.h	0	0	first
+src/services/radio/wifi_sniffer/wifi_sniffer.c	0	0	first
+src/services/radio/wisun/wisun.c	0	0	first
+src/services/radio/zigbee/zigbee.c	7	9	first
+src/services/radio/zwave/zwave.c	0	0	first
+src/services/security/ikev2/ikev2/ikev2.c	3	3	first
+src/services/security/ikev2/ikev2_natt/ikev2_natt.c	3	3	first
+src/services/security/jwt/jwt.c	0	0	first
+src/services/security/oauth2/oauth2.c	0	6	first
+src/services/security/oidc/oidc.c	0	0	first
+src/services/security/totp/totp.c	0	0	first
+src/services/southbound/sb_modbus/sb_modbus.c	0	1	first
+src/services/southbound/southbound/southbound.c	0	0	first
+src/services/storage/dbm/dbm.c	0	0	first
+src/services/storage/docstore/docstore.c	0	0	first
+src/services/storage/sqlite/sqlite_format/sqlite_format.c	1	2	first
+src/services/storage/wal/wal/wal.c	0	1	first
+src/services/storage/wal/wal_store/wal_store.c	0	0	first
+src/services/storage/wal/wal_store/wal_store.h	0	0	first
+src/services/system/control/control.c	2	7	first
+src/services/system/control/control.h	0	2	first
+src/services/system/esp/esp/esp.c	4	22	first
+src/services/system/esp/ipsec_db/ipsec_db.c	10	25	first
+src/services/timing_position/gnss/gnss_survey/gnss_survey.c	0	0	first
+src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c	4	24	first
+src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c	none	none	none
+src/services/timing_position/gnss/rtcm3/rtcm3.c	3	14	first
+src/services/timing_position/nmea0183/nmea0183.c	0	0	first
+src/services/timing_position/nmea2000/nmea2000.c	0	0	first
+src/services/timing_position/ubx/ubx.c	0	0	first
+src/services/transportation/j2735/j2735.c	2	12	first
+src/services/transportation/nema_ts2/nema_ts2.c	0	0	first
+src/services/transportation/ntcip/ntcip.c	0	0	first
+src/services/transportation/ocit/ocit.c	0	0	first
+src/services/transportation/utmc/utmc.c	0	0	first
+src/services/transportation/wave/wave.c	0	0	first
+src/shared/console/console.h	0	1	first
+src/shared/crc/crc.c	0	0	first
+src/shared/der/der.c	0	1	first
+src/shared/hex/hex.c	1	2	first
+src/shared/http_date/http_date.c	0	0	first
+src/shared/ip/ip.c	0	0	first
+src/shared/log/log.c	4	0	first
+src/shared/octets/octets.h	0	0	first
+src/shared/pcap/pcap.c	0	1	first
+src/shared/time_compat/time_compat.c	0	1	first
+src/shared/utf8/utf8.c	0	0	first

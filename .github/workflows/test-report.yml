@@ -201,12 +201,13 @@ jobs:
           [ "$rc" = "3" ] && { echo "::error::coverage generation failed - not committing"; exit 1; }
           exit 0
 
-      # The record has the lines and the branches that no test takes. No count of it goes up. A lower count goes into the
+      # The record has the lines, the branches and the conditions that no test shows. No count of it goes up. A lower count goes into the
       # record with the report. The result fails the job in the last step, after the commit of the report.
       - name: Check that no file lost coverage
         id: cov_gate
         if: ${{ steps.sel.outputs.mode == 'full' }}
         run: |
+          python3 tools/ci_tooling/coverage/test_branch_ids.py
           python3 tools/ci_tooling/coverage/test_cov_gate.py
           rc=0
           python3 -m tools.ci_tooling.coverage.cov_gate --check || rc=$?
@@ -295,7 +296,7 @@ jobs:
           # The README's status table is read from these two files, so it moves with them.
           python3 -m tools.ci_tooling.generate.gen_readme_intro
           git add test/TEST_REPORT.md test/coverage.xml test/dep_graph.json README.md \
-            tools/ci_tooling/coverage/coverage_record.tsv
+            tools/ci_tooling/coverage/coverage_record.tsv test/conditions.tsv
           if ! git diff --cached --quiet; then
             git commit -m "ci: update test report + coverage [skip ci]"
             # Rebase-and-retry: other auto-committing workflows advance main during this multi-minute run.

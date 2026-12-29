@@ -579,7 +579,7 @@ test/core_setup/hal/host/devices/pca9685_device.h	7
 test/core_setup/hal/host/devices/vl53l0x_device.h	17
 test/core_setup/hal/host/freertos/queue.h	2
 test/core_setup/hal/host/freertos/task.h	5
-test/core_setup/hal/host/host_platform.c	14
+test/core_setup/hal/host/host_platform.c	13
 test/core_setup/hal/host/host_platform.h	5
 test/core_setup/hal/host/mnt_mock.h	12
 test/core_setup/hal/host/physical/CMakeLists.txt	2

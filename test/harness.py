@@ -1942,6 +1942,13 @@ def _compile_each(cmds, jobs):
     return None
 
 
+def condition_flags(cc):
+    """The flag for the condition coverage of @p cc: GCC has it from version 14. No flag for an older one."""
+    p = subprocess.run([cc, "-dumpversion"], capture_output=True, text=True)
+    major = p.stdout.strip().split(".")[0]
+    return ["-fcondition-coverage"] if major.isdigit() and int(major) >= 14 else []
+
+
 def host_compiler():
     """The C compiler of the direct build, or None.
 
@@ -2016,6 +2023,7 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False, run
         # list, and env_inputs reads them.
         if coverage:
             opt = ["-g", "-O0", "--coverage", "-fprofile-update=atomic", "-fprofile-abs-path", "-MMD"]
+            opt += condition_flags(cc)
         # -O0 writes the unused static dispatch table of each header. A table names the entries of its module, whether
         # the env gates that module in or not. Section GC drops the unreferenced tables at link, the way -O1 drops them
         # at compile. Thus their relocations are never resolved.
@@ -2210,7 +2218,20 @@ def cov_one(gc, name):
             % (p.returncode, name, len(hits), rest[-12000:]),
             file=sys.stderr,
         )
-    return produced
+        return False
+    stable_branches(full)
+    return True
+
+
+def stable_branches(tracefile):
+    """Give each branch of a tracefile the identity that it has in each env. See branch_ids.py."""
+    sys.path.insert(0, ROOT)
+    from tools.ci_tooling.coverage import branch_ids
+
+    branch_ids.stable(tracefile)
+
+
+COV_MERGED = "build/coverage_merged.json"  # the union with its conditions, which the SonarQube format does not have
 
 
 def cov_merge(gc, out_rel):
@@ -2224,7 +2245,9 @@ def cov_merge(gc, out_rel):
     """
     out = os.path.join(ROOT, *out_rel.split("/"))
     p = subprocess.run(
-        gc + ["--add-tracefile", "%s/*.json" % COV_REPORTS, "--merge-mode-functions=separate", "--sonarqube", out],
+        gc
+        + ["--add-tracefile", "%s/*.json" % COV_REPORTS, "--merge-mode-functions=separate", "--sonarqube", out]
+        + ["--json", os.path.join(ROOT, *COV_MERGED.split("/"))],
         capture_output=True,
         text=True,
         cwd=ROOT,
@@ -2236,11 +2259,14 @@ def cov_merge(gc, out_rel):
     from tools.ci_tooling.coverage import dedupe_sonar_cov
 
     dedupe_sonar_cov.dedupe(out)
+    from tools.ci_tooling.coverage import conditions
+
+    conditions.write(os.path.join(ROOT, *COV_MERGED.split("/")), os.path.join(os.path.dirname(out), "conditions.tsv"))
     return True
 
 
 # The files that set each build and each run of the harness. A change to one of them makes each kept measurement stale.
-COV_KEEP_FILES = ("test/harness.py", "test/yanked_includes.json")
+COV_KEEP_FILES = ("test/harness.py", "test/yanked_includes.json", "tools/ci_tooling/coverage/branch_ids.py")
 
 # The target of a depfile, up to the colon after the object. An absolute target on Windows has a colon of its own.
 DEP_TARGET = re.compile(r"^.*?\.o:\s", re.S)
@@ -2690,7 +2716,9 @@ def cmd_run(a):
                 print("ERROR: the tracefile %s is not there - refusing to merge" % extra, file=sys.stderr)
                 shutil.rmtree(os.path.join(ROOT, COV_REPORTS), ignore_errors=True)
                 return 3
-            shutil.copyfile(source, os.path.join(ROOT, COV_REPORTS, "added_" + os.path.basename(extra)))
+            added = os.path.join(ROOT, COV_REPORTS, "added_" + os.path.basename(extra))
+            shutil.copyfile(source, added)
+            stable_branches(added)
         if not cov_merge(gc, a.coverage_out):
             return 3
         shutil.rmtree(os.path.join(ROOT, COV_REPORTS), ignore_errors=True)
