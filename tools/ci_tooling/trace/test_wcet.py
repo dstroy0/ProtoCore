@@ -272,7 +272,9 @@ class Register(unittest.TestCase):
         for name, ceiling, kind in (
             ("a.c:f:2", "LIMIT_MS", "clock"), ("a.c:f:1", "(n + 1)", "caller"), ("a.c:g:1", "MAX_CONNS", "define"),
             ("a.c:g:1", "size=(2u*param->n+LEN2)", "define"), ("a.c:g:1", "(10 + 4u)", "constant"),
-            ("a.c:g:1", "sizeof(size_t)", "constant"), ("a.c:g:1", "n", None),
+            ("a.c:g:1", "EMBED_SIZEOF(embed_word)", "constant"), ("a.c:g:1", "n", None),
+            ("a.c:f:1", "(n/EMBED_SIZEOF(CTX(work)->rx)+1)", "caller"),
+            ("a.c:g:1", "(EMBED_SIZEOF(Row)/ROW_LEN+1)", "define"),
         ):  # fmt: skip
             self.assertEqual(kind, wcet.class_of(values, name, ceiling), ceiling)
 

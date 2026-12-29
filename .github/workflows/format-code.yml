@@ -20,7 +20,7 @@ jobs:
 
       - name: Install Clang-Format 22
         run: |
-          wget https://apt.llvm.org/llvm.sh
+          curl -fsSL --retry 5 --retry-all-errors -o llvm.sh https://apt.llvm.org/llvm.sh
           chmod +x llvm.sh
           sudo ./llvm.sh 22
           sudo apt-get install -y clang-format-22
@@ -93,7 +93,7 @@ jobs:
       # different shfmt gives a different format, and CI must agree with `tools/harness.py ci fmt`.
       - name: Install shfmt
         run: |
-          curl -fsSL -o /tmp/shfmt \
+          curl -fsSL --retry 5 --retry-all-errors -o /tmp/shfmt \
             https://github.com/mvdan/sh/releases/download/v3.13.1/shfmt_v3.13.1_linux_amd64
           sudo install -m 755 /tmp/shfmt /usr/local/bin/shfmt
 

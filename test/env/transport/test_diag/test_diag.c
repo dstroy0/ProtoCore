@@ -93,3 +93,16 @@ void test_diag_json_braces_balanced()
     TEST_ASSERT_EQUAL_INT(0, depth);
     TEST_ASSERT_EQUAL_INT(0, min_depth);
 }
+
+// With no room for the document in the pool, the client gets a 503 and no part of a document.
+void test_diag_with_a_full_pool_is_a_503()
+{
+    const MinimumSecurityGuard *const guard = protocore_plain_guard();
+    void *const taken = guard->temporary_buf_alloc(guard->buf_available() - 512u, protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(taken);
+    diag(0);
+    guard->buf_release(taken, protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(),
+                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = " 503 ",
+                                    .other_cap = EMBED_SIZEOF(" 503 "), .ci = EMBED_FALSE));
+}

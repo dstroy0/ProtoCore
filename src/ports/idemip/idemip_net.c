@@ -3333,7 +3333,6 @@ protocore_pcb *protocore_net_listen(protocore_pcb *p, embed_u8 backlog)
             (embed_bool)(version == 4u ? protocore_net_ip_is_v4(&p->local_ip) : protocore_net_ip_is_v6(&p->local_ip));
         tp->listen_args.ip = own ? p->local_ip.bytes : any;
         tp->listen_args.port = p->local_port;
-        tp->listen_args.zone = 0u;
         tp->listen_args.pin = 0u;
         tp->listen_args.backlog = backlog != 0u ? backlog : 1u;
         tp->listen_args.ip_version = version;

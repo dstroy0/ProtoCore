@@ -1015,16 +1015,18 @@ def entries_of(sources):
     return out
 
 
+# The size of an object, with one pair of brackets inside at most.
+OBJECT_SIZE = re.compile(r"\b(?:EMBED_SIZEOF|sizeof)\((?:[^()]|\([^()]*\))*\)")
+
+
 def class_of(register, name, ceiling):
     """What bounds the loop @p name, or None where [class] must say it."""
     if name in register["wait"]:
         return "clock"
-    said = re.sub(r"^\w+=(?!=)", "", ceiling)
+    said = OBJECT_SIZE.sub("1", re.sub(r"^\w+=(?!=)", "", ceiling))
     if re.search(r"(?<![\w.>])[A-Z][A-Z0-9_]+\b", said):
         return "define"
-    if re.fullmatch(
-        r"[\s()\d*/+xXuUlL-]+|(?:EMBED_SIZEOF|sizeof)\((?:size_t|embed_size|embed_word|embed_address)\)", said
-    ):
+    if re.fullmatch(r"[\s()\d*/+xXuUlL-]+", said):
         return "constant"
     return register["class"].get(name.rpartition(":")[0])
 

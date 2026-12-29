@@ -8,12 +8,10 @@ on:
     branches: [main, master]
   pull_request:
     branches: [main, master]
-  schedule:
-    - cron: "20 5 * * *" # the comparison of what each test program does, which takes too long for each push
   workflow_dispatch:
 
 concurrency:
-  group: traceability-${{ github.ref }}-${{ github.event_name }}
+  group: traceability-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -162,7 +160,6 @@ jobs:
   # Each test program runs as GCC builds it and as Clang builds it, and it must print the same text.
   behavior:
     name: behavior ${{ matrix.part }}
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -204,7 +201,6 @@ jobs:
   # The tests run with a counter in each loop. A loop with more turns than its ceiling ends the test with its name.
   turns:
     name: turns ${{ matrix.part }}
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

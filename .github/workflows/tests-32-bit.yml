@@ -4,8 +4,10 @@ name: 32-bit tests
 # that host. Thus this job builds each test program with 32 bits and runs it.
 
 on:
-  schedule:
-    - cron: "50 5 * * *"
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
   workflow_dispatch:
 
 concurrency:

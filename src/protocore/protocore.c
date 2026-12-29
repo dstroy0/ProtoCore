@@ -271,6 +271,8 @@ embed_i32 proto_begin(const WebServerConfig *cfg)
         TcpListener.add(protocore_tcp_listener_span());
         if (TcpListenerV.i32 < 0)
         {
+            // The server opens each port or none. Thus the next start finds each port free.
+            TcpListener.stop_all(protocore_tcp_listener_span());
             return (embed_i32)PROTOCORE_ERR_LISTEN_FAILED;
         }
     }
@@ -305,6 +307,18 @@ embed_i32 proto_begin(const WebServerConfig *cfg)
     return (embed_i32)PROTOCORE_OK;
 }
 
+// The start behind one more listener. A start that fails takes that listener off the list. Thus a sketch can try again
+// and again, and each try finds an entry for its listener.
+static embed_i32 begin_behind_listener(const WebServerConfig *cfg)
+{
+    const embed_i32 rc = proto_begin(cfg);
+    if (rc != (embed_i32)PROTOCORE_OK)
+    {
+        s_inst.listener_count--;
+    }
+    return rc;
+}
+
 embed_i32 begin_http(embed_u16 port, const WebServerConfig *cfg)
 {
     embed_i32 rc = listen(port, PROTO_HTTP);
@@ -312,7 +326,7 @@ embed_i32 begin_http(embed_u16 port, const WebServerConfig *cfg)
     {
         return rc;
     }
-    return proto_begin(cfg);
+    return begin_behind_listener(cfg);
 }
 
 #if PROTOCORE_ENABLE_HTTP3
@@ -365,7 +379,7 @@ embed_i32 begin_tls(embed_u16 port, const embed_u8 *cert, embed_word cert_len, c
     {
         return rc;
     }
-    return proto_begin(cfg);
+    return begin_behind_listener(cfg);
 }
 
 #endif // PROTOCORE_ENABLE_TLS

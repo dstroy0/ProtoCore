@@ -2965,6 +2965,18 @@
         "pre:test/gen_test_runners.py"
       ]
     },
+    "native_begin": {
+      "desc": "The start and the stop of the server (protocore). A start that fails leaves no listener behind, and the worker task runs the pipeline.",
+      "base": "env:native_stack_http",
+      "flags": [
+        "-DPROTOCORE_ENABLE_AUTH=1",
+        "-DPROTOCORE_ENABLE_WEBSOCKET=1",
+        "-DPROTOCORE_ENABLE_SSE=1"
+      ],
+      "tests": [
+        "env/server/test_begin"
+      ]
+    },
     "native_keepalive": {
       "desc": "HTTP/1.1 keep-alive (persistent connections): full server built with\nPROTOCORE_ENABLE_KEEPALIVE=1; a small per-connection request cap makes the\nfairness-bound test fast. Drives requests through the real transport ring +\ntcp_write capture mock.",
       "flags": [

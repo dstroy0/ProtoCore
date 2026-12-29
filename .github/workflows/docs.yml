@@ -35,9 +35,9 @@ jobs:
       - name: Download doxygen-awesome-css
         run: |
           mkdir -p docs
-          wget -q \
+          curl -fsSL --retry 5 --retry-all-errors \
             "https://github.com/jothepro/doxygen-awesome-css/raw/v2.3.3/doxygen-awesome.css" \
-            -O docs/doxygen-awesome.css
+            -o docs/doxygen-awesome.css
 
       - name: Generate docs
         run: |

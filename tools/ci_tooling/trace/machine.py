@@ -217,7 +217,7 @@ LOG_LINE = re.compile(r"(\.pio/libdeps/\S+?\.c):\d+:")
 
 
 def text_of(build, name):
-    """What a test program prints. A line of the log of a dependency has no line number."""
+    """What a test program prints, with paths from the root. The log of a dependency has no line number."""
     path = os.path.join(build, "env", name)
     if not os.path.isfile(path):
         return ["exit: the build does not have it"]
@@ -226,7 +226,7 @@ def text_of(build, name):
                               stderr=subprocess.STDOUT, timeout=LIMIT_S, check=False)  # fmt: skip
     except subprocess.TimeoutExpired:
         return ["exit: it runs for more than %d s" % LIMIT_S]
-    said = LOG_LINE.sub(r"\1:", done.stdout.decode("utf-8", "replace")).splitlines()
+    said = LOG_LINE.sub(r"\1:", done.stdout.decode("utf-8", "replace")).replace(matrix.ROOT + os.sep, "").splitlines()
     return said + ["exit %d" % done.returncode]
 
 
