@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`2ee5b2a`](https://github.com/dstroy0/ProtoCore/commit/2ee5b2af01f7b44dc20f827e8d9347d046b67371))
 - update CHANGELOG.md [skip ci] ([`f3138e9`](https://github.com/dstroy0/ProtoCore/commit/f3138e9182d8b1a983ce1f990c38f042387da4a0))
 - update CHANGELOG.md [skip ci] ([`a6f3b5e`](https://github.com/dstroy0/ProtoCore/commit/a6f3b5eaeb43388fe6e41193d351ee805affb7d8))
 - update CHANGELOG.md [skip ci] ([`632c79c`](https://github.com/dstroy0/ProtoCore/commit/632c79cd729d19f67819861538361c33c3f5397d))
@@ -44,6 +45,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The SNMP agent answers with the registered type and takes no cut community, and a bare CR ends no line of an answer. ([`573bc92`](https://github.com/dstroy0/ProtoCore/commit/573bc92b47acdd61684417dbd03768bee4b8f158))
 - Only the request that owns a firmware update writes into it, and an upload has one owner too. ([`39be57d`](https://github.com/dstroy0/ProtoCore/commit/39be57d3f3ef1771e30433ab6566f233a5a29948))
 - XMPP reads each attribute by the grammar of XML, and the NTRIP caster refuses a mount that has no record. ([`0212008`](https://github.com/dstroy0/ProtoCore/commit/02120086be2cb5b3fa5b30ed54259966063ac526))
 - The coverage of GCC 15 counts the two sides of a branch. ([`be1c6e4`](https://github.com/dstroy0/ProtoCore/commit/be1c6e432983b4007e8c4512f4570aa742219cde))
