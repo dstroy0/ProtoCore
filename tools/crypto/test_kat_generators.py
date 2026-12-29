@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Tests for gen_rsn_vectors and gen_tls_record_kat: the generators of the vectors of the Wi-Fi key exchange, and of the
@@ -119,6 +119,8 @@ class TheVectorsOfTheWiFiKeyExchange(unittest.TestCase):
         with patched(gen_rsn_vectors, OUT=path):
             self.assertEqual(said(gen_rsn_vectors.main, [])[0], 0)
             self.assertEqual(said(gen_rsn_vectors.main, ["--check"])[0], 0)
+            with patched(gen_rsn_vectors, version=lambda: "99.0.0"):
+                self.assertEqual(said(gen_rsn_vectors.main, ["--check"])[0], 0)
             with open(path, "a", encoding="utf-8") as target:
                 target.write("changed")
             self.assertEqual(said(gen_rsn_vectors.main, ["--check"]), (1, "gen_rsn_vectors: the file differs\n"))

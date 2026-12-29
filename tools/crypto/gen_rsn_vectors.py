@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Writes the frames of a Wi-Fi key exchange that the suite test_rsn reads.
 
@@ -211,7 +211,7 @@ def vectors():
 
 
 def version():
-    """The version of library.properties, which each file of the tree has in its first line."""
+    """The version of library.properties. The first line of a file names the release that changed it last."""
     with open(os.path.join(ROOT, "library.properties"), encoding="utf-8") as source:
         return re.search(r"^version=(\S+)", source.read(), re.MULTILINE)[1]
 
@@ -243,12 +243,17 @@ def render():
     return "\n".join(lines)
 
 
+def without_version(text):
+    """@p text with no version in its first line. A new release does not change the frames."""
+    return re.sub(r"\A// ProtoCore v\S+", "// ProtoCore", text)
+
+
 def main(argv):
     check_the_cipher()
     text = render()
     if "--check" in argv:
         with open(OUT, encoding="utf-8") as source:
-            same = source.read() == text
+            same = without_version(source.read()) == without_version(text)
         print("gen_rsn_vectors: %s" % ("OK" if same else "the file differs"))
         return 0 if same else 1
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
