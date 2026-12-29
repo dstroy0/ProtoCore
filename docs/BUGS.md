@@ -8,6 +8,44 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## An FTP upload larger than the send buffer fails
+
+- **Status:** FIXED 2026-12-29. A read of the session code found it. No report from a device names it.
+- **What happens:** `FtpSession.store` ends with a failure when the file is larger than the send buffer of the connection.
+  The CoreDump example sends its dump through this call.
+- **Root cause:** the session sent the whole file in one call, and a full send buffer was a failure for it. The test had a
+  file of 64 bytes.
+- **A second fault:** a server can answer 226 or 250 at the end (RFC 959 sec 5.4). The session took 226 alone.
+- **Fix:** the session sends what the buffer has room for, and it answers `PROTOCORE_FTP_BUSY` until the server takes more.
+  A server that takes nothing for `PROTOCORE_FTP_TIMEOUT_MS` ends the transfer.
+
+## The FTP client refuses the PASV reply of some servers
+
+- **Status:** FIXED 2026-12-29. A compare of the parser with the RFCs found it. No report from a device names it.
+- **What happens:** some servers send the address of a PASV reply with no parentheses. The client then sends no file.
+- **Root cause:** the parser looked for the parenthesis of RFC 959. RFC 1123 sec 4.1.2.6 tells a client to look for the
+  first digit, because the parenthesis can be absent.
+- **A second fault:** the parser took an EPSV reply that RFC 2428 sec 3 does not permit, as one with no end.
+- **Fix:** the PASV parser starts at the first digit behind the reply code. The EPSV parser takes the form of the RFC
+  alone. `native_ftp` covers both.
+
+## A gRPC-Web message can forge a second trailer
+
+- **Status:** FIXED 2026-12-29. A test of the trailer frame found it. No report from a device names it.
+- **What happens:** an application gives a status message with a line break in it, for example a text from a client. The
+  text behind the break is then a trailer of its own, as `grpc-status:0`. The reader sees a good call.
+- **Root cause:** `frame_trailers` copied the message as it was. The protocol has a code with a percent sign for such
+  a character.
+- **Fix:** `frame_trailers` does not take a message with a character that needs that code.
+
+## A send of more than 65535 bytes loses the rest
+
+- **Status:** FIXED 2026-12-29. A test of the TCP client found it. No report from a device names it.
+- **What happens:** one send of the TCP client can take 65535 bytes. It cut a longer one to that count, and it could answer
+  that all of it is on its way.
+- **Fix:** the client does not take such a send at all. In the Host Link codec, a word index that is too large had an equal
+  fault, and the codec does not take it now.
+
 ## The build check of the functions in RAM did not see the flash
 
 - **Status:** FIXED 2026-12-29. A test with a fault in a real image found it. The images of three dies have no fault of this type.

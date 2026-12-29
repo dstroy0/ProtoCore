@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/network_drivers/transport/tcp/client/client.h - the outbound client pool.
@@ -271,6 +271,18 @@ void test_an_unknown_connection_id_is_inert(void)
         TcpClient.read(protocore_tcp_client_span());
         TEST_ASSERT_EQUAL_UINT(0, TcpClientV.n);
         TcpClientV.cid = bad[i];
+        TcpClient.ended(protocore_tcp_client_span());
+        TEST_ASSERT_FALSE(TcpClientV.ok);
+        TcpClientV.cid = bad[i];
+        TcpClient.sndbuf(protocore_tcp_client_span());
+        TEST_ASSERT_FALSE(TcpClientV.ok);
+        TEST_ASSERT_EQUAL_UINT(0, TcpClientV.n);
+        TcpClientV.cid = bad[i];
+        TcpClientV.dial.secure_name = "host.test";
+        TcpClient.secure(protocore_tcp_client_span());
+        TEST_ASSERT_FALSE(TcpClientV.ok);
+        TEST_ASSERT_NULL(TcpClientV.dial.secure_name);
+        TcpClientV.cid = bad[i];
         TcpClient.close(protocore_tcp_client_span()); // must not fault
     }
 }
@@ -304,6 +316,45 @@ void test_send_reaches_the_wire(void)
     TEST_ASSERT_TRUE(TcpClientV.ok);
     TEST_ASSERT_EQUAL_UINT(before + 4, tcp_captured_len());
     TEST_ASSERT_EQUAL_UINT8_ARRAY("PING", protocore_net_host_tx + before, 4);
+}
+
+// One send of the stack takes 65535 octets. The client takes no octet of a larger one. An
+// answer of "sent" for a part of it loses the octets behind that part.
+void test_a_send_past_the_count_of_the_stack_is_refused_whole(void)
+{
+    const int cid = open_to(0x0A000005u, 80, 1000);
+    host_peer_pump();
+    const embed_word before = tcp_captured_len();
+    TcpClientV.cid = cid;
+    TcpClientV.io.data = g_payload;
+    TcpClientV.io.len = 0x10000u;
+    TcpClient.send(protocore_tcp_client_span());
+    TEST_ASSERT_FALSE(TcpClientV.ok);
+    TEST_ASSERT_EQUAL_UINT(before, tcp_captured_len());
+}
+
+// TLS starts on a connection that is up and has no unread octets. A name is necessary, and a client with no TLS layer
+// refuses. RFC 3207 sec 4.2 has the start of TLS inside a connection.
+void test_tls_does_not_start_with_no_name_or_no_connection(void)
+{
+    TcpClientV.cid = 0;
+    TcpClientV.dial.secure_name = "host.test";
+    TcpClient.secure(protocore_tcp_client_span());
+    TEST_ASSERT_FALSE(TcpClientV.ok);
+    const int cid = open_to(0x0A000005u, 80, 1000);
+    host_peer_pump();
+    const char *const names[] = {EMBED_NULL, "host.test"};
+    for (embed_word i = 0; i < EMBED_SIZEOF(names) / EMBED_SIZEOF(names[0]); i++)
+    {
+        TcpClientV.cid = cid;
+        TcpClientV.dial.secure_name = names[i];
+        TcpClient.secure(protocore_tcp_client_span());
+        TEST_ASSERT_FALSE(TcpClientV.ok);
+    }
+    // The connection stays usable with no TLS
+    TcpClientV.cid = cid;
+    TcpClient.connected(protocore_tcp_client_span());
+    TEST_ASSERT_TRUE(TcpClientV.ok);
 }
 
 // The client refuses a send on a connection that has no control block. It does not write through a stale pointer.

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The FTP client session (services/file_transfer/ftp/ftp_session.c) over a real TCP client.
@@ -371,7 +371,7 @@ void test_a_refused_stor_closes_the_data_connection(void)
     TEST_ASSERT_EQUAL_INT(-1, FTP_SESSION_CTX(protocore_ftp_session_span())->data);
 }
 
-// A completion reply other than 226 fails the transfer, after the payload went out.
+// A completion reply other than 226 and 250 fails the transfer, after the payload went out.
 void test_a_completion_other_than_226_fails_the_transfer(void)
 {
     login_to_epsv();
@@ -381,6 +381,91 @@ void test_a_completion_other_than_226_fails_the_transfer(void)
     (void)step();
     deliver("451 local error\r\n");
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)step());
+}
+
+// A payload many times the size of the send buffer. Its octet at each offset tells the offset.
+#define FTP_LARGE_BYTES 40000u
+
+static embed_u8 large_octet(embed_word offset)
+{
+    return (embed_u8)(offset * 31u + (offset >> 8));
+}
+
+static embed_word src_large(void *ctx, embed_word offset, embed_u8 *out, embed_word cap)
+{
+    (void)ctx;
+    for (embed_word i = 0; i < cap; i++)
+    {
+        out[i] = large_octet(offset + i);
+    }
+    return cap;
+}
+
+static protocore_ftp_state step_large(void)
+{
+    FtpSessionV.store_args.total = FTP_LARGE_BYTES;
+    FtpSessionV.store_args.src = src_large;
+    FtpSession.store(protocore_ftp_session_span());
+    return FtpSessionV.value;
+}
+
+// The transfer up to the 1xx, with the data connection of the peer.
+static int large_begun(void)
+{
+    login_to_epsv();
+    deliver("229 Entering Extended Passive Mode (|||41234|)\r\n");
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step_large());
+    host_peer_pump();
+    const int data = host_peer_conn_to(FTP_EPSV_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, data);
+    deliver("150 ok to send data\r\n");
+    return data;
+}
+
+// A file larger than the send buffer goes out as the peer acknowledges it, and each octet arrives one time and in
+// order. The server can give 250 at the end (RFC 959 sec 5.4).
+void test_a_file_larger_than_the_send_buffer_arrives_whole(void)
+{
+    const int data = large_begun();
+    tcp_capture_reset();
+    unsigned calls = 0u;
+    while (!host_peer_fin_seen(data) && calls < 10000u)
+    {
+        TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step_large());
+        host_peer_pump();
+        calls++;
+    }
+    TEST_ASSERT_TRUE(calls > 1u);
+    TEST_ASSERT_EQUAL_UINT(FTP_LARGE_BYTES, tcp_captured_len());
+    for (embed_word i = 0; i < FTP_LARGE_BYTES; i++)
+    {
+        TEST_ASSERT_EQUAL_HEX8(large_octet(i), protocore_net_host_tx[i]);
+    }
+    tcp_capture_reset();
+    deliver("250 file is there\r\n");
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_READY, (int)step_large());
+}
+
+// A peer that acknowledges nothing leaves no room. The session waits for its deadline, and the transfer then fails.
+void test_a_peer_that_takes_no_data_times_out(void)
+{
+    const int data = large_begun();
+    host_peer_hold(data, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step_large());
+    clock_to(millis() + PROTOCORE_FTP_TIMEOUT_MS / 2u);
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step_large());
+    clock_to(millis() + PROTOCORE_FTP_TIMEOUT_MS);
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)step_large());
+    host_peer_hold(data, EMBED_FALSE);
+}
+
+// A server that ends the data connection in the middle of the file ends the transfer, with no wait for the deadline.
+void test_a_data_connection_that_the_server_ends_fails_the_transfer(void)
+{
+    const int data = large_begun();
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step_large());
+    host_peer_reset(data);
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)step_large());
 }
 
 // A source that comes up short stops the stream. The session still closes the data connection, and the transfer

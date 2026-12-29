@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the FTP client wire codec (services/file_transfer/ftp/ftp.h).
@@ -230,8 +230,34 @@ void test_pasv_tuple_decodes_to_the_same_pair(void)
     TEST_ASSERT_EQUAL_UINT16(6275, port);
 }
 
+// RFC 1123 sec 4.1.2.6: a client cannot expect the parentheses, and it looks for the first digit of the host number.
+// The digits of the reply code are no part of it.
+void test_pasv_needs_no_parentheses(void)
+{
+    static const char *const FORMS[] = {
+        "227 Entering Passive Mode 132,235,1,2,24,131\r\n",
+        "227 Entering Passive Mode. 132,235,1,2,24,131\r\n",
+        "227 =132,235,1,2,24,131",
+        "227 132,235,1,2,24,131\r\n",
+    };
+    for (embed_word i = 0; i < EMBED_SIZEOF(FORMS) / EMBED_SIZEOF(FORMS[0]); i++)
+    {
+        embed_u8 ip[4] = {0, 0, 0, 0};
+        embed_u16 port = 0;
+        FtpV.parse_pasv_args.buf = FORMS[i];
+        FtpV.parse_pasv_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FORMS[i]), .cap = MMGR_CARCER_MAX);
+        FtpV.parse_pasv_args.ip = ip;
+        FtpV.parse_pasv_args.port = &port;
+        Ftp.parse_pasv(ftp_work);
+        TEST_ASSERT_TRUE_MESSAGE(FtpV.ok, FORMS[i]);
+        TEST_ASSERT_EQUAL_UINT8(132, ip[0]);
+        TEST_ASSERT_EQUAL_UINT8(2, ip[3]);
+        TEST_ASSERT_EQUAL_UINT16(6275, port);
+    }
+}
+
 // Every field of the tuple is one 8-bit field. Thus 256 in any of them is not a tuple. The parser also refuses a tuple
-// without a comma, a tuple without a parenthesis, and a short tuple.
+// without a comma, a short tuple, and a text with no reply code in front.
 void test_pasv_refuses_out_of_range_and_malformed_tuples(void)
 {
     static const char *const BAD[] = {
@@ -240,8 +266,12 @@ void test_pasv_refuses_out_of_range_and_malformed_tuples(void)
         "227 Entering Passive Mode (10,0,0,1,4)\r\n",
         "227 Entering Passive Mode (10,0,0,1,4,)\r\n",
         "227 Entering Passive Mode (10.0.0.1,4,1)\r\n",
-        "227 Entering Passive Mode 10,0,0,1,4,1\r\n",
         "227 Entering Passive Mode ()\r\n",
+        "227 Entering Passive Mode (10,0,0,1,4;1)\r\n",
+        "227 Entering Passive Mode (10,0,0",
+        "227 Entering Passive Mode (10,",
+        "Entering Passive Mode (10,0,0,1,4,1)\r\n",
+        "227",
     };
     for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
@@ -308,9 +338,21 @@ void test_epsv_accepts_any_legal_delimiter(void)
 void test_epsv_refuses_malformed_replies(void)
 {
     static const char *const BAD[] = {
-        "229 Entering Extended Passive Mode (|||65536|)\r\n", "229 Entering Extended Passive Mode (||6446|)\r\n",
-        "229 Entering Extended Passive Mode (|||xyz|)\r\n",   "229 Entering Extended Passive Mode |||6446|\r\n",
+        "229 Entering Extended Passive Mode (|||65536|)\r\n",
+        "229 Entering Extended Passive Mode (||6446|)\r\n",
+        "229 Entering Extended Passive Mode (|||xyz|)\r\n",
+        "229 Entering Extended Passive Mode |||6446|\r\n",
         "229 Entering Extended Passive Mode (\r\n",
+        "229 Entering Extended Passive Mode (|||6446)\r\n",
+        "229 Entering Extended Passive Mode (|||6446|\r\n",
+        "229 Entering Extended Passive Mode (|||6446",
+        "229 Entering Extended Passive Mode (|1|10.0.0.1|6446|)\r\n",
+        "229 Entering Extended Passive Mode (||!6446|)\r\n",
+        "229 Entering Extended Passive Mode (   6446 )\r\n",
+        "229 (\x7f\x7f\x7f"
+        "6446\x7f)\r\n",
+        "229 (||||)",
+        "(|||",
     };
     for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
@@ -536,4 +578,69 @@ void test_parsers_refuse_null_arguments(void)
     FtpV.parse_epsv_args.port = EMBED_NULL;
     Ftp.parse_epsv(ftp_work);
     TEST_ASSERT_FALSE(FtpV.ok);
+}
+
+// RFC 959 sec 4.2: a reply starts with three digits. The octets beside the digits are none, in each of the three
+// places.
+void test_a_reply_code_has_three_digits(void)
+{
+    static const char *const BAD[] = {"/20 a\r\n", ":20 a\r\n", "2/0 a\r\n", "2:0 a\r\n", "22/ a\r\n", "22: a\r\n"};
+    int code = 0;
+    embed_word consumed = 0;
+    FtpV.parse_reply_args.code = &code;
+    FtpV.parse_reply_args.consumed = &consumed;
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
+    {
+        FtpV.parse_reply_args.buf = BAD[i];
+        FtpV.parse_reply_args.len = 7u;
+        Ftp.parse_reply(ftp_work);
+        TEST_ASSERT_FALSE_MESSAGE(FtpV.ok, BAD[i]);
+    }
+}
+
+// RFC 959 sec 4.2: the last line of a long reply has the code of the first one and a space. A line with the code and a
+// hyphen is a part of the text. Each shorter count of the octets has no whole reply.
+void test_each_cut_of_a_reply_needs_more(void)
+{
+    static const char *const REPLIES[] = {"220 ready\r\n", "220-one\r\n220-two\r\n 220 three\r\n220 end\r\n"};
+    int code = 0;
+    embed_word consumed = 0;
+    FtpV.parse_reply_args.code = &code;
+    FtpV.parse_reply_args.consumed = &consumed;
+    for (embed_word i = 0; i < EMBED_SIZEOF(REPLIES) / EMBED_SIZEOF(REPLIES[0]); i++)
+    {
+        const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = REPLIES[i], .cap = MMGR_CARCER_MAX);
+        FtpV.parse_reply_args.buf = REPLIES[i];
+        for (embed_word len = 0; len < whole; len++)
+        {
+            FtpV.parse_reply_args.len = len;
+            Ftp.parse_reply(ftp_work);
+            TEST_ASSERT_FALSE(FtpV.ok);
+        }
+        FtpV.parse_reply_args.len = whole;
+        Ftp.parse_reply(ftp_work);
+        TEST_ASSERT_TRUE(FtpV.ok);
+        TEST_ASSERT_EQUAL_INT(220, code);
+        TEST_ASSERT_EQUAL_UINT(whole, consumed);
+    }
+}
+
+// A command that does not fit gives no octets, at each smaller size of the buffer.
+void test_the_address_commands_refuse_each_short_buffer(void)
+{
+    static const embed_u8 IP[4] = {132, 235, 1, 2};
+    char buf[64];
+    FtpV.build_port_args.buf = buf;
+    FtpV.build_port_args.ip = IP;
+    FtpV.build_port_args.port = 6275;
+    FtpV.build_port_args.cap = EMBED_SIZEOF(buf);
+    Ftp.build_port(ftp_work);
+    const embed_word port_len = FtpV.n;
+    TEST_ASSERT_TRUE(port_len > 0u);
+    for (embed_word cap = 0; cap <= port_len; cap++)
+    {
+        FtpV.build_port_args.cap = cap;
+        Ftp.build_port(ftp_work);
+        TEST_ASSERT_EQUAL_UINT(0u, FtpV.n);
+    }
 }

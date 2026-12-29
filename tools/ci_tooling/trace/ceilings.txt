@@ -308,14 +308,10 @@ src/services/fieldbus/profinet/profinet.c:protocore_profinet_dcp_walk:1 (len/4) 
 src/services/fieldbus/simatic/simatic.c:protocore_simatic_parse_block_3964r:1 len each turn takes one octet or more of the input
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_emit_uint:1 10 each turn takes one digit or group of the number
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_epsv:1 len each turn takes one octet or more of the input
-src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_epsv:2 len each turn takes one octet or more of the input
-src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_epsv:3 len each turn takes one octet or more of the input
-src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_pasv:1 len each turn takes one octet or more of the input
-src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_pasv:3 len each turn takes one octet or more of the input
+src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_pasv:2 len each turn takes one octet or more of the input
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_reply:1 len each turn takes one octet or more of the input
 src/services/file_transfer/ftp/ftp_session/ftp_session.c:ftp_await:1 (EMBED_SIZEOF(FTP_SESSION_CTX(work)->rx)+1) each turn reads one octet or more, or ends the loop
-src/services/file_transfer/ftp/ftp_session/ftp_session.c:protocore_ftp_session_store:1 9 each turn goes to a later step of the session, or ends the call
-src/services/file_transfer/ftp/ftp_session/ftp_session.c:protocore_ftp_session_store:2 (total/EMBED_SIZEOF(FTP_SESSION_CTX(work)->chunk)+1) each turn takes a whole part, and the last turn takes the rest
+src/services/file_transfer/ftp/ftp_session/ftp_session.c:protocore_ftp_session_store:1 (total+9) each turn sends one octet or more, goes to a later step, or ends the call
 src/services/instrumentation/gpib/gpib.c:protocore_gpib_parse_addr:1 len each turn takes one octet or more of the input
 src/services/instrumentation/gpib/gpib.c:protocore_gpib_parse_addr:2 len each turn takes one octet or more of the input
 src/services/instrumentation/gpib/gpib.c:protocore_gpib_parse_addr:3 len each turn takes one octet or more of the input

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -138,6 +138,16 @@ void protocore_grpc_web_frame_message(const embed_u8 *work)
     protocore_grpc_web_frame(work);
 }
 
+// If @p s is empty, or has only the octets that Status-Message can have (grpc/grpc doc/PROTOCOL-HTTP2.md "Responses"):
+// the space to the tilde. The caller percent-encodes each other octet. A raw CR LF would start a second field-line.
+static embed_bool is_percent_encoded(const char *s, embed_word cap)
+{
+    static const char ALLOWED[] = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`"
+                                  "abcdefghijklmnopqrstuvwxyz{|}~";
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap);
+    return (embed_bool)(EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = s, .cap = len, .other = ALLOWED) == len);
+}
+
 // Build a trailers frame: the prefix, then `grpc-status:<Status>\r\n` and, when a Status-Message is
 // given, `grpc-message:<text>\r\n`. The prefix is reserved first and patched once the section ends.
 void protocore_grpc_web_frame_trailers(const embed_u8 *work)
@@ -159,8 +169,8 @@ void protocore_grpc_web_frame_trailers(const embed_u8 *work)
     }
     const char *message = GrpcWebV.trailers.message;
     if (message && message[0] &&
-        (!put_str(buf, cap, &pos, "grpc-message:") || !put_str(buf, cap, &pos, message) ||
-         !put_str(buf, cap, &pos, "\r\n")))
+        (!is_percent_encoded(message, cap) || !put_str(buf, cap, &pos, "grpc-message:") ||
+         !put_str(buf, cap, &pos, message) || !put_str(buf, cap, &pos, "\r\n")))
     {
         return;
     }

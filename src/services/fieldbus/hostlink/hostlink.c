@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -230,12 +230,13 @@ void protocore_hostlink_read_word(const embed_u8 *work)
         return;
     }
     // A read response's text is the 2-char end code followed by 4-hex-char word values.
-    embed_word pos = 2 + index * 4;
-    if (f->text_len < pos + 4)
+    // The test divides the length. A product with a large index wraps.
+    if (f->text_len < 2u || index >= (f->text_len - 2u) / 4u)
     {
         HostlinkV.ok = EMBED_FALSE;
         return;
     }
+    const embed_word pos = 2u + index * 4u;
     int a = hex_val(f->text[pos]);
     int b = hex_val(f->text[pos + 1]);
     int c = hex_val(f->text[pos + 2]);

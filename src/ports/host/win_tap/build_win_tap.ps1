@@ -1,4 +1,4 @@
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Builds the Windows TAP driver into build/win_tap/package: pctap.sys, pctap.inf and pctap.cat, each signed with a
@@ -71,7 +71,10 @@ $sources = @(
 # C4324 reports the padding of a structure to its alignment. The turnstiles give each lane a cache line of its own,
 # and that padding is their layout. Thus /wd4324 stays. C4310 reports a cast that cuts a constant. An assert of
 # embedded_types casts 0x100 to an octet, and thus proves its width. Thus /wd4310 stays.
-& $cl /nologo /c /kernel /std:c11 /W4 /WX /wd4324 /wd4310 /O2 /GS /Gy /Zi /Zc:wchar_t "/Fd$out\pctap.pdb" "/Fo$out\\" `
+#
+# C4127 reports a condition that is constant. MMgr tests the width of a vector with such a condition, and the compiler
+# takes the part for other widths out. Thus /wd4127 stays.
+& $cl /nologo /c /kernel /std:c11 /W4 /WX /wd4324 /wd4310 /wd4127 /O2 /GS /Gy /Zi /Zc:wchar_t "/Fd$out\pctap.pdb" "/Fo$out\\" `
     $define $include $sources
 if ($LASTEXITCODE -ne 0) { throw "cl failed: $LASTEXITCODE" }
 

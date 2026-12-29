@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -287,6 +287,44 @@ static void ftp_teardown(embed_u8 *work)
 // STOR
 // ---------------------------------------------------------------------------
 
+// One chunk of the payload, which has @p left octets to go. READY: the chunk went out. BUSY: the send buffer has no
+// room, and the next call tries again. FAILED: the server closed the data connection, the source gave fewer octets than
+// the caller promised, or no octet went out before the deadline.
+static protocore_ftp_state ftp_stream_step(embed_u8 *work, protocore_ftp_source src, void *ctx, embed_word left)
+{
+    FtpSessionCtx *const s = FTP_SESSION_CTX(work);
+    TcpClientV.cid = s->data;
+    TcpClient.is_closed(protocore_tcp_client_span());
+    if (TcpClientV.ok)
+    {
+        return PROTOCORE_FTP_FAILED;
+    }
+    TcpClientV.cid = s->data;
+    TcpClient.sndbuf(protocore_tcp_client_span());
+    const embed_word room = TcpClientV.n;
+    embed_word want = left < EMBED_SIZEOF(s->chunk) ? left : EMBED_SIZEOF(s->chunk);
+    want = room < want ? room : want;
+    if (want != 0u)
+    {
+        if (src(ctx, s->off, s->chunk, want) != want)
+        {
+            return PROTOCORE_FTP_FAILED;
+        }
+        TcpClientV.cid = s->data;
+        TcpClientV.io.data = s->chunk;
+        TcpClientV.io.len = want;
+        TcpClient.send(protocore_tcp_client_span());
+        if (TcpClientV.ok)
+        {
+            s->off += want;
+            s->deadline = Clock.ms + PROTOCORE_FTP_TIMEOUT_MS;
+            return PROTOCORE_FTP_READY;
+        }
+    }
+    // Clock.ms is monotonic. Thus the subtraction is wrap-safe across a rollover.
+    return (embed_i32)(Clock.ms - s->deadline) >= 0 ? PROTOCORE_FTP_FAILED : PROTOCORE_FTP_BUSY;
+}
+
 // --- the program's shared state, beside the namespace not on it -------------
 
 // The one owned instance, private to this TU: the pointer to the bytes this module took for
@@ -567,29 +605,26 @@ void protocore_ftp_session_store(embed_u8 *work)
             {
                 break;
             }
+            FTP_SESSION_CTX(work)->deadline = Clock.ms + PROTOCORE_FTP_TIMEOUT_MS;
             FTP_SESSION_CTX(work)->step = (embed_u8)FTP_STEP_STREAM;
             continue;
 
         case FTP_STEP_STREAM: {
+            const embed_word left = total - FTP_SESSION_CTX(work)->off;
             embed_bool sent = EMBED_TRUE;
-            while (sent && FTP_SESSION_CTX(work)->off < total)
+            if (left != 0u)
             {
-                embed_word want = EMBED_SIZEOF(FTP_SESSION_CTX(work)->chunk);
-                if (total - FTP_SESSION_CTX(work)->off < want)
+                st = ftp_stream_step(work, src, ctx, left);
+                if (st == PROTOCORE_FTP_BUSY)
                 {
-                    want = total - FTP_SESSION_CTX(work)->off; // the last chunk of the payload
+                    FtpSessionV.value = PROTOCORE_FTP_BUSY;
+                    return;
                 }
-                const embed_word got = src(ctx, FTP_SESSION_CTX(work)->off, FTP_SESSION_CTX(work)->chunk, want);
-                TcpClientV.cid = FTP_SESSION_CTX(work)->data;
-                TcpClientV.io.data = FTP_SESSION_CTX(work)->chunk;
-                TcpClientV.io.len = got;
-                TcpClient.send(protocore_tcp_client_span());
-                // A short read or a failed send stops the stream, and the offset stays where it was.
-                sent = got == want && TcpClientV.ok;
-                if (sent)
+                if (st == PROTOCORE_FTP_READY)
                 {
-                    FTP_SESSION_CTX(work)->off += got;
+                    continue; // a chunk went out: the next turn has the rest, or the end
                 }
+                sent = EMBED_FALSE;
             }
             // Closing the data connection is what marks end-of-file for a STOR. Thus it happens
             // before the completion reply is read - and on failure too. Thus the server stops waiting.
@@ -612,7 +647,8 @@ void protocore_ftp_session_store(embed_u8 *work)
                 FtpSessionV.value = PROTOCORE_FTP_BUSY;
                 return;
             }
-            if (st == PROTOCORE_FTP_FAILED || code != 226)
+            // RFC 959 sec 5.4: 226 and 250 are the two answers of a STOR that is complete
+            if (st == PROTOCORE_FTP_FAILED || (code != 226 && code != 250))
             {
                 break;
             }

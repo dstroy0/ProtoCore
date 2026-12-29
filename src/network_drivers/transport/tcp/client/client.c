@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -105,14 +105,12 @@ EMBED_STATIC_ASSERT(TCP_CLIENT_OFF_CTX + EMBED_SIZEOF(struct TcpClientStorage) <
 
 // --- stack callbacks (stack context); arg = the ClientConn* of the connection -
 
+// A block has these callbacks only while its arg is a connection. cc_do_close takes all of them away at one time.
+
 static protocore_net_err cc_recv(void *arg, protocore_pcb *tpcb, protocore_pbuf *p, protocore_net_err err)
 {
     (void)err;
     ClientConn *c = (ClientConn *)arg;
-    if (!c)
-    {
-        return PROTOCORE_NET_OK;
-    }
     if (p == EMBED_NULL)
     {
         EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->closed,
@@ -143,19 +141,9 @@ static protocore_net_err cc_recv(void *arg, protocore_pcb *tpcb, protocore_pbuf 
 static protocore_net_err cc_connected(void *arg, protocore_pcb *tpcb, protocore_net_err err)
 {
     (void)tpcb;
+    (void)err; // The stack calls this for a connect that came up. A connect that failed goes to cc_err
     ClientConn *c = (ClientConn *)arg;
-    if (c)
-    {
-        if (err == PROTOCORE_NET_OK)
-        {
-            EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->connected,
-                       .value = EMBED_TRUE);
-        }
-        else
-        {
-            EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->closed, .value = EMBED_TRUE);
-        }
-    }
+    EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->connected, .value = EMBED_TRUE);
     return PROTOCORE_NET_OK;
 }
 
@@ -163,11 +151,8 @@ static void cc_err(void *arg, protocore_net_err err)
 {
     (void)err;
     ClientConn *c = (ClientConn *)arg;
-    if (c)
-    {
-        c->pcb = EMBED_NULL; // the stack already freed it
-        EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->closed, .value = EMBED_TRUE);
-    }
+    c->pcb = EMBED_NULL; // the stack already freed it
+    EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->closed, .value = EMBED_TRUE);
 }
 
 // --- marshaled ops, each run in the stack's own context ----------------------
@@ -420,6 +405,9 @@ void protocore_tcp_client_opened(embed_u8 *work)
                                .word = &TCP_CLIENT_CTX(work)->conn->connected) != 0u;
 }
 
+/** @brief The most octets of one send. The stack takes no larger count. */
+#define TCP_CLIENT_SEND_MAX 0xFFFFu
+
 // The transport of the connection closed, or its connect did not come up in time.
 static embed_bool wire_closed(embed_u8 *work, int cid)
 {
@@ -464,9 +452,10 @@ void protocore_tcp_client_ended(embed_u8 *work)
 }
 
 // Queue wire octets on an entry in use. One send of the stack takes 65535 octets at most.
+// This function takes no octet of a larger one, because the caller then sends the rest one more time or not at all.
 static embed_bool wire_send(embed_u8 *work, int cid, const void *data, embed_word len)
 {
-    if (cid < 0 || cid >= PROTOCORE_CLIENT_CONNS ||
+    if (cid < 0 || cid >= PROTOCORE_CLIENT_CONNS || len > TCP_CLIENT_SEND_MAX ||
         !EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &TCP_CLIENT_CTX(work)->cc[cid].in_use))
     {
         return EMBED_FALSE;
@@ -475,7 +464,7 @@ static embed_bool wire_send(embed_u8 *work, int cid, const void *data, embed_wor
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = EMBED_SIZEOF(k));
     k.c = &TCP_CLIENT_CTX(work)->cc[cid];
     k.data = data;
-    k.len = (embed_u16)(len > 0xFFFF ? 0xFFFF : len);
+    k.len = (embed_u16)len; // Explicit cast: the test above holds the length in 16 bits
     protocore_net_call_marshal(cc_do_send, &k.base);
     return (embed_bool)(k.result == PROTOCORE_NET_OK);
 }

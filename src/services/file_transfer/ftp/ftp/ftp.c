@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -17,6 +17,11 @@
 EMBED_BEGIN_DECLS
 
 static const embed_word FTP_SENT = (embed_word)-1; // "overflowed" sentinel threaded through the emitters
+
+/** @brief The octets of a reply code and the character behind it (RFC 959 sec 4.2). */
+#define FTP_REPLY_HEAD 4u
+/** @brief The octets of the shortest group of RFC 2428 sec 3, which has one digit: (|||1|). */
+#define FTP_EPSV_LEAST 7u
 
 // Append raw bytes; propagates the overflow sentinel.
 static embed_word protocore_ftp_emit(char *buf, embed_word cap, embed_word n, const char *s, embed_word slen)
@@ -265,17 +270,15 @@ void protocore_ftp_parse_pasv(const embed_u8 *work)
         FtpV.ok = EMBED_FALSE;
         return;
     }
-    embed_word i = 0;
-    while (i < len && buf[i] != '(')
-    {
-        i++;
-    }
-    if (i >= len)
+    // RFC 1123 sec 4.1.2.6: the parentheses of RFC 959 can be absent. The first digit behind the reply code starts the
+    // host number.
+    if (len < FTP_REPLY_HEAD || !protocore_ftp_is_3digit(buf))
     {
         FtpV.ok = EMBED_FALSE;
         return;
     }
-    i++; // past '('
+    embed_word i = FTP_REPLY_HEAD;
+    i += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = buf + i, .cap = len - i, .other = "0123456789");
 
     unsigned nums[6];
     for (int ni = 0; ni < 6; ni++)
@@ -327,45 +330,21 @@ void protocore_ftp_parse_epsv(const embed_u8 *work)
         FtpV.ok = EMBED_FALSE;
         return;
     }
-    embed_word i = 0;
-    while (i < len && buf[i] != '(')
-    {
-        i++;
-    }
-    if (i >= len)
+    embed_word i = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = buf, .cap = len, .other = "(");
+    // RFC 2428 sec 3: the parentheses hold <d><d><d><tcp-port><d>. The first two fields are blank, thus the three
+    // delimiters are together. Sec 2 has the delimiter from ASCII 33 to 126.
+    if (len < FTP_EPSV_LEAST || i > len - FTP_EPSV_LEAST)
     {
         FtpV.ok = EMBED_FALSE;
         return;
     }
-    i++; // past '('
-    if (i >= len)
+    const char d = buf[i + 1u];
+    if (d < '!' || d > '~' || buf[i + 2u] != d || buf[i + 3u] != d || buf[i + 4u] < '0' || buf[i + 4u] > '9')
     {
         FtpV.ok = EMBED_FALSE;
         return;
     }
-    char d = buf[i]; // the delimiter (RFC 2428 recommends '|')
-
-    // Skip the 3 leading delimiters (empty net-prt + net-addr fields) to reach the port field.
-    int seen = 0;
-    while (i < len && seen < 3)
-    {
-        if (buf[i] == d)
-        {
-            seen++;
-        }
-        i++;
-    }
-    if (seen < 3)
-    {
-        FtpV.ok = EMBED_FALSE;
-        return;
-    }
-
-    if (i >= len || buf[i] < '0' || buf[i] > '9')
-    {
-        FtpV.ok = EMBED_FALSE; // the guard above guarantees at least one port digit follows
-        return;
-    }
+    i += 4u;
     unsigned v = 0;
     while (i < len && buf[i] >= '0' && buf[i] <= '9')
     {
@@ -376,6 +355,11 @@ void protocore_ftp_parse_epsv(const embed_u8 *work)
             return;
         }
         i++;
+    }
+    if (len - i < 2u || buf[i] != d || buf[i + 1u] != ')')
+    {
+        FtpV.ok = EMBED_FALSE;
+        return;
     }
     *port = (embed_u16)v;
     FtpV.ok = EMBED_TRUE;

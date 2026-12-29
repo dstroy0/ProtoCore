@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the gRPC-Web framing codec (services/iot/grpcweb/grpcweb.h).
@@ -14,6 +14,7 @@
 // octets of the published big-endian length field, and an implementation that writes it in any other
 // width or order desynchronizes the stream on the very first frame.
 
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "services/iot/grpcweb/grpcweb.h"
 
@@ -320,6 +321,81 @@ void test_frame_writes_the_given_frame_byte(void)
 }
 
 // A builder that cannot fit the whole frame writes nothing and says so.
+// A Status-Message has a percent sign in front of each octet that is not text. A raw CR LF in it starts a second line.
+// The reader then takes the status of that line.
+void test_a_message_with_a_raw_control_octet_is_refused(void)
+{
+    static const char *const BAD[] = {"no\r\ngrpc-status:0", "tab\there", "\x7f", "caf\xc3\xa9"};
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
+    {
+        TEST_ASSERT_EQUAL_UINT(0u, frame_trailers(13, BAD[i]));
+        TEST_ASSERT_FALSE(GrpcWebV.ok);
+    }
+    TEST_ASSERT_TRUE(frame_trailers(13, "no%0D%0A ~!") > 0);
+}
+
+// Each step of a trailers frame needs its room: the status line, the name of the message, its text, and the last CR LF.
+void test_a_trailers_frame_with_no_room_for_its_message_is_refused(void)
+{
+    const embed_word whole = frame_trailers(5, "why");
+    TEST_ASSERT_EQUAL_UINT(5u + 15u + 18u, whole);
+    for (embed_word cap = 0; cap < whole; cap++)
+    {
+        GrpcWebV.out.buf = g_buf;
+        GrpcWebV.out.cap = cap;
+        GrpcWebV.trailers.status = 5;
+        GrpcWebV.trailers.message = "why";
+        GrpcWeb.frame_trailers(grpcweb_work);
+        TEST_ASSERT_FALSE(GrpcWebV.ok);
+        TEST_ASSERT_EQUAL_UINT(0u, GrpcWebV.n);
+    }
+    GrpcWebV.out.buf = EMBED_NULL;
+    GrpcWebV.out.cap = EMBED_SIZEOF(g_buf);
+    GrpcWeb.frame_trailers(grpcweb_work);
+    TEST_ASSERT_FALSE(GrpcWebV.ok);
+}
+
+// A status is 1*DIGIT. A section with no digit has no status, and a number past 32 bits reads as the largest one.
+void test_the_reads_of_a_trailer_section_have_their_limits(void)
+{
+    static const struct
+    {
+        const char *section;
+        embed_bool ok;
+        embed_i32 status;
+    } CASES[] = {
+        {"grpc-status:99999999999999999999\r\n", EMBED_TRUE, 2147483647},
+        {"grpc-status:7", EMBED_TRUE, 7},
+        {"grpc-status:", EMBED_FALSE, 0},
+        {"grpc-status:/", EMBED_FALSE, 0},
+        {"grpc-status::", EMBED_FALSE, 0},
+        {"grpc-status:3/", EMBED_TRUE, 3},
+        {"grpc-statu", EMBED_FALSE, 0},
+    };
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
+    {
+        GrpcWebV.in.data = (const embed_u8 *)CASES[i].section;
+        GrpcWebV.in.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = CASES[i].section, .cap = 64u);
+        GrpcWeb.trailers_status(grpcweb_work);
+        TEST_ASSERT_EQUAL_MESSAGE(CASES[i].ok, GrpcWebV.ok, CASES[i].section);
+        TEST_ASSERT_EQUAL_INT32(CASES[i].status, GrpcWebV.i32);
+    }
+    static const char *const ENDS[] = {"grpc-message:abc", "grpc-message:abc\n", "grpc-message:abc\r\n"};
+    for (embed_word i = 0; i < EMBED_SIZEOF(ENDS) / EMBED_SIZEOF(ENDS[0]); i++)
+    {
+        GrpcWebV.in.data = (const embed_u8 *)ENDS[i];
+        GrpcWebV.in.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ENDS[i], .cap = 64u);
+        GrpcWeb.trailers_message(grpcweb_work);
+        TEST_ASSERT_TRUE(GrpcWebV.ok);
+        TEST_ASSERT_EQUAL_UINT(3u, GrpcWebV.text_len);
+    }
+    GrpcWebV.in.data = EMBED_NULL;
+    GrpcWeb.trailers_status(grpcweb_work);
+    TEST_ASSERT_FALSE(GrpcWebV.ok);
+    GrpcWeb.trailers_message(grpcweb_work);
+    TEST_ASSERT_FALSE(GrpcWebV.ok);
+}
+
 void test_builders_refuse_a_short_buffer(void)
 {
     static const embed_u8 BODY[4] = {1, 2, 3, 4};

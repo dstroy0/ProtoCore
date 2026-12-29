@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Omron Host Link (C-mode) frame codec (services/fieldbus/hostlink/hostlink.h).
@@ -286,6 +286,14 @@ void test_parse_rejects_bad_framing(void)
         "@00RD0000001057*\n",  // no CR
         "@00RD0000001057\r\r", // no '*'
         "@0XRD0000001057*\r",  // node field is not two digits
+        "@0/RD0000001057*\r",  // the octets beside the digits
+        "@/0RD0000001057*\r",  //
+        "@:0RD0000001057*\r",  //
+        "@00RD000000105G*\r",  // the second character of the FCS
+        "@00RD00000010/7*\r",  // the octets beside the hexadecimal digits
+        "@00RD00000010:7*\r",  //
+        "@00RD00000010@7*\r",  //
+        "@00RD00000010`7*\r",  //
         "@00RD00000010G7*\r",  // FCS is not hexadecimal
         "@00RD0000001058*\r",  // FCS is hexadecimal but wrong
         "@00RD57*",            // shorter than nine characters
@@ -367,6 +375,105 @@ void test_end_code_guards(void)
     Hostlink.end_code(hostlink_work);
     TEST_ASSERT_TRUE(HostlinkV.ok);
     TEST_ASSERT_EQUAL_HEX8(0x1Au, code);
+}
+
+// One word is four hexadecimal characters behind the end code. An index past the last whole word has none, and an index
+// whose octets wrap in embed_word has none either.
+void test_a_word_that_is_not_in_the_response_is_refused(void)
+{
+    static const char TEXT[] = "00123456789";
+    HostlinkFrame f = {.text = TEXT, .text_len = 11u};
+    embed_u16 word = 0;
+    const embed_word quarter = ((embed_word) ~(embed_word)0u >> 2) + 1u;
+    static const embed_word BAD[] = {2u, 3u, 1000u};
+    HostlinkV.read_word_args.f = &f;
+    HostlinkV.read_word_args.out = &word;
+    HostlinkV.read_word_args.index = 1u;
+    Hostlink.read_word(hostlink_work);
+    TEST_ASSERT_TRUE(HostlinkV.ok);
+    TEST_ASSERT_EQUAL_HEX16(0x5678u, word);
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
+    {
+        HostlinkV.read_word_args.index = BAD[i];
+        Hostlink.read_word(hostlink_work);
+        TEST_ASSERT_FALSE(HostlinkV.ok);
+    }
+    HostlinkV.read_word_args.index = quarter;
+    Hostlink.read_word(hostlink_work);
+    TEST_ASSERT_FALSE(HostlinkV.ok);
+    f.text_len = 1u;
+    HostlinkV.read_word_args.index = 0u;
+    Hostlink.read_word(hostlink_work);
+    TEST_ASSERT_FALSE(HostlinkV.ok);
+}
+
+// Each of the four characters of a word must be hexadecimal, in capital or small letters.
+void test_a_word_with_a_character_that_is_not_hexadecimal_is_refused(void)
+{
+    static const char *const BAD[] = {"00G234", "001G34", "0012G4", "00123G", "0012 4"};
+    HostlinkFrame f = {.text_len = 6u};
+    embed_u16 word = 0;
+    HostlinkV.read_word_args.f = &f;
+    HostlinkV.read_word_args.out = &word;
+    HostlinkV.read_word_args.index = 0u;
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
+    {
+        f.text = BAD[i];
+        Hostlink.read_word(hostlink_work);
+        TEST_ASSERT_FALSE_MESSAGE(HostlinkV.ok, BAD[i]);
+    }
+    f.text = "00aBcF";
+    Hostlink.read_word(hostlink_work);
+    TEST_ASSERT_TRUE(HostlinkV.ok);
+    TEST_ASSERT_EQUAL_HEX16(0xABCFu, word);
+}
+
+// The end code is good with no place for it, and its second character must be hexadecimal too.
+void test_the_end_code_with_no_place_and_with_a_bad_second_character(void)
+{
+    HostlinkFrame f = {.text = "00", .text_len = 2u};
+    HostlinkV.end_code_args.f = &f;
+    HostlinkV.end_code_args.code = EMBED_NULL;
+    Hostlink.end_code(hostlink_work);
+    TEST_ASSERT_TRUE(HostlinkV.ok);
+    f.text = "0x";
+    Hostlink.end_code(hostlink_work);
+    TEST_ASSERT_FALSE(HostlinkV.ok);
+}
+
+// A frame with no text is a header alone. A header code has two characters, and a write has no more words than fit.
+void test_a_frame_with_no_text_and_a_write_with_too_many_words(void)
+{
+    char buf[32];
+    embed_u16 words[4] = {1u, 2u, 3u, 4u};
+    HostlinkV.build_args.buf = buf;
+    HostlinkV.build_args.cap = EMBED_SIZEOF(buf);
+    HostlinkV.build_args.node = 0;
+    HostlinkV.build_args.header_code = "MS";
+    HostlinkV.build_args.text = EMBED_NULL;
+    HostlinkV.build_args.text_len = 0;
+    Hostlink.build(hostlink_work);
+    TEST_ASSERT_EQUAL_UINT(9u, HostlinkV.n);
+    TEST_ASSERT_EQUAL_STRING_LEN("@00MS", buf, 5);
+    static const char *const SHORT[] = {"", "R"};
+    for (embed_word i = 0; i < EMBED_SIZEOF(SHORT) / EMBED_SIZEOF(SHORT[0]); i++)
+    {
+        HostlinkV.build_args.header_code = SHORT[i];
+        Hostlink.build(hostlink_work);
+        TEST_ASSERT_EQUAL_UINT(0u, HostlinkV.n);
+    }
+    HostlinkV.build_write_args.buf = buf;
+    HostlinkV.build_write_args.cap = EMBED_SIZEOF(buf);
+    HostlinkV.build_write_args.node = 0;
+    HostlinkV.build_write_args.address = 0;
+    HostlinkV.build_write_args.words = words;
+    HostlinkV.build_write_args.word_count = 9u;
+    Hostlink.build_write(hostlink_work);
+    TEST_ASSERT_EQUAL_UINT(0u, HostlinkV.n);
+    HostlinkV.build_write_args.word_count = 4u;
+    HostlinkV.build_write_args.words = EMBED_NULL;
+    Hostlink.build_write(hostlink_work);
+    TEST_ASSERT_EQUAL_UINT(0u, HostlinkV.n);
 }
 
 // A buffer that cannot hold the frame plus its NUL terminator yields 0, never a truncated frame.

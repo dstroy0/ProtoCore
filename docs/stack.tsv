@@ -1917,11 +1917,11 @@ src/services/fieldbus/snp/snp.c:protocore_snp_parse	24	none
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_build_command	584	none
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_build_eprt	568	none
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_build_port	504	none
-src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_epsv	8	none
-src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_pasv	16	none
+src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_epsv	360	none
+src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_pasv	408	none
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_reply	40	none
 src/services/file_transfer/ftp/ftp_session/ftp_session.c:protocore_ftp_session_span	56	(*persistent_buf_alloc) 48
-src/services/file_transfer/ftp/ftp_session/ftp_session.c:protocore_ftp_session_store	3176	(*available) 688; (*begin) 768; (*buf_release) 896; (*cache_clean) 2256; (*end) 624; (*ended) 608; (*failed) 608; (*link) 880; (*mac) 864; (*millis) 832; (*persistent_buf_alloc) 784; (*read) 592; (*rx_release) 1128; (*send) 512; (*temporary_buf_alloc) 864; (*tx_claim) 2112; (*tx_commit) 2256; pointer 1104
+src/services/file_transfer/ftp/ftp_session/ftp_session.c:protocore_ftp_session_store	3176	(*available) 688; (*begin) 768; (*buf_release) 896; (*cache_clean) 2256; (*end) 624; (*ended) 608; (*failed) 608; (*link) 880; (*mac) 864; (*millis) 832; (*persistent_buf_alloc) 784; (*read) 592; (*room) 480; (*rx_release) 1128; (*send) 512; (*temporary_buf_alloc) 864; (*tx_claim) 2112; (*tx_commit) 2256; pointer 1104
 src/services/file_transfer/http_delivery/http_delivery.c:protocore_http_delivery_cache_control	552	none
 src/services/file_transfer/http_delivery/http_delivery.c:protocore_http_delivery_sw_manifest	632	none
 src/services/file_transfer/http_delivery/http_delivery.c:protocore_http_delivery_swr	8	none
@@ -2013,7 +2013,7 @@ src/services/iot/graphql/graphql.c:protocore_graph_ql_execute	2760	(*resolver) 2
 src/services/iot/graphql/graphql.c:protocore_graphql_span	56	(*persistent_buf_alloc) 48
 src/services/iot/grpcweb/grpcweb.c:protocore_grpc_web_frame	424	none
 src/services/iot/grpcweb/grpcweb.c:protocore_grpc_web_frame_message	432	none
-src/services/iot/grpcweb/grpcweb.c:protocore_grpc_web_frame_trailers	584	none
+src/services/iot/grpcweb/grpcweb.c:protocore_grpc_web_frame_trailers	712	none
 src/services/iot/grpcweb/grpcweb.c:protocore_grpc_web_parse	8	none
 src/services/iot/grpcweb/grpcweb.c:protocore_grpc_web_trailers_message	632	none
 src/services/iot/grpcweb/grpcweb.c:protocore_grpc_web_trailers_status	632	none

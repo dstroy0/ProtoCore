@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -90,7 +90,8 @@ typedef struct
 typedef struct
 {
     embed_i32 status;    ///< Status, the "grpc-status" value as 1*DIGIT
-    const char *message; ///< Status-Message, the "grpc-message" value; EMBED_NULL or "" omits the line
+    const char *message; ///< Status-Message, Percent-Encoded by the caller; EMBED_NULL or "" omits the line, and an
+                         ///< octet out of the space to the tilde refuses the frame
 } GrpcWebTrailersArgs;
 
 /** @brief The octets a parse decodes, or a Trailers read scans. */
