@@ -6,6 +6,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "mnt_mock.h"
 #include "network_drivers/transport/tcp/common/common.h"
+#include "network_drivers/transport/tcp/protocol/protocol.h" // lowlevel_err_cb: a reset of the peer
 #include "numeros_scribo/numeros_scribo.h"
 #include "protocore.h"
 #include "server/core/worker/worker.h" // protocore_plain_guard: the pool of a temporary cell
@@ -667,6 +668,26 @@ void test_file_send_pump_connection_lost_midtransfer()
     TEST_ASSERT_EQUAL_size_t(sent_before_loss, tcp_captured_len());
 
     mock_mnt_reset();
+}
+
+// The peer resets the connection while the body goes out. The end of the connection closes the file, and the entry can
+// take the next request.
+void test_a_reset_closes_the_file_of_the_transfer()
+{
+    static embed_u8 big[BIG_N];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = big, .val = (embed_u8)'Z', .bytes = BIG_N);
+    on_http("/big", HTTP_GET, h_big);
+    mock_mnt_set(big, BIG_N);
+    feed_and_handle(0, "GET /big HTTP/1.1\r\n\r\n");
+    FileServingV.holds_slot_args.slot = 0;
+    FileServing.holds_slot(protocore_file_serving_span());
+    TEST_ASSERT_TRUE(FileServingV.ok);
+
+    lowlevel_err_cb(&conn_pool[0], PROTOCORE_NET_ERR_ABRT);
+    handle();
+    FileServingV.holds_slot_args.slot = 0;
+    FileServing.holds_slot(protocore_file_serving_span());
+    TEST_ASSERT_FALSE(FileServingV.ok);
 }
 
 void stress_serve_file_50_requests()
@@ -1434,6 +1455,7 @@ int main()
     RUN_TEST(test_serve_static_head_and_cors_headers);
     RUN_TEST(test_serve_static_inm_non_matching_forms);
     RUN_TEST(test_file_send_pump_connection_lost_midtransfer);
+    RUN_TEST(test_a_reset_closes_the_file_of_the_transfer);
 
     RUN_TEST(test_inm_leading_ows_still_matches);
     RUN_TEST(test_inm_list_separators_reach_later_tag);

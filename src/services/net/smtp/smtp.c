@@ -129,24 +129,7 @@ static embed_bool reply_complete(const char *buf, embed_word len, int *code)
 // mixed case. The receiver MUST recognize them without regard to case.
 static embed_bool keyword_ieq(const char *a, const char *b, embed_word n)
 {
-    for (embed_word i = 0; i < n; i++)
-    {
-        char ca = a[i];
-        char cb = b[i];
-        if (ca >= 'A' && ca <= 'Z')
-        {
-            ca = (char)(ca - 'A' + 'a');
-        }
-        if (cb >= 'A' && cb <= 'Z')
-        {
-            cb = (char)(cb - 'A' + 'a');
-        }
-        if (ca != cb)
-        {
-            return EMBED_FALSE;
-        }
-    }
-    return EMBED_TRUE;
+    return EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = a, .other = b, .cap = n, .ci = EMBED_TRUE);
 }
 
 // Does @p keyword appear as a whole ehlo-keyword of its own? RFC 5321 sec 4.1.1.1 gives this
@@ -201,7 +184,7 @@ static embed_bool send_line(const embed_u8 *work, const char *line)
 {
     (void)work;
     embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PROTOCORE_SMTP_LINE_MAX + 1);
-    return n == 0 || SmtpV.transport.send(SmtpV.transport.ctx, (const embed_u8 *)line, n) == (int)n;
+    return (embed_bool)(SmtpV.transport.send(SmtpV.transport.ctx, (const embed_u8 *)line, n) == (int)n);
 }
 
 // Read one reply, continuation lines included, into store->reply and record its code. With
@@ -432,9 +415,9 @@ static int build_content(embed_u8 *work)
         at_line_start = EMBED_FALSE;
     }
     // RFC 5321 sec 4.1.1.4: the first CRLF of the end sequence also ends the final line of the message. The client MUST
-    // NOT add an extra CRLF. The count n is past the fixed header section. Thus it always exceeds 2. The only CR above
-    // comes from the LF rewrite, immediately before its LF. Thus the pair test reads a real line end.
-    if (!(n >= 2 && out[n - 2] == '\r' && out[n - 1] == '\n'))
+    // NOT add an extra CRLF. The count n is past the fixed header section, and the rewrite above puts a CR in front of
+    // each LF. Thus the last octet alone tells the end of a line.
+    if (out[n - 1] != '\n')
     {
         if (n + 2 > cap)
         {
@@ -619,30 +602,18 @@ void protocore_smtp_run(embed_u8 *work)
 
 #if PROTOCORE_HAS_NET_STACK
 
-// The write of the seam. TcpClient clamps one send to 0xFFFF octets. Thus a longer buffer walks out in
-// chunks and the call reports success only when all of it went.
+EMBED_STATIC_ASSERT(PROTOCORE_SMTP_MSG_MAX <= 0xFFFFu && PROTOCORE_SMTP_LINE_MAX <= 0xFFFFu,
+                    "one send of TcpClient takes 65535 octets at most");
+
+// The write of the seam. One send takes a whole line or a whole message.
 static int wire_send(void *ctx, const embed_u8 *data, embed_word len)
 {
-    SmtpChannel *chan = (SmtpChannel *)ctx;
-    embed_word sent = 0;
-    while (sent < len)
-    {
-        embed_word chunk = len - sent;
-        if (chunk > 0xFFFF)
-        {
-            chunk = 0xFFFF;
-        }
-        TcpClientV.cid = chan->cid;
-        TcpClientV.io.data = data + sent;
-        TcpClientV.io.len = chunk;
-        TcpClient.send(protocore_tcp_client_span());
-        if (!TcpClientV.ok)
-        {
-            return -1;
-        }
-        sent += chunk;
-    }
-    return (int)len;
+    const SmtpChannel *const chan = (const SmtpChannel *)ctx;
+    TcpClientV.cid = chan->cid;
+    TcpClientV.io.data = data;
+    TcpClientV.io.len = len;
+    TcpClient.send(protocore_tcp_client_span());
+    return TcpClientV.ok ? (int)len : -1; // explicit cast: the assert above bounds the length
 }
 
 // The time now. Clock.ms alone is the time of the last reading, and a wait on it does not end.
@@ -660,6 +631,10 @@ static int wire_recv(void *ctx, embed_u8 *buf, embed_word cap)
     chan->deadline = now_ms() + PROTOCORE_SMTP_TIMEOUT_MS;
     while ((embed_i32)(chan->deadline - now_ms()) > 0)
     {
+        // The test of the end comes before the read. Thus the read gets each octet that came before the end.
+        TcpClientV.cid = chan->cid;
+        TcpClient.is_closed(protocore_tcp_client_span());
+        const embed_bool closed = TcpClientV.ok;
         TcpClientV.cid = chan->cid;
         TcpClientV.io.buf = buf;
         TcpClientV.io.cap = cap;
@@ -668,16 +643,9 @@ static int wire_recv(void *ctx, embed_u8 *buf, embed_word cap)
         {
             return (int)TcpClientV.n;
         }
-        TcpClientV.cid = chan->cid;
-        TcpClient.is_closed(protocore_tcp_client_span());
-        if (TcpClientV.ok)
+        if (closed)
         {
-            TcpClientV.cid = chan->cid;
-            TcpClient.available(protocore_tcp_client_span());
-            if (TcpClientV.n == 0)
-            {
-                return -1; // closed, and nothing left buffered to drain
-            }
+            return -1;
         }
         pcdelay(5);
     }

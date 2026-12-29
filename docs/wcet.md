@@ -62,7 +62,7 @@ Each ceiling has a class, which says what bounds it:
 
 A ceiling that a person wrote is a claim. `tools/ci_tooling/trace/turns.py` checks each claim. It writes a counter into
 each loop, and the tests of the library then run with it. A turn past the ceiling ends the test with the name of the loop.
-CI does that each night. A loop that no test enters has no check.
+CI does that on each push. A loop that no test enters has no check.
 
 <!-- BEGIN GENERATED WCET -->
 
@@ -71,7 +71,7 @@ CI does that each night. A loop that no test enters has no check.
 | Entries of the library       | 2873  |
 | With a formula               | 2848  |
 | Open                         | 25    |
-| Ceilings that a person wrote | 452   |
+| Ceilings that a person wrote | 453   |
 
 | Class of a loop | Loops of `src/` |
 | --------------- | --------------- |
@@ -79,7 +79,7 @@ CI does that each night. A loop that no test enters has no check.
 | `constant`      | 248             |
 | `clock`         | 10              |
 | `table`         | 19              |
-| `packet`        | 335             |
+| `packet`        | 334             |
 | `config`        | 31              |
 | `caller`        | 199             |
 | `rows`          | 44              |

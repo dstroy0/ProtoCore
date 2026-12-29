@@ -607,9 +607,13 @@ static embed_word masked_text_frame(const char *text, embed_u8 *frame)
     frame[0] = 0x81u;
     frame[1] = (embed_u8)(0x80u | n);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame + 2), .src = (MASK), .bytes = (EMBED_SIZEOF(MASK)));
+    // The key as a number, and one octet of it by a shift. LLVM 22 makes a vector of an indexed table of 4 octets in a
+    // link with LTO, and that vector has zeros past the fourth octet.
+    const embed_u32 key = 0x37fa213du;
     for (embed_word i = 0; i < n; i++)
     {
-        frame[6 + i] = (embed_u8)((embed_u8)text[i] ^ MASK[i % 4u]);
+        // Explicit casts keep the low octet of the shift, and of the product of the two
+        frame[6 + i] = (embed_u8)((embed_u8)text[i] ^ (embed_u8)(key >> (24u - 8u * (i % 4u))));
     }
     return 6u + n;
 }

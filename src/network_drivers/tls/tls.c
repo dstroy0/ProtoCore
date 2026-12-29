@@ -111,13 +111,13 @@ embed_u8 *protocore_tls_span(void)
     {
         s_own.span = (embed_u8 *)protocore_secure_persist_from(&tls_span_site.tls_span_cells, PROTOCORE_TLS_BORROW);
     }
-    return s_own.span; // null while the pool was short, which every call refuses
+    return s_own.span; // the cellblock has the room of this one borrow
 }
 
 TlsConn *protocore_tls_conn_at(embed_u8 slot)
 {
     embed_u8 *work = protocore_tls_span();
-    return (work && slot < MAX_CONNS) ? &TLS_CTX(work)->conn[slot] : EMBED_NULL;
+    return (slot < MAX_CONNS) ? &TLS_CTX(work)->conn[slot] : EMBED_NULL;
 }
 
 const char *protocore_tls_alpn(embed_u8 slot)
@@ -136,7 +136,7 @@ const char *protocore_tls_alpn(embed_u8 slot)
 static embed_word frame_one(const embed_u8 *work, embed_u8 slot, TlsConn *c)
 {
     embed_word got = 0u;
-    for (embed_u8 part = 0u; part < 3u; part++)
+    for (embed_u8 part = 0u;; part++)
     {
         TlsConnectionV.conn = c;
         TlsConnectionV.io.rx_len = got;
@@ -147,7 +147,7 @@ static embed_word frame_one(const embed_u8 *work, embed_u8 slot, TlsConn *c)
         }
         if (part == 2u || TlsConnectionV.n == 0u)
         {
-            break;
+            return 0u;
         }
         ConnPoolV.slot = slot;
         ConnPoolV.io.buf = c->rx + c->rx_held + c->rx_got;
@@ -155,7 +155,6 @@ static embed_word frame_one(const embed_u8 *work, embed_u8 slot, TlsConn *c)
         ConnPool.read(protocore_conn_pool_span());
         got = ConnPoolV.n;
     }
-    return 0u;
 }
 
 // The bytes that the handshake owes, through the context-safe raw write of the transport. The pump
@@ -219,10 +218,17 @@ EMBED_STATIC_ASSERT(PROTOCORE_TLS_SEAM_OUT_CAP > TLS_FLIGHT_REST, "PROTOCORE_TLS
 #define TLS_CERTIFICATE_HEAD 8u
 #define TLS_CERTIFICATE_ENTRY 5u
 
+// The most octets of a Certificate message: the smaller of the two buffers that it goes through.
+#if PROTOCORE_TLS_CONN_MSG_CAP < (PROTOCORE_TLS_SEAM_OUT_CAP - TLS_FLIGHT_REST)
+#define TLS_CERTIFICATE_MOST PROTOCORE_TLS_CONN_MSG_CAP
+#else
+#define TLS_CERTIFICATE_MOST (PROTOCORE_TLS_SEAM_OUT_CAP - TLS_FLIGHT_REST)
+#endif
+
+// Each name is a whole element of the DER. Thus it has its header at least.
 static embed_bool same_name(const X509Bytes *name, const X509Bytes *other)
 {
-    return (embed_bool)(name->len != 0u && name->len == other->len &&
-                        protocore_octets_eq(name->p, other->p, name->len));
+    return (embed_bool)(name->len == other->len && protocore_octets_eq(name->p, other->p, name->len));
 }
 
 // The certificates at @p cert, one behind the other: each one parses, and the name of its issuer is that of the next
@@ -257,19 +263,18 @@ static embed_bool tls_chain_is_good(const embed_u8 *work, const embed_u8 *cert, 
         message += TLS_CERTIFICATE_ENTRY + (next - at);
         at = next;
     }
-    return (embed_bool)(message <= PROTOCORE_TLS_CONN_MSG_CAP &&
-                        message <= PROTOCORE_TLS_SEAM_OUT_CAP - TLS_FLIGHT_REST);
+    return (embed_bool)(message <= TLS_CERTIFICATE_MOST);
 }
 
-// The DER certificate @p cert speaks for the key of the seed @p key. The certificate parses (RFC 5280 sec 4.1), its key
-// is Ed25519 (RFC 8410 sec 4), and that key is the public key of the seed. The public key goes to ed_pub.
+// The first certificate at @p cert speaks for the key of the seed @p key. Its key is Ed25519 (RFC 8410 sec 4), and that
+// key is the public key of the seed. The public key goes to ed_pub. tls_chain_is_good parsed each certificate already.
 static embed_bool tls_cert_of_seed(embed_u8 *work, const embed_u8 *cert, embed_word cert_len, const embed_u8 *key)
 {
     struct TlsStorage *const storage = TLS_CTX(work);
     X509V.parse_args.der = cert;
     X509V.parse_args.len = cert_len;
     X509.parse(work);
-    if (!X509V.ok || X509V.cert.key_alg != PROTOCORE_X509_KEY_ED25519 || X509V.cert.key.len != 32u)
+    if (X509V.cert.key_alg != PROTOCORE_X509_KEY_ED25519 || X509V.cert.key.len != 32u)
     {
         return EMBED_FALSE;
     }
@@ -319,8 +324,8 @@ embed_bool protocore_tls_global_init(const embed_u8 *cert, embed_word cert_len, 
 
 embed_bool protocore_tls_ready(void)
 {
-    embed_u8 *work = protocore_tls_span();
-    return work ? TLS_CTX(work)->ready : EMBED_FALSE;
+    const embed_u8 *const work = protocore_tls_span();
+    return TLS_CTX(work)->ready;
 }
 
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
@@ -420,7 +425,7 @@ embed_bool protocore_tls_conn_begin(embed_u8 slot)
 int protocore_tls_handshake(embed_u8 slot)
 {
     embed_u8 *work = protocore_tls_span();
-    if (work == EMBED_NULL || slot >= MAX_CONNS)
+    if (slot >= MAX_CONNS)
     {
         return -1;
     }
@@ -620,7 +625,7 @@ static void end_alert_send(embed_u8 *work, embed_u8 slot)
 void protocore_tls_conn_end(embed_u8 slot)
 {
     embed_u8 *const work = protocore_tls_span();
-    if (work == EMBED_NULL || slot >= MAX_CONNS)
+    if (slot >= MAX_CONNS)
     {
         return;
     }
@@ -631,7 +636,7 @@ void protocore_tls_conn_end(embed_u8 slot)
 void protocore_tls_conn_free(embed_u8 slot)
 {
     embed_u8 *work = protocore_tls_span();
-    if (work == EMBED_NULL || slot >= MAX_CONNS)
+    if (slot >= MAX_CONNS)
     {
         return;
     }

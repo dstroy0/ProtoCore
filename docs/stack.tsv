@@ -2272,8 +2272,8 @@ src/services/net/http_client/http_client.c:protocore_http_client_parse_response	
 src/services/net/http_client/http_client.c:protocore_http_client_parse_target_uri	728	none
 src/services/net/http_client/http_client.c:protocore_http_client_post	2784	(*available) 200; (*begin) 376; (*buf_release) 504; (*cache_clean) 1864; (*end) 232; (*ended) 120; (*failed) 120; (*link) 488; (*mac) 472; (*millis) 360; (*persistent_buf_alloc) 392; (*read) 88; (*rx_release) 736; (*send) 88; (*step) 104; (*temporary_buf_alloc) 472; (*tx_claim) 1720; (*tx_commit) 1864; pointer 712
 src/services/net/http_client/http_client.c:protocore_http_client_span	56	(*persistent_buf_alloc) 48
-src/services/net/smtp/smtp.c:protocore_smtp_run	808	(*recv) 576; (*send) 560; (*starttls) 384
-src/services/net/smtp/smtp.c:protocore_smtp_send	2760	(*begin) 352; (*buf_release) 480; (*cache_clean) 1840; (*end) 192; (*ended) 112; (*failed) 112; (*link) 464; (*mac) 448; (*millis) 336; (*persistent_buf_alloc) 368; (*recv) 624; (*rx_release) 712; (*send) 608; (*starttls) 432; (*step) 112; (*temporary_buf_alloc) 448; (*tx_claim) 1696; (*tx_commit) 1840; pointer 688
+src/services/net/smtp/smtp.c:protocore_smtp_run	984	(*recv) 656; (*send) 560; (*starttls) 384
+src/services/net/smtp/smtp.c:protocore_smtp_send	2760	(*begin) 352; (*buf_release) 480; (*cache_clean) 1840; (*end) 192; (*ended) 112; (*failed) 112; (*link) 464; (*mac) 448; (*millis) 336; (*persistent_buf_alloc) 368; (*recv) 704; (*rx_release) 712; (*send) 608; (*starttls) 432; (*step) 112; (*temporary_buf_alloc) 448; (*tx_claim) 1696; (*tx_commit) 1840; pointer 688
 src/services/net/smtp/smtp.c:protocore_smtp_span	56	(*persistent_buf_alloc) 48
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_add_dynamic	344	none
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_add_integer	344	none

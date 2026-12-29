@@ -298,24 +298,15 @@ static embed_word dns_query(embed_u8 *buf, embed_u16 id, const char *name, embed
         buf[2] = 0x01;
     }
     embed_word n = 12u;
-    const char *p = name;
-    while (*p)
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = MMGR_CARCER_MAX);
+    for (embed_word at = 0u; at < length;)
     {
-        const char *dot =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = p, .cap = MMGR_CARCER_MAX, .byte = (embed_u8)'.');
-        embed_word label = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = MMGR_CARCER_MAX);
-        if (dot)
-        {
-            label = (embed_word)(dot - p);
-        }
+        const embed_word label =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name + at, .cap = length - at, .other = ".");
         buf[n++] = (embed_u8)label;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + n, .src = p, .bytes = label);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + n, .src = name + at, .bytes = label);
         n += label;
-        p += label;
-        if (*p == '.')
-        {
-            p++;
-        }
+        at += label + 1u; // the label and its dot
     }
     buf[n++] = 0x00;
     static const embed_u8 TYPE_CLASS[4] = {0x00, 0x01, 0x00, 0x01};

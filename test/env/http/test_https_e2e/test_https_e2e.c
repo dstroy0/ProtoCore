@@ -583,6 +583,33 @@ void test_a_wss_record_with_two_messages_gets_two_answers(void)
     TEST_ASSERT_FALSE(host_peer_fin_seen(g_connection));
 }
 
+// The start of an HTTPS server takes a credential and an entry of the listener table. It opens nothing when it does
+// not have the two.
+void test_a_start_with_no_credential_or_no_entry_opens_nothing(void)
+{
+    static const embed_u8 KEY[32] = {1u};
+    protocore_server_reset();
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_LISTEN_FAILED,
+                            begin_tls(8443u, KEY, EMBED_SIZEOF(KEY), KEY, 16u, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_NO_LISTENERS, proto_begin(EMBED_NULL));
+    for (embed_word at = 0u; at < MAX_LISTENERS; at++)
+    {
+        TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, listen_tls((embed_u16)(8443u + at))); // explicit cast: a small number
+    }
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_LISTENER_FULL, listen_tls(9443u));
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_LISTENER_FULL,
+                            begin_tls(9443u, KEY, EMBED_SIZEOF(KEY), KEY, EMBED_SIZEOF(KEY), EMBED_NULL));
+    protocore_server_reset();
+}
+
+// This build has no X.509. Thus the install takes the 32 octets of a raw key alone.
+void test_a_certificate_needs_the_x509_feature(void)
+{
+    static const embed_u8 CERTIFICATE[33] = {0x30, 0x1f};
+    static const embed_u8 SEED[32] = {0u};
+    TEST_ASSERT_FALSE(protocore_tls_global_init(CERTIFICATE, EMBED_SIZEOF(CERTIFICATE), SEED, EMBED_SIZEOF(SEED)));
+}
+
 // A listener with no TLS in the same build: the ring holds plain octets. Thus the poll reads the next request of a
 // segment, and the frames of a WebSocket, without a record layer.
 void test_a_plain_listener_of_a_tls_build_reads_plain_octets(void)

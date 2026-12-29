@@ -453,6 +453,16 @@ void test_an_end_with_no_handler_frees_the_entry()
     lowlevel_err_cb(&conn_pool[0], PROTOCORE_NET_ERR_ABRT);
     tick();
     TEST_ASSERT_EQUAL(CONN_FREE, state_of_entry_0());
+
+    setUp();
+    conn_pool[0].proto = PROTO_NONE;
+    TcpEvt evt = {EVT_DISCONNECT, 0, 0};
+    TcpListenerV.idx = 0;
+    TcpListenerV.q.evt = &evt;
+    TcpListener.enqueue(protocore_tcp_listener_span());
+    TEST_ASSERT_TRUE(TcpListenerV.ok);
+    tick();
+    TEST_ASSERT_EQUAL(CONN_FREE, state_of_entry_0());
 }
 
 void test_dispatch_skips_null_callback_fields()
@@ -492,6 +502,42 @@ void test_dispatch_skips_null_callback_fields()
     Session.tick(protocore_session_span());
     TEST_ASSERT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
 
+    conn_pool[0].proto = PROTO_HTTP;
+}
+
+static unsigned s_aborts;
+static void count_abort(embed_u8 slot)
+{
+    (void)slot;
+    s_aborts++;
+}
+
+// RFC 9293 sec 3.6 MUST-12: the application must learn that the peer aborted. A protocol with no handler for an abort
+// gets it as a close. A protocol with none of the two handlers gets nothing.
+void test_an_abort_goes_to_its_handler_or_to_the_close()
+{
+    static const ProtoHandler HANDLERS[] = {
+        {.on_close = count_close, .on_abort = count_abort}, {.on_close = count_close}, {EMBED_NULL}};
+    static const unsigned ABORTS[] = {1u, 0u, 0u};
+    static const unsigned CLOSES[] = {0u, 1u, 0u};
+    for (embed_word at = 0u; at < EMBED_SIZEOF(HANDLERS) / EMBED_SIZEOF(HANDLERS[0]); at++)
+    {
+        setUp();
+        s_aborts = 0u;
+        s_closes = 0u;
+        ProtocolsV.proto = PROTO_TELNET;
+        ProtocolsV.h = &HANDLERS[at];
+        Protocols.add(protocore_session_span());
+        conn_pool[0].proto = PROTO_TELNET;
+        TcpEvt evt = {EVT_ERROR, 0, 0};
+        TcpListenerV.idx = 0;
+        TcpListenerV.q.evt = &evt;
+        TcpListener.enqueue(protocore_tcp_listener_span());
+        TEST_ASSERT_TRUE(TcpListenerV.ok);
+        tick();
+        TEST_ASSERT_EQUAL_UINT(ABORTS[at], s_aborts);
+        TEST_ASSERT_EQUAL_UINT(CLOSES[at], s_closes);
+    }
     conn_pool[0].proto = PROTO_HTTP;
 }
 

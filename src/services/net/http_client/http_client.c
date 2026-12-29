@@ -757,12 +757,9 @@ static embed_bool peer_done(embed_u8 *work)
 // request carried).
 static void close_conn(embed_u8 *work)
 {
-    if (HTTP_CLIENT_CTX(work)->cid >= 0)
-    {
-        TcpClientV.cid = HTTP_CLIENT_CTX(work)->cid;
-        TcpClient.close(protocore_tcp_client_span());
-        HTTP_CLIENT_CTX(work)->cid = -1;
-    }
+    TcpClientV.cid = HTTP_CLIENT_CTX(work)->cid;
+    TcpClient.close(protocore_tcp_client_span());
+    HTTP_CLIENT_CTX(work)->cid = -1;
 }
 
 // One exchange: split the target URI, build the request message, open the connection, and send. Then

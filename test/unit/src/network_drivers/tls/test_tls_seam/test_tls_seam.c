@@ -13,6 +13,7 @@
 // links with no error. If it is the ONLY definition of its name, no TLS data moves, and nothing fails. Thus these cases
 // make it impossible to add such a stub with no failure.
 
+#include "crypto/x509/x509/x509.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/tls.h"
 #include "network_drivers/transport/tcp/common/common.h"
@@ -95,6 +96,16 @@ static void push(embed_u8 slot, const embed_u8 *data, embed_word len)
 // The credential
 // ---------------------------------------------------------------------------
 
+// This case is the first one, because an install stays. With no credential, no connection begins, and the accept leaves
+// a connection with no TLS state behind it.
+void test_nothing_starts_before_a_credential(void)
+{
+    TEST_ASSERT_FALSE(protocore_tls_ready());
+    arm_slot(0);
+    TEST_ASSERT_FALSE(protocore_tls_conn_begin(0));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_handshake(0));
+}
+
 // This engine presents an RFC 7250 raw public key. Thus the credential is the 32-byte public key and the 32-byte seed
 // of the signature. The install refuses each other value, and does not install half of it.
 void test_the_credential_is_a_raw_ed25519_keypair(void)
@@ -175,6 +186,47 @@ void test_the_certificates_of_the_cas_are_installed_in_their_order(void)
     length = chain_add(length, X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER));
     TEST_ASSERT_FALSE_MESSAGE(protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32),
                               "the wrong order");
+}
+
+// Two names of one length can still differ. The CA has the name of another issuer here, and its signature is no part of
+// the install.
+void test_a_ca_with_another_name_is_refused(void)
+{
+    X509V.parse_args.der = X509_CA_ED25519_DER;
+    X509V.parse_args.len = EMBED_SIZEOF(X509_CA_ED25519_DER);
+    X509.parse(EMBED_NULL);
+    TEST_ASSERT_TRUE(X509V.ok);
+    const embed_word name_end = (embed_word)(X509V.cert.subject.p - X509_CA_ED25519_DER) + X509V.cert.subject.len;
+    const embed_word ca = chain_add(0u, X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER));
+    const embed_word length = chain_add(ca, X509_CA_ED25519_DER, EMBED_SIZEOF(X509_CA_ED25519_DER));
+    g_chain[ca + name_end - 1u] ^= 1u;
+    TEST_ASSERT_FALSE(protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32));
+    g_chain[ca + name_end - 1u] ^= 1u;
+    TEST_ASSERT_TRUE(protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32));
+}
+
+// A DER element that is no certificate, and a certificate with an Ed25519 key of 30 octets. The key loses its last two
+// octets to a NULL in its AlgorithmIdentifier. Thus each length around it stays.
+void test_a_certificate_with_no_whole_key_is_refused(void)
+{
+    static const embed_u8 NO_CERTIFICATE[34] = {0x30, 0x20};
+    TEST_ASSERT_FALSE(
+        protocore_tls_global_init(NO_CERTIFICATE, EMBED_SIZEOF(NO_CERTIFICATE), X509_ED25519_LEAF_SEED, 32));
+
+    static const embed_u8 SHORT_KEY[] = {0x30, 0x07, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x05, 0x00, 0x03, 0x1f, 0x00};
+    const embed_word length = chain_add(0u, X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER));
+    X509V.parse_args.der = g_chain;
+    X509V.parse_args.len = length;
+    X509.parse(EMBED_NULL);
+    TEST_ASSERT_TRUE(X509V.ok);
+    embed_u8 *const algorithm = g_chain + (X509V.cert.spki.p - g_chain) + 2u;
+    TEST_ASSERT_EQUAL_HEX8(0x05u, algorithm[1]);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = algorithm, .src = SHORT_KEY, .bytes = EMBED_SIZEOF(SHORT_KEY));
+    TEST_ASSERT_FALSE(protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32));
+    X509V.parse_args.der = g_chain;
+    X509.parse(EMBED_NULL);
+    TEST_ASSERT_TRUE_MESSAGE(X509V.ok, "the case must fail for the key, and not for the DER");
+    TEST_ASSERT_EQUAL_UINT(30u, X509V.cert.key.len);
 }
 
 // The install of a raw public key after a certificate presents no certificate.
@@ -504,6 +556,39 @@ void test_a_slot_outside_the_pool_is_refused(void)
     embed_u8 buf[4];
     TEST_ASSERT_TRUE(protocore_tls_read(MAX_CONNS, buf, EMBED_SIZEOF(buf)) < 0);
     TEST_ASSERT_TRUE(protocore_tls_write(MAX_CONNS, "x", 1) < 0);
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_handshake(MAX_CONNS));
+    TEST_ASSERT_NULL(protocore_tls_alpn(MAX_CONNS));
+    protocore_tls_unread(MAX_CONNS, 1u);
+    protocore_tls_conn_end(MAX_CONNS);
+    protocore_tls_conn_free(MAX_CONNS);
+}
+
+// A call with no buffer, and a write that is longer than one send of the transport.
+void test_a_read_and_a_write_need_a_buffer(void)
+{
+    TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
+    arm_slot(0);
+    TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, EMBED_NULL, 4u));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, EMBED_NULL, 4u));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, "x", 0x10000u));
+    TEST_ASSERT_NULL(protocore_tls_alpn(0)); // this listener has no list of protocols
+    TEST_ASSERT_TRUE(protocore_tls_arena_peak() > 0u);
+}
+
+// The transport lost its block before the handshake. The flight of the server then goes nowhere, and the handshake
+// fails. The end of a connection that never began sends nothing.
+void test_a_handshake_with_no_block_fails(void)
+{
+    TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
+    arm_slot(0);
+    protocore_tls_conn_end(0);
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_net_host_tx_len);
+    conn_pool[0].pcb = EMBED_NULL;
+    push(0, CLIENT_HELLO_RECORD, EMBED_SIZEOF(CLIENT_HELLO_RECORD));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_handshake(0));
+    TEST_ASSERT_FALSE(protocore_tls_established(0));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, "x", 1u));
 }
 
 // ---------------------------------------------------------------------------
@@ -999,6 +1084,8 @@ void test_a_record_that_the_transport_refuses_ends_the_connection(void)
     TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, "x", 1u));
     TEST_ASSERT_FALSE(protocore_tls_established(0));
     conn_pool[0].pcb = pcb;
+    protocore_tls_conn_free(0);
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, "x", 1u)); // the connection gave its block back
     client_gone();
 #else
     TEST_IGNORE_MESSAGE("the build has no TLS client");

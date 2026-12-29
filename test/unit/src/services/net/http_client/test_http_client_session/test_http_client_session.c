@@ -161,3 +161,25 @@ void test_an_answer_past_the_buffer_stops_at_its_end(void)
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_HTTP_CLIENT_BUF_SIZE - (EMBED_SIZEOF(HEAD) - 1u), HttpClientV.body_len);
     TEST_ASSERT_TRUE(HttpClientV.incomplete);
 }
+
+static void no_room(void)
+{
+    host_peer_pump();
+    const int conn = host_peer_conn_to(ORIGIN_PORT);
+    if (conn >= 0)
+    {
+        TEST_ASSERT_TRUE(host_peer_room(host_peer_stack_pcb(conn), 4u));
+    }
+}
+
+// The transport has no room for the whole request. Thus no part of it goes out.
+void test_a_request_with_no_room_is_a_send_error(void)
+{
+    tcp_capture_reset();
+    protocore_net_host_on_wait = no_room;
+    const embed_i32 status = get(ORIGIN "/");
+    protocore_net_host_on_wait = EMBED_NULL;
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_SEND, status);
+    TEST_ASSERT_NULL(HttpClientV.body);
+    TEST_ASSERT_FALSE(sent("GET"));
+}

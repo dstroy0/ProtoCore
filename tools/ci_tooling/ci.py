@@ -100,6 +100,8 @@ CHECK_DEFAULT = [
     "matrix_outputs",
     "module_graph",
     "arduino_shims",
+    "tests_run",
+    "gate_proofs",
 ]
 
 CHECK = {
@@ -124,6 +126,8 @@ CHECK = {
     "test_matrix": "check.check_test_matrix",
     "matrix_outputs": "check.check_matrix_outputs",
     "arduino_shims": "generate.gen_arduino_shims",
+    "tests_run": "check.check_tests_run",
+    "gate_proofs": "check.check_gate_proofs",
 }
 
 # Flags a guard needs to match how the workflow invokes it.

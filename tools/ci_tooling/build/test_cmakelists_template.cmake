@@ -77,7 +77,8 @@ endif()
 # compile in test/harness.py. Thus a CMake build and a harness run are the same translation.
 add_library(protocore_env_base INTERFACE)
 target_compile_definitions(protocore_env_base INTERFACE _POSIX_C_SOURCE=200809L)
-target_compile_options(protocore_env_base INTERFACE -fno-exceptions -O1)
+target_compile_options(protocore_env_base INTERFACE -fno-exceptions -O1
+  $<$<COMPILE_LANGUAGE:C>:-Werror=implicit-function-declaration>)
 target_include_directories(protocore_env_base INTERFACE "${PROTOCORE_UNITY_DIR}")
 target_link_libraries(protocore_env_base INTERFACE m)
 if(PROTOCORE_SANITIZE)

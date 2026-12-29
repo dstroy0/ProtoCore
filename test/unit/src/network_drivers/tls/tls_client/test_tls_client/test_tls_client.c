@@ -746,6 +746,7 @@ void test_an_mqtts_session_needs_a_trust(void)
 
 // --- mail (RFC 8314) ------------------------------------------------------------------------------------------------
 
+static void (*g_turn)(void) = server_turn; ///< what the server does while the client waits
 static SmtpResult mail_goes(SmtpSecurity security)
 {
     g_answer = answer_mail;
@@ -755,7 +756,7 @@ static SmtpResult mail_goes(SmtpSecurity security)
     SmtpV.auth = (SmtpAuthArgs){0};
     SmtpV.envelope = (SmtpEnvelopeArgs){.reverse_path = "a@x.test", .forward_path = "b@x.test"};
     SmtpV.content = (SmtpContentArgs){.subject = "alarm", .body = "the tank is full"};
-    protocore_net_host_on_wait = server_turn;
+    protocore_net_host_on_wait = g_turn;
     Smtp.send(protocore_smtp_span());
     protocore_net_host_on_wait = EMBED_NULL;
     return SmtpV.result;
@@ -791,6 +792,31 @@ void test_mail_to_a_server_with_another_key_does_not_go(void)
     clients_close();
     server_begins();
     g_clear = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_TLS, mail_goes(SMTP_STARTTLS));
+    TEST_ASSERT_NULL(in_request("MAIL"));
+}
+
+// The server opens the connection and never answers the ClientHello. The limit of the session ends the wait.
+void test_mail_to_a_server_with_no_handshake_ends_in_time(void)
+{
+    g_turn = host_peer_pump;
+    const SmtpResult result = mail_goes(SMTP_TLS);
+    g_turn = server_turn;
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_TLS, result);
+    TEST_ASSERT_UINT32_WITHIN(1000u, PROTOCORE_SMTP_TIMEOUT_MS, millis());
+}
+
+// A server that does not open is no failure of TLS, and a device that trusts nothing cannot switch a session to TLS.
+void test_a_failure_before_the_handshake_has_its_own_error(void)
+{
+    host_peer_syn_answer(SERVER_PORT, HOST_PEER_SYN_REFUSE);
+    TEST_ASSERT_EQUAL_INT(SMTP_ERR_CONNECT, mail_goes(SMTP_TLS));
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_CONNECT, get(ORIGIN "/", ""));
+    host_peer_syn_answer(SERVER_PORT, HOST_PEER_SYN_ACCEPT);
+    clients_close();
+    server_begins();
+    g_clear = EMBED_TRUE;
+    trust_key(EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(SMTP_ERR_TLS, mail_goes(SMTP_STARTTLS));
     TEST_ASSERT_NULL(in_request("MAIL"));
 }

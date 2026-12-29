@@ -2032,7 +2032,7 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False, run
             opt = opt + ["-ffunction-sections", "-fdata-sections"]
             gc = ["-Wl,--gc-sections"]
         base = (
-            [cc, "-std=c11", "-D_POSIX_C_SOURCE=200809L", "-fno-exceptions"]
+            [cc, "-std=c11", "-D_POSIX_C_SOURCE=200809L", "-fno-exceptions", "-Werror=implicit-function-declaration"]
             + WEAK_SECTION_FLAGS
             + opt
             + defs

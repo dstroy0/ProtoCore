@@ -760,3 +760,58 @@ void test_each_end_of_a_chunk(void)
     TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
 #undef CHUNKED_HEAD
 }
+
+// A target URI past the two buffers, and a port with more digits than a port has.
+void test_a_target_uri_with_a_part_that_is_too_long(void)
+{
+    static char url[400];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = url, .val = (embed_u8)'a', .bytes = EMBED_SIZEOF(url) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = url, .src = "http://h/", .bytes = EMBED_SIZEOF("http://h/") - 1u);
+    TEST_ASSERT_FALSE(split(url));
+    TEST_ASSERT_FALSE(split("http://h:000080/"));
+    TEST_ASSERT_TRUE(split("http://h:00080/"));
+    TEST_ASSERT_EQUAL_UINT16(80u, HttpClientV.target.port);
+}
+
+// A Transfer-Encoding with no value is the last field of the section. It names no coding, and thus no chunked body.
+void test_a_transfer_encoding_with_no_value(void)
+{
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding:\r\n\r\nhi");
+    TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);
+    assert_body("hi");
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: \r\n\r\nhi");
+    TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);
+    assert_body("hi");
+}
+
+// RFC 9112 sec 9.8: a close with no closure alert can cut a message. A chunked body is still whole when its zero-length
+// chunk came.
+void test_a_chunked_body_is_whole_behind_an_incomplete_close(void)
+{
+    HttpClientV.message.cut = EMBED_TRUE;
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);
+    assert_body("abc");
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n");
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
+    HttpClientV.message.cut = EMBED_FALSE;
+}
+
+// This build has no network stack. Thus an exchange is a connect error, and it leaves no body of an older one.
+void test_an_exchange_with_no_stack_is_a_connect_error(void)
+{
+#if !PROTOCORE_HAS_NET_STACK
+    HttpClientV.body = g_msg;
+    HttpClientV.body_len = 1u;
+    HttpClient.get(http_client_work());
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_CONNECT, HttpClientV.status);
+    TEST_ASSERT_NULL(HttpClientV.body);
+    TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.body_len);
+    HttpClientV.body = g_msg;
+    HttpClient.post(http_client_work());
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_CONNECT, HttpClientV.status);
+    TEST_ASSERT_NULL(HttpClientV.body);
+#else
+    TEST_IGNORE_MESSAGE("the build has a network stack");
+#endif
+}

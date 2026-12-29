@@ -209,9 +209,10 @@ void test_fdc2214(void)
 {
     TEST_ASSERT_EQUAL_UINT32(2u, transfers_that_count(fdc2214_read, WORD_REPLY, EMBED_SIZEOF(WORD_REPLY)));
     TEST_ASSERT_EQUAL_UINT16(PROTOCORE_FDC2214_I2C_ADDR, last_target());
-    // The identity, and then one transfer for each register of the configuration
-    TEST_ASSERT_EQUAL_UINT32(1u + (embed_u32)(Fdc2214V.n / 3u),
-                             transfers_that_count(fdc2214_begin, FDC2214_REPLY, EMBED_SIZEOF(FDC2214_REPLY)));
+    // The identity, and then one transfer for each register of the configuration. The begin sets the count of them.
+    // Thus the call comes before the read of the count.
+    const embed_u32 transfers = transfers_that_count(fdc2214_begin, FDC2214_REPLY, EMBED_SIZEOF(FDC2214_REPLY));
+    TEST_ASSERT_EQUAL_UINT32(1u + (embed_u32)(Fdc2214V.n / 3u), transfers);
 }
 
 // --- MPR121 ----------------------------------------------------------------

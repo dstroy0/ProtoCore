@@ -7,6 +7,7 @@
 // answer in the middle. The client must come back with an error inside its time limit, and it must not wait for ever.
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "network_drivers/application/dns/dial/dial.h"
 #include "network_drivers/transport/tcp/client/client.h"
 #include "services/net/smtp/smtp.h"
 
@@ -15,11 +16,13 @@
 #define SERVER_PORT 2525u
 #define SERVER "192.0.2.2"
 
-// The answers of the server in their order, and the octets on the wire at the last one.
+// The answers of the server in their order, and the octets on the wire at the last one. EMBED_NULL in place of an
+// answer is the end of the connection.
 static const char *const *g_answers;
 static embed_word g_answer_count;
 static embed_word g_next;
 static embed_word g_seen;
+static embed_bool g_no_room; ///< the client has no room for a line when it gets the first answer
 
 // The server gives its first line at the open. It then gives one answer for each new line of the client.
 static void server_answers(void)
@@ -34,7 +37,16 @@ static void server_answers(void)
     g_seen = tcp_captured_len();
     const char *const answer = g_answers[g_next];
     g_next++;
+    if (answer == EMBED_NULL)
+    {
+        host_peer_close(conn);
+        return;
+    }
     (void)host_peer_send(conn, answer, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = answer, .cap = MMGR_CARCER_MAX));
+    if (g_no_room)
+    {
+        TEST_ASSERT_TRUE(host_peer_room(host_peer_stack_pcb(conn), 4u));
+    }
 }
 
 static void clients_close(void)
@@ -57,6 +69,7 @@ void setUp(void)
     g_answer_count = 0u;
     g_next = 0u;
     g_seen = 0u;
+    g_no_room = EMBED_FALSE;
     protocore_net_host_on_wait = server_answers;
     SmtpV.session = (SmtpSessionArgs){.host = SERVER, .port = SERVER_PORT, .client_name = "client.example.com"};
     SmtpV.auth = (SmtpAuthArgs){0};
@@ -133,4 +146,50 @@ void test_a_session_that_cannot_start(void)
     SmtpV.session.host = SERVER;
     SmtpV.session.security = SMTP_TLS;
     TEST_ASSERT_EQUAL_INT32((embed_i32)SMTP_ERR_TLS, sends());
+}
+
+// The server ends the connection in place of an answer. The client learns it from the end, and does not wait for its
+// limit.
+void test_a_server_that_closes_ends_the_session_at_once(void)
+{
+    static const char *const ANSWERS[] = {"220 mail.example.com\r\n", EMBED_NULL};
+    g_answers = ANSWERS;
+    g_answer_count = EMBED_SIZEOF(ANSWERS) / EMBED_SIZEOF(ANSWERS[0]);
+    TEST_ASSERT_TRUE(sends() != (embed_i32)SMTP_OK);
+    TEST_ASSERT_TRUE(millis() < PROTOCORE_SMTP_TIMEOUT_MS / 2u);
+
+    static const char *const NO_ANSWER[] = {EMBED_NULL};
+    setUp();
+    g_answers = NO_ANSWER;
+    g_answer_count = 1u;
+    TEST_ASSERT_TRUE(sends() != (embed_i32)SMTP_OK);
+    TEST_ASSERT_TRUE(millis() < PROTOCORE_SMTP_TIMEOUT_MS / 2u);
+}
+
+// The transport has no room for a whole line. Thus no part of it goes out, and the session ends.
+void test_a_line_with_no_room_ends_the_session(void)
+{
+    static const char *const ANSWERS[] = {"220 mail.example.com\r\n"};
+    g_answers = ANSWERS;
+    g_answer_count = 1u;
+    g_no_room = EMBED_TRUE;
+    TEST_ASSERT_TRUE(sends() != (embed_i32)SMTP_OK);
+    TEST_ASSERT_FALSE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = (const char *)tcp_captured(),
+                                 .cap = tcp_captured_len() + 1u, .other = "EHLO", .other_cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_TRUE(millis() < PROTOCORE_SMTP_TIMEOUT_MS / 2u);
+}
+
+// Each client connection is in use. The session then has none to open.
+void test_no_free_connection_is_a_connect_error(void)
+{
+    for (int taken = 0; taken < PROTOCORE_CLIENT_CONNS; taken++)
+    {
+        DialV.dial.host = SERVER;
+        DialV.dial.port = SERVER_PORT;
+        DialV.dial.timeout_ms = 1000u;
+        DialV.dial.secure = EMBED_FALSE;
+        Dial.open(protocore_tcp_client_span());
+        TEST_ASSERT_TRUE(DialV.i32 >= 0);
+    }
+    TEST_ASSERT_EQUAL_INT32((embed_i32)SMTP_ERR_CONNECT, sends());
 }

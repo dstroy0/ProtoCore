@@ -79,7 +79,7 @@ The matrix shows that the source obeys a rule. The program is what a compiler ma
 | `objects`        | Clang makes the IR of each source, and an object from the IR. Each function must have the instructions of the direct compile |
 | `objects`        | Each instruction of each compiler must go back to a line of the source                                                       |
 | `objects`        | Each rule with code must have instructions in each build                                                                     |
-| `behavior`       | Each test program must print the same text in the build of GCC and in the build of Clang. It runs each night                 |
+| `behavior`       | Each test program must print the same text in the build of GCC and in the build of Clang                                     |
 | `prove`          | It puts a defect of each kind into a copy of a source. A part must name each one                                             |
 | `prove-behavior` | It makes one test fail in the build of Clang alone. `behavior` must name it                                                  |
 
@@ -94,4 +94,4 @@ and the instructions of each compiler.
 - A document with no text in the tree is under `[document]`, with that reason.
 - The machine code here is of a 64-bit host. The machine code of the ESP32 boards has no such comparison yet.
 - The images of the boards have optimization at the link. The objects that `objects` compares do not have it.
-- No tool here makes a linked function empty to see that its test fails, as `tracemutate.py` of idemIP does.
+- The job `Faults` makes each linked function empty. The list `[insensitive]` of the register has each rule whose tests do not find that.

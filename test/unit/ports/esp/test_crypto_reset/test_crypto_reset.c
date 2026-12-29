@@ -82,12 +82,12 @@ void esp_crypto_sha_aes_lock_release(void)
     s_locks--;
 }
 
-void test_periph_rcc_enter(void)
+void counted_periph_rcc_enter(void)
 {
     s_register_locks++;
 }
 
-void test_periph_rcc_exit(void)
+void counted_periph_rcc_exit(void)
 {
     s_register_locks--;
 }
