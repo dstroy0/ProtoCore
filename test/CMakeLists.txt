@@ -2275,7 +2275,7 @@ protocore_env(native_digest_auth
     "PROTOCORE_ENABLE_AUTH_LOCKOUT=1"
     "PROTOCORE_ENABLE_KEEPALIVE=1"
     "EXTRA_HDR_BUF_SIZE=32"
-    "RESP_HDR_BUF_SIZE=320"
+    "RESP_HDR_BUF_SIZE=384"
     "PROTOCORE_ENABLE_WEBSOCKET=1"
     "PROTOCORE_ENABLE_SSE=1"
   LIBS
@@ -8940,6 +8940,7 @@ protocore_env(native_response_sink
     "PROTOCORE_ENABLE_TCP=1"
     "PROTOCORE_ENABLE_HTTP_CLOCK=1"
     "PROTOCORE_ENABLE_HTTP3=1"
+    "PROTOCORE_ENABLE_SSE=1"
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_TLS_RPK=1"
     "PROTOCORE_ENABLE_UDP=1"
@@ -8960,6 +8961,23 @@ protocore_env(native_rfc1951
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c"
   DEFINES
     "PROTOCORE_ENABLE_DEFLATE_RFC1951=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The random generator of the library (crypto/rng).
+protocore_env(native_rng
+  SUITE unit/src/crypto/rng/test_rng
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
   LIBS
     pc_idemip
   INCLUDES

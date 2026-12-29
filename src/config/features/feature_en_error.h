@@ -1521,9 +1521,10 @@ EMBED_STATIC_ASSERT(EMBED_SIZEOF(protocore_if_kind) == 1,
 #error "ProtoCore: CORS_HDR_BUF_SIZE must be >= 64"
 #endif
 
-#if RESP_HDR_BUF_SIZE < (CORS_HDR_BUF_SIZE + EXTRA_HDR_BUF_SIZE + 96)
+// The longest status line, Content-Length, Date and Connection of an answer with no body take 132 octets.
+#if RESP_HDR_BUF_SIZE < (CORS_HDR_BUF_SIZE + EXTRA_HDR_BUF_SIZE + 160)
 #error                                                                                                                 \
-    "ProtoCore: RESP_HDR_BUF_SIZE must be >= CORS_HDR_BUF_SIZE + EXTRA_HDR_BUF_SIZE + 96 (status line + CORS block + custom-header block are injected into response headers)"
+    "ProtoCore: RESP_HDR_BUF_SIZE must be >= CORS_HDR_BUF_SIZE + EXTRA_HDR_BUF_SIZE + 160 (status line + CORS block + custom-header block are injected into response headers)"
 #endif
 
 // ===========================================================================

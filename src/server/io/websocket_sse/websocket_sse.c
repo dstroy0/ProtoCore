@@ -42,9 +42,8 @@ static const char WS_MAGIC[] = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 // ---------------------------------------------------------------------------
 
 #if PROTOCORE_ENABLE_WEBSOCKET
-// Longest Sec-WebSocket-Key accepted, and the bound that lets the concat buffer below have a
-// compile-time size.
-#define WS_MAX_KEY_LEN 64u
+// The length of a Sec-WebSocket-Key: 16 octets in base64.
+#define WS_KEY_LEN 24u
 
 /**
  * @brief Compute the Sec-WebSocket-Accept value for the HTTP 101 response.
@@ -54,8 +53,7 @@ static const char WS_MAGIC[] = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
  */
 static embed_bool ws_accept_key(const embed_u8 *work, const char *client_key, char *out)
 {
-    embed_word key_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = client_key, .cap = WS_MAX_KEY_LEN + 1);
-    if (key_len > WS_MAX_KEY_LEN)
+    if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = client_key, .cap = WS_KEY_LEN + 1u) != WS_KEY_LEN)
     {
         out[0] = '\0';
         return EMBED_FALSE;
@@ -72,9 +70,9 @@ static embed_bool ws_accept_key(const embed_u8 *work, const char *client_key, ch
         return EMBED_FALSE;
     }
     embed_word magic_len = EMBED_SIZEOF(WS_MAGIC) - 1;
-    char concat[WS_MAX_KEY_LEN + EMBED_SIZEOF(WS_MAGIC)];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = concat, .src = client_key, .bytes = key_len);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = concat + key_len, .src = WS_MAGIC, .bytes = magic_len);
+    char concat[WS_KEY_LEN + EMBED_SIZEOF(WS_MAGIC)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = concat, .src = client_key, .bytes = WS_KEY_LEN);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = concat + WS_KEY_LEN, .src = WS_MAGIC, .bytes = magic_len);
 
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg,
                              .buf = (embed_u8 *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_SHA1_WORK_BYTES,
@@ -86,7 +84,7 @@ static embed_bool ws_accept_key(const embed_u8 *work, const char *client_key, ch
         return EMBED_FALSE;
     }
     sha1.begin(w.buf);
-    sha1.take(w.buf, (const embed_u8 *)concat, key_len + magic_len); // the octets of the text
+    sha1.take(w.buf, (const embed_u8 *)concat, WS_KEY_LEN + magic_len); // the octets of the text
     Base64V.encode_args.src = sha1.finish(w.buf);
     Base64V.encode_args.src_len = IDEMIP_SHA1_LEN;
     Base64V.encode_args.dst = out;
@@ -442,14 +440,9 @@ void ws_send_text(embed_u8 ws_id, const char *text)
     Ws.send_frame(protocore_ws_span());
     if (WsV.ok)
     {
-        // The send can go through the queue of another task. Thus the connection can end before the flush.
+        // The connection can end before the flush, and the flush then does nothing.
         ConnPoolV.slot = ws->slot_id;
-        ConnPool.active(protocore_conn_pool_span());
-        if (ConnPoolV.ok)
-        {
-            ConnPoolV.slot = ws->slot_id;
-            ConnPool.flush(protocore_conn_pool_span());
-        }
+        ConnPool.flush(protocore_conn_pool_span());
     }
 }
 
@@ -472,14 +465,9 @@ void ws_send_binary(embed_u8 ws_id, const embed_u8 *data, embed_u16 len)
     Ws.send_frame(protocore_ws_span());
     if (WsV.ok)
     {
-        // connection. Thus the false half of this re-check is unreachable from a host test.
+        // The connection can end before the flush, and the flush then does nothing.
         ConnPoolV.slot = ws->slot_id;
-        ConnPool.active(protocore_conn_pool_span());
-        if (ConnPoolV.ok)
-        {
-            ConnPoolV.slot = ws->slot_id;
-            ConnPool.flush(protocore_conn_pool_span());
-        }
+        ConnPool.flush(protocore_conn_pool_span());
     }
 }
 
@@ -497,13 +485,9 @@ void ws_disconnect(embed_u8 ws_id)
     WsV.conn = ws;
     WsV.frame.code = WS_CLOSE_NORMAL;
     Ws.close(protocore_ws_span());
+    // The connection can end before the flush, and the flush then does nothing.
     ConnPoolV.slot = ws->slot_id;
-    ConnPool.active(protocore_conn_pool_span());
-    if (ConnPoolV.ok)
-    {
-        ConnPoolV.slot = ws->slot_id;
-        ConnPool.flush(protocore_conn_pool_span());
-    }
+    ConnPool.flush(protocore_conn_pool_span());
     // handle() detects WS_CLOSED next tick and fires ws_close callback
 }
 #endif // PROTOCORE_ENABLE_WEBSOCKET
@@ -527,14 +511,9 @@ void protocore_sse_send(embed_u8 protocore_sse_id, const char *data, const char 
     Sse.write(protocore_sse_span());
     if (SseV.ok)
     {
-        // The send can go through the queue of another task. Thus the connection can end before the flush.
+        // The connection can end before the flush, and the flush then does nothing.
         ConnPoolV.slot = sse->slot_id;
-        ConnPool.active(protocore_conn_pool_span());
-        if (ConnPoolV.ok)
-        {
-            ConnPoolV.slot = sse->slot_id;
-            ConnPool.flush(protocore_conn_pool_span());
-        }
+        ConnPool.flush(protocore_conn_pool_span());
     }
 }
 
@@ -559,14 +538,9 @@ void protocore_sse_broadcast(const char *path, const char *data, const char *eve
         Sse.write(protocore_sse_span());
         if (SseV.ok)
         {
-            // connection. Thus the false half of this re-check is unreachable from a host test.
+            // The connection can end before the flush, and the flush then does nothing.
             ConnPoolV.slot = sse->slot_id;
-            ConnPool.active(protocore_conn_pool_span());
-            if (ConnPoolV.ok)
-            {
-                ConnPoolV.slot = sse->slot_id;
-                ConnPool.flush(protocore_conn_pool_span());
-            }
+            ConnPool.flush(protocore_conn_pool_span());
         }
     }
 }

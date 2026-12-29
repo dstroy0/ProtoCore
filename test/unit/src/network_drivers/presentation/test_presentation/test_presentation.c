@@ -1000,12 +1000,40 @@ void test_fn_poll_trampoline_calls_installed_fn()
     TEST_ASSERT_EQUAL(3, s_poll_seen_slot);
 }
 
+// A request that ended with an error takes no more octets. The octets stay in the ring until the answer closes the
+// connection.
+void test_a_refused_request_takes_no_more_octets(void)
+{
+    static const struct
+    {
+        const char *request;
+        ParseState state;
+    } REFUSED[] = {{"GET / HTTP/1.1\rX", PARSE_ERROR},
+                   {"GET / HTTP/3.0\r\n\r\n", PARSE_BAD_VERSION},
+                   {"TOOLONGMETHODNAME / HTTP/1.1\r\n\r\n", PARSE_NOT_IMPLEMENTED}};
+    for (embed_word at = 0u; at < EMBED_SIZEOF(REFUSED) / EMBED_SIZEOF(REFUSED[0]); at++)
+    {
+        setUp();
+        push(0, REFUSED[at].request);
+        HttpConnV.slot = 0;
+        HttpConn.parse(protocore_http_conn_span());
+        TEST_ASSERT_EQUAL_INT((int)REFUSED[at].state, (int)http_pool[0].parse_state);
+        const embed_word left = ring_bytes(0);
+        push(0, "GET");
+        HttpConnV.slot = 0;
+        HttpConn.parse(protocore_http_conn_span());
+        TEST_ASSERT_EQUAL_INT((int)REFUSED[at].state, (int)http_pool[0].parse_state);
+        TEST_ASSERT_EQUAL_UINT(left + 3u, ring_bytes(0));
+    }
+}
+
 int main()
 {
     UNITY_BEGIN();
 
     RUN_TEST(test_fn_reset_sets_parse_state_to_method);
     RUN_TEST(test_fn_reset_sets_slot_id);
+    RUN_TEST(test_a_refused_request_takes_no_more_octets);
     RUN_TEST(test_fn_reset_clears_method);
     RUN_TEST(test_fn_reset_clears_path_and_idx);
     RUN_TEST(test_fn_reset_clears_query_raw_and_params);

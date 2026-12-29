@@ -6,6 +6,7 @@
 #include "network_drivers/transport/tcp/common/common.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "protocore.h"
+#include "server/core/worker/worker.h"
 #include "verba_scribo/verba_scribo.h"
 
 #include "rx_feed.h"
@@ -506,6 +507,100 @@ void test_a_method_that_changes_state_needs_a_csrf_token(void)
 }
 #endif
 
+// The list of origins of the next upgrade. A reset of the server takes the list away.
+static const char *g_origins;
+
+// The answer to an upgrade with @p key and @p origin has @p text.
+static embed_bool upgrade_answers(const char *key, const char *origin, const char *text)
+{
+    static char request[384];
+    static const char *const PARTS[] = {
+        "GET /up HTTP/1.1\r\nHost: h\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
+        "Sec-WebSocket-Key: ",
+        EMBED_NULL, "\r\nOrigin: ", EMBED_NULL, "\r\n\r\n"};
+    embed_word at = 0u;
+    for (embed_word part = 0u; part < EMBED_SIZEOF(PARTS) / EMBED_SIZEOF(PARTS[0]); part++)
+    {
+        const char *const run = PARTS[part] != EMBED_NULL ? PARTS[part] : (part == 1u ? key : origin);
+        at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = request, .cap = EMBED_SIZEOF(request), .at = at,
+                        .text = run);
+    }
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = request, .cap = EMBED_SIZEOF(request), .at = at) > 0u);
+    setUp();
+    (void)set_ws_origin(g_origins);
+    on_ws("/up", EMBED_NULL, ws_message, EMBED_NULL);
+    feed_and_handle(0, request);
+    const embed_bool found =
+        (embed_bool)(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                .other = text, .other_cap = MMGR_CARCER_MAX) != EMBED_NULL);
+    Ws.init(protocore_ws_span());
+    return found;
+}
+
+// RFC 6455 sec 4.2.1: the key is 16 octets in base64. A key with one character less or more is no such key.
+void test_rfc6455_an_upgrade_needs_a_key_of_16_octets(void)
+{
+    static const char *const BAD[] = {
+        "dGhlIHNhbXBsZSBub25jZQ=", "dGhlIHNhbXBsZSBub25jZQ===", "dGhlIHNhbXBsZSBub25jZXgg", "dGhlIHNhbXBsZSBub25jZQ"};
+    TEST_ASSERT_TRUE(upgrade_answers("dGhlIHNhbXBsZSBub25jZQ==", "http://a", "101 Switching"));
+    for (embed_word at = 0u; at < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); at++)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(upgrade_answers(BAD[at], "http://a", " 400 "), BAD[at]);
+    }
+}
+
+// The digest of the answer needs bytes of the pool. With a full pool the client gets an error, and no wrong digest.
+void test_an_upgrade_with_a_full_pool_is_refused(void)
+{
+    const MaxSecurityGuard *const guard = protocore_secure_guard();
+    void *const taken = guard->temporary_buf_alloc(guard->buf_available() - 64u, protocore_secure_owner());
+    TEST_ASSERT_NOT_NULL(taken);
+    const embed_bool refused = upgrade_answers("dGhlIHNhbXBsZSBub25jZQ==", "http://a", " 400 ");
+    guard->buf_release(taken, protocore_secure_owner());
+    TEST_ASSERT_TRUE(refused);
+}
+
+// The list of origins can have spaces at its end. An origin that fills its field can have a cut end, and thus it is
+// none of the list.
+void test_the_list_of_origins(void)
+{
+    static const char KEY[] = "dGhlIHNhbXBsZSBub25jZQ==";
+    static char longest[MAX_VAL_LEN];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = longest, .val = 'o', .bytes = EMBED_SIZEOF(longest) - 1u);
+    g_origins = "http://a  http://b ";
+    TEST_ASSERT_TRUE(upgrade_answers(KEY, "http://b", "101 Switching"));
+    TEST_ASSERT_TRUE(upgrade_answers(KEY, "http://c", " 403 "));
+    TEST_ASSERT_TRUE(upgrade_answers(KEY, "http://a http://b", " 403 "));
+    TEST_ASSERT_FALSE(set_ws_origin(longest));
+    g_origins = longest;
+    TEST_ASSERT_TRUE(upgrade_answers(KEY, longest, " 403 "));
+    g_origins = EMBED_NULL;
+    (void)set_ws_origin(EMBED_NULL);
+}
+
+// A connection that is not open gets no answer about the version, and no reset of another one.
+void test_a_version_answer_needs_an_open_connection(void)
+{
+    conn_pool[0].pcb = EMBED_NULL;
+    ws_send_version_required(0);
+    TEST_ASSERT_EQUAL_UINT(0u, tcp_captured_len());
+}
+
+// A number past the table is no connection. No entry of the table changes.
+void test_a_connection_number_past_the_table(void)
+{
+    push_str(0, "GET /part");
+    HttpConnV.slot = 0;
+    HttpConn.parse(protocore_http_conn_span());
+    const ParseState state = http_pool[0].parse_state;
+    HttpConnV.slot = MAX_CONNS;
+    HttpConn.reset(protocore_http_conn_span());
+    HttpConn.conn_open(protocore_http_conn_span());
+    HttpConn.parse(protocore_http_conn_span());
+    TEST_ASSERT_EQUAL_INT((int)state, (int)http_pool[0].parse_state);
+}
+
 int main()
 {
     UNITY_BEGIN();
@@ -530,6 +625,11 @@ int main()
 #endif
     RUN_TEST(test_an_allow_list_with_no_room_keeps_its_text);
     RUN_TEST(test_a_websocket_route_with_no_handler_set_is_not_found);
+    RUN_TEST(test_rfc6455_an_upgrade_needs_a_key_of_16_octets);
+    RUN_TEST(test_an_upgrade_with_a_full_pool_is_refused);
+    RUN_TEST(test_the_list_of_origins);
+    RUN_TEST(test_a_version_answer_needs_an_open_connection);
+    RUN_TEST(test_a_connection_number_past_the_table);
 #if PROTOCORE_ENABLE_WEBSOCKET && PROTOCORE_ENABLE_WS_DEFLATE
     RUN_TEST(test_a_compression_offer_that_the_server_can_obey);
 #endif

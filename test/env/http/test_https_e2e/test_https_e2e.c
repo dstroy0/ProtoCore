@@ -458,6 +458,24 @@ void test_a_restart_leaves_nothing_of_the_old_connection(void)
     TEST_ASSERT_TRUE(reply_has("HTTP/1.1 200"));
 }
 
+// A client that resets its connection leaves no TLS state behind. The next client gets the entry, and its answer.
+void test_a_reset_of_the_client_gives_the_entry_back(void)
+{
+    https_connects();
+    TEST_ASSERT_TRUE(protocore_tls_established(0));
+    host_peer_reset(g_connection);
+    pass();
+    pass();
+    TEST_ASSERT_FALSE(protocore_tls_established(0));
+    TlsConnectionV.conn = &g_client;
+    TlsConnection.release(EMBED_NULL);
+    client_connects();
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, EMBED_SIZEOF(LARGE_REQUEST) - 1u);
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_UINT(1u, g_calls);
+}
+
 // RFC 8446 sec 6.1: a client that sends its close_notify right behind the request still reads the answer.
 void test_a_close_notify_behind_the_request_still_draws_the_answer(void)
 {

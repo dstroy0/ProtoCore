@@ -115,7 +115,7 @@ static embed_i32 scale_micro(embed_i64 mantissa, embed_i8 exponent)
         {
             return PROTOCORE_PMBUS_INVALID;
         }
-        v <<= exponent;
+        v *= (embed_i64)1 << exponent; // a product: a shift of a negative value has no defined result
     }
     // A mantissa below zero has 11 bits. Thus only a value above zero can pass the range here.
     if (v > PROTOCORE_PMBUS_MAX_MICRO)

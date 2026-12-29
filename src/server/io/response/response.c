@@ -36,18 +36,13 @@ EMBED_STATIC_ASSERT(EMBED_WORD_BITS >= 32, "the stats and metrics pages write co
 /** @brief The text of a word in base ten, with its terminator: 20 digits at 64 bits, and 10 at 32. */
 #define RESPONSE_WORD_TEXT_BYTES (EMBED_WORD_BITS == 64 ? 21u : 11u)
 
-// Render @p v as decimal into the fixed field @p dst. Both exposition snapshots below fill a dozen of these.
-// verba_finis.finish() does NOT terminate when the value does not fit, as snprintf does. It reports 0, and does not
-// change the buffer. Thus the code must make an over-long value into an empty field. If not, the exposition serves the
-// digits of the PREVIOUS snapshot.
+// Render @p v as decimal into the fixed field @p dst. Both exposition snapshots below fill a dozen of these. Each field
+// has room for the longest text of its value: 10 digits of a 32-bit counter, 3 of a count of connections, or a word.
 static void num_field(char *dst, embed_word cap, embed_word v)
 {
     embed_word b = 0;
     b = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = dst, .cap = cap, .at = b, .val = v);
-    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = dst, .cap = cap, .at = b) == 0)
-    {
-        dst[0] = '\0';
-    }
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = dst, .cap = cap, .at = b);
 }
 #endif
 
@@ -987,15 +982,9 @@ static const char *stats_var(const char *name)
     {
         return s_stats.active;
     }
-    // The not-found tail cannot run. Only stats() calls stats_var, against PROTOCORE_STATS_JSON. The seven placeholders
-    // of that asset are exactly the seven names that this tests. Thus the last one always matches. It stays, because
-    // the resolver must answer an unknown name.
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "free_heap", .cap = EMBED_SIZEOF("free_heap"),
-                   .ci = EMBED_FALSE))
-    {
-        return s_stats.heap;
-    }
-    return EMBED_NULL;
+    // Only stats() calls stats_var, against PROTOCORE_STATS_JSON. That asset has seven placeholders: the six above, and
+    // free_heap.
+    return s_stats.heap;
 }
 
 void stats(embed_u8 slot_id)
@@ -1102,15 +1091,9 @@ static const char *metrics_var(const char *name)
     {
         return s_metrics.heapsize;
     }
-    // The not-found tail cannot run. Only the placeholders in PROTOCORE_METRICS_PROM.txt drive metrics_var, and each of
-    // the 11 resolves to a case above. A test proves that. test_metrics_emits_prometheus asserts that every sample line
-    // carries a value. Thus it fails when a placeholder stops its resolve.
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "max_alloc_heap",
-                   .cap = EMBED_SIZEOF("max_alloc_heap"), .ci = EMBED_FALSE))
-    {
-        return s_metrics.maxalloc;
-    }
-    return EMBED_NULL;
+    // Only the placeholders in PROTOCORE_METRICS_PROM.txt drive metrics_var. That asset has 11: the ones above, and
+    // max_alloc_heap.
+    return s_metrics.maxalloc;
 }
 
 void metrics(embed_u8 slot_id)
@@ -1268,11 +1251,9 @@ int proto_append_resp_trailer(char *buf, embed_word cap, int hlen, embed_u8 slot
                                  .at = sb_date_hdr, .text = HttpClockV.imf);
         sb_date_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = date_hdr, .cap = EMBED_SIZEOF(date_hdr),
                                  .at = sb_date_hdr, .text = "\r\n");
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = date_hdr, .cap = EMBED_SIZEOF(date_hdr),
-                       .at = sb_date_hdr) == 0)
-        {
-            date_hdr[0] = '\0';
-        }
+        // An IMF-fixdate has 29 characters. Thus the field takes 37 of the 48.
+        (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = date_hdr, .cap = EMBED_SIZEOF(date_hdr),
+                         .at = sb_date_hdr);
     }
 #else
     const char *date_hdr = "";
@@ -1416,13 +1397,9 @@ void send_empty(embed_u8 slot_id, int code)
                    .text = status_ends_at_head(code) ? "\r\n" : "\r\nContent-Length: 0\r\n");
     int hlen = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = EMBED_SIZEOF(header),
                                .at = sb_header3);
+    // The head has no text of the application but the two blocks of extra fields. The limit of RESP_HDR_BUF_SIZE has
+    // room for both of them, and for the rest of this head. Thus it always fits.
     hlen = proto_append_resp_trailer(header, EMBED_SIZEOF(header), hlen, slot_id, cl);
-    if (hlen == 0)
-    {
-        protocore_resp_head_refuse(slot_id);
-        return;
-    }
-
     resp_send(slot_id, code, header, (embed_word)hlen, EMBED_NULL, 0u, keep, EMBED_NULL);
 }
 

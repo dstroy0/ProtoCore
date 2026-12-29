@@ -1162,7 +1162,7 @@
         "-DPROTOCORE_ENABLE_AUTH_LOCKOUT=1",
         "-DPROTOCORE_ENABLE_KEEPALIVE=1",
         "-DEXTRA_HDR_BUF_SIZE=32",
-        "-DRESP_HDR_BUF_SIZE=320",
+        "-DRESP_HDR_BUF_SIZE=384",
         "-DPROTOCORE_ENABLE_WEBSOCKET=1",
         "-DPROTOCORE_ENABLE_SSE=1"
       ],
@@ -2347,6 +2347,7 @@
       "desc": "The way of an answer to the client (server/io/response): a stand-in response sink for HTTP/2 and HTTP/3, and the host stack for HTTP/1.1. The suite covers a body past the room, a stream that ends, a part that fails, chunked and template bodies, and a body with no memory.",
       "flags": [
         "-DPROTOCORE_ENABLE_HTTP3=1",
+        "-DPROTOCORE_ENABLE_SSE=1",
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_TLS_RPK=1",
         "-DPROTOCORE_ENABLE_UDP=1"
@@ -5124,6 +5125,18 @@
       ],
       "extra_scripts": [
         "pre:test/gen_test_runners.py"
+      ]
+    },
+    "native_rng": {
+      "desc": "The random generator of the library (crypto/rng). Each answer is new, and a fill with no place is refused.",
+      "flags": [],
+      "src": [
+        "+<crypto/rng/rng.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>"
+      ],
+      "tests": [
+        "unit/src/crypto/rng/test_rng"
       ]
     },
     "native_rtc": {

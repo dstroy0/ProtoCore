@@ -133,6 +133,8 @@ void setUp(void)
 
 void tearDown(void)
 {
+    set_cors(EMBED_NULL);
+    set_cache_control(EMBED_NULL);
     http_resp_sink[0] = EMBED_NULL;
     tcp_capture_disable();
     host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
@@ -449,4 +451,191 @@ void test_an_http11_body_past_the_send_storage_is_whole(void)
                                         .ci = EMBED_FALSE);
     TEST_ASSERT_NOT_NULL(text);
     TEST_ASSERT_EQUAL_MEMORY(g_body, text + 4u, 2000u);
+}
+
+static embed_word g_interim;
+static embed_bool take_interim(embed_u8 slot, const char *text, embed_word len)
+{
+    (void)slot;
+    TEST_ASSERT_EQUAL_MEMORY("HTTP/1.1 100 ", text, 13u);
+    g_interim += len;
+    return EMBED_TRUE;
+}
+
+// A protocol that takes interim heads gets the head of a 100, and the answer comes after it.
+void test_a_sink_with_an_interim_call_gets_the_head(void)
+{
+    static const HttpRespSink WITH_INTERIM = {
+        .head = take_head, .room = take_room, .body = take_body, .end = take_end, .interim = take_interim};
+    request_set("GET / HTTP/1.1\r\n\r\n");
+    http_resp_sink[0] = &WITH_INTERIM;
+    g_interim = 0u;
+    protocore_resp_continue(0);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF("HTTP/1.1 100 Continue\r\n\r\n") - 1u, g_interim);
+    TEST_ASSERT_EQUAL_UINT(0u, g_taken.heads);
+}
+
+// An answer that only HTTP/1.1 can give ends the stream. The connection keeps the request of another stream, and
+// takes a new one where there is no other.
+void test_an_http11_answer_ends_the_stream(void)
+{
+    request_set("GET / HTTP/1.1\r\n\r\n");
+    g_taken.other = EMBED_TRUE;
+    TEST_ASSERT_TRUE(protocore_resp_needs_http11(0));
+    TEST_ASSERT_EQUAL_INT(HTTP_RESP_NEEDS_HTTP11, (int)g_taken.how);
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, (int)http_pool[0].parse_state);
+    g_taken.other = EMBED_FALSE;
+    TEST_ASSERT_TRUE(protocore_resp_needs_http11(0));
+    TEST_ASSERT_EQUAL_INT(PARSE_METHOD, (int)http_pool[0].parse_state);
+    ws_send_version_required(0);
+    TEST_ASSERT_EQUAL_INT(HTTP_RESP_NEEDS_HTTP11, (int)g_taken.how);
+    TEST_ASSERT_EQUAL_UINT(0u, g_taken.heads);
+}
+
+// A room that is smaller than the head takes no part of the body now. A template keeps its cell for the later parts.
+void test_a_room_below_the_head_keeps_the_whole_body(void)
+{
+    request_set("GET / HTTP/1.1\r\n\r\n");
+    g_taken.room = 40u;
+    send_template(0, 200, "text/plain", "{{a}}{{b}}{{c}}{{d}}{{e}}{{f}}{{g}}{{h}}{{i}}{{j}}", value_long);
+    TEST_ASSERT_EQUAL_UINT(1u, g_taken.heads);
+    TEST_ASSERT_EQUAL_size_t(0u, g_taken.body_len);
+    (void)pump_all();
+    TEST_ASSERT_EQUAL_size_t(50u, g_taken.body_len);
+    TEST_ASSERT_EQUAL_MEMORY("valuevalue", g_taken.body, 10u);
+    TEST_ASSERT_EQUAL_INT(HTTP_RESP_WHOLE, (int)g_taken.how);
+}
+
+// The first walk has two calls, with a short text each. The second walk has a long text.
+static const char *value_grows(const char *name)
+{
+    (void)name;
+    g_calls++;
+    return g_calls <= 2u ? "a" : "a text that is much longer";
+}
+
+// The second walk of a template gives a longer text at first. No later run goes past the cell.
+void test_a_template_that_grows_stays_in_its_cell(void)
+{
+    request_set("GET / HTTP/1.1\r\n\r\n");
+    g_calls = 0u;
+    send_template(0, 200, "text/plain", "{{x}}{{x}}yy", value_grows);
+    TEST_ASSERT_TRUE(head_has("HTTP/1.1 500 "));
+    TEST_ASSERT_EQUAL_size_t(0u, g_taken.body_len);
+}
+
+// A content type that is longer than the head of an answer gives an error, and no cut head.
+void test_a_content_type_past_the_head_is_an_error(void)
+{
+    static char type[RESP_HDR_BUF_SIZE + 1u];
+    static embed_word total = 10u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = type, .val = 't', .bytes = EMBED_SIZEOF(type) - 1u);
+    request_set("GET / HTTP/1.1\r\n\r\n");
+    send_template(0, 200, type, "body", value_long);
+    TEST_ASSERT_TRUE(head_has("HTTP/1.1 500 "));
+    http_resp_sink[0] = EMBED_NULL;
+    request_set("GET / HTTP/1.1\r\n\r\n");
+    g_made = 0u;
+    send_chunked(0, 200, type, source_pattern, &total);
+    TEST_ASSERT_TRUE(head_has("HTTP/1.1 500 "));
+    TEST_ASSERT_EQUAL_UINT(0u, g_made);
+}
+
+// A head that fills its buffer has no room for the fields behind it.
+void test_a_full_head_takes_no_more_fields(void)
+{
+    char head[16] = "HTTP/1.1 200 OK";
+    TEST_ASSERT_EQUAL_INT(0, proto_append_resp_trailer(head, EMBED_SIZEOF(head), 16, 0, ""));
+    TEST_ASSERT_EQUAL_INT(0, proto_append_resp_trailer(head, EMBED_SIZEOF(head), 0, 0, ""));
+    TEST_ASSERT_EQUAL_INT(0, proto_append_resp_trailer(head, EMBED_SIZEOF(head), 15, 0, ""));
+}
+
+// An origin or a Cache-Control that is longer than its field gives no field, and no cut one.
+void test_a_field_of_the_application_past_its_buffer_is_not_sent(void)
+{
+    static char text[1025];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = 'o', .bytes = EMBED_SIZEOF(text) - 1u);
+    set_cors(text);
+    set_cache_control(text);
+    TEST_ASSERT_EQUAL_STRING("", protocore_resp_cors_header());
+    TEST_ASSERT_EQUAL_STRING("", protocore_resp_cache_control());
+    request_set("GET / HTTP/1.1\r\n\r\n");
+    send_text(0, 200, "text/plain", "abc");
+    TEST_ASSERT_TRUE(head_has("HTTP/1.1 200 "));
+    TEST_ASSERT_FALSE(head_has("Access-Control"));
+}
+
+// A chunked answer to HEAD, and one with no source, end with their head. A head that does not go out ends the answer,
+// also the one of an error.
+void test_a_chunked_answer_that_is_a_head_alone(void)
+{
+    static embed_word total = 10u;
+    g_made = 0u;
+    request_set("HEAD / HTTP/1.1\r\n\r\n");
+    send_chunked(0, 200, "text/plain", source_pattern, &total);
+    TEST_ASSERT_TRUE(g_taken.last);
+    http_resp_sink[0] = EMBED_NULL;
+    request_set("GET / HTTP/1.1\r\nConnection: close\r\n\r\n");
+    send_chunked(0, 200, "text/plain", EMBED_NULL, EMBED_NULL);
+    TEST_ASSERT_TRUE(g_taken.last);
+    TEST_ASSERT_EQUAL_UINT(2u, g_taken.ends);
+    http_resp_sink[0] = EMBED_NULL;
+    request_set("GET / HTTP/1.1\r\n\r\n");
+    g_taken.head_fails = EMBED_TRUE;
+    send_chunked(0, 200, "text/plain", source_pattern, &total);
+    TEST_ASSERT_EQUAL_INT(HTTP_RESP_CUT, (int)g_taken.how);
+    http_resp_sink[0] = EMBED_NULL;
+    request_set("GET / HTTP/1.1\r\n\r\n");
+    protocore_resp_head_refuse(0);
+    TEST_ASSERT_EQUAL_INT(HTTP_RESP_CUT, (int)g_taken.how);
+    TEST_ASSERT_EQUAL_UINT(0u, g_made);
+}
+
+static embed_word source_that_ends_the_connection(embed_u8 *buf, embed_word cap, void *ctx)
+{
+    (void)buf;
+    (void)cap;
+    (void)ctx;
+    conn_pool[0].pcb = EMBED_NULL;
+    return 0u;
+}
+
+// The connection ends before the last chunk. The body is then not whole. A pump with no body does nothing.
+void test_a_connection_that_ends_before_the_last_chunk(void)
+{
+    protocore_pcb *const pcb = conn_pool[0].pcb;
+    request_set("GET / HTTP/1.1\r\n\r\n");
+    http_resp_sink[0] = EMBED_NULL;
+    send_chunked(0, 200, "text/plain", source_that_ends_the_connection, EMBED_NULL);
+    TEST_ASSERT_FALSE(protocore_resp_holds_slot(0));
+    conn_pool[0].pcb = pcb;
+    const embed_word before = tcp_captured_len();
+    chunk_send_pump(0);
+    TEST_ASSERT_EQUAL_UINT(before, tcp_captured_len());
+}
+
+// An event stream takes its whole connection. Thus the request of one ends the stream of a sink, and the client asks
+// again over HTTP/1.1.
+static void stream_opens(embed_u8 id)
+{
+    (void)id;
+    TEST_FAIL_MESSAGE("the stream opened on a sink");
+}
+
+void test_an_event_stream_needs_http11(void)
+{
+    on_sse("/events", stream_opens);
+    request_set("GET /events HTTP/1.1\r\nAccept: text/event-stream\r\n\r\n");
+    handle();
+    TEST_ASSERT_EQUAL_INT(HTTP_RESP_NEEDS_HTTP11, (int)g_taken.how);
+    TEST_ASSERT_EQUAL_UINT(0u, g_taken.heads);
+}
+
+// With no sink, the interim head goes out on the connection.
+void test_an_interim_head_of_http11(void)
+{
+    request_set("GET / HTTP/1.1\r\n\r\n");
+    http_resp_sink[0] = EMBED_NULL;
+    protocore_resp_continue(0);
+    TEST_ASSERT_EQUAL_STRING("HTTP/1.1 100 Continue\r\n\r\n", tcp_captured());
 }
