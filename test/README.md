@@ -762,7 +762,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7347 test cases**, in **384** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7366 test cases**, in **384** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -4684,13 +4684,13 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_fdc2214</b> &mdash; <i>The identity, and then one transfer for each register of the configuration</i></summary>
+    <summary><b>test_fdc2214</b> &mdash; <i>The identity, and then one transfer for each register of the configuration.</i></summary>
 
-    * **Objective**: The identity, and then one transfer for each register of the configuration
+    * **Objective**: The identity, and then one transfer for each register of the configuration.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT32(2u, transfers_that_count(fdc2214_read, WORD_REPLY, EMBED_SIZEOF(WORD_REPLY)));`
       * `TEST_ASSERT_EQUAL_UINT16(PROTOCORE_FDC2214_I2C_ADDR, last_target());`
-      * `TEST_ASSERT_EQUAL_UINT32(1u + (embed_u32)(Fdc2214V.n / 3u),`
+      * `TEST_ASSERT_EQUAL_UINT32(1u + (embed_u32)(Fdc2214V.n / 3u), transfers);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -20485,7 +20485,7 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_file_serving (38 tests)</b></summary>
+<summary><b>test_file_serving (39 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_request_stays_until_the_head_has_room</b></summary>
@@ -20659,6 +20659,14 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
       * `Assert true (FileServingV.ok)`
       * `Assert false (FileServingV.ok)`
       * `TEST_ASSERT_EQUAL_size_t(sent_before_loss, tcp_captured_len());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_reset_closes_the_file_of_the_transfer</b></summary>
+
+    * **Assertions**:
+      * `Assert true (FileServingV.ok)`
+      * `Assert false (FileServingV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -27788,7 +27796,7 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_http_client (29 tests)</b></summary>
+<summary><b>test_http_client (33 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_target_uri_split</b> &mdash; <i>an explicit port overrides the scheme default</i></summary>
@@ -28103,10 +28111,47 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
       * `TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);`
   </details>
 
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_target_uri_with_a_part_that_is_too_long</b></summary>
+
+    * **Assertions**:
+      * `Assert false (split(url))`
+      * `Assert false (split("http://h:000080/"))`
+      * `Assert true (split("http://h:00080/"))`
+      * `TEST_ASSERT_EQUAL_UINT16(80u, HttpClientV.target.port);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_transfer_encoding_with_no_value</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);`
+      * `TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_chunked_body_is_whole_behind_an_incomplete_close</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);`
+      * `TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_exchange_with_no_stack_is_a_connect_error</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_CONNECT, HttpClientV.status);`
+      * `Assert null (HttpClientV.body)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.body_len);`
+      * `TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_CONNECT, HttpClientV.status);`
+      * `Assert null (HttpClientV.body)`
+  </details>
+
 </details>
 
 <details>
-<summary><b>test_http_client_session (9 tests)</b></summary>
+<summary><b>test_http_client_session (10 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_get_brings_the_body_of_the_origin</b></summary>
@@ -28189,6 +28234,15 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
       * `TEST_ASSERT_EQUAL_INT32(200, get(ORIGIN "/"));`
       * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_HTTP_CLIENT_BUF_SIZE - (EMBED_SIZEOF(HEAD) - 1u), HttpClientV.body_len);`
       * `Assert true (HttpClientV.incomplete)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_request_with_no_room_is_a_send_error</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_SEND, status);`
+      * `Assert null (HttpClientV.body)`
+      * `Assert false (sent("GET"))`
   </details>
 
 </details>
@@ -29444,7 +29498,7 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_https_e2e (18 tests)</b></summary>
+<summary><b>test_https_e2e (20 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_request_in_one_large_record_gets_its_answer</b> &mdash; <i>The connection stays, and a second request on it gets its answer too</i></summary>
@@ -29579,6 +29633,24 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(LONG_HEAD, g_reply, EMBED_SIZEOF(LONG_HEAD));`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SHORT_REPLY, g_reply + EMBED_SIZEOF(LONG_HEAD) + 300u, EMBED_SIZEOF(SHORT_REPLY));`
       * `Assert false (host_peer_fin_seen(g_connection))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_start_with_no_credential_or_no_entry_opens_nothing</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_LISTEN_FAILED,`
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_NO_LISTENERS, proto_begin(EMBED_NULL));`
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, listen_tls((embed_u16)(8443u + at))); // explicit cast: a small number`
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_LISTENER_FULL, listen_tls(9443u));`
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_ERR_LISTENER_FULL,`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_certificate_needs_the_x509_feature</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_tls_global_init(CERTIFICATE, EMBED_SIZEOF(CERTIFICATE), SEED, EMBED_SIZEOF(SEED)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -61849,7 +61921,7 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_session (32 tests)</b></summary>
+<summary><b>test_session (33 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_empty_queue_does_not_crash</b></summary>
@@ -62025,6 +62097,8 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
 
     * **Assertions**:
       * `Assert equal (CONN_FREE, state_of_entry_0())`
+      * `Assert true (TcpListenerV.ok)`
+      * `Assert equal (CONN_FREE, state_of_entry_0())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -62034,6 +62108,15 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
       * `Assert equal (PARSE_COMPLETE, http_pool[0].parse_state)`
       * `Assert equal (PARSE_COMPLETE, http_pool[0].parse_state)`
       * `Assert equal (PARSE_COMPLETE, http_pool[0].parse_state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_abort_goes_to_its_handler_or_to_the_close</b></summary>
+
+    * **Assertions**:
+      * `Assert true (TcpListenerV.ok)`
+      * `Assert equal uint (ABORTS[at], s_aborts)`
+      * `Assert equal uint (CLOSES[at], s_closes)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -65136,7 +65219,7 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_smtp_session (6 tests)</b></summary>
+<summary><b>test_smtp_session (9 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_message_goes_to_the_server</b></summary>
@@ -65183,6 +65266,33 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_INT32((embed_i32)SMTP_ERR_ARG, sends());`
       * `TEST_ASSERT_EQUAL_INT32((embed_i32)SMTP_ERR_TLS, sends());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_that_closes_ends_the_session_at_once</b></summary>
+
+    * **Assertions**:
+      * `Assert true (sends() != (embed_i32)SMTP_OK)`
+      * `Assert true (millis() < PROTOCORE_SMTP_TIMEOUT_MS / 2u)`
+      * `Assert true (sends() != (embed_i32)SMTP_OK)`
+      * `Assert true (millis() < PROTOCORE_SMTP_TIMEOUT_MS / 2u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_line_with_no_room_ends_the_session</b></summary>
+
+    * **Assertions**:
+      * `Assert true (sends() != (embed_i32)SMTP_OK)`
+      * `Assert false (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = (const char *)tcp_captured()`
+      * `Assert true (millis() < PROTOCORE_SMTP_TIMEOUT_MS / 2u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_no_free_connection_is_a_connect_error</b></summary>
+
+    * **Assertions**:
+      * `Assert true (DialV.i32 >= 0)`
+      * `TEST_ASSERT_EQUAL_INT32((embed_i32)SMTP_ERR_CONNECT, sends());`
   </details>
 
 </details>
@@ -73737,7 +73847,7 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_client (24 tests)</b></summary>
+<summary><b>test_tls_client (26 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_an_https_request_gets_its_answer</b></summary>
@@ -73945,6 +74055,24 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
     * **Assertions**:
       * `Assert equal int (SMTP_ERR_TLS, mail_goes(SMTP_TLS))`
       * `TEST_ASSERT_EQUAL_size_t(0u, g_request_length);`
+      * `Assert equal int (SMTP_ERR_TLS, mail_goes(SMTP_STARTTLS))`
+      * `Assert null (in_request("MAIL"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_mail_to_a_server_with_no_handshake_ends_in_time</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SMTP_ERR_TLS, result)`
+      * `TEST_ASSERT_UINT32_WITHIN(1000u, PROTOCORE_SMTP_TIMEOUT_MS, millis());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_failure_before_the_handshake_has_its_own_error</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SMTP_ERR_CONNECT, mail_goes(SMTP_TLS))`
+      * `TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_CONNECT, get(ORIGIN "/", ""));`
       * `Assert equal int (SMTP_ERR_TLS, mail_goes(SMTP_STARTTLS))`
       * `Assert null (in_request("MAIL"))`
   </details>
@@ -75345,7 +75473,16 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_seam (31 tests)</b></summary>
+<summary><b>test_tls_seam (36 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_nothing_starts_before_a_credential</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_tls_ready())`
+      * `Assert false (protocore_tls_conn_begin(0))`
+      * `Assert equal int (-1, protocore_tls_handshake(0))`
+  </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_credential_is_a_raw_ed25519_keypair</b></summary>
@@ -75398,6 +75535,27 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
       * `TEST_ASSERT_GREATER_THAN_size_t(PROTOCORE_TLS_CONN_MSG_CAP - 32u, length);`
       * `Assert false message (protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32)`
       * `Assert false message (protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_ca_with_another_name_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert true (X509V.ok)`
+      * `Assert false (protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32))`
+      * `Assert true (protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_certificate_with_no_whole_key_is_refused</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_FALSE(`
+      * `Assert true (X509V.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8(0x05u, algorithm[1]);`
+      * `Assert false (protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32))`
+      * `Assert true message (X509V.ok, "the case must fail for the key, and not for the DER")`
+      * `Assert equal uint (30u, X509V.cert.key.len)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -75512,6 +75670,32 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
       * `Assert null (protocore_tls_conn_at(MAX_CONNS))`
       * `Assert true (protocore_tls_read(MAX_CONNS, buf, EMBED_SIZEOF(buf)) < 0)`
       * `Assert true (protocore_tls_write(MAX_CONNS, "x", 1) < 0)`
+      * `Assert equal int (-1, protocore_tls_handshake(MAX_CONNS))`
+      * `Assert null (protocore_tls_alpn(MAX_CONNS))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_read_and_a_write_need_a_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32))`
+      * `Assert true (protocore_tls_conn_begin(0))`
+      * `Assert equal int (-1, protocore_tls_read(0, EMBED_NULL, 4u))`
+      * `Assert equal int (-1, protocore_tls_write(0, EMBED_NULL, 4u))`
+      * `Assert equal int (-1, protocore_tls_write(0, "x", 0x10000u))`
+      * `Assert null (protocore_tls_alpn(0))`
+      * `Assert true (protocore_tls_arena_peak() > 0u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_handshake_with_no_block_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32))`
+      * `Assert equal uint (0u, protocore_net_host_tx_len)`
+      * `Assert equal int (-1, protocore_tls_handshake(0))`
+      * `Assert false (protocore_tls_established(0))`
+      * `Assert equal int (-1, protocore_tls_write(0, "x", 1u))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -75698,6 +75882,7 @@ A full directory of all **7347 test cases**, in **384** test suite directories. 
     * **Assertions**:
       * `Assert equal int (-1, protocore_tls_write(0, "x", 1u))`
       * `Assert false (protocore_tls_established(0))`
+      * `Assert equal int (-1, protocore_tls_write(0, "x", 1u))`
   </details>
 
 </details>
