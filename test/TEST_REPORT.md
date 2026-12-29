@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-29 08:22:57
+**Generated:** 2026-12-29 09:53:19
 **Command:** `harness.py run` over 429 native envs
-**Result:** ✅ 9159 passed, 0 failed - 3165s
+**Result:** ✅ 9177 passed, 0 failed - 3607s
 
 ---
 
@@ -297,7 +297,7 @@
 | test_sep2                  | native_sep2                     |     6 |   ✅   |        - |
 | test_sercos                | native_sercos                   |    13 |   ✅   |        - |
 | test_session               | native_session                  |    33 |   ✅   |        - |
-| test_sftp_server           | native_sftp_server              |    23 |   ✅   |        - |
+| test_sftp_server           | native_sftp_server              |    25 |   ✅   |        - |
 | test_sht3x                 | native_sht3x                    |     7 |   ✅   |        - |
 | test_sigfox                | native_sigfox_at                |     6 |   ✅   |        - |
 | test_signaling             | native_signaling                |     9 |   ✅   |        - |
@@ -331,13 +331,9 @@
 | test_sqlite                | native_storage_sqlite           |    36 |   ✅   |        - |
 | test_sse                   | native_sse                      |    53 |   ✅   |        - |
 | test_extension             | native_ssh                      |     9 |   ✅   |        - |
-| test_comp                  | native_ssh                      |     1 |   ✅   |        - |
-| test_zlib                  | native_ssh                      |     1 |   ✅   |        - |
-| test_inflate               | native_ssh                      |     1 |   ✅   |        - |
 | test_phase_machine         | native_ssh                      |    25 |   ✅   |        - |
 | test_transport             | native_ssh                      |    46 |   ✅   |        - |
-| test_ssh                   | native_ssh                      |    13 |   ✅   |        - |
-| test_client                | native_ssh                      |     2 |   ✅   |        - |
+| test_ssh                   | native_ssh                      |    15 |   ✅   |        - |
 | test_server                | native_ssh                      |    17 |   ✅   |        - |
 | test_network               | native_ssh                      |    25 |   ✅   |        - |
 | test_auth                  | native_ssh                      |    70 |   ✅   |        - |
@@ -347,7 +343,7 @@
 | test_server                | native_ssh_server               |    14 |   ✅   |        - |
 | test_recv                  | native_ssh_recv                 |    32 |   ✅   |        - |
 | test_recv                  | native_ssh_recv_zlib            |    32 |   ✅   |        - |
-| test_client                | native_ssh_client               |     9 |   ✅   |        - |
+| test_client                | native_ssh_client               |    12 |   ✅   |        - |
 | test_client_server         | native_ssh_client_server        |    56 |   ✅   |        - |
 | test_client_server         | native_ssh_client_server_mlkem  |    54 |   ✅   |        - |
 | test_client_server         | native_ssh_client_server_sntrup |    54 |   ✅   |        - |
@@ -367,8 +363,8 @@
 | test_auth                  | native_ssh_kbdint               |    86 |   ✅   |        - |
 | test_kex_hybrid            | native_ssh_pqc                  |    20 |   ✅   |        - |
 | test_kex_hybrid            | native_ssh_kex_hybrid_only      |    20 |   ✅   |        - |
-| test_ssh_sftp              | native_ssh_sftp                 |    18 |   ✅   |        - |
-| test_ssh_sftp              | native_sftp_wire                |    18 |   ✅   |        - |
+| test_ssh_sftp              | native_ssh_sftp                 |    20 |   ✅   |        - |
+| test_ssh_sftp              | native_sftp_wire                |    20 |   ✅   |        - |
 | test_zlib                  | native_ssh_zlib                 |     6 |   ✅   |        - |
 | test_inflate               | native_ssh_zlib                 |    17 |   ✅   |        - |
 | test_statsd                | native_statsd                   |    16 |   ✅   |        - |
@@ -1305,18 +1301,18 @@
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                     | Status | Description                                                                          |
-| --: | :------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------- |
-|   1 | `test_the_dial_resolves_a_literal`                       |   ✅   | The test checks the wiring by what the stored resolver DOES, and not by its address. |
-|   2 | `test_open_connects_and_reports_the_slot`                |   ✅   |                                                                                      |
-|   3 | `test_the_dial_opens_a_literal_in_one_call`              |   ✅   |                                                                                      |
-|   4 | `test_the_dial_takes_no_slot_until_a_name_resolves`      |   ✅   |                                                                                      |
-|   5 | `test_open_refuses_a_zero_address_and_a_refused_connect` |   ✅   | The peer answers the SYN with a reset: nothing listens on the port.                  |
-|   6 | `test_send_reaches_the_wire`                             |   ✅   |                                                                                      |
-|   7 | `test_received_bytes_buffer_and_drain`                   |   ✅   |                                                                                      |
-|   8 | `test_a_peer_fin_closes_the_slot`                        |   ✅   |                                                                                      |
-|   9 | `test_guards_reject_ids_outside_the_pool`                |   ✅   |                                                                                      |
-|  10 | `test_pool_exhaustion_refuses_a_further_open`            |   ✅   |                                                                                      |
+|   # | Test                                                     | Status | Description |
+| --: | :------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_the_dial_resolves_a_literal`                       |   ✅   |             |
+|   2 | `test_open_connects_and_reports_the_slot`                |   ✅   |             |
+|   3 | `test_the_dial_opens_a_literal_in_one_call`              |   ✅   |             |
+|   4 | `test_the_dial_takes_no_slot_until_a_name_resolves`      |   ✅   |             |
+|   5 | `test_open_refuses_a_zero_address_and_a_refused_connect` |   ✅   |             |
+|   6 | `test_send_reaches_the_wire`                             |   ✅   |             |
+|   7 | `test_received_bytes_buffer_and_drain`                   |   ✅   |             |
+|   8 | `test_a_peer_fin_closes_the_slot`                        |   ✅   |             |
+|   9 | `test_guards_reject_ids_outside_the_pool`                |   ✅   |             |
+|  10 | `test_pool_exhaustion_refuses_a_further_open`            |   ✅   |             |
 
 </details>
 
@@ -9354,36 +9350,38 @@
 
 ---
 
-## test_sftp_server - native_sftp_server - ✅ 23 passed
+## test_sftp_server - native_sftp_server - ✅ 25 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                                 | Status | Description                                                              |
-| --: | :------------------------------------------------------------------- | :----: | :----------------------------------------------------------------------- |
-|   1 | `test_s4_init_gives_the_lower_version`                               |   ✅   | An INIT with no version has no answer.                                   |
-|   2 | `test_s10_a_session_obeys_its_version`                               |   ✅   |                                                                          |
-|   3 | `test_s6_4_a_file_reads_back_as_written`                             |   ✅   | Sec 5: the flags, and then the size in 64 bits                           |
-|   4 | `test_s3_a_request_in_single_octets_gives_the_same_file`             |   ✅   | Explicit cast narrows the length of one request, which the buffer bounds |
-|   5 | `test_s3_a_bad_packet_length_closes_the_channel`                     |   ✅   |                                                                          |
-|   6 | `test_s6_4_a_write_that_does_not_fill_its_packet_closes_the_channel` |   ✅   |                                                                          |
-|   7 | `test_s6_4_a_write_that_the_store_refuses_changes_nothing`           |   ✅   | The next request still starts at its own first octet                     |
-|   8 | `test_s6_2_a_handle_that_is_not_open_fails`                          |   ✅   |                                                                          |
-|   9 | `test_s6_2_a_full_handle_table_refuses_an_open`                      |   ✅   |                                                                          |
-|  10 | `test_s6_a_request_with_no_offset_is_refused`                        |   ✅   |                                                                          |
-|  11 | `test_s6_a_text_past_the_packet_gets_an_error`                       |   ✅   |                                                                          |
-|  12 | `test_s6_a_path_past_the_limit_is_refused`                           |   ✅   |                                                                          |
-|  13 | `test_s6_7_a_long_directory_comes_in_more_answers`                   |   ✅   | Explicit casts keep one digit                                            |
-|  14 | `test_s6_7_the_longest_name_is_in_the_list`                          |   ✅   |                                                                          |
-|  15 | `test_s7_a_file_that_the_store_cannot_open_gives_failure`            |   ✅   |                                                                          |
-|  16 | `test_s6_6_a_directory_and_a_file_change_and_go`                     |   ✅   |                                                                          |
-|  17 | `test_s6_11_no_path_goes_above_the_root`                             |   ✅   |                                                                          |
-|  18 | `test_s8_a_request_that_the_server_does_not_have`                    |   ✅   |                                                                          |
-|  19 | `test_a_write_header_that_never_ends_closes_the_channel`             |   ✅   |                                                                          |
-|  20 | `test_a_connection_that_closes_closes_its_files`                     |   ✅   |                                                                          |
-|  21 | `test_data_that_no_session_takes_gets_no_answer`                     |   ✅   |                                                                          |
-|  22 | `test_s6_1_many_reads_in_one_message_each_get_an_answer`             |   ✅   | Explicit cast narrows the length of one request, which the buffer bounds |
-|  23 | `test_an_answer_that_cannot_go_out_ends_the_session`                 |   ✅   | Explicit cast narrows the length of one request, which the buffer bounds |
+|   # | Test                                                                 | Status | Description                                                                                |
+| --: | :------------------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------------- |
+|   1 | `test_s4_init_gives_the_lower_version`                               |   ✅   | An INIT with no version has no answer.                                                     |
+|   2 | `test_s10_a_session_obeys_its_version`                               |   ✅   |                                                                                            |
+|   3 | `test_s6_4_a_file_reads_back_as_written`                             |   ✅   | Sec 5: the flags, and then the size in 64 bits                                             |
+|   4 | `test_s3_a_request_in_single_octets_gives_the_same_file`             |   ✅   | Explicit cast narrows the length of one request, which the buffer bounds                   |
+|   5 | `test_s3_a_bad_packet_length_closes_the_channel`                     |   ✅   |                                                                                            |
+|   6 | `test_s6_4_a_write_that_does_not_fill_its_packet_closes_the_channel` |   ✅   |                                                                                            |
+|   7 | `test_s6_4_a_write_that_the_store_refuses_changes_nothing`           |   ✅   | The next request still starts at its own first octet                                       |
+|   8 | `test_s6_2_a_handle_that_is_not_open_fails`                          |   ✅   |                                                                                            |
+|   9 | `test_s6_2_a_full_handle_table_refuses_an_open`                      |   ✅   |                                                                                            |
+|  10 | `test_s6_a_request_with_no_offset_is_refused`                        |   ✅   |                                                                                            |
+|  11 | `test_s6_a_text_past_the_packet_gets_an_error`                       |   ✅   |                                                                                            |
+|  12 | `test_s6_a_path_past_the_limit_is_refused`                           |   ✅   |                                                                                            |
+|  13 | `test_s6_7_a_long_directory_comes_in_more_answers`                   |   ✅   | Explicit casts keep one digit                                                              |
+|  14 | `test_s6_7_the_longest_name_is_in_the_list`                          |   ✅   |                                                                                            |
+|  15 | `test_s7_a_file_that_the_store_cannot_open_gives_failure`            |   ✅   |                                                                                            |
+|  16 | `test_s6_6_a_directory_and_a_file_change_and_go`                     |   ✅   |                                                                                            |
+|  17 | `test_s6_11_no_path_goes_above_the_root`                             |   ✅   |                                                                                            |
+|  18 | `test_s8_a_request_that_the_server_does_not_have`                    |   ✅   |                                                                                            |
+|  19 | `test_a_write_header_that_never_ends_closes_the_channel`             |   ✅   |                                                                                            |
+|  20 | `test_a_connection_that_closes_closes_its_files`                     |   ✅   |                                                                                            |
+|  21 | `test_data_that_no_session_takes_gets_no_answer`                     |   ✅   |                                                                                            |
+|  22 | `test_s6_3_the_flags_of_an_open`                                     |   ✅   | A write in the middle, as of a client that goes on with an upload, keeps the other octets. |
+|  23 | `test_s6_4_two_writes_in_one_message`                                |   ✅   | Explicit cast narrows the length of one request, which the buffer bounds                   |
+|  24 | `test_s6_1_many_reads_in_one_message_each_get_an_answer`             |   ✅   | Explicit cast narrows the length of one request, which the buffer bounds                   |
+|  25 | `test_an_answer_that_cannot_go_out_ends_the_session`                 |   ✅   | Explicit cast narrows the length of one request, which the buffer bounds                   |
 
 </details>
 
@@ -10490,45 +10488,6 @@
 
 ---
 
-## test_comp - native_ssh - ✅ 1 passed
-
-<details>
-<summary><b>Expand Suite Details</b></summary>
-
-|   # | Test                            | Status | Description |
-| --: | :------------------------------ | :----: | :---------- |
-|   1 | `test_compression_is_not_built` |   ⚠️   |             |
-
-</details>
-
----
-
-## test_zlib - native_ssh - ✅ 1 passed
-
-<details>
-<summary><b>Expand Suite Details</b></summary>
-
-|   # | Test                                        | Status | Description |
-| --: | :------------------------------------------ | :----: | :---------- |
-|   1 | `test_this_configuration_does_not_build_it` |   ⚠️   |             |
-
-</details>
-
----
-
-## test_inflate - native_ssh - ✅ 1 passed
-
-<details>
-<summary><b>Expand Suite Details</b></summary>
-
-|   # | Test                                        | Status | Description |
-| --: | :------------------------------------------ | :----: | :---------- |
-|   1 | `test_this_configuration_does_not_build_it` |   ⚠️   |             |
-
-</details>
-
----
-
 ## test_phase_machine - native_ssh - ✅ 25 passed
 
 <details>
@@ -10560,7 +10519,7 @@
 |  22 | `test_reset_resumes_a_first_exchange_at_the_service_request`         |   ✅   |             |
 |  23 | `test_slot_past_the_pool_admits_nothing`                             |   ✅   |             |
 |  24 | `test_advancing_a_bad_slot_is_inert`                                 |   ✅   |             |
-|  25 | `test_phases_are_per_slot`                                           |   ⚠️   |             |
+|  25 | `test_phases_are_per_slot`                                           |   ✅   |             |
 
 </details>
 
@@ -10587,7 +10546,7 @@
 |  12 | `test_sec6_undersized_wire_is_refused`                           |   ✅   |                                        |
 |  13 | `test_sec6_4_send_counter_starts_at_zero`                        |   ✅   |                                        |
 |  14 | `test_sec6_4_send_counter_increments_per_packet`                 |   ✅   |                                        |
-|  15 | `test_sec6_4_counters_are_per_slot`                              |   ⚠️   |                                        |
+|  15 | `test_sec6_4_counters_are_per_slot`                              |   ✅   |                                        |
 |  16 | `test_slot_past_the_pool_is_refused`                             |   ✅   |                                        |
 |  17 | `test_sec7_2_initial_iv_client_to_server_is_A`                   |   ✅   |                                        |
 |  18 | `test_sec7_2_initial_iv_server_to_client_is_B`                   |   ✅   |                                        |
@@ -10624,7 +10583,7 @@
 
 ---
 
-## test_ssh - native_ssh - ✅ 13 passed
+## test_ssh - native_ssh - ✅ 15 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10634,8 +10593,8 @@
 |   1 | `test_every_slot_in_range_has_storage`                     |   ✅   |                                                                            |
 |   2 | `test_slot_past_the_pool_is_null`                          |   ✅   |                                                                            |
 |   3 | `test_the_same_slot_answers_the_same_base`                 |   ✅   |                                                                            |
-|   4 | `test_slots_are_distinct_and_at_least_one_borrow_apart`    |   ⚠️   | Explicit cast: the distance of two cells in one image, as an address width |
-|   5 | `test_writing_a_whole_slot_leaves_its_neighbour_alone`     |   ⚠️   |                                                                            |
+|   4 | `test_slots_are_distinct_and_at_least_one_borrow_apart`    |   ✅   | Explicit cast: the distance of two cells in one image, as an address width |
+|   5 | `test_writing_a_whole_slot_leaves_its_neighbour_alone`     |   ✅   |                                                                            |
 |   6 | `test_every_region_ends_within_the_borrow`                 |   ✅   |                                                                            |
 |   7 | `test_offsets_are_laid_out_in_ascending_order`             |   ✅   | wire, then session: what outlives a single key exchange.                   |
 |   8 | `test_regions_partition_the_slot`                          |   ✅   |                                                                            |
@@ -10644,20 +10603,8 @@
 |  11 | `test_the_two_key_epochs_are_one_stride_apart`             |   ✅   |                                                                            |
 |  12 | `test_reassembly_region_holds_the_largest_accepted_packet` |   ✅   |                                                                            |
 |  13 | `test_the_wire_holds_two_packets_and_keeps_the_alignment`  |   ✅   |                                                                            |
-
-</details>
-
----
-
-## test_client - native_ssh - ✅ 2 passed
-
-<details>
-<summary><b>Expand Suite Details</b></summary>
-
-|   # | Test                                        | Status | Description |
-| --: | :------------------------------------------ | :----: | :---------- |
-|   1 | `test_this_configuration_does_not_build_it` |   ⚠️   |             |
-|   2 | `test_this_configuration_does_not_build_it` |   ⚠️   |             |
+|  14 | `test_rfc4251_s5_the_examples_of_an_mpint`                 |   ✅   |                                                                            |
+|  15 | `test_a_read_past_the_payload`                             |   ✅   |                                                                            |
 
 </details>
 
@@ -10709,13 +10656,13 @@
 |   8 | `test_owns_answers_only_for_the_bound_stream`                       |   ✅   |                                                           |
 |   9 | `test_owns_is_false_for_an_unbound_slot`                            |   ✅   |                                                           |
 |  10 | `test_owns_is_false_past_the_pool`                                  |   ✅   |                                                           |
-|  11 | `test_bindings_are_per_slot`                                        |   ⚠️   |                                                           |
-|  12 | `test_release_disturbs_only_its_own_slot`                           |   ⚠️   |                                                           |
+|  11 | `test_bindings_are_per_slot`                                        |   ✅   |                                                           |
+|  12 | `test_release_disturbs_only_its_own_slot`                           |   ✅   |                                                           |
 |  13 | `test_a_released_slot_can_be_rebound`                               |   ✅   |                                                           |
 |  14 | `test_no_payload_region_without_a_stream`                           |   ✅   |                                                           |
 |  15 | `test_no_write_without_a_stream`                                    |   ✅   |                                                           |
 |  16 | `test_no_write_past_the_pool`                                       |   ✅   |                                                           |
-|  17 | `test_each_slot_has_its_own_storage`                                |   ⚠️   |                                                           |
+|  17 | `test_each_slot_has_its_own_storage`                                |   ✅   |                                                           |
 |  18 | `test_storage_past_the_pool_is_null`                                |   ✅   |                                                           |
 |  19 | `test_no_connection_has_storage_without_the_span`                   |   ✅   |                                                           |
 |  20 | `test_a_channel_with_no_socket_reads_and_writes_nothing`            |   ⚠️   |                                                           |
@@ -11160,7 +11107,7 @@
 
 ---
 
-## test_client - native_ssh_client - ✅ 9 passed
+## test_client - native_ssh_client - ✅ 12 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11176,6 +11123,9 @@
 |   7 | `test_end_is_idempotent`                             |   ✅   |             |
 |   8 | `test_polling_an_idle_role_is_inert`                 |   ✅   |             |
 |   9 | `test_crypto_work_comes_from_the_slot`               |   ✅   |             |
+|  10 | `test_the_state_of_a_role_with_no_connection`        |   ✅   |             |
+|  11 | `test_the_public_key_of_a_seed`                      |   ✅   |             |
+|  12 | `test_a_full_pool_gives_no_key`                      |   ✅   |             |
 
 </details>
 
@@ -12292,61 +12242,65 @@
 
 ---
 
-## test_ssh_sftp - native_ssh_sftp - ✅ 18 passed
+## test_ssh_sftp - native_ssh_sftp - ✅ 20 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                    | Status | Description                                                                             |
-| --: | :------------------------------------------------------ | :----: | :-------------------------------------------------------------------------------------- |
-|   1 | `test_packet_length_excludes_the_length_field`          |   ✅   | Stated the other way: the length field is always the total minus the four it sits in.   |
-|   2 | `test_protocol_constants`                               |   ✅   |                                                                                         |
-|   3 | `test_status_response_layout`                           |   ✅   | A null message is still a present, zero-length string: the language tag must follow it. |
-|   4 | `test_handle_and_data_responses`                        |   ✅   | A zero-length DATA string is the legal way to say "nothing read", not an omitted field. |
-|   5 | `test_attrs_field_order_and_presence`                   |   ✅   | With no flags set the blob is the flag word alone.                                      |
-|   6 | `test_attrs_round_trip`                                 |   ✅   | The reader consumed the whole blob: it skipped no field, and read none two times.       |
-|   7 | `test_attrs_skips_extended_fields`                      |   ✅   |                                                                                         |
-|   8 | `test_name_response_layout`                             |   ✅   |                                                                                         |
-|   9 | `test_frame_length`                                     |   ✅   |                                                                                         |
-|  10 | `test_reader_stays_failed_after_a_short_read`           |   ✅   | A u64 that needs eight octets from a seven-octet buffer fails, and consumes none.       |
-|  11 | `test_reader_refuses_a_string_longer_than_the_payload`  |   ✅   | A zero-length string is legal and consumes only its count.                              |
-|  12 | `test_writer_overflow_is_final`                         |   ✅   | A buffer too small even for the length prefix fails at init.                            |
-|  13 | `test_patch_u32_backfills_a_reserved_count`             |   ✅   | A patch aimed past the buffer writes nothing.                                           |
-|  14 | `test_longname_permission_column`                       |   ✅   |                                                                                         |
-|  15 | `test_longname_ignores_the_file_type_bits`              |   ✅   |                                                                                         |
-|  16 | `test_longname_carries_the_size_and_ends_with_the_name` |   ✅   |                                                                                         |
-|  17 | `test_longname_clips_to_the_buffer`                     |   ✅   |                                                                                         |
-|  18 | `test_a_length_near_two_to_the_32_is_refused`           |   ✅   | A limit that cannot hold the length field holds no packet                               |
+|   # | Test                                                     | Status | Description                                                                             |
+| --: | :------------------------------------------------------- | :----: | :-------------------------------------------------------------------------------------- |
+|   1 | `test_packet_length_excludes_the_length_field`           |   ✅   | Stated the other way: the length field is always the total minus the four it sits in.   |
+|   2 | `test_protocol_constants`                                |   ✅   |                                                                                         |
+|   3 | `test_status_response_layout`                            |   ✅   | A null message is still a present, zero-length string: the language tag must follow it. |
+|   4 | `test_handle_and_data_responses`                         |   ✅   | A zero-length DATA string is the legal way to say "nothing read", not an omitted field. |
+|   5 | `test_attrs_field_order_and_presence`                    |   ✅   | With no flags set the blob is the flag word alone.                                      |
+|   6 | `test_attrs_round_trip`                                  |   ✅   | The reader consumed the whole blob: it skipped no field, and read none two times.       |
+|   7 | `test_attrs_skips_extended_fields`                       |   ✅   |                                                                                         |
+|   8 | `test_name_response_layout`                              |   ✅   |                                                                                         |
+|   9 | `test_frame_length`                                      |   ✅   |                                                                                         |
+|  10 | `test_reader_stays_failed_after_a_short_read`            |   ✅   | A u64 that needs eight octets from a seven-octet buffer fails, and consumes none.       |
+|  11 | `test_reader_refuses_a_string_longer_than_the_payload`   |   ✅   | A zero-length string is legal and consumes only its count.                              |
+|  12 | `test_writer_overflow_is_final`                          |   ✅   | A buffer too small even for the length prefix fails at init.                            |
+|  13 | `test_each_field_stops_at_the_end_of_the_buffer`         |   ✅   |                                                                                         |
+|  14 | `test_attrs_with_fewer_extended_fields_than_their_count` |   ✅   | A payload with no octet has no field at all.                                            |
+|  15 | `test_patch_u32_backfills_a_reserved_count`              |   ✅   | A patch aimed past the buffer writes nothing.                                           |
+|  16 | `test_longname_permission_column`                        |   ✅   |                                                                                         |
+|  17 | `test_longname_ignores_the_file_type_bits`               |   ✅   |                                                                                         |
+|  18 | `test_longname_carries_the_size_and_ends_with_the_name`  |   ✅   |                                                                                         |
+|  19 | `test_longname_clips_to_the_buffer`                      |   ✅   |                                                                                         |
+|  20 | `test_a_length_near_two_to_the_32_is_refused`            |   ✅   | A limit that cannot hold the length field holds no packet                               |
 
 </details>
 
 ---
 
-## test_ssh_sftp - native_sftp_wire - ✅ 18 passed
+## test_ssh_sftp - native_sftp_wire - ✅ 20 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                    | Status | Description                                                                             |
-| --: | :------------------------------------------------------ | :----: | :-------------------------------------------------------------------------------------- |
-|   1 | `test_packet_length_excludes_the_length_field`          |   ✅   | Stated the other way: the length field is always the total minus the four it sits in.   |
-|   2 | `test_protocol_constants`                               |   ✅   |                                                                                         |
-|   3 | `test_status_response_layout`                           |   ✅   | A null message is still a present, zero-length string: the language tag must follow it. |
-|   4 | `test_handle_and_data_responses`                        |   ✅   | A zero-length DATA string is the legal way to say "nothing read", not an omitted field. |
-|   5 | `test_attrs_field_order_and_presence`                   |   ✅   | With no flags set the blob is the flag word alone.                                      |
-|   6 | `test_attrs_round_trip`                                 |   ✅   | The reader consumed the whole blob: it skipped no field, and read none two times.       |
-|   7 | `test_attrs_skips_extended_fields`                      |   ✅   |                                                                                         |
-|   8 | `test_name_response_layout`                             |   ✅   |                                                                                         |
-|   9 | `test_frame_length`                                     |   ✅   |                                                                                         |
-|  10 | `test_reader_stays_failed_after_a_short_read`           |   ✅   | A u64 that needs eight octets from a seven-octet buffer fails, and consumes none.       |
-|  11 | `test_reader_refuses_a_string_longer_than_the_payload`  |   ✅   | A zero-length string is legal and consumes only its count.                              |
-|  12 | `test_writer_overflow_is_final`                         |   ✅   | A buffer too small even for the length prefix fails at init.                            |
-|  13 | `test_patch_u32_backfills_a_reserved_count`             |   ✅   | A patch aimed past the buffer writes nothing.                                           |
-|  14 | `test_longname_permission_column`                       |   ✅   |                                                                                         |
-|  15 | `test_longname_ignores_the_file_type_bits`              |   ✅   |                                                                                         |
-|  16 | `test_longname_carries_the_size_and_ends_with_the_name` |   ✅   |                                                                                         |
-|  17 | `test_longname_clips_to_the_buffer`                     |   ✅   |                                                                                         |
-|  18 | `test_a_length_near_two_to_the_32_is_refused`           |   ✅   | A limit that cannot hold the length field holds no packet                               |
+|   # | Test                                                     | Status | Description                                                                             |
+| --: | :------------------------------------------------------- | :----: | :-------------------------------------------------------------------------------------- |
+|   1 | `test_packet_length_excludes_the_length_field`           |   ✅   | Stated the other way: the length field is always the total minus the four it sits in.   |
+|   2 | `test_protocol_constants`                                |   ✅   |                                                                                         |
+|   3 | `test_status_response_layout`                            |   ✅   | A null message is still a present, zero-length string: the language tag must follow it. |
+|   4 | `test_handle_and_data_responses`                         |   ✅   | A zero-length DATA string is the legal way to say "nothing read", not an omitted field. |
+|   5 | `test_attrs_field_order_and_presence`                    |   ✅   | With no flags set the blob is the flag word alone.                                      |
+|   6 | `test_attrs_round_trip`                                  |   ✅   | The reader consumed the whole blob: it skipped no field, and read none two times.       |
+|   7 | `test_attrs_skips_extended_fields`                       |   ✅   |                                                                                         |
+|   8 | `test_name_response_layout`                              |   ✅   |                                                                                         |
+|   9 | `test_frame_length`                                      |   ✅   |                                                                                         |
+|  10 | `test_reader_stays_failed_after_a_short_read`            |   ✅   | A u64 that needs eight octets from a seven-octet buffer fails, and consumes none.       |
+|  11 | `test_reader_refuses_a_string_longer_than_the_payload`   |   ✅   | A zero-length string is legal and consumes only its count.                              |
+|  12 | `test_writer_overflow_is_final`                          |   ✅   | A buffer too small even for the length prefix fails at init.                            |
+|  13 | `test_each_field_stops_at_the_end_of_the_buffer`         |   ✅   |                                                                                         |
+|  14 | `test_attrs_with_fewer_extended_fields_than_their_count` |   ✅   | A payload with no octet has no field at all.                                            |
+|  15 | `test_patch_u32_backfills_a_reserved_count`              |   ✅   | A patch aimed past the buffer writes nothing.                                           |
+|  16 | `test_longname_permission_column`                        |   ✅   |                                                                                         |
+|  17 | `test_longname_ignores_the_file_type_bits`               |   ✅   |                                                                                         |
+|  18 | `test_longname_carries_the_size_and_ends_with_the_name`  |   ✅   |                                                                                         |
+|  19 | `test_longname_clips_to_the_buffer`                      |   ✅   |                                                                                         |
+|  20 | `test_a_length_near_two_to_the_32_is_refused`            |   ✅   | A limit that cannot hold the length field holds no packet                               |
 
 </details>
 

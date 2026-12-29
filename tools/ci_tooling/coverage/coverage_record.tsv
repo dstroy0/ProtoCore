@@ -10,8 +10,6 @@ src/network_drivers/application/file_serving/file_serving.c	2	1	1
 src/network_drivers/application/http_range/http_range.c	0	1	1
 src/network_drivers/application/mdns_service/mdns_service.c	1	3	3
 src/network_drivers/application/ntp_service/ntp_service.c	3	6	6
-src/network_drivers/application/sftp/sftp/sftp.c	2	6	6
-src/network_drivers/application/sftp/ssh_sftp/ssh_sftp.c	3	2	2
 src/network_drivers/application/smb/smb2/smb2.c	0	1	1
 src/network_drivers/application/smb/smb_client/smb_client.c	1	1	1
 src/network_drivers/application/ssh_forward/ssh_forward.c	3	0	0
@@ -37,11 +35,9 @@ src/network_drivers/presentation/http/sse/sse.c	2	2	2
 src/network_drivers/presentation/http/websocket/websocket.c	6	11	12
 src/network_drivers/presentation/presentation.c	0	1	1
 src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.c	10	19	20
-src/network_drivers/presentation/ssh/app/client/client.c	11	1	2
+src/network_drivers/presentation/ssh/app/client/client.c	9	0	0
 src/network_drivers/presentation/ssh/app/server/server.c	2	4	4
-src/network_drivers/presentation/ssh/auth/auth.c	0	0	3
-src/network_drivers/presentation/ssh/client/client.c	9	42	34
-src/network_drivers/presentation/ssh/common/common.h	5	32	24
+src/network_drivers/presentation/ssh/client/client.c	9	41	30
 src/network_drivers/presentation/ssh/network/network.c	2	10	11
 src/network_drivers/presentation/ssh/server/server.c	2	6	8
 src/network_drivers/presentation/ssh/ssh.c	1	4	4
@@ -92,10 +88,9 @@ src/ports/host/linux_start.c	none	none	none
 src/ports/host/tap_link.c	22	15	0
 src/ports/host/win_tap/win_tap_driver.c	none	none	none
 src/ports/idemip/idemip_answers.h	2	4	4
-src/ports/idemip/idemip_net.c	135	211	221
+src/ports/idemip/idemip_net.c	135	208	216
 src/protocore/protocore.c	0	1	1
 src/server/clock/clock.c	1	1	1
-src/server/clock/clock.h	0	19	22
 src/server/core/exc_coredump/exc_coredump.c	1	2	2
 src/server/core/exc_decoder/exc_decoder.c	3	13	14
 src/server/core/sleep_sched/sleep_sched.c	2	2	2
@@ -105,7 +100,6 @@ src/server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.c	8	20	18
 src/server/net/relay/relay_listener/relay_listener.c	5	10	10
 src/server/net/sockpool/sockpool.c	0	3	3
 src/server/peripherals/i2c/i2c.h	2	2	2
-src/server/peripherals/tpm/tpm.c	0	0	6
 src/server/protocore_builtins/protocore_builtins.c	0	1	1
 src/server/regex/regex.c	0	1	1
 src/server/security/auth_lockout/auth_lockout.c	2	5	5
