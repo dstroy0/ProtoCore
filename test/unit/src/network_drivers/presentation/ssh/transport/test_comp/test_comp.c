@@ -11,7 +11,9 @@
 
 #include <unity.h>
 
-#if PROTOCORE_ENABLE_SSH_ZLIB
+#if !PROTOCORE_ENABLE_SSH_ZLIB
+#error "this suite needs a build with PROTOCORE_ENABLE_SSH_ZLIB"
+#endif
 
 void setUp(void)
 {
@@ -375,26 +377,3 @@ int main(void)
     RUN_TEST(test_a_second_login_report_keeps_the_stream_of_the_client);
     return UNITY_END();
 }
-
-#else // PROTOCORE_ENABLE_SSH_ZLIB
-
-void setUp(void)
-{
-}
-void tearDown(void)
-{
-}
-
-static void test_compression_is_not_built(void)
-{
-    TEST_IGNORE_MESSAGE("PROTOCORE_ENABLE_SSH_ZLIB is off");
-}
-
-int main(void)
-{
-    UNITY_BEGIN();
-    RUN_TEST(test_compression_is_not_built);
-    return UNITY_END();
-}
-
-#endif

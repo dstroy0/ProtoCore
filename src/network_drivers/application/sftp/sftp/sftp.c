@@ -636,10 +636,9 @@ void protocore_sftp_format_longname(const embed_u8 *work)
     TimeCompatV.args.epoch = (embed_i64)mtime; // mtime==0 -> epoch, a harmless placeholder date
     TimeCompatV.args.out = &tmv;
     TimeCompat.gmtime(work);
-    // mtime is a embed_u32. Thus the instant is always inside the range of the conversion, and the month
-    // is 0 to 11 by definition. The code above sets tmv to zero. Thus a failed conversion leaves month 0.
-    // The range test only guards the kMonths[] index below.
-    const unsigned mon = (tmv.month < 12u) ? tmv.month : 0u;
+    // mtime is a embed_u32. Thus the instant is always inside the range of the conversion, and the month is 0 to 11 by
+    // definition. The code above sets tmv to zero. Thus a failed conversion leaves month 0, and kMonths[] has an entry
+    // for each month.
 
     // The appenders here clip, and do not fail closed. `longname` is the draft-ietf-secsh-filexfer
     // display field ("an expanded format for the file name, similar to what is returned by ls -l"). Thus a short text
@@ -654,8 +653,8 @@ void protocore_sftp_format_longname(const embed_u8 *work)
     sb_out = EMBED_CALL(verba_numerus.u64_clip, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
                         .val = (embed_u64)size, .columns = 0);
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = " ");
-    sb_out =
-        EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = kMonths[mon]);
+    sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out,
+                        .text = kMonths[tmv.month]);
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = " ");
     sb_out = EMBED_CALL(verba_numerus.u64_clip, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
                         .val = (embed_u64)tmv.mday, .columns = 2);

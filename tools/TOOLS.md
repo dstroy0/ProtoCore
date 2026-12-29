@@ -139,6 +139,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `check_test_coverage.py`       |   | `--list --save`                |                              |
 | `check_test_matrix.py`         |   | `--baseline`                   |                              |
 | `check_tests_run.py`           |   |                                | git                          |
+| `check_tests_skipped.py`       |   |                                |                              |
 | `check_version_sites.py`       |   |                                |                              |
 | `check_warnings.py`            |   |                                |                              |
 | `compile_examples.sh`          | W | `--remote`                     | arduino-cli, rsync, sed, ssh |
@@ -155,6 +156,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `test_check_secrets.py`        | W |                                | git                          |
 | `test_check_symbols.py`        | W |                                |                              |
 | `test_check_tests_run.py`      |   |                                |                              |
+| `test_check_tests_skipped.py`  | W |                                |                              |
 | `test_check_warnings.py`       | W |                                |                              |
 | `test_source_checks.py`        | W |                                |                              |
 

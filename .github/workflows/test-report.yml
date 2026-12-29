@@ -345,4 +345,9 @@ jobs:
             grep -n '❌' test/TEST_REPORT.md | head -20
             exit 1
           fi
+          python3 tools/ci_tooling/check/test_check_tests_skipped.py
+          if ! python3 -m tools.ci_tooling.check.check_tests_skipped; then
+            echo "::error::a test skips itself in each build that has it"
+            exit 1
+          fi
           echo "All suites green."

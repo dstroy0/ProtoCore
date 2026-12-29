@@ -405,6 +405,66 @@ static void keep_req(SftpHandle *H, const char *req)
 }
 
 // --- one complete non-WRITE request ---------------------------------------------------------------
+static int open_in_mode(embed_u8 *work, const char *req, protocore_mnt_mode mode)
+{
+    Fs.path.root = SSH_SFTP_CTX(work)->root;
+    Fs.path.dir = req;
+    Fs.path.name = "";
+    Fs.io.mode = mode;
+    Fs.open(protocore_filesystem_span());
+    return Fs.i32;
+}
+
+// Opens the file of an SSH_FXP_OPEN by its flags. The result is the handle of the store, or -1 with the code and the
+// text of the answer.
+//
+// draft-ietf-secsh-filexfer-02 sec 6.3: only an open with SSH_FXF_CREAT makes a new file. Only SSH_FXF_TRUNC takes the
+// octets of a file that exists. A client that goes on with an upload, or changes a part of a file, does not give it.
+static int open_by_flags(embed_u8 *work, const char *req, embed_u32 pflags, embed_u32 *code, const char **reason)
+{
+    const embed_bool writes = (embed_bool)((pflags & PROTOCORE_SSH_FXF_WRITE) != 0u);
+    const embed_bool creates = (embed_bool)((pflags & PROTOCORE_SSH_FXF_CREAT) != 0u);
+    protocore_mnt_stat st = {0};
+    Fs.path.root = SSH_SFTP_CTX(work)->root;
+    Fs.path.dir = req;
+    Fs.path.name = "";
+    Fs.io.stat = &st;
+    Fs.stat(protocore_filesystem_span());
+    const embed_bool found = Fs.ok;
+    if (!found && !creates)
+    {
+        *code = PROTOCORE_SSH_FX_NO_SUCH_FILE;
+        return -1;
+    }
+    if (found && creates && (pflags & PROTOCORE_SSH_FXF_EXCL) != 0u)
+    {
+        *reason = "the file exists";
+        return -1;
+    }
+    if (found && st.is_dir)
+    {
+        *reason = "is a directory";
+        return -1;
+    }
+
+    const embed_bool empties = (embed_bool)(writes && (pflags & PROTOCORE_SSH_FXF_TRUNC) != 0u);
+    const protocore_mnt_mode mode = !writes                                     ? PROTOCORE_MNT_READ
+                                    : (pflags & PROTOCORE_SSH_FXF_APPEND) != 0u ? PROTOCORE_MNT_APPEND
+                                                                                : PROTOCORE_MNT_RDWR;
+    if (!found || empties)
+    {
+        // This mode of the store makes the file, or takes its octets.
+        const int made = open_in_mode(work, req, PROTOCORE_MNT_WRITE);
+        if (made < 0)
+        {
+            return -1;
+        }
+        Fs.io.handle = made;
+        Fs.close(protocore_filesystem_span());
+    }
+    return open_in_mode(work, req, mode);
+}
+
 static void handle_packet(embed_u8 *work, SftpSession *s, const embed_u8 *buf, embed_word total)
 {
     SftpReader r;
@@ -471,37 +531,18 @@ static void handle_packet(embed_u8 *work, SftpSession *s, const embed_u8 *buf, e
             send_status(work, s, id, PROTOCORE_SSH_FX_PERMISSION_DENIED, "bad path");
             return;
         }
-        embed_bool writing = (pflags & PROTOCORE_SSH_FXF_WRITE) != 0;
-        protocore_mnt_mode mode = !writing                              ? PROTOCORE_MNT_READ
-                                  : (pflags & PROTOCORE_SSH_FXF_APPEND) ? PROTOCORE_MNT_APPEND
-                                                                        : PROTOCORE_MNT_WRITE;
         int hi = alloc_handle(s);
         if (hi < 0)
         {
             send_status(work, s, id, PROTOCORE_SSH_FX_FAILURE, "too many open handles");
             return;
         }
-        Fs.path.root = SSH_SFTP_CTX(work)->root;
-        Fs.path.dir = req;
-        Fs.path.name = "";
-        Fs.io.mode = mode;
-        Fs.open(protocore_filesystem_span());
-        int fh = Fs.i32;
+        embed_u32 code = PROTOCORE_SSH_FX_FAILURE;
+        const char *reason = "open failed";
+        const int fh = open_by_flags(work, req, pflags, &code, &reason);
         if (fh < 0)
         {
-            // A backend refuses to open a directory as a file. Thus the distinction that the client sees comes from the
-            // record, and not from a second open.
-            protocore_mnt_stat st = {0};
-            Fs.path.root = SSH_SFTP_CTX(work)->root;
-            Fs.path.dir = req;
-            Fs.path.name = "";
-            Fs.io.stat = &st;
-            Fs.stat(protocore_filesystem_span());
-            const embed_bool found = Fs.ok;
-            // NO_SUCH_FILE only for a plain read that found nothing. A client acts differently only on that case. A
-            // directory, a file that does not open, or any failed write, is FAILURE.
-            send_status(work, s, id, (found || writing) ? PROTOCORE_SSH_FX_FAILURE : PROTOCORE_SSH_FX_NO_SUCH_FILE,
-                        (found && st.is_dir) ? "is a directory" : "open failed");
+            send_status(work, s, id, code, reason);
             return;
         }
         s->open_mask |= (1u << hi);

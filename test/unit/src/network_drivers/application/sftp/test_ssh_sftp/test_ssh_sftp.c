@@ -605,6 +605,64 @@ void test_writer_overflow_is_final(void)
     TEST_ASSERT_EQUAL_size_t(0, SftpV.n);
 }
 
+// Each kind of field fails at the end of the buffer, and changes no octet of it. A field of eight octets that comes
+// after a failure fails too.
+void test_each_field_stops_at_the_end_of_the_buffer(void)
+{
+    embed_u8 out[12];
+    SftpWriter w;
+    for (unsigned kind = 0u; kind < 3u; kind++)
+    {
+        const embed_word cap = kind == 0u ? 4u : 11u; // an octet fits none, and eight octets need twelve
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0xA5u, .bytes = EMBED_SIZEOF(out));
+        SftpV.wr_init_args.w = &w;
+        SftpV.wr_init_args.out = out;
+        SftpV.wr_init_args.cap = cap;
+        Sftp.wr_init(sftp_work);
+        TEST_ASSERT_FALSE(w.ovf);
+        if (kind == 0u)
+        {
+            SftpV.wr_u8_args.w = &w;
+            SftpV.wr_u8_args.v = 1u;
+            Sftp.wr_u8(sftp_work);
+        }
+        else
+        {
+            SftpV.wr_u64_args.w = &w;
+            SftpV.wr_u64_args.v = 0x0102030405060708u;
+            Sftp.wr_u64(sftp_work);
+        }
+        TEST_ASSERT_TRUE(w.ovf);
+        SftpV.wr_u64_args.w = &w;
+        Sftp.wr_u64(sftp_work);
+        TEST_ASSERT_EACH_EQUAL_HEX8(0xA5u, out + 4, EMBED_SIZEOF(out) - 4u);
+    }
+}
+
+// The count of the extended fields is larger than the fields. The reader stops at the end of the payload.
+void test_attrs_with_fewer_extended_fields_than_their_count(void)
+{
+    static const embed_u8 BLOB[] = {0x80, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 1, 'a', 0, 0, 0, 1, 'b'};
+    SftpReader r;
+    SftpAttrs a;
+    SftpV.rd_init_args.r = &r;
+    SftpV.rd_init_args.payload = BLOB;
+    SftpV.rd_init_args.len = EMBED_SIZEOF(BLOB);
+    Sftp.rd_init(sftp_work);
+    SftpV.rd_attrs_args.r = &r;
+    SftpV.rd_attrs_args.a = &a;
+    Sftp.rd_attrs(sftp_work);
+    TEST_ASSERT_FALSE(SftpV.ok);
+    // A payload with no octet has no field at all.
+    SftpV.rd_init_args.r = &r;
+    SftpV.rd_init_args.payload = BLOB;
+    SftpV.rd_init_args.len = 0u;
+    Sftp.rd_init(sftp_work);
+    SftpV.rd_u8_args.r = &r;
+    Sftp.rd_u8(sftp_work);
+    TEST_ASSERT_FALSE(r.ok);
+}
+
 // A READDIR reply cannot know its entry count until it writes the entries. Thus the writer reserves the count, and
 // fills it in later. The patch must go on the four octets that wr_pos named, and change nothing around them.
 void test_patch_u32_backfills_a_reserved_count(void)

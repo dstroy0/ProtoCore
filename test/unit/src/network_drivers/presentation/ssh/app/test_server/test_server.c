@@ -60,7 +60,9 @@ static void channel_set_scp_open_cb(SshScpOpenCb cb)
     SshConnection.set_scp_open_cb(protocore_ssh_connection_span());
 }
 
-#if PROTOCORE_ENABLE_SSH_SFTP || PROTOCORE_ENABLE_SSH_SCP
+#if !(PROTOCORE_ENABLE_SSH_SFTP || PROTOCORE_ENABLE_SSH_SCP)
+#error "this suite needs a build with PROTOCORE_ENABLE_SSH_SFTP or PROTOCORE_ENABLE_SSH_SCP"
+#endif
 
 static int s_sftp_opens;
 static int s_scp_opens;
@@ -309,26 +311,3 @@ int main(void)
     RUN_TEST(test_unknown_channel_binds_nothing);
     return UNITY_END();
 }
-
-#else // PROTOCORE_ENABLE_SSH_SFTP || PROTOCORE_ENABLE_SSH_SCP
-
-void setUp(void)
-{
-}
-void tearDown(void)
-{
-}
-
-static void test_file_transfer_is_not_built(void)
-{
-    TEST_IGNORE_MESSAGE("neither PROTOCORE_ENABLE_SSH_SFTP nor PROTOCORE_ENABLE_SSH_SCP is on");
-}
-
-int main(void)
-{
-    UNITY_BEGIN();
-    RUN_TEST(test_file_transfer_is_not_built);
-    return UNITY_END();
-}
-
-#endif

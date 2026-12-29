@@ -1515,6 +1515,11 @@ def cmd_report_merge(a):
     partial = open(a.partial, encoding="utf-8").read()
     head, intro, rows, mid, sections = report_parse(committed)
     _, _, p_rows, _, p_sections = report_parse(partial)
+    # An environment that ran has each of its suites in the partial report. A suite that is not there left it.
+    ran = {env for _, env in p_rows}
+    for kept, new in ((rows, p_rows), (sections, p_sections)):
+        for key in [key for key in kept if key[1] in ran and key not in new]:
+            del kept[key]
     for key, row in p_rows.items():
         rows[key] = row
     for key, sec in p_sections.items():

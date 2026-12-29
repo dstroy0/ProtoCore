@@ -70,7 +70,11 @@ static int fs_open(const char *path, int mode)
         return -1;
     }
     const protocore_mnt_mode md = (protocore_mnt_mode)(mode); // ABI int -> enum
-    const char *m = (md == PROTOCORE_MNT_WRITE) ? FILE_WRITE : (md == PROTOCORE_MNT_APPEND) ? FILE_APPEND : FILE_READ;
+    // C11 sec 7.21.5.3: "r+" opens a file that exists for the two directions, and keeps its octets.
+    const char *m = (md == PROTOCORE_MNT_WRITE)    ? FILE_WRITE
+                    : (md == PROTOCORE_MNT_APPEND) ? FILE_APPEND
+                    : (md == PROTOCORE_MNT_RDWR)   ? "r+"
+                                                   : FILE_READ;
     int h = slot_alloc();
     if (h < 0)
     {

@@ -9,7 +9,9 @@
 #include <Arduino.h> // set_millis(): move the clock past the connect timeout and the handshake deadline
 #include <unity.h>
 
-#if PROTOCORE_ENABLE_SSH_CLIENT
+#if !PROTOCORE_ENABLE_SSH_CLIENT
+#error "this suite needs a build with PROTOCORE_ENABLE_SSH_CLIENT"
+#endif
 
 // The client's lifecycle calls, reached through its namespace.
 static void client_poll(void)
@@ -166,26 +168,3 @@ int main(void)
     RUN_TEST(test_crypto_work_comes_from_the_slot);
     return UNITY_END();
 }
-
-#else // PROTOCORE_ENABLE_SSH_CLIENT
-
-void setUp(void)
-{
-}
-void tearDown(void)
-{
-}
-
-static void test_this_configuration_does_not_build_it(void)
-{
-    TEST_IGNORE_MESSAGE("PROTOCORE_ENABLE_SSH_CLIENT is off");
-}
-
-int main(void)
-{
-    UNITY_BEGIN();
-    RUN_TEST(test_this_configuration_does_not_build_it);
-    return UNITY_END();
-}
-
-#endif

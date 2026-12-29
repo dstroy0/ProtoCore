@@ -251,12 +251,21 @@ static int ram_write(int h, const void *buf, embed_word n)
         return -1;
     }
     RamFile *f = &s_mnt.rf[s_mnt.rh[h].file];
+    if (s_mnt.rh[h].mode == PROTOCORE_MNT_APPEND)
+    {
+        s_mnt.rh[h].pos = f->len; // each write of this mode goes to the end, whatever a seek did
+    }
     embed_word cap =
         (s_mnt.rh[h].pos < PROTOCORE_MNT_RAM_FILE_SIZE) ? (PROTOCORE_MNT_RAM_FILE_SIZE - s_mnt.rh[h].pos) : 0;
     embed_word k = n < cap ? n : cap;
+    if (k > 0u && s_mnt.rh[h].pos > f->len)
+    {
+        // A write behind the end leaves a gap. It reads as zero, and never as the octets of an earlier file.
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = f->data + f->len, .val = 0u, .bytes = s_mnt.rh[h].pos - f->len);
+    }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = f->data + s_mnt.rh[h].pos, .src = buf, .bytes = k);
     s_mnt.rh[h].pos += k;
-    if (s_mnt.rh[h].pos > f->len)
+    if (k > 0u && s_mnt.rh[h].pos > f->len)
     {
         f->len = s_mnt.rh[h].pos;
     }

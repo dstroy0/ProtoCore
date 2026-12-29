@@ -58,6 +58,7 @@ PROOFS = {
     "check.check_test_coverage": (GUARDS, "test_the_units_that_no_env_names"),
     "check.check_test_matrix": (GUARDS, "test_a_dead_and_a_redundant_entry"),
     "check.check_tests_run": ("check/test_check_tests_run.py", "test_a_test_that_the_main_leaves_out"),
+    "check.check_tests_skipped": ("check/test_check_tests_skipped.py", "test_a_case_that_no_build_runs"),
     "check.check_version_sites": (GUARDS, "test_each_kind_of_site"),
     "check.check_warnings": ("check/test_check_warnings.py", "test_each_planted_defect"),
     "check.stamp_version": (GUARDS, "test_the_modes"),

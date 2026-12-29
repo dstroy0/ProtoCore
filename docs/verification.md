@@ -64,6 +64,7 @@ fails for a gate of CI with no such test.
 | The time on a board     | `test_board.py` reads the lines of a board that stops in one bench, and it must name that bench                     |
 | The C library           | `test_check_libc.py` gives it an image with one member of the library                                               |
 | The tests themselves    | `test_check_tests_run.py` has a suite whose `main()` leaves a test out                                              |
+| The skipped tests       | `test_check_tests_skipped.py` has a case that skips itself in each build that has it                                |
 
 ## The minimum of NIST IR 8397
 

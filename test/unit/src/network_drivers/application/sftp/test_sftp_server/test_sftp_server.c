@@ -853,6 +853,98 @@ void test_data_that_no_session_takes_gets_no_answer(void)
     TEST_ASSERT_FALSE(s_closed);
 }
 
+// Sec 6.3: the flags decide what an open does with a file that exists, and with one that does not.
+// An open makes a new file only with SSH_FXF_CREAT, and only SSH_FXF_TRUNC takes the octets of a file.
+void test_s6_3_the_flags_of_an_open(void)
+{
+    // A write in the middle, as of a client that goes on with an upload, keeps the other octets.
+    make_file("/keep.txt", "0123456789", 10u);
+    const embed_u32 modes[2] = {PROTOCORE_SSH_FXF_WRITE | PROTOCORE_SSH_FXF_CREAT,
+                                PROTOCORE_SSH_FXF_WRITE | PROTOCORE_SSH_FXF_READ};
+    for (unsigned at = 0u; at < 2u; at++)
+    {
+        const embed_u32 handle = open_file("/keep.txt", modes[at]);
+        request_write(handle, 4u + at, at == 0u ? "A" : "B", 1u);
+        TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, status_of());
+        if (at == 1u) // the two directions on one handle
+        {
+            request_read(handle, 4u, 2u);
+            TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_DATA, send_request());
+            TEST_ASSERT_EQUAL_MEMORY("AB", s_answer + 9, 2u);
+        }
+        TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));
+    }
+    file_holds("/keep.txt", "0123AB6789", 10u);
+
+    // SSH_FXF_APPEND: the offset of a write has no effect.
+    embed_u32 handle = open_file("/keep.txt", PROTOCORE_SSH_FXF_WRITE | PROTOCORE_SSH_FXF_APPEND);
+    request_write(handle, 0u, "!", 1u);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, status_of());
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));
+    file_holds("/keep.txt", "0123AB6789!", 11u);
+
+    // SSH_FXF_EXCL refuses a file that exists, and the file stays. It makes one that does not exist.
+    request_open("/keep.txt", PROTOCORE_SSH_FXF_WRITE | PROTOCORE_SSH_FXF_CREAT | PROTOCORE_SSH_FXF_EXCL);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());
+    file_holds("/keep.txt", "0123AB6789!", 11u);
+    handle = open_file("/new.txt", PROTOCORE_SSH_FXF_WRITE | PROTOCORE_SSH_FXF_CREAT | PROTOCORE_SSH_FXF_EXCL);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));
+
+    // With no SSH_FXF_CREAT there is no new file, for each direction.
+    request_open("/none.txt", PROTOCORE_SSH_FXF_WRITE);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, status_of());
+    request_open("/none.txt", PROTOCORE_SSH_FXF_READ);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, status_of());
+
+    // SSH_FXF_TRUNC takes the octets. A write behind the end then leaves a gap of zeros, and none of the old octets.
+    handle = open_file("/keep.txt", PROTOCORE_SSH_FXF_WRITE | PROTOCORE_SSH_FXF_CREAT | PROTOCORE_SSH_FXF_TRUNC);
+    request_write(handle, 3u, "Z", 1u);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, status_of());
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));
+    file_holds("/keep.txt", "\0\0\0Z", 4u);
+}
+
+// Two whole writes and a close come in one message. Each write ends in the buffer of the server, and the next request
+// starts behind it.
+void test_s6_4_two_writes_in_one_message(void)
+{
+    static const char PARTS[2][5] = {"one-", "two!"};
+    static embed_u8 message[256];
+    embed_word length = 0u;
+    const embed_u32 handle = open_file("/two.txt", PROTOCORE_SSH_FXF_WRITE | PROTOCORE_SSH_FXF_CREAT);
+    for (unsigned at = 0u; at < 3u; at++)
+    {
+        if (at < 2u)
+        {
+            request_write(handle, 4u * at, PARTS[at], 4u);
+        }
+        else
+        {
+            request(PROTOCORE_SSH_FXP_CLOSE);
+            put_handle(handle);
+        }
+        const embed_word one = s_request_len;
+        s_request_len = 0u;
+        // Explicit cast narrows the length of one request, which the buffer bounds
+        put_u32((embed_u32)(one - 4u));
+        TEST_ASSERT_TRUE(length + one <= EMBED_SIZEOF(message));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message + length, .src = s_request, .bytes = one);
+        length += one;
+    }
+    channel_data(message, length, length);
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_STATUS, answer());
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, u32_at(s_answer + 5));
+    TEST_ASSERT_FALSE(s_closed);
+    file_holds("/two.txt", "one-two!", 8u);
+
+    // A write of no octets ends with its header. It gets its answer, and the file stays.
+    const embed_u32 again = open_file("/two.txt", PROTOCORE_SSH_FXF_WRITE);
+    request_write(again, 2u, "", 0u);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, status_of());
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, again));
+    file_holds("/two.txt", "one-two!", 8u);
+}
+
 // The octets that the stack sent in the case below, and the start of the first packet that the suite did not read.
 #define READS 60u
 static embed_u8 s_stream[READS * 1200u];

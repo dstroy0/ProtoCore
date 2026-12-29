@@ -10623,174 +10623,7 @@ protocore_env(native_ssh__transport_test_extension
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
-    "PROTOCORE_ENABLE_SSH=1"
-    "PROTOCORE_ENABLE_MNT=1"
-    "PROTOCORE_ENABLE_SSH_SFTP=1"
-    "PROTOCORE_ENABLE_SSH_SCP=1"
-    "PROTOCORE_ENABLE_WEBSOCKET=1"
-    "PROTOCORE_ENABLE_SSE=1"
-    "PROTOCORE_HAS_NET_STACK=1"
-    "PROTOCORE_ENABLE_TCP=1"
-  LIBS
-    pc_idemip
-  INCLUDES
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-    "${PROTOCORE_ROOT}/test/support"
-    "${PROTOCORE_ROOT}/src"
-    "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
-)
-
-# SSH crypto layer (native software paths only, no mbedtls dependency).
-protocore_env(native_ssh__transport_test_comp
-  SUITE unit/src/network_drivers/presentation/ssh/transport/test_comp
-  SOURCES
-    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/transport/transport.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/extension/extension.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/ssh.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/auth/auth.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/connection/connection.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
-    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/src/ports/host/host_nvs.c"
-    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
-    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/src/shared/log/log.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
-  DEFINES
-    "PROTOCORE_SSH_MAX_CHANNELS=3"
-    "PROTOCORE_ENABLE_SSH=1"
-    "PROTOCORE_ENABLE_MNT=1"
-    "PROTOCORE_ENABLE_SSH_SFTP=1"
-    "PROTOCORE_ENABLE_SSH_SCP=1"
-    "PROTOCORE_ENABLE_WEBSOCKET=1"
-    "PROTOCORE_ENABLE_SSE=1"
-    "PROTOCORE_HAS_NET_STACK=1"
-    "PROTOCORE_ENABLE_TCP=1"
-  LIBS
-    pc_idemip
-  INCLUDES
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-    "${PROTOCORE_ROOT}/test/support"
-    "${PROTOCORE_ROOT}/src"
-    "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
-)
-
-# SSH crypto layer (native software paths only, no mbedtls dependency).
-protocore_env(native_ssh__transport_test_zlib
-  SUITE unit/src/network_drivers/presentation/ssh/transport/test_zlib
-  SOURCES
-    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/transport/transport.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/extension/extension.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/ssh.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/auth/auth.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/connection/connection.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
-    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/src/ports/host/host_nvs.c"
-    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
-    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/src/shared/log/log.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
-  DEFINES
-    "PROTOCORE_SSH_MAX_CHANNELS=3"
-    "PROTOCORE_ENABLE_SSH=1"
-    "PROTOCORE_ENABLE_MNT=1"
-    "PROTOCORE_ENABLE_SSH_SFTP=1"
-    "PROTOCORE_ENABLE_SSH_SCP=1"
-    "PROTOCORE_ENABLE_WEBSOCKET=1"
-    "PROTOCORE_ENABLE_SSE=1"
-    "PROTOCORE_HAS_NET_STACK=1"
-    "PROTOCORE_ENABLE_TCP=1"
-  LIBS
-    pc_idemip
-  INCLUDES
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-    "${PROTOCORE_ROOT}/test/support"
-    "${PROTOCORE_ROOT}/src"
-    "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
-)
-
-# SSH crypto layer (native software paths only, no mbedtls dependency).
-protocore_env(native_ssh__transport_test_inflate
-  SUITE unit/src/network_drivers/presentation/ssh/transport/test_inflate
-  SOURCES
-    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/transport/transport.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/extension/extension.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/ssh.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/auth/auth.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/connection/connection.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
-    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/src/ports/host/host_nvs.c"
-    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
-    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/src/shared/log/log.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
-  DEFINES
-    "PROTOCORE_SSH_MAX_CHANNELS=3"
+    "MAX_SSH_CONNS=2"
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_ENABLE_MNT=1"
     "PROTOCORE_ENABLE_SSH_SFTP=1"
@@ -10847,6 +10680,7 @@ protocore_env(native_ssh__transport_test_phase_machine
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
+    "MAX_SSH_CONNS=2"
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_ENABLE_MNT=1"
     "PROTOCORE_ENABLE_SSH_SFTP=1"
@@ -10903,6 +10737,7 @@ protocore_env(native_ssh__transport_test_transport
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
+    "MAX_SSH_CONNS=2"
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_ENABLE_MNT=1"
     "PROTOCORE_ENABLE_SSH_SFTP=1"
@@ -10959,118 +10794,7 @@ protocore_env(native_ssh__ssh_test_ssh
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
-    "PROTOCORE_ENABLE_SSH=1"
-    "PROTOCORE_ENABLE_MNT=1"
-    "PROTOCORE_ENABLE_SSH_SFTP=1"
-    "PROTOCORE_ENABLE_SSH_SCP=1"
-    "PROTOCORE_ENABLE_WEBSOCKET=1"
-    "PROTOCORE_ENABLE_SSE=1"
-    "PROTOCORE_HAS_NET_STACK=1"
-    "PROTOCORE_ENABLE_TCP=1"
-  LIBS
-    pc_idemip
-  INCLUDES
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-    "${PROTOCORE_ROOT}/test/support"
-    "${PROTOCORE_ROOT}/src"
-    "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
-)
-
-# SSH crypto layer (native software paths only, no mbedtls dependency).
-protocore_env(native_ssh__client_test_client
-  SUITE unit/src/network_drivers/presentation/ssh/client/test_client
-  SOURCES
-    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/transport/transport.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/extension/extension.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/ssh.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/auth/auth.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/connection/connection.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
-    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/src/ports/host/host_nvs.c"
-    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
-    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/src/shared/log/log.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
-  DEFINES
-    "PROTOCORE_SSH_MAX_CHANNELS=3"
-    "PROTOCORE_ENABLE_SSH=1"
-    "PROTOCORE_ENABLE_MNT=1"
-    "PROTOCORE_ENABLE_SSH_SFTP=1"
-    "PROTOCORE_ENABLE_SSH_SCP=1"
-    "PROTOCORE_ENABLE_WEBSOCKET=1"
-    "PROTOCORE_ENABLE_SSE=1"
-    "PROTOCORE_HAS_NET_STACK=1"
-    "PROTOCORE_ENABLE_TCP=1"
-  LIBS
-    pc_idemip
-  INCLUDES
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-    "${PROTOCORE_ROOT}/test/support"
-    "${PROTOCORE_ROOT}/src"
-    "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
-)
-
-# SSH crypto layer (native software paths only, no mbedtls dependency).
-protocore_env(native_ssh__app_test_client
-  SUITE unit/src/network_drivers/presentation/ssh/app/test_client
-  SOURCES
-    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/transport/transport.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/extension/extension.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/ssh.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/auth/auth.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/connection/connection.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
-    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/src/ports/host/host_nvs.c"
-    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
-    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/src/shared/log/log.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
-  DEFINES
-    "PROTOCORE_SSH_MAX_CHANNELS=3"
+    "MAX_SSH_CONNS=2"
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_ENABLE_MNT=1"
     "PROTOCORE_ENABLE_SSH_SFTP=1"
@@ -11127,6 +10851,7 @@ protocore_env(native_ssh__server_test_server
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
+    "MAX_SSH_CONNS=2"
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_ENABLE_MNT=1"
     "PROTOCORE_ENABLE_SSH_SFTP=1"
@@ -11183,6 +10908,7 @@ protocore_env(native_ssh__network_test_network
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
+    "MAX_SSH_CONNS=2"
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_ENABLE_MNT=1"
     "PROTOCORE_ENABLE_SSH_SFTP=1"
@@ -11239,6 +10965,7 @@ protocore_env(native_ssh__auth_test_auth
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
+    "MAX_SSH_CONNS=2"
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_ENABLE_MNT=1"
     "PROTOCORE_ENABLE_SSH_SFTP=1"
@@ -11295,6 +11022,7 @@ protocore_env(native_ssh__connection_test_connection
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
+    "MAX_SSH_CONNS=2"
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_ENABLE_MNT=1"
     "PROTOCORE_ENABLE_SSH_SFTP=1"
@@ -11351,6 +11079,7 @@ protocore_env(native_ssh__app_test_server
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
+    "MAX_SSH_CONNS=2"
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_ENABLE_MNT=1"
     "PROTOCORE_ENABLE_SSH_SFTP=1"
@@ -11370,8 +11099,80 @@ protocore_env(native_ssh__app_test_server
 )
 
 # SSH client role (ssh/client/client.c) built per file: nothing else in the matrix compiles it.
-protocore_env(native_ssh_client
+protocore_env(native_ssh_client__client_test_client
   SUITE unit/src/network_drivers/presentation/ssh/client/test_client
+  SOURCES
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/presentation.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/session/session.c"
+    "${PROTOCORE_ROOT}/src/server/protocore_builtins/protocore_builtins.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/base64/base64.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/websocket/websocket.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/sse/sse.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/multipart/multipart.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/transport/transport.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/extension/extension.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/ssh.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/auth/auth.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/connection/connection.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/client/client.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/src/ports/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns/dns.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_resolver/dns_resolver.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/udp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/shared/log/log.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SSH=1"
+    "PROTOCORE_ENABLE_SSH_CLIENT=1"
+    "PROTOCORE_SSH_MAX_CHANNELS=4"
+    "PROTOCORE_ENABLE_MULTIPART=1"
+    "PROTOCORE_ENABLE_DNS=1"
+    "PROTOCORE_ENABLE_TCP=1"
+    "PROTOCORE_ENABLE_UDP=1"
+    "PROTOCORE_ENABLE_TCP_CLIENT=1"
+    "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SSH client role (ssh/client/client.c) built per file: nothing else in the matrix compiles it.
+protocore_env(native_ssh_client__app_test_client
+  SUITE unit/src/network_drivers/presentation/ssh/app/test_client
   SOURCES
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"

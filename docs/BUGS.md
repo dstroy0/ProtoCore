@@ -8,6 +8,21 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## An SFTP client that goes on with an upload loses the first part of the file
+
+- **Status:** FIXED 2026-12-29. A test with a write of no bytes found it.
+- **What happens:** a client opens a file for a write, and does not ask for an empty file. The server removes its bytes.
+  This happens when a client goes on with an upload that stopped, as `put -a` of OpenSSH does. It also happens when a
+  client changes a part of a file. An open with no `SSH_FXF_CREAT` makes a new file, and `SSH_FXF_EXCL` has no effect.
+- **Root cause:** `SSH_FXP_OPEN` used the store mode that removes the bytes for each write with no `SSH_FXF_APPEND`. It did
+  not read the other flags.
+- **A fault in the ESP32 store:** `PROTOCORE_MNT_RDWR` opened the file for a read alone.
+- **Two faults in the RAM store:** with `PROTOCORE_MNT_APPEND`, a write went to the place of the last seek. A write behind
+  the end left the bytes of an earlier file in the gap.
+- **Fix:** the server opens by the flags of draft-ietf-secsh-filexfer-02 sec 6.3, and each store obeys its mode.
+  `native_sftp_server` covers it on the RAM store. No test runs the ESP32 store.
+- **Until your build has the fix:** let the client send the whole file again, and do not go on with an upload.
+
 ## HTTP/2 keeps a connection open after an error, and loses the table of the headers
 
 - **Status:** FIXED 2026-12-29. The review of a branch with no test found it. It is in each build with

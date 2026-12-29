@@ -434,8 +434,8 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_sparkplug` | `PROTOCORE_ENABLE_SPARKPLUG=1`, `PROTOCORE_ENABLE_PROTOBUF=1` | `unit/src/services/iot/sparkplug/test_sparkplug` | Sparkplug B codec (services/iot/sparkplug): the topic builder + the Metric / Payload protobuf serializers (over the protobuf codec). |
 | `native_spnego` | `PROTOCORE_ENABLE_SMB=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/smb/test_spnego` | SPNEGO DER wrapping of the NTLMSSP tokens (network_drivers/application/smb/spnego). |
 | `native_sse` | `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1` | `env/http/test_sse` | test_sse against the native_stack_l46 stack. |
-| `native_ssh` | `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_extension`, `unit/src/network_drivers/presentation/ssh/transport/test_comp`, `unit/src/network_drivers/presentation/ssh/transport/test_zlib`, `unit/src/network_drivers/presentation/ssh/transport/test_inflate`, `unit/src/network_drivers/presentation/ssh/transport/test_phase_machine`, `unit/src/network_drivers/presentation/ssh/transport/test_transport`, `unit/src/network_drivers/presentation/ssh/test_ssh`, `unit/src/network_drivers/presentation/ssh/client/test_client`, `unit/src/network_drivers/presentation/ssh/app/test_client`, `unit/src/network_drivers/presentation/ssh/server/test_server`, `unit/src/network_drivers/presentation/ssh/network/test_network`, `unit/src/network_drivers/presentation/ssh/auth/test_auth`, `unit/src/network_drivers/presentation/ssh/connection/test_connection`, `unit/src/network_drivers/presentation/ssh/app/test_server` | SSH crypto layer (native software paths only, no mbedtls dependency). |
-| `native_ssh_client` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_CLIENT=1`, `PROTOCORE_SSH_MAX_CHANNELS=4`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/presentation/ssh/client/test_client` | SSH client role (ssh/client/client.c) built per file: nothing else in the matrix compiles it. |
+| `native_ssh` | `PROTOCORE_SSH_MAX_CHANNELS=3`, `MAX_SSH_CONNS=2`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_extension`, `unit/src/network_drivers/presentation/ssh/transport/test_phase_machine`, `unit/src/network_drivers/presentation/ssh/transport/test_transport`, `unit/src/network_drivers/presentation/ssh/test_ssh`, `unit/src/network_drivers/presentation/ssh/server/test_server`, `unit/src/network_drivers/presentation/ssh/network/test_network`, `unit/src/network_drivers/presentation/ssh/auth/test_auth`, `unit/src/network_drivers/presentation/ssh/connection/test_connection`, `unit/src/network_drivers/presentation/ssh/app/test_server` | SSH crypto layer (native software paths only, no mbedtls dependency). |
+| `native_ssh_client` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_CLIENT=1`, `PROTOCORE_SSH_MAX_CHANNELS=4`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/presentation/ssh/client/test_client`, `unit/src/network_drivers/presentation/ssh/app/test_client` | SSH client role (ssh/client/client.c) built per file: nothing else in the matrix compiles it. |
 | `native_ssh_client_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_CLIENT=1`, `PROTOCORE_SSH_MAX_CHANNELS=4`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_HAS_NET_STACK=1` | `unit/src/network_drivers/presentation/ssh/client/test_client_server` | The SSH client role against the SSH server role in one process, with curve25519-sha256 and diffie-hellman-group14-sha256. |
 | `native_ssh_client_server_mlkem` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_CLIENT=1`, `PROTOCORE_SSH_MAX_CHANNELS=4`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/network_drivers/presentation/ssh/client/test_client_server` | The SSH client role against the SSH server role in one process, with mlkem768x25519-sha256. |
 | `native_ssh_client_server_sntrup` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_CLIENT=1`, `PROTOCORE_SSH_MAX_CHANNELS=4`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_SSH_SNTRUP761=1` | `unit/src/network_drivers/presentation/ssh/client/test_client_server` | The SSH client role against the SSH server role in one process, with sntrup761x25519-sha512@openssh.com. |
@@ -765,7 +765,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7447 test cases**, in **387** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7444 test cases**, in **387** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -6599,123 +6599,29 @@ A full directory of all **7447 test cases**, in **387** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_client (10 tests)</b></summary>
+<summary><b>test_client (3 tests)</b></summary>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_the_dial_resolves_a_literal</b> &mdash; <i>The test checks the wiring by what the stored resolver DOES, and not by its address.</i></summary>
+    <summary><b>test_the_state_of_a_role_with_no_connection</b></summary>
 
-    * **Objective**: The test checks the wiring by what the stored resolver DOES, and not by its address.
     * **Assertions**:
-      * `Assert not null (Dns.resolver)`
-      * `Assert equal int (PROTOCORE_DNS_READY, ResolverV.state)`
-      * `TEST_ASSERT_EQUAL_HEX32(0xC0A8010Au, ResolverV.u32);`
+      * `Assert equal int (PROTOCORE_SSH_CLIENT_IDLE, SshAppClientV.state)`
+      * `Assert false (SshAppClientV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_open_connects_and_reports_the_slot</b></summary>
+    <summary><b>test_the_public_key_of_a_seed</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (0, cid)`
-      * `Assert true (TcpClientV.ok)`
-      * `Assert false (TcpClientV.ok)`
-      * `Assert not null (p)`
-      * `TEST_ASSERT_EQUAL_UINT16(80, p->remote_port);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(KEYS[at], key, EMBED_SIZEOF(key));`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_the_dial_opens_a_literal_in_one_call</b></summary>
+    <summary><b>test_a_full_pool_gives_no_key</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (PROTOCORE_DNS_READY, DialV.state)`
-      * `Assert true (cid >= 0)`
-      * `Assert true (TcpClientV.ok)`
-      * `Assert not null (dialed(80))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_dial_takes_no_slot_until_a_name_resolves</b></summary>
-
-    * **Assertions**:
-      * `Assert equal int (PROTOCORE_DNS_FAILED, DialV.state)`
-      * `Assert true (DialV.i32 < 0)`
-      * `Assert equal int (PROTOCORE_DNS_BUSY, DialV.state)`
-      * `Assert true (DialV.i32 < 0)`
-      * `Assert null (dialed(80))`
-      * `Assert equal int (PROTOCORE_DNS_FAILED, DialV.state)`
-      * `Assert true (DialV.i32 < 0)`
-      * `Assert null (dialed(80))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_open_refuses_a_zero_address_and_a_refused_connect</b> &mdash; <i>The peer answers the SYN with a reset: nothing listens on the port.</i></summary>
-
-    * **Objective**: The peer answers the SYN with a reset: nothing listens on the port.
-    * **Assertions**:
-      * `Assert true (TcpClientV.i32 < 0)`
-      * `Assert true (refused >= 0)`
-      * `Assert false (TcpClientV.ok)`
-      * `Assert true (TcpClientV.ok)`
-      * `Assert true (cid >= 0)`
-      * `Assert true (TcpClientV.ok)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_send_reaches_the_wire</b></summary>
-
-    * **Assertions**:
-      * `Assert true (cid >= 0)`
-      * `Assert true (TcpClientV.ok)`
-      * `TEST_ASSERT_EQUAL_size_t(16, n);`
-      * `Assert equal int (0, ((int)(protocore_octets_eq("GET / HTTP/1.1\r\n", sent, 16) ? 0 : 1)))`
-      * `Assert false (TcpClientV.ok)`
-      * `Assert false (TcpClientV.ok)`
-      * `TEST_ASSERT_EQUAL_size_t(16, n);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_received_bytes_buffer_and_drain</b></summary>
-
-    * **Assertions**:
-      * `Assert true (cid >= 0)`
-      * `TEST_ASSERT_EQUAL_size_t(0, TcpClientV.n);`
-      * `Assert not null (p)`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_host_deliver(p, body, (embed_u16)(EMBED_SIZEOF(body) - 1)))`
-      * `TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(body) - 1, TcpClientV.n);`
-      * `TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(body) - 1, got);`
-      * `Assert equal int (0, ((int)(protocore_octets_eq(body, buf, got) ? 0 : 1)))`
-      * `TEST_ASSERT_EQUAL_size_t(0, TcpClientV.n);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_peer_fin_closes_the_slot</b></summary>
-
-    * **Assertions**:
-      * `Assert true (cid >= 0)`
-      * `Assert false (TcpClientV.ok)`
-      * `Assert not null (p)`
-      * `Assert true (TcpClientV.ok)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_guards_reject_ids_outside_the_pool</b></summary>
-
-    * **Assertions**:
-      * `Assert false (TcpClientV.ok)`
-      * `Assert false (TcpClientV.ok)`
-      * `Assert true (TcpClientV.ok)`
-      * `Assert true (TcpClientV.ok)`
-      * `TEST_ASSERT_EQUAL_size_t(0, TcpClientV.n);`
-      * `TEST_ASSERT_EQUAL_size_t(0, TcpClientV.n);`
-      * `TEST_ASSERT_EQUAL_size_t(0, TcpClientV.n);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_pool_exhaustion_refuses_a_further_open</b></summary>
-
-    * **Assertions**:
-      * `Assert true (open_ids[i] >= 0)`
-      * `Assert true (TcpClientV.i32 < 0)`
-      * `Assert true (again >= 0)`
+      * `Assert not null (taken)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(NONE, key, EMBED_SIZEOF(key));`
   </details>
 
 </details>
@@ -62794,7 +62700,7 @@ A full directory of all **7447 test cases**, in **387** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_sftp_server (23 tests)</b></summary>
+<summary><b>test_sftp_server (25 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_s4_init_gives_the_lower_version</b> &mdash; <i>An INIT with no version has no answer.</i></summary>
@@ -63039,6 +62945,38 @@ A full directory of all **7447 test cases**, in **387** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT16(0u, sftp_sess[0].acc_len);`
       * `TEST_ASSERT_EQUAL_UINT8(0u, answer());`
       * `Assert false (s_closed)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_3_the_flags_of_an_open</b> &mdash; <i>A write in the middle, as of a client that goes on with an upload, keeps the other octets.</i></summary>
+
+    * **Objective**: A write in the middle, as of a client that goes on with an upload, keeps the other octets.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_DATA, send_request());`
+      * `Assert equal memory ("AB", s_answer + 9, 2u)`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_4_two_writes_in_one_message</b> &mdash; <i>Explicit cast narrows the length of one request, which the buffer bounds</i></summary>
+
+    * **Objective**: Explicit cast narrows the length of one request, which the buffer bounds
+    * **Assertions**:
+      * `Assert true (length + one <= EMBED_SIZEOF(message))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_STATUS, answer());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, u32_at(s_answer + 5));`
+      * `Assert false (s_closed)`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, again));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -69459,7 +69397,7 @@ A full directory of all **7447 test cases**, in **387** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ssh_sftp (18 tests)</b></summary>
+<summary><b>test_ssh_sftp (20 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_packet_length_excludes_the_length_field</b> &mdash; <i>Stated the other way: the length field is always the total minus the four it sits in.</i></summary>
@@ -69656,6 +69594,24 @@ A full directory of all **7447 test cases**, in **387** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(9, SftpV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0, SftpV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0, SftpV.n);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_field_stops_at_the_end_of_the_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert false (w.ovf)`
+      * `Assert true (w.ovf)`
+      * `TEST_ASSERT_EACH_EQUAL_HEX8(0xA5u, out + 4, EMBED_SIZEOF(out) - 4u);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_attrs_with_fewer_extended_fields_than_their_count</b> &mdash; <i>A payload with no octet has no field at all.</i></summary>
+
+    * **Objective**: A payload with no octet has no field at all.
+    * **Assertions**:
+      * `Assert false (SftpV.ok)`
+      * `Assert false (r.ok)`
   </details>
 
   <details style="margin-left: 20px;">

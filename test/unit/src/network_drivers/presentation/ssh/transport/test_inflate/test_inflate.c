@@ -14,7 +14,9 @@ static embed_u8 inflate_work[16]; // the borrow an entry takes; SshInflater neve
 
 static embed_u8 zlib_work[16]; // the borrow an entry takes; Zlib never reads it
 
-#if PROTOCORE_ENABLE_SSH_ZLIB
+#if !PROTOCORE_ENABLE_SSH_ZLIB
+#error "this suite needs a build with PROTOCORE_ENABLE_SSH_ZLIB"
+#endif
 
 static embed_u8 s_work[SSH_ZLIB_WORK_SIZE];
 static embed_u16 s_head[SSH_ZLIB_HASH_SIZE];
@@ -763,26 +765,3 @@ int main(void)
     RUN_TEST(test_sec6_2_the_history_stops_at_the_window);
     return UNITY_END();
 }
-
-#else // PROTOCORE_ENABLE_SSH_ZLIB
-
-void setUp(void)
-{
-}
-void tearDown(void)
-{
-}
-
-static void test_this_configuration_does_not_build_it(void)
-{
-    TEST_IGNORE_MESSAGE("PROTOCORE_ENABLE_SSH_ZLIB is off");
-}
-
-int main(void)
-{
-    UNITY_BEGIN();
-    RUN_TEST(test_this_configuration_does_not_build_it);
-    return UNITY_END();
-}
-
-#endif

@@ -288,7 +288,6 @@
 "already bootstrapped"
 "an array consisting of only bulk strings"
 "an expanded format for the file name, similar to what is returned by ls -l"
-"anything but idle"
 "anywhere between one and ten bytes"
 "arithmetical sum of DA, SA, and FC without start delimiter (SD) or end delimiter (ED) and disregarding sums carried over"
 "ask for more bytes"

@@ -7,7 +7,9 @@
 #include "network_drivers/presentation/ssh/transport/inflate/inflate.h"
 #include <unity.h>
 
-#if PROTOCORE_ENABLE_SSH_ZLIB
+#if !PROTOCORE_ENABLE_SSH_ZLIB
+#error "this suite needs a build with PROTOCORE_ENABLE_SSH_ZLIB"
+#endif
 
 #include "ssh_inflate_vectors.inc"
 
@@ -72,26 +74,3 @@ int main(void)
     RUN_TEST(test_sec6_2_a_later_packet_on_a_fresh_stream_is_refused);
     return UNITY_END();
 }
-
-#else // PROTOCORE_ENABLE_SSH_ZLIB
-
-void setUp(void)
-{
-}
-void tearDown(void)
-{
-}
-
-static void test_this_configuration_does_not_build_it(void)
-{
-    TEST_IGNORE_MESSAGE("PROTOCORE_ENABLE_SSH_ZLIB is off");
-}
-
-int main(void)
-{
-    UNITY_BEGIN();
-    RUN_TEST(test_this_configuration_does_not_build_it);
-    return UNITY_END();
-}
-
-#endif
