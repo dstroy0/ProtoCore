@@ -185,17 +185,15 @@ class TheNamesOfTheCLibrary(unittest.TestCase):
             self.assertTrue(os.path.isfile(path))
 
 
-NAMES = ("memcpy", "memmove", "memcmp", "strcpy", "strncpy", "strcmp", "strncmp", "memset")
 SECTIONS = """
 Idx Name          Size      VMA       LMA       File off  Algn
   2 .iram0.text   0001a000  408002dc  408002dc  000192dc  2**2
   9 .flash.text   000d1000  42000020  42000020  00040020  2**4
 """
-WHOLE = SECTIONS + "\n\n".join(
-    "408002dc <%s>:\n408002dc:\tli\tt5,3\n408002e6:\tjalr\t604(ra) # 400008c8 <__ctzsi2>\n40800306:\tret" % name
-    for name in NAMES
+GOOD = SECTIONS + (
+    "408002dc <esp_flash_read>:\n408002dc:\tjalr\t604(ra) # 400004ac <memcpy>\n40800306:\tret\n\n"
+    "40800700 <vendor>:\n40800700:\tjal\t42000100 <in_flash>\n"
 )
-OTHER = "\n\n40800700 <vendor>:\n40800700:\tjal\t42000000 <in_flash>\n"
 
 
 class TheStringFunctionsInRam(unittest.TestCase):
@@ -221,51 +219,33 @@ class TheStringFunctionsInRam(unittest.TestCase):
                 status = action(["firmware.elf"], None, env)
         return status, said.getvalue(), [call[0][0][0] for call in run.call_args_list]
 
-    def test_an_image_with_whole_functions_passes(self):
-        self.assertEqual(self.check(WHOLE + OTHER), (0, "", ["riscv32-esp-elf-objdump"] * 2))
+    def test_a_call_of_the_rom_passes(self):
+        self.assertEqual(self.check(GOOD), (0, "", ["riscv32-esp-elf-objdump"] * 2))
 
-    def test_a_call_to_another_function_stops_the_build(self):
-        call = "408002fa:\tjalr\t-612(ra) # 42007092 <mmgr_memor_cpy>\n40800306:\tret"
-        status, said, _ = self.check(WHOLE.replace("40800306:\tret", call, 1) + OTHER)
+    def test_a_call_from_ram_into_the_flash_stops_the_build(self):
+        status, said, _ = self.check(GOOD.replace("400004ac <memcpy>", "42007092 <memcpy>"))
         self.assertEqual(status, 1)
-        self.assertIn("memcpy: 408002fa: jalr -612(ra) # 42007092 <mmgr_memor_cpy>", said)
+        self.assertIn("esp_flash_read: 408002dc: jalr 604(ra) # 42007092 <memcpy>", said)
+        self.assertEqual(self.check(GOOD.replace("400004ac <memcpy>", "42007092 <protocore_esp_strcmp>"))[0], 1)
 
-    def test_a_function_that_is_not_in_ram_stops_the_build(self):
-        status, said, _ = self.check(SECTIONS + OTHER)
-        self.assertEqual((status, said.count("not in RAM")), (1, 8))
+    def test_an_address_that_an_l32r_loads_counts(self):
+        load = "408002dc:\tl32r\ta8, 40374530 <_iram_text_start+0x12c> (%s <memset>)\n"
+        for address, status in (("42007092", 1), ("400011e8", 0)):
+            listing = GOOD.replace("408002dc:\tjalr\t604(ra) # 400004ac <memcpy>\n", load % address)
+            self.assertEqual(self.check(listing, "esp32s3")[0], status)
+
+    def test_a_function_in_ram_uses_nothing_in_the_flash(self):
+        for name in ("<memcpy>", "<protocore_esp_strlen>", "<strcmp>"):
+            self.assertEqual(self.check(GOOD.replace("<vendor>", name), "esp32")[0], 1)
 
     def test_an_image_that_shows_no_flash_stops_the_build(self):
-        status, said, _ = self.check(WHOLE.replace(SECTIONS, ""))
+        status, said, _ = self.check(GOOD.replace(SECTIONS, ""))
         self.assertEqual(status, 1)
         self.assertIn("the image shows no section in the flash", said)
 
     def test_a_tool_that_fails_stops_the_build(self):
-        status, said, _ = self.check(WHOLE, code=1)
+        status, said, _ = self.check(GOOD, code=1)
         self.assertEqual((status, said), (1, "ProtoCore: riscv32-esp-elf-objdump does not read the image\n"))
-
-    def test_the_name_of_this_library_counts_too(self):
-        listing = WHOLE.replace("<mem", "<protocore_esp_mem").replace("<strcpy>", "<protocore_esp_strcpy>")
-        self.assertEqual(self.check(listing + OTHER)[0], 0)
-        self.assertEqual(self.check(listing.replace("<protocore_esp_memset>", "<vendor_set>"))[0], 1)
-
-    def test_a_part_of_memcpy_in_the_flash_stops_the_build(self):
-        part = "\n\n40800800 <string_words_copy.isra.0>:\n40800800:\tjal\t42000100 <in_flash>\n"
-        status, said, _ = self.check(WHOLE + part)
-        self.assertEqual(status, 1)
-        self.assertIn("string_words_copy: 40800800: jal 42000100 <in_flash>", said)
-
-    def test_an_address_from_a_word_in_ram_stops_the_build(self):
-        words = "\nContents of section .iram0.text:\n 40800a00 00000000 00100042 01000000 00000000  .......B........\n"
-        load = "408002fa:\tl32r\ta8, 40800a04 <vectors+0x4>\n408002fd:\tcallx8\ta8\n40800306:\tret"
-        listing = words + WHOLE.replace("40800306:\tret", load, 1)
-        status, said, _ = self.check(listing, "esp32s3")
-        self.assertEqual(status, 1)
-        self.assertIn("memcpy: 408002fa: l32r a8, 40800a04", said)
-        self.assertEqual(self.check(listing.replace("40800a04", "40800a08"), "esp32s3")[0], 0)
-
-    def test_an_xtensa_die_has_the_same_check(self):
-        self.assertEqual(self.check(WHOLE + OTHER, "esp32s3")[0], 0)
-        self.assertEqual(self.check(SECTIONS + OTHER, "esp32s3")[0], 1)
 
 
 if __name__ == "__main__":

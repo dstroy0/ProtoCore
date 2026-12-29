@@ -17,7 +17,8 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 - **Root cause:** the check asked `objdump` for one section, and the list of the sections then had that section alone. The
   tests gave the check a list with the flash in it.
 - **Fix:** the list of the sections has a run of its own, and an image that shows no flash stops the build. The check reads
-  each die. On an Xtensa die it also reads the address that an `l32r` gets from RAM.
+  each die, and it stops the build where code in RAM calls a string function in the flash. On an Xtensa die it also
+  reads the address that an `l32r` gets from RAM.
 
 ## An ESP32 image runs functions of the C library from the ROM
 
@@ -26,7 +27,8 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
   The ESP32-C6 took 35. The classic ESP32 took `open`. The link map check gave no message.
 - **Root cause:** the linker files of Espressif give these names a ROM address, and that comes before the function of this
   library. The check read the archives alone, and the ROM is not an archive.
-- **A slow copy:** `memcpy` of this library had a memory barrier for each word on an Xtensa die.
+- **A slow copy:** `memor.cpy` of MMgr writes one byte at a time on a die with no vector unit. The radio
+  needs whole words for its keys. `memcpy` uses `memor.move_up` of MMgr, which writes aligned data in words.
 - **Fix:** `src/<die>/protocore_names.ld` binds each name. `check_libc.py` reads the address of each name, and refuses a
   ROM address that a part of the image calls.
 

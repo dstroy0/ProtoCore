@@ -3,24 +3,25 @@
 
 /**
  * @file esp_string.c
- * @brief The string names of the C library, from the string shim of MMgr, with eight of them in RAM.
+ * @brief The string names of the C library, from the string shim of MMgr, with a part of them in RAM.
  *
- * mmgr_string_shim.c of MMgr defines memcpy, strcmp and their group over memor and cellul. This unit includes that
- * file as it is. The flash driver of Espressif calls seven of the functions while the die cannot read its flash, and
- * the start of a die calls memset. Thus each of the eight has a declaration here that puts it in RAM, with the code of
- * MMgr that it calls in line.
+ * mmgr_string_shim.c of MMgr defines memcpy, strcmp and their group over memor and cellul. This unit includes that file
+ * as it is, and it has no copy, fill or compare of its own. The linker file src/<die>/protocore_names.ld assigns each
+ * name of the C library to a function here. The link reads that file after the files of the core.
  *
- * The radio driver also writes the keys of the Wi-Fi network into the registers of the radio with memcpy. Those
- * registers take a write of 32 bits, and a write of one octet damages the key. Thus memcpy here copies aligned words
- * with one write for each. The function of MMgr copies all other data.
+ * memcpy calls memor.move_up of MMgr and not the copy of the shim. The radio driver writes the keys of the Wi-Fi
+ * network into registers with memcpy, and those registers take a write of 32 bits alone. The move writes aligned data
+ * in whole words. On a die with no vector unit, memor.cpy writes one byte at a time.
  *
- * On a RISC-V die, the link flags of the core name an anchor for each of the seven. The flag is
+ * The flash driver of Espressif works while the die cannot read its flash. Thus a function that it calls has a
+ * declaration here that puts it in RAM, with the code of MMgr in line. The functions memcpy, memset, memcmp, strlen and
+ * strcmp are in RAM on each die. So are strcat and bzero, because abort and calloc of the SDK call them from RAM. The
+ * others are in RAM where the sections.ld of the SDK puts the function of the C library in RAM. The build stops where
+ * code in RAM calls a string function in the flash.
+ *
+ * On a RISC-V die, the link flags of the core name an anchor for each of seven functions. The flag is
  * -u esp_libc_include_<name>_impl. An anchor is an empty function in the vendor object that defines the function of
  * the same name. The definitions of the anchors here satisfy each -u, and no vendor string object comes in.
- *
- * The linker files of the core give many of these names an address in the ROM of the die. An assignment there comes
- * before a definition in an object. Thus each function has a name of this library, and src/<die>/protocore_names.ld
- * assigns the name of the C library to it. The link reads that file after the files of the core.
  */
 
 #include "config/platform/platform.h"
@@ -36,15 +37,35 @@
 
 void *protocore_esp_memcpy(void *dest, const void *source, embed_size bytes) ESP_STRING_IN_RAM;
 void *protocore_esp_memset(void *dest, int value, embed_size bytes) ESP_STRING_IN_RAM;
-void *protocore_esp_memmove(void *dest, const void *source, embed_size bytes) ESP_STRING_IN_RAM;
 int protocore_esp_memcmp(const void *left, const void *right, embed_size bytes) ESP_STRING_IN_RAM;
+embed_size protocore_esp_strlen(const char *text) ESP_STRING_IN_RAM;
+int protocore_esp_strcmp(const char *left, const char *right) ESP_STRING_IN_RAM;
+char *protocore_esp_strcat(char *dest, const char *source) ESP_STRING_IN_RAM;
+void protocore_esp_bzero(void *dest, embed_size bytes) ESP_STRING_IN_RAM;
+
+// The SDK takes the string functions of the ESP32-S2 and the ESP32-S3 from the ROM, and it has none of them in RAM.
+#if !defined(CONFIG_IDF_TARGET_ESP32S2) && !defined(CONFIG_IDF_TARGET_ESP32S3)
+void *protocore_esp_memmove(void *dest, const void *source, embed_size bytes) ESP_STRING_IN_RAM;
 char *protocore_esp_strcpy(char *dest, const char *source) ESP_STRING_IN_RAM;
 char *protocore_esp_strncpy(char *dest, const char *source, embed_size limit) ESP_STRING_IN_RAM;
-int protocore_esp_strcmp(const char *left, const char *right) ESP_STRING_IN_RAM;
 int protocore_esp_strncmp(const char *left, const char *right, embed_size limit) ESP_STRING_IN_RAM;
+#endif
 
-/** @brief The memcpy of MMgr, under a name of this unit. */
-void *protocore_esp_octets_copy(void *dest, const void *source, embed_size bytes) __attribute__((always_inline));
+// The SDK has the C library of the classic ESP32 in RAM, because the ROM of an early one damages data in external RAM.
+#if defined(CONFIG_IDF_TARGET_ESP32)
+embed_size protocore_esp_strnlen(const char *text, embed_size limit) ESP_STRING_IN_RAM;
+char *protocore_esp_strchr(const char *text, int value) ESP_STRING_IN_RAM;
+embed_size protocore_esp_strlcpy(char *dest, const char *source, embed_size limit) ESP_STRING_IN_RAM;
+char *protocore_esp_strrchr(const char *text, int value) ESP_STRING_IN_RAM;
+char *protocore_esp_strstr(const char *haystack, const char *needle) ESP_STRING_IN_RAM;
+void *protocore_esp_memchr(const void *region, int value, embed_size bytes) ESP_STRING_IN_RAM;
+embed_size protocore_esp_strspn(const char *text, const char *set) ESP_STRING_IN_RAM;
+embed_size protocore_esp_strcspn(const char *text, const char *set) ESP_STRING_IN_RAM;
+embed_size protocore_esp_strlcat(char *dest, const char *source, embed_size limit) ESP_STRING_IN_RAM;
+char *protocore_esp_strcasestr(const char *haystack, const char *needle) ESP_STRING_IN_RAM;
+int protocore_esp_strcasecmp(const char *left, const char *right) ESP_STRING_IN_RAM;
+int protocore_esp_strncasecmp(const char *left, const char *right, embed_size limit) ESP_STRING_IN_RAM;
+#endif
 
 // The shim defines the names of the C library. Each macro gives such a definition a name of this library.
 #define memset protocore_esp_memset
@@ -100,50 +121,11 @@ void *protocore_esp_octets_copy(void *dest, const void *source, embed_size bytes
 #undef strcasecmp
 #undef strncasecmp
 
-/** @brief A word that can be a part of any object. */
-typedef embed_u32 EMBED_ALIAS EspStringWord;
-
-/** @brief The words that one turn of the copy moves. */
-#define ESP_STRING_TURN 4u
-
-/**
- * @brief Copies @p count aligned words, with one write of 32 bits for each.
- *
- * A volatile word costs a memory barrier for each write on an Xtensa die. Thus the words are not volatile. The
- * attribute stops the compiler where it makes a call to memcpy from the loop.
- */
-static void string_words_copy(EspStringWord *to, const EspStringWord *from, embed_word count) IRAM_ATTR
-    __attribute__((noinline, optimize("no-tree-loop-distribute-patterns")));
-static void string_words_copy(EspStringWord *to, const EspStringWord *from, embed_word count)
-{
-    embed_word at = 0u;
-
-    for (; count - at >= ESP_STRING_TURN; at += ESP_STRING_TURN)
-    {
-        const EspStringWord first = from[at];
-        const EspStringWord second = from[at + 1u];
-        const EspStringWord third = from[at + 2u];
-        const EspStringWord fourth = from[at + 3u];
-        to[at] = first;
-        to[at + 1u] = second;
-        to[at + 2u] = third;
-        to[at + 3u] = fourth;
-    }
-    for (; at < count; at++)
-    {
-        to[at] = from[at];
-    }
-}
-
 void *protocore_esp_memcpy(void *dest, const void *source, embed_size bytes)
 {
-    // Explicit casts give the low bits of each address and of the count: a multiple of 4 has none
-    if ((((embed_address)dest | (embed_address)source | (embed_address)bytes) & (EMBED_SIZEOF(EspStringWord) - 1u)) !=
-        0u)
-    {
-        return protocore_esp_octets_copy(dest, source, bytes);
-    }
-    string_words_copy((EspStringWord *)dest, (const EspStringWord *)source, bytes / EMBED_SIZEOF(EspStringWord));
+    // The link puts a function of MMgr in line here where it knows the callee. Thus the call names it, and not its
+    // table
+    mmgr_memor_move_up(&(MemoriaCfg){.dst = dest, .src = source, .bytes = bytes});
     return dest;
 }
 

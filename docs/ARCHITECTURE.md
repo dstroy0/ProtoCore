@@ -570,13 +570,17 @@ of this library.
 | `esp_file.c`        | `fopen` and its group, on the virtual file system of Espressif                               |
 | `esp_runtime.c`     | the descriptor calls, the clock, the state of a task, `operator new` and `std::shared_ptr`   |
 | `esp_wifi_start.c`  | the key exchange of `rsn.c` on the radio, and the check of an application image              |
-| `esp_string.c`      | `memcpy` and its group, from the string shim of MMgr, with eight of them in RAM              |
+| `esp_string.c`      | `memcpy` and its group, from the string shim of MMgr. A part of them is in RAM               |
 | `esp_format_words/` | the order of the argument words, which a host test covers                                    |
 | `esp_stdlib/`       | the sort, the integer text and the floor, which a host test covers                           |
 | `esp_time/`         | the calendar and the POSIX time zone, which a host test covers                               |
 | `esp_dump_hash.c`   | the hash of a core dump on the ESP32 under ESP-IDF 6                                         |
 | `esp_file_names.c`  | the time and text names of the C library that the file system drivers call                   |
 
+- **A string function that the SDK has in RAM is in RAM here too.** The flash driver of Espressif works while the die
+  cannot read its flash. `memcpy`, `memset`, `memcmp`, `strlen`, `strcmp`, `strcat` and `bzero` are in RAM on each die.
+  The ESP32 has all of them in RAM, and a RISC-V die has `memmove`, `strcpy`, `strncpy` and `strncmp` also. The build
+  stops where code in RAM calls a string function in the flash.
 - **The key exchange of a Wi-Fi network is `network_drivers/datalink/rsn`.** It joins a network with a pre-shared key and
   CCMP (WPA2), or a network with no encryption. It refuses WEP, TKIP, a network with WPA3 alone, and one with a server
   for the login. The radio library of Espressif does the authentication and the association of IEEE 802.11.

@@ -24,13 +24,13 @@ __swsetup_r = protocore_esp_stream_setup;
 /* The string, number, letter and descriptor names. The files of the core give an image the functions of the ROM for these, and
  * the ROM has the C library.
  */
-memset = protocore_esp_memset;
 memcpy = protocore_esp_memcpy;
-memmove = protocore_esp_memmove;
+memset = protocore_esp_memset;
 memcmp = protocore_esp_memcmp;
 strlen = protocore_esp_strlen;
-strnlen = protocore_esp_strnlen;
 strcmp = protocore_esp_strcmp;
+memmove = protocore_esp_memmove;
+strnlen = protocore_esp_strnlen;
 strncmp = protocore_esp_strncmp;
 strchr = protocore_esp_strchr;
 strncpy = protocore_esp_strncpy;
