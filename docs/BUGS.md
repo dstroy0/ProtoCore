@@ -27,8 +27,8 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
   The ESP32-C6 took 35. The classic ESP32 took `open`. The link map check gave no message.
 - **Root cause:** the linker files of Espressif give these names a ROM address, and that comes before the function of this
   library. The check read the archives alone, and the ROM is not an archive.
-- **A slow copy:** `memor.cpy` of MMgr writes one byte at a time on a die with no vector unit. The radio
-  needs whole words for its keys. `memcpy` uses `memor.move_up` of MMgr, which writes aligned data in words.
+- **A slow copy:** `memor.cpy` of MMgr wrote one byte at a time on a die with no vector unit. The radio needs whole
+  words for its keys. MMgr 4.1.2 writes aligned data in words.
 - **Fix:** `src/<die>/protocore_names.ld` binds each name. `check_libc.py` reads the address of each name, and refuses a
   ROM address that a part of the image calls.
 

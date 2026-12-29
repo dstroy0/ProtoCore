@@ -29,7 +29,7 @@ src/crypto/x509/x509_verify/x509_verify.c:protocore_x509_verify_signature	1712	(
 src/crypto/x509/x509_verify/x509_verify.c:protocore_x509_verify_span	56	(*persistent_buf_alloc) 48
 src/crypto/x509/x509_verify/x509_verify.c:protocore_x509_verify_tls_server	8	none
 src/crypto/x509/x509_verify/x509_verify.c:protocore_x509_verify_validity	8	none
-src/network_drivers/application/binary_asset_blobs/binary_asset_blobs.c:protocore_binary_asset_blobs_css	536	none
+src/network_drivers/application/binary_asset_blobs/binary_asset_blobs.c:protocore_binary_asset_blobs_css	552	none
 src/network_drivers/application/dns/dial/dial.c:protocore_dial_open	2712	(*begin) 304; (*buf_release) 432; (*cache_clean) 1792; (*link) 416; (*mac) 400; (*millis) 288; (*persistent_buf_alloc) 320; (*rx_release) 664; (*temporary_buf_alloc) 400; (*tx_claim) 1648; (*tx_commit) 1792; pointer 640
 src/network_drivers/application/dns/dns_resolver/dns_resolver.c:protocore_dns_resolver_span	56	(*persistent_buf_alloc) 48
 src/network_drivers/application/dns/dns_resolver/dns_resolver.c:protocore_resolver_busy	8	none
@@ -53,10 +53,10 @@ src/network_drivers/application/file_serving/file_serving.c:protocore_file_servi
 src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_http_rfc1123	608	none
 src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_serve_file	5920	(*begin) 800; (*buf_available) 3280; (*buf_release) 3296; (*cache_clean) 5000; (*close) 1872; (*conn_end) 3640; (*fn) 3488; (*log_cb) 3344; (*open) 768; (*persistent_buf_alloc) 3528; (*read) 1872; (*room) 3296; (*seek) 1872; (*stat) 768; (*temporary_buf_alloc) 80; (*tx_claim) 4856; (*tx_commit) 5000; (*write) 3592; pointer 3704
 src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_serve_file_internal	5872	(*begin) 752; (*buf_available) 3232; (*buf_release) 3248; (*cache_clean) 4952; (*close) 1824; (*conn_end) 3592; (*fn) 3440; (*log_cb) 3296; (*open) 720; (*persistent_buf_alloc) 3480; (*read) 1824; (*room) 3248; (*seek) 1824; (*stat) 720; (*temporary_buf_alloc) 32; (*tx_claim) 4808; (*tx_commit) 4952; (*write) 3544; pointer 3656
-src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_serve_static	1032	(*persistent_buf_alloc) 304
+src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_serve_static	1000	(*persistent_buf_alloc) 304
 src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_serve_static_request	7024	(*begin) 1904; (*buf_available) 4384; (*buf_release) 4400; (*cache_clean) 6104; (*close) 2976; (*conn_end) 4744; (*exists) 1152; (*fn) 4592; (*log_cb) 4448; (*open) 1872; (*persistent_buf_alloc) 4632; (*read) 2976; (*room) 4400; (*seek) 2976; (*stat) 1872; (*temporary_buf_alloc) 1184; (*tx_claim) 5960; (*tx_commit) 6104; (*write) 4696; pointer 4808
 src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_span	56	(*persistent_buf_alloc) 48
-src/network_drivers/application/http_range/http_range.c:protocore_http_range_http_parse_byte_range	872	none
+src/network_drivers/application/http_range/http_range.c:protocore_http_range_http_parse_byte_range	840	none
 src/network_drivers/application/mdns_adaptive/mdns_adaptive.c:protocore_mdns_adaptive_announces	8	none
 src/network_drivers/application/mdns_adaptive/mdns_adaptive.c:protocore_mdns_adaptive_beacon_adapt	8	none
 src/network_drivers/application/mdns_adaptive/mdns_adaptive.c:protocore_mdns_adaptive_beacon_due	8	none
@@ -190,22 +190,22 @@ src/network_drivers/application/smb/spnego/spnego.c:protocore_spnego_parse_respo
 src/network_drivers/application/smb/spnego/spnego.c:protocore_spnego_wrap_authenticate	440	none
 src/network_drivers/application/smb/spnego/spnego.c:protocore_spnego_wrap_negotiate	600	none
 src/network_drivers/application/ssh_forward/ssh_forward.c:protocore_ssh_forward_begin	88	(*persistent_buf_alloc) 80
-src/network_drivers/application/upload_service/upload_service.c:protocore_upload_service_begin	856	(*close) 48; (*persistent_buf_alloc) 128
+src/network_drivers/application/upload_service/upload_service.c:protocore_upload_service_begin	824	(*close) 48; (*persistent_buf_alloc) 128
 src/network_drivers/application/upload_service/upload_service.c:protocore_upload_service_last_size	8	none
 src/network_drivers/application/upload_service/upload_service.c:protocore_upload_service_span	56	(*persistent_buf_alloc) 48
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_depth	424	none
+src/network_drivers/application/webdav/webdav.c:protocore_webdav_depth	440	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_dest_path	712	none
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_if_token	984	none
+src/network_drivers/application/webdav/webdav.c:protocore_webdav_if_token	952	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_acquire	728	none
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_can_write	1000	none
+src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_can_write	968	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_drop	376	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_find	440	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_init	8	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_of	504	none
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_refresh	440	none
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_release	424	none
+src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_refresh	456	none
+src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_release	440	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_sweep	8	none
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_method	424	none
+src/network_drivers/application/webdav/webdav.c:protocore_webdav_method	440	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_ms_begin	568	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_ms_end	568	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_ms_entry	824	none
@@ -290,7 +290,7 @@ src/network_drivers/presentation/codec/json/json.c:protocore_json_begin_object	4
 src/network_drivers/presentation/codec/json/json.c:protocore_json_end_array	424	none
 src/network_drivers/presentation/codec/json/json.c:protocore_json_end_object	424	none
 src/network_drivers/presentation/codec/json/json.c:protocore_json_get_bool	792	none
-src/network_drivers/presentation/codec/json/json.c:protocore_json_get_double	824	none
+src/network_drivers/presentation/codec/json/json.c:protocore_json_get_double	1000	none
 src/network_drivers/presentation/codec/json/json.c:protocore_json_get_int	840	none
 src/network_drivers/presentation/codec/json/json.c:protocore_json_get_str	872	none
 src/network_drivers/presentation/codec/json/json.c:protocore_json_init	8	none
@@ -308,8 +308,8 @@ src/network_drivers/presentation/codec/json/json.c:protocore_json_put_null	456	n
 src/network_drivers/presentation/codec/json/json.c:protocore_json_put_raw	472	none
 src/network_drivers/presentation/codec/json/json.c:protocore_json_put_str	488	none
 src/network_drivers/presentation/codec/json/json.c:protocore_json_put_uint	504	none
-src/network_drivers/presentation/codec/multipart/multipart.c:protocore_multipart_get_field	520	none
-src/network_drivers/presentation/codec/multipart/multipart.c:protocore_multipart_parse	1624	(*persistent_buf_alloc) 688
+src/network_drivers/presentation/codec/multipart/multipart.c:protocore_multipart_get_field	536	none
+src/network_drivers/presentation/codec/multipart/multipart.c:protocore_multipart_parse	1592	(*persistent_buf_alloc) 688
 src/network_drivers/presentation/http/auth/auth.c:protocore_auth_add	408	none
 src/network_drivers/presentation/http/auth/auth.c:protocore_auth_challenge	4032	(*cache_clean) 3112; (*conn_end) 1752; (*log_cb) 1456; (*persistent_buf_alloc) 1792; (*tx_claim) 2968; (*tx_commit) 3112; (*write) 1704; pointer 1816
 src/network_drivers/presentation/http/auth/auth.c:protocore_auth_check	3784	(*persistent_buf_alloc) 2848
@@ -318,17 +318,17 @@ src/network_drivers/presentation/http/auth/auth.c:protocore_auth_rekey	1176	none
 src/network_drivers/presentation/http/auth/auth.c:protocore_auth_reset	8	none
 src/network_drivers/presentation/http/auth/auth.c:protocore_auth_verify_nonce	1224	(*persistent_buf_alloc) 288
 src/network_drivers/presentation/http/auth/auth.c:protocore_http_auth_span	56	(*persistent_buf_alloc) 48
-src/network_drivers/presentation/http/http.c:protocore_http_allow_append	888	none
+src/network_drivers/presentation/http/http.c:protocore_http_allow_append	856	none
 src/network_drivers/presentation/http/http.c:protocore_http_answer_held	96	(*buf_release) 88
 src/network_drivers/presentation/http/http.c:protocore_http_answer_pump	4368	(*buf_release) 1760; (*cache_clean) 3448; (*conn_end) 2088; (*log_cb) 1792; (*persistent_buf_alloc) 1976; (*room) 1712; (*source) 1664; (*tx_claim) 3304; (*tx_commit) 3448; (*write) 2040; pointer 2152
 src/network_drivers/presentation/http/http.c:protocore_http_answer_refusal	5184	(*buf_available) 2544; (*buf_release) 2560; (*cache_clean) 4264; (*conn_end) 2904; (*fn) 2752; (*log_cb) 2608; (*persistent_buf_alloc) 2792; (*room) 2560; (*tx_claim) 4120; (*tx_commit) 4264; (*write) 2856; pointer 2968
 src/network_drivers/presentation/http/http.c:protocore_http_match_and_execute	5680	(*buf_available) 3040; (*buf_release) 3056; (*cache_clean) 4760; (*callback) 416; (*conn_end) 3400; (*connect_handler) 1184; (*fn) 3248; (*handler) 480; (*log_cb) 3104; (*not_found) 416; (*persistent_buf_alloc) 3288; (*room) 3056; (*spat.from) 1168; (*temporary_buf_alloc) 496; (*tx_claim) 4616; (*tx_commit) 4760; (*write) 3352; pointer 3464
 src/network_drivers/presentation/http/http.c:protocore_http_match_path_params	392	none
 src/network_drivers/presentation/http/http.c:protocore_http_method_name	8	none
-src/network_drivers/presentation/http/http.c:protocore_http_parse_method	424	none
-src/network_drivers/presentation/http/http.c:protocore_http_path_matches	488	none
+src/network_drivers/presentation/http/http.c:protocore_http_parse_method	440	none
+src/network_drivers/presentation/http/http.c:protocore_http_path_matches	504	none
 src/network_drivers/presentation/http/http.c:protocore_http_poll_slot	5728	(*buf_available) 3088; (*buf_release) 3104; (*cache_clean) 4808; (*callback) 464; (*close_handler) 64; (*conn_end) 3448; (*connect_handler) 1232; (*fn) 3296; (*handler) 528; (*log_cb) 3152; (*message_handler) 64; (*not_found) 464; (*persistent_buf_alloc) 3336; (*room) 3104; (*source) 1712; (*spat.from) 1216; (*temporary_buf_alloc) 544; (*tx_claim) 4664; (*tx_commit) 4808; (*write) 3400; pointer 3512
-src/network_drivers/presentation/http/http.c:protocore_http_req_is_head	392	none
+src/network_drivers/presentation/http/http.c:protocore_http_req_is_head	408	none
 src/network_drivers/presentation/http/http.c:protocore_http_reset	8	none
 src/network_drivers/presentation/http/http.c:protocore_http_set_not_found	8	none
 src/network_drivers/presentation/http/http.c:protocore_http_span	56	(*persistent_buf_alloc) 48
@@ -337,7 +337,7 @@ src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_
 src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_init	440	(*write) 136
 src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_recv	1400	(*on_data) 272; (*on_headers_end) 272; (*on_stream_reset) 304; (*write) 312; pointer 896
 src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_respond_data	504	(*write) 168
-src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_respond_head	1096	(*write) 184
+src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_respond_head	1064	(*write) 184
 src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_respond_reset	64	(*on_stream_reset) 48; (*write) 56
 src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_respond_room	16	none
 src/network_drivers/presentation/http/http2/h2_frame/h2_frame.c:protocore_h2_frame_build_data	440	none
@@ -358,10 +358,10 @@ src/network_drivers/presentation/http/http2/hpack/hpack.c:protocore_hpack_dyn_in
 src/network_drivers/presentation/http/http2/hpack/hpack.c:protocore_hpack_encode_header	728	none
 src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:protocore_h3_conn_init	360	none
 src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:protocore_h3_conn_respond_data	680	none
-src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:protocore_h3_conn_respond_head	1128	none
+src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:protocore_h3_conn_respond_head	1096	none
 src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:protocore_h3_conn_respond_reset	424	none
 src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:protocore_h3_conn_respond_room	472	none
-src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:protocore_h3_conn_resume	1344	(*cellul.len) 472; (*on_request) 232; (*ready) 232; pointer 472
+src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:protocore_h3_conn_resume	1312	(*cellul.len) 472; (*on_request) 232; (*ready) 232; pointer 472
 src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c:protocore_h3_frame_build_data	456	none
 src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c:protocore_h3_frame_build_goaway	128	none
 src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c:protocore_h3_frame_build_headers	456	none
@@ -371,7 +371,7 @@ src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c:protocore_h3_fra
 src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c:protocore_h3_frame_settings_defaults	8	none
 src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c:protocore_h3_frame_type_reserved	8	none
 src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c:protocore_h3_frame_write_header	80	none
-src/network_drivers/presentation/http/http3/h3_server/h3_server.c:protocore_h3_server_field	944	(*persistent_buf_alloc) 376
+src/network_drivers/presentation/http/http3/h3_server/h3_server.c:protocore_h3_server_field	960	(*persistent_buf_alloc) 376
 src/network_drivers/presentation/http/http3/h3_server/h3_server.c:protocore_h3_server_ready	8	none
 src/network_drivers/presentation/http/http3/h3_server/h3_server.c:protocore_h3_server_request	5720	(*buf_available) 3080; (*buf_release) 3096; (*cache_clean) 4800; (*callback) 456; (*conn_end) 3440; (*connect_handler) 1224; (*fn) 3288; (*handler) 520; (*log_cb) 3144; (*not_found) 456; (*persistent_buf_alloc) 3328; (*room) 3096; (*spat.from) 1208; (*temporary_buf_alloc) 536; (*tx_claim) 4656; (*tx_commit) 4800; (*write) 3392; pointer 3504
 src/network_drivers/presentation/http/http3/h3_server/h3_server.c:protocore_h3_server_rng	112	none
@@ -434,17 +434,17 @@ src/network_drivers/presentation/http/http3/quic_varint/quic_varint.c:protocore_
 src/network_drivers/presentation/http/http3/quic_varint/quic_varint.c:protocore_quic_varint_len	8	none
 src/network_drivers/presentation/http/http_fields/http_fields.c:protocore_http_fields_body	440	none
 src/network_drivers/presentation/http/http_fields/http_fields.c:protocore_http_fields_end	8	none
-src/network_drivers/presentation/http/http_fields/http_fields.c:protocore_http_fields_take	856	(*persistent_buf_alloc) 288
-src/network_drivers/presentation/http/http_head/http_head.c:protocore_http_head_next	920	none
+src/network_drivers/presentation/http/http_fields/http_fields.c:protocore_http_fields_take	872	(*persistent_buf_alloc) 288
+src/network_drivers/presentation/http/http_head/http_head.c:protocore_http_head_next	888	none
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_continue_due	8	none
-src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_header_room	552	none
-src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_feed	1144	none
-src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_forwarded_client	1272	(*persistent_buf_alloc) 400
-src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_cookie	1064	none
-src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_form	680	none
-src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_header	424	none
-src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_param	424	none
-src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_query	424	none
+src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_header_room	568	none
+src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_feed	1160	none
+src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_forwarded_client	1240	(*persistent_buf_alloc) 400
+src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_cookie	1032	none
+src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_form	696	none
+src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_header	440	none
+src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_param	440	none
+src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_query	440	none
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_reset	8	none
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_set_stream_hooks	8	none
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_span	56	(*persistent_buf_alloc) 48
@@ -496,7 +496,7 @@ src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_span	56
 src/network_drivers/presentation/http/websocket/websocket.c:ws_reset_frame	8	none
 src/network_drivers/presentation/presentation.c:protocore_http_conn_conn_open	104	(*close_handler) 48; (*persistent_buf_alloc) 96
 src/network_drivers/presentation/presentation.c:protocore_http_conn_keepalive_eval	8	none
-src/network_drivers/presentation/presentation.c:protocore_http_conn_parse	1256	(*persistent_buf_alloc) 160
+src/network_drivers/presentation/presentation.c:protocore_http_conn_parse	1272	(*persistent_buf_alloc) 160
 src/network_drivers/presentation/presentation.c:protocore_http_conn_proto_handler	8	none
 src/network_drivers/presentation/presentation.c:protocore_http_conn_reset	88	(*persistent_buf_alloc) 80
 src/network_drivers/presentation/presentation.c:protocore_http_conn_set_poll	8	none
@@ -704,7 +704,7 @@ src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c:protoco
 src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c:protocore_ssh_kex_hash_init	80	none
 src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c:protocore_ssh_kex_hash_update	1064	none
 src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c:protocore_ssh_rsa_encode_pubkey	584	none
-src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c:protocore_ssh_rsa_load_pubkey	936	(*buf_release) 320; (*persistent_buf_alloc) 352; pointer 320
+src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c:protocore_ssh_rsa_load_pubkey	952	(*buf_release) 320; (*persistent_buf_alloc) 352; pointer 320
 src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c:protocore_ssh_rsa_sign	1328	(*buf_release) 416; (*persistent_buf_alloc) 448; (*temporary_buf_alloc) 96; pointer 416
 src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c:protocore_ssh_rsa_span	56	(*persistent_buf_alloc) 48
 src/network_drivers/presentation/ssh/transport/transport/transport.c:protocore_ssh_hostkey_ecdsa_available	72	(*persistent_buf_alloc) 64
@@ -958,15 +958,15 @@ src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_reply	2
 src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_sendto	288	pointer 240
 src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_span	56	(*persistent_buf_alloc) 48
 src/ports/esp/esp_format_words/esp_format_words.c:protocore_esp_words_align	424	none
-src/ports/esp/esp_nvs.c:protocore_nvs_clear	424	none
-src/ports/esp/esp_nvs.c:protocore_nvs_erase	536	none
-src/ports/esp/esp_nvs.c:protocore_nvs_get_blob	616	none
-src/ports/esp/esp_nvs.c:protocore_nvs_get_str	680	none
-src/ports/esp/esp_nvs.c:protocore_nvs_get_u32	600	none
-src/ports/esp/esp_nvs.c:protocore_nvs_has	536	none
-src/ports/esp/esp_nvs.c:protocore_nvs_put_blob	688	none
-src/ports/esp/esp_nvs.c:protocore_nvs_put_str	760	none
-src/ports/esp/esp_nvs.c:protocore_nvs_put_u32	712	none
+src/ports/esp/esp_nvs.c:protocore_nvs_clear	440	none
+src/ports/esp/esp_nvs.c:protocore_nvs_erase	552	none
+src/ports/esp/esp_nvs.c:protocore_nvs_get_blob	632	none
+src/ports/esp/esp_nvs.c:protocore_nvs_get_str	696	none
+src/ports/esp/esp_nvs.c:protocore_nvs_get_u32	616	none
+src/ports/esp/esp_nvs.c:protocore_nvs_has	552	none
+src/ports/esp/esp_nvs.c:protocore_nvs_put_blob	704	none
+src/ports/esp/esp_nvs.c:protocore_nvs_put_str	776	none
+src/ports/esp/esp_nvs.c:protocore_nvs_put_u32	728	none
 src/ports/esp/esp_platform.c:embed_clock_ns	32	none
 src/ports/esp/esp_platform.c:embed_word_wait	48	none
 src/ports/esp/esp_platform.c:embed_word_wake	32	none
@@ -1038,18 +1038,18 @@ src/ports/idemip/idemip_net.c:protocore_net_udp_sendto	2104	(*cache_clean) 1184;
 src/ports/idemip/idemip_net.c:protocore_net_write	456	none
 src/protocore/protocore.c:begin_http	1256	(*persistent_buf_alloc) 160; (*seed) 240; (*start) 80; pointer 304
 src/protocore/protocore.c:defer	72	(*defer) 16; (*persistent_buf_alloc) 64
-src/protocore/protocore.c:fill_route_base	776	none
+src/protocore/protocore.c:fill_route_base	744	none
 src/protocore/protocore.c:handle	2720	(*cache_clean) 1800; (*conn_end) 440; (*conn_free) 232; (*handler) 784; (*millis) 48; (*on_abort) 192; (*on_accept) 192; (*on_close) 192; (*on_data) 192; (*on_poll) 48; (*persistent_buf_alloc) 320; (*run_deferred) 48; (*running) 16; (*tx_claim) 1656; (*tx_commit) 1800; (*write) 392; pointer 504
 src/protocore/protocore.c:listen	8	none
 src/protocore/protocore.c:note_response	88	(*log_cb) 32; (*persistent_buf_alloc) 80
-src/protocore/protocore.c:on_http	824	(*persistent_buf_alloc) 96
-src/protocore/protocore.c:on_http_auth	856	(*persistent_buf_alloc) 128
-src/protocore/protocore.c:on_http_iface	824	(*persistent_buf_alloc) 96
+src/protocore/protocore.c:on_http	792	(*persistent_buf_alloc) 96
+src/protocore/protocore.c:on_http_auth	824	(*persistent_buf_alloc) 128
+src/protocore/protocore.c:on_http_iface	792	(*persistent_buf_alloc) 96
 src/protocore/protocore.c:on_not_found	72	(*persistent_buf_alloc) 64
-src/protocore/protocore.c:on_regex	824	(*persistent_buf_alloc) 96
+src/protocore/protocore.c:on_regex	792	(*persistent_buf_alloc) 96
 src/protocore/protocore.c:on_request_log	8	none
-src/protocore/protocore.c:on_sse	808	(*persistent_buf_alloc) 80
-src/protocore/protocore.c:on_ws	824	(*persistent_buf_alloc) 96
+src/protocore/protocore.c:on_sse	776	(*persistent_buf_alloc) 80
+src/protocore/protocore.c:on_ws	792	(*persistent_buf_alloc) 96
 src/protocore/protocore.c:proto_begin	1240	(*persistent_buf_alloc) 144; (*seed) 224; (*start) 64; pointer 288
 src/protocore/protocore.c:protocore_server_reset	488	(*buf_release) 80; (*persistent_buf_alloc) 64; (*stop) 16
 src/protocore/protocore.c:restart	2528	(*cache_clean) 1608; (*conn_end) 248; (*conn_free) 88; (*persistent_buf_alloc) 176; (*seed) 256; (*start) 96; (*stop) 48; (*tx_claim) 1464; (*tx_commit) 1608; (*write) 200; pointer 320
@@ -1069,7 +1069,7 @@ src/server/core/exc_coredump/exc_coredump.c:protocore_exc_read	16	none
 src/server/core/exc_coredump/exc_coredump.c:protocore_exc_save	80	(*close) 80; (*open) 80; (*remove) 80; (*write) 80
 src/server/core/exc_coredump/exc_coredump.c:protocore_exc_summary	584	none
 src/server/core/exc_decoder/exc_decoder.c:protocore_exc_json	680	none
-src/server/core/exc_decoder/exc_decoder.c:protocore_exc_parse	1000	none
+src/server/core/exc_decoder/exc_decoder.c:protocore_exc_parse	968	none
 src/server/core/failsafe/failsafe.c:protocore_failsafe_add	8	none
 src/server/core/failsafe/failsafe.c:protocore_failsafe_check	48	(*cb) 48
 src/server/core/failsafe/failsafe.c:protocore_failsafe_feed	8	none
@@ -1109,10 +1109,10 @@ src/server/core/preempt_queue/preempt_queue.c:protocore_preempt_queue_running	8	
 src/server/core/preempt_queue/preempt_queue.c:protocore_preempt_queue_span	56	(*persistent_buf_alloc) 48
 src/server/core/preempt_queue/preempt_queue.c:protocore_preempt_queue_start	24	none
 src/server/core/preempt_queue/preempt_queue.c:protocore_preempt_queue_stop	8	none
-src/server/core/provisioning_service/provisioning_service.c:protocore_prov_begin	904	(*persistent_buf_alloc) 176; pointer 384
-src/server/core/provisioning_service/provisioning_service.c:protocore_prov_clear	432	none
+src/server/core/provisioning_service/provisioning_service.c:protocore_prov_begin	872	(*persistent_buf_alloc) 176; pointer 384
+src/server/core/provisioning_service/provisioning_service.c:protocore_prov_clear	448	none
 src/server/core/provisioning_service/provisioning_service.c:protocore_prov_form_field	664	none
-src/server/core/provisioning_service/provisioning_service.c:protocore_prov_load	728	none
+src/server/core/provisioning_service/provisioning_service.c:protocore_prov_load	744	none
 src/server/core/provisioning_service/provisioning_service.c:protocore_provisioning_service_span	56	(*persistent_buf_alloc) 48
 src/server/core/sleep_sched/sleep_sched.c:protocore_sleep_sched_next	8	none
 src/server/core/worker/worker.c:protocore_cellblocks_bind	8	none
@@ -1143,7 +1143,7 @@ src/server/io/middleware/middleware.c:use	8	none
 src/server/io/response/response.c:chunk_send_pump	4352	(*buf_release) 1744; (*cache_clean) 3432; (*conn_end) 2072; (*log_cb) 1776; (*persistent_buf_alloc) 1960; (*room) 1696; (*source) 1648; (*tx_claim) 3288; (*tx_commit) 3432; (*write) 2024; pointer 2136
 src/server/io/response/response.c:clear_response_headers	8	none
 src/server/io/response/response.c:metrics	5168	(*buf_available) 2528; (*buf_release) 2544; (*cache_clean) 4248; (*conn_end) 2888; (*fn) 2736; (*log_cb) 2592; (*persistent_buf_alloc) 2776; (*room) 2544; (*tx_claim) 4104; (*tx_commit) 4248; (*write) 2840; pointer 2952
-src/server/io/response/response.c:mime_type	584	none
+src/server/io/response/response.c:mime_type	600	none
 src/server/io/response/response.c:proto_add_response_header	600	none
 src/server/io/response/response.c:proto_append_resp_trailer	968	(*fn) 416; (*persistent_buf_alloc) 400
 src/server/io/response/response.c:protocore_resp_body	2480	(*cache_clean) 1560; (*conn_end) 200; (*persistent_buf_alloc) 88; (*tx_claim) 1416; (*tx_commit) 1560; (*write) 152; pointer 264
@@ -1322,7 +1322,7 @@ src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_crc16	48	none
 src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_crc_encode	8	none
 src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_parse_identify	600	none
 src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_parse_measure	136	none
-src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_parse_values	504	none
+src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_parse_values	1048	none
 src/server/peripherals/sen0192/sen0192.c:protocore_sen0192_begin	8	none
 src/server/peripherals/sen0192/sen0192.c:protocore_sen0192_motion_active_age_ms	8	none
 src/server/peripherals/sen0192/sen0192.c:protocore_sen0192_motion_count	8	none
@@ -1422,10 +1422,10 @@ src/server/signaling/gpio_map/gpio_map.c:protocore_gpio_map_begin_pins	16	none
 src/server/signaling/gpio_map/gpio_map.c:protocore_gpio_map_dir_name	8	none
 src/server/signaling/gpio_map/gpio_map.c:protocore_gpio_map_is_output	8	none
 src/server/signaling/gpio_map/gpio_map.c:protocore_gpio_map_json	552	(*fn) 464
-src/server/signaling/gpio_map/gpio_map.c:protocore_gpio_map_parse_set	936	none
+src/server/signaling/gpio_map/gpio_map.c:protocore_gpio_map_parse_set	904	none
 src/server/signaling/gpio_map/gpio_map.c:protocore_gpio_map_sample	8	none
 src/server/signaling/gpio_map/gpio_map.c:protocore_gpio_map_write	8	none
-src/server/signaling/gpio_map_routes/gpio_map_routes.c:protocore_gpio_map_begin	840	(*persistent_buf_alloc) 112
+src/server/signaling/gpio_map_routes/gpio_map_routes.c:protocore_gpio_map_begin	808	(*persistent_buf_alloc) 112
 src/server/signaling/hw_health/hw_health.c:protocore_hw_health_cap_leak	8	none
 src/server/signaling/hw_health/hw_health.c:protocore_hw_health_gpio_short	8	none
 src/server/signaling/hw_health/hw_health.c:protocore_hw_health_rail_init	8	none
@@ -1450,21 +1450,21 @@ src/server/signaling/trace_capture/trace_capture.c:protocore_trace_capture_feed_
 src/server/signaling/trace_capture/trace_capture.c:protocore_trace_capture_get_stats	8	none
 src/server/signaling/trace_capture/trace_capture.c:protocore_trace_capture_span	56	(*persistent_buf_alloc) 48
 src/server/signaling/trace_capture/trace_capture.c:protocore_trace_capture_trigger	16	(*cycles) 16
-src/server/storage/config_io/config_io.c:protocore_config_io_export	1256	(*fn) 576; (*persistent_buf_alloc) 480
-src/server/storage/config_io/config_io.c:protocore_config_io_import	1224	(*persistent_buf_alloc) 496
+src/server/storage/config_io/config_io.c:protocore_config_io_export	1272	(*fn) 576; (*persistent_buf_alloc) 480
+src/server/storage/config_io/config_io.c:protocore_config_io_import	1240	(*persistent_buf_alloc) 496
 src/server/storage/config_store/config_store.c:protocore_config_store_begin	328	none
-src/server/storage/config_store/config_store.c:protocore_config_store_clear	440	none
-src/server/storage/config_store/config_store.c:protocore_config_store_erase	552	none
-src/server/storage/config_store/config_store.c:protocore_config_store_get_blob	632	none
-src/server/storage/config_store/config_store.c:protocore_config_store_get_str	824	none
-src/server/storage/config_store/config_store.c:protocore_config_store_get_u32	616	none
-src/server/storage/config_store/config_store.c:protocore_config_store_set_blob	704	none
-src/server/storage/config_store/config_store.c:protocore_config_store_set_str	776	none
-src/server/storage/config_store/config_store.c:protocore_config_store_set_u32	728	none
+src/server/storage/config_store/config_store.c:protocore_config_store_clear	456	none
+src/server/storage/config_store/config_store.c:protocore_config_store_erase	568	none
+src/server/storage/config_store/config_store.c:protocore_config_store_get_blob	648	none
+src/server/storage/config_store/config_store.c:protocore_config_store_get_str	840	none
+src/server/storage/config_store/config_store.c:protocore_config_store_get_u32	632	none
+src/server/storage/config_store/config_store.c:protocore_config_store_set_blob	720	none
+src/server/storage/config_store/config_store.c:protocore_config_store_set_str	792	none
+src/server/storage/config_store/config_store.c:protocore_config_store_set_u32	744	none
 src/server/storage/config_store/config_store.c:protocore_config_store_span	56	(*persistent_buf_alloc) 48
 src/server/storage/filesystem/filesystem.c:protocore_filesystem_span	56	(*persistent_buf_alloc) 48
 src/server/storage/filesystem/filesystem.c:protocore_fs_join	344	(*fn) 272
-src/server/storage/filesystem/filesystem.c:protocore_fs_resolve	840	(*fn) 320
+src/server/storage/filesystem/filesystem.c:protocore_fs_resolve	808	(*fn) 320
 src/server/storage/hotswap/hotswap.c:protocore_hotswap_begin	24	(*millis) 16
 src/server/storage/hotswap/hotswap.c:protocore_hotswap_core_due	8	none
 src/server/storage/hotswap/hotswap.c:protocore_hotswap_core_init	8	none
@@ -1487,7 +1487,7 @@ src/server/storage/mnt/mnt.c:protocore_mnt_reset	8	none
 src/server/storage/mnt/mnt.c:protocore_mnt_root_of	8	none
 src/server/storage/mnt_ram/mnt_ram.c:protocore_mnt_ram_backend	8	none
 src/server/storage/mnt_ram/mnt_ram.c:protocore_mnt_ram_format	8	none
-src/server/storage/partition_monitor/partition_monitor.c:protocore_partition_monitor_begin	832	(*persistent_buf_alloc) 104
+src/server/storage/partition_monitor/partition_monitor.c:protocore_partition_monitor_begin	800	(*persistent_buf_alloc) 104
 src/server/storage/partition_monitor/partition_monitor.c:protocore_partition_monitor_collect	824	none
 src/server/storage/partition_monitor/partition_monitor.c:protocore_partition_monitor_json	648	(*fn) 560
 src/server/storage/partition_monitor/partition_monitor.c:protocore_partition_monitor_kind	8	none
@@ -1500,15 +1500,15 @@ src/server/update/ota_rollback/ota_rollback.c:protocore_ota_rollback_decide	8	no
 src/server/update/ota_rollback/ota_rollback.c:protocore_ota_rollback_rollback	8	none
 src/server/update/ota_rollback/ota_rollback.c:protocore_ota_rollback_state	16	none
 src/server/update/ota_rollback/ota_rollback.c:protocore_ota_rollback_tick	32	(*millis) 16
-src/server/update/ota_service/ota_service.c:protocore_ota_service_begin	904	(*persistent_buf_alloc) 176
-src/server/web/dashboard/dashboard.c:protocore_dashboard_begin	872	(*buf_release) 48; (*persistent_buf_alloc) 144; (*temporary_buf_alloc) 48
+src/server/update/ota_service/ota_service.c:protocore_ota_service_begin	872	(*persistent_buf_alloc) 176
+src/server/web/dashboard/dashboard.c:protocore_dashboard_begin	840	(*buf_release) 48; (*persistent_buf_alloc) 144; (*temporary_buf_alloc) 48
 src/server/web/dashboard/dashboard.c:protocore_dashboard_configure	296	none
-src/server/web/dashboard/dashboard.c:protocore_dashboard_dispatch_control	1000	(*buf_release) 48; (*control_cb) 48; (*temporary_buf_alloc) 48
+src/server/web/dashboard/dashboard.c:protocore_dashboard_dispatch_control	1128	(*buf_release) 48; (*control_cb) 48; (*temporary_buf_alloc) 48
 src/server/web/dashboard/dashboard.c:protocore_dashboard_layout_json	600	(*fn) 512
 src/server/web/dashboard/dashboard.c:protocore_dashboard_on_control	8	none
-src/server/web/dashboard/dashboard.c:protocore_dashboard_parse_control	952	none
+src/server/web/dashboard/dashboard.c:protocore_dashboard_parse_control	1080	none
 src/server/web/dashboard/dashboard.c:protocore_dashboard_publish	2632	(*buf_release) 32; (*cache_clean) 1712; (*conn_end) 352; (*fn) 448; (*persistent_buf_alloc) 240; (*temporary_buf_alloc) 32; (*tx_claim) 1568; (*tx_commit) 1712; (*write) 304; pointer 416
-src/server/web/dashboard/dashboard.c:protocore_dashboard_set	440	none
+src/server/web/dashboard/dashboard.c:protocore_dashboard_set	456	none
 src/server/web/dashboard/dashboard.c:protocore_dashboard_span	56	(*persistent_buf_alloc) 48
 src/server/web/dashboard/dashboard.c:protocore_dashboard_values_json	504	(*fn) 416
 src/server/web/dashboard/dashboard_routes/dashboard_routes.c:dash_layout_handler	5184	(*buf_available) 2544; (*buf_release) 2560; (*cache_clean) 4264; (*conn_end) 2904; (*fn) 2752; (*log_cb) 2608; (*persistent_buf_alloc) 2792; (*room) 2560; (*temporary_buf_alloc) 32; (*tx_claim) 4120; (*tx_commit) 4264; (*write) 2856; pointer 2968
@@ -1516,7 +1516,7 @@ src/server/web/dashboard/dashboard_routes/dashboard_routes.c:dash_page_handler	5
 src/server/web/dashboard/dashboard_routes/dashboard_routes.c:dash_sse_connect	2536	(*buf_release) 32; (*cache_clean) 1616; (*conn_end) 256; (*fn) 448; (*persistent_buf_alloc) 144; (*temporary_buf_alloc) 32; (*tx_claim) 1472; (*tx_commit) 1616; (*write) 208; pointer 320
 src/server/web/dashboard/dashboard_routes/dashboard_routes.c:dash_ws_close	8	none
 src/server/web/dashboard/dashboard_routes/dashboard_routes.c:dash_ws_connect	8	none
-src/server/web/dashboard/dashboard_routes/dashboard_routes.c:dash_ws_message	1016	(*buf_release) 64; (*control_cb) 64; (*persistent_buf_alloc) 64; (*temporary_buf_alloc) 64
+src/server/web/dashboard/dashboard_routes/dashboard_routes.c:dash_ws_message	1144	(*buf_release) 64; (*control_cb) 64; (*persistent_buf_alloc) 64; (*temporary_buf_alloc) 64
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_age_seconds	424	none
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_apply_304	1464	(*buf_release) 496; (*temporary_buf_alloc) 496
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_build_conditional	632	none
@@ -1530,7 +1530,7 @@ src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_header_va
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_heuristic_lifetime	8	none
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_initial_age	8	none
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_is_fresh_at	8	none
-src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_is_storeable	424	none
+src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_is_storeable	440	none
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_key_canon	632	none
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_key_digest	1032	none
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_response_control	1080	(*buf_release) 112; (*temporary_buf_alloc) 112
@@ -1539,15 +1539,15 @@ src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_store_all
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_store_find	1096	pointer 560
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_store_free_entry	24	none
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_store_init	296	none
-src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_store_lookup	488	none
-src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_store_purge	424	none
+src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_store_lookup	504	none
+src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_store_purge	440	none
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_store_purge_prefix	712	none
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_store_sweep	56	none
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_vary_serialize	888	pointer 352
 src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.c:protocore_edge_cache_proxy_span	56	(*persistent_buf_alloc) 48
 src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.c:protocore_edge_proxy_enable	312	(*persistent_buf_alloc) 64
 src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.c:protocore_edge_proxy_map	1272	none
-src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.c:protocore_edge_proxy_purge	440	none
+src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.c:protocore_edge_proxy_purge	456	none
 src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.c:protocore_edge_proxy_purge_prefix	728	none
 src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.c:protocore_edge_proxy_reset	56	none
 src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.c:protocore_edge_proxy_stats	8	none
@@ -1571,13 +1571,13 @@ src/server/web/edge_cache/edge_mesh/edge_mesh.c:protocore_edge_mesh_fetch_pump	6
 src/server/web/edge_cache/edge_mesh/edge_mesh.c:protocore_edge_mesh_parse_request	488	none
 src/server/web/edge_cache/edge_mesh/edge_mesh.c:protocore_edge_mesh_parse_response	16	none
 src/server/web/edge_cache/edge_mesh/edge_mesh.c:protocore_edge_mesh_serialize_entry	648	none
-src/server/web/spa_router/spa_router.c:protocore_spa_router_has_extension	824	none
-src/server/web/spa_router/spa_router.c:protocore_spa_router_route	968	none
-src/server/web/spa_router/spa_router.c:protocore_spa_router_route_ex	984	none
+src/server/web/spa_router/spa_router.c:protocore_spa_router_has_extension	792	none
+src/server/web/spa_router/spa_router.c:protocore_spa_router_route	936	none
+src/server/web/spa_router/spa_router.c:protocore_spa_router_route_ex	952	none
 src/server/web/spa_router/spa_router.c:protocore_spa_router_ui_stream_begin	8	none
 src/server/web/spa_router/spa_router.c:protocore_spa_router_ui_stream_done	8	none
 src/server/web/spa_router/spa_router.c:protocore_spa_router_ui_stream_next	488	(*when) 144
-src/server/web/web_terminal/web_terminal.c:protocore_web_terminal_begin	936	(*persistent_buf_alloc) 208
+src/server/web/web_terminal/web_terminal.c:protocore_web_terminal_begin	904	(*persistent_buf_alloc) 208
 src/server/web/web_terminal/web_terminal.c:protocore_web_terminal_client_count	88	(*persistent_buf_alloc) 80
 src/server/web/web_terminal/web_terminal.c:protocore_web_terminal_on_command	8	none
 src/server/web/web_terminal/web_terminal.c:protocore_web_terminal_print	2760	(*buf_release) 256; (*cache_clean) 1840; (*conn_end) 480; (*persistent_buf_alloc) 368; (*temporary_buf_alloc) 256; (*tx_claim) 1696; (*tx_commit) 1840; (*write) 432; pointer 544
@@ -1925,7 +1925,7 @@ src/services/file_transfer/ftp/ftp_session/ftp_session.c:protocore_ftp_session_s
 src/services/file_transfer/http_delivery/http_delivery.c:protocore_http_delivery_cache_control	552	none
 src/services/file_transfer/http_delivery/http_delivery.c:protocore_http_delivery_sw_manifest	632	none
 src/services/file_transfer/http_delivery/http_delivery.c:protocore_http_delivery_swr	8	none
-src/services/file_transfer/http_delivery/http_delivery_routes/http_delivery_routes.c:protocore_http_delivery_serve_sw	840	(*persistent_buf_alloc) 112
+src/services/file_transfer/http_delivery/http_delivery_routes/http_delivery_routes.c:protocore_http_delivery_serve_sw	808	(*persistent_buf_alloc) 112
 src/services/instrumentation/gpib/gpib.c:protocore_gpib_addr	264	none
 src/services/instrumentation/gpib/gpib.c:protocore_gpib_build_data	24	none
 src/services/instrumentation/gpib/gpib.c:protocore_gpib_command	504	none
@@ -1951,9 +1951,9 @@ src/services/instrumentation/scpi/scpi.c:protocore_scpi_cls	8	none
 src/services/instrumentation/scpi/scpi.c:protocore_scpi_common	8	none
 src/services/instrumentation/scpi/scpi.c:protocore_scpi_event	8	none
 src/services/instrumentation/scpi/scpi.c:protocore_scpi_fmt_real	296	(*fn) 224
-src/services/instrumentation/scpi/scpi.c:protocore_scpi_match	712	none
+src/services/instrumentation/scpi/scpi.c:protocore_scpi_match	728	none
 src/services/instrumentation/scpi/scpi.c:protocore_scpi_parse_block	32	none
-src/services/instrumentation/scpi/scpi.c:protocore_scpi_parse_bool	424	none
+src/services/instrumentation/scpi/scpi.c:protocore_scpi_parse_bool	440	none
 src/services/instrumentation/scpi/scpi.c:protocore_scpi_parse_number	360	none
 src/services/instrumentation/scpi/scpi.c:protocore_scpi_parse_string	16	none
 src/services/instrumentation/scpi/scpi.c:protocore_scpi_pop_error	8	none
@@ -1987,14 +1987,14 @@ src/services/iot/amqp/amqp.c:protocore_amqp_parse_frame	184	none
 src/services/iot/amqp/amqp.c:protocore_amqp_parse_method	168	none
 src/services/iot/amqp/amqp.c:protocore_amqp_protocol_header	424	none
 src/services/iot/cloudevents/cloudevents.c:protocore_cloud_events_build_structured	600	none
-src/services/iot/cloudevents/cloudevents.c:protocore_cloud_events_read_binary	440	(*persistent_buf_alloc) 64
+src/services/iot/cloudevents/cloudevents.c:protocore_cloud_events_read_binary	456	(*persistent_buf_alloc) 64
 src/services/iot/coap/coap/coap.c:protocore_coap_add_resource	8	none
 src/services/iot/coap/coap/coap.c:protocore_coap_begin	440	(*persistent_buf_alloc) 64; (*seed) 176; pointer 320
-src/services/iot/coap/coap/coap.c:protocore_coap_dedup_lookup	568	none
-src/services/iot/coap/coap/coap.c:protocore_coap_dedup_store	696	none
+src/services/iot/coap/coap/coap.c:protocore_coap_dedup_lookup	584	none
+src/services/iot/coap/coap/coap.c:protocore_coap_dedup_store	712	none
 src/services/iot/coap/coap/coap.c:protocore_coap_notify	1032	(*handler) 224; (*persistent_buf_alloc) 272; pointer 464
-src/services/iot/coap/coap/coap.c:protocore_coap_process	928	(*handler) 376
-src/services/iot/coap/coap/coap.c:protocore_coap_process_observe	920	(*handler) 368
+src/services/iot/coap/coap/coap.c:protocore_coap_process	944	(*handler) 376
+src/services/iot/coap/coap/coap.c:protocore_coap_process_observe	936	(*handler) 368
 src/services/iot/coap/coap/coap.c:protocore_coap_reset	296	none
 src/services/iot/coap/coap/coap.c:protocore_coap_span	56	(*persistent_buf_alloc) 48
 src/services/iot/coap/coaps/coaps.c:protocore_coaps_process	4688	(*buf_release) 3072; (*handler) 472; (*persistent_buf_alloc) 144; (*spat.from) 3072; (*temporary_buf_alloc) 96
@@ -2006,9 +2006,9 @@ src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_stop	8	
 src/services/iot/dds/dds.c:protocore_rtps_header	424	none
 src/services/iot/dds/dds.c:protocore_rtps_parse	32	(*on_submessage) 32
 src/services/iot/dds/dds.c:protocore_rtps_submessage	424	none
-src/services/iot/graphql/graphql.c:protocore_graph_ql_arg_bool	440	none
-src/services/iot/graphql/graphql.c:protocore_graph_ql_arg_int	440	none
-src/services/iot/graphql/graphql.c:protocore_graph_ql_arg_str	440	none
+src/services/iot/graphql/graphql.c:protocore_graph_ql_arg_bool	456	none
+src/services/iot/graphql/graphql.c:protocore_graph_ql_arg_int	456	none
+src/services/iot/graphql/graphql.c:protocore_graph_ql_arg_str	456	none
 src/services/iot/graphql/graphql.c:protocore_graph_ql_execute	2760	(*resolver) 2064
 src/services/iot/graphql/graphql.c:protocore_graphql_span	56	(*persistent_buf_alloc) 48
 src/services/iot/grpcweb/grpcweb.c:protocore_grpc_web_frame	424	none
@@ -2071,7 +2071,7 @@ src/services/iot/mqtt/mqtt_sn/mqtt_sn.c:protocore_mqttsn_parse_register	8	none
 src/services/iot/mqtt/mqtt_sn/mqtt_sn.c:protocore_mqttsn_parse_suback	8	none
 src/services/iot/nats/nats.c:protocore_nats_connect	648	none
 src/services/iot/nats/nats.c:protocore_nats_hpub	648	none
-src/services/iot/nats/nats.c:protocore_nats_parse	840	none
+src/services/iot/nats/nats.c:protocore_nats_parse	808	none
 src/services/iot/nats/nats.c:protocore_nats_ping	568	none
 src/services/iot/nats/nats.c:protocore_nats_pong	568	none
 src/services/iot/nats/nats.c:protocore_nats_pub	648	none
@@ -2100,7 +2100,7 @@ src/services/iot/protobuf/protobuf.c:protocore_protobuf_writer_open	8	none
 src/services/iot/protobuf/protobuf.c:protocore_protobuf_zigzag32	8	none
 src/services/iot/protobuf/protobuf.c:protocore_protobuf_zigzag64	8	none
 src/services/iot/redis_resp/redis_resp.c:protocore_resp_encode_command	536	none
-src/services/iot/redis_resp/redis_resp.c:protocore_resp_parse_reply	856	none
+src/services/iot/redis_resp/redis_resp.c:protocore_resp_parse_reply	1096	none
 src/services/iot/senml/senml.c:protocore_senml_binary_build	472	(*put_array) 240; (*put_bool) 240; (*put_double) 248; (*put_float) 248; (*put_int) 248; (*put_label) 240; (*put_map) 240; (*put_str) 240
 src/services/iot/senml/senml.c:protocore_senml_json_build	808	none
 src/services/iot/senml/senml.c:protocore_senml_resolve	552	none
@@ -2166,8 +2166,8 @@ src/services/iot/xmpp/xmpp.c:protocore_xmpp_message	648	none
 src/services/iot/xmpp/xmpp.c:protocore_xmpp_presence	600	none
 src/services/iot/xmpp/xmpp.c:protocore_xmpp_stanza_name	472	none
 src/services/iot/xmpp/xmpp.c:protocore_xmpp_stream_open	600	none
-src/services/machine_tool/atc/atc.c:protocore_atc_get	440	none
-src/services/machine_tool/atc/atc.c:protocore_atc_set_output	440	none
+src/services/machine_tool/atc/atc.c:protocore_atc_get	456	none
+src/services/machine_tool/atc/atc.c:protocore_atc_set_output	456	none
 src/services/machine_tool/atc/atc.c:protocore_atc_snapshot_json	744	none
 src/services/machine_tool/dnc/dnc/dnc.c:protocore_dnc_decode_feed	16	none
 src/services/machine_tool/dnc/dnc/dnc.c:protocore_dnc_decode_init	8	none
@@ -2212,10 +2212,10 @@ src/services/machine_tool/haas_mdc/haas_mdc.c:protocore_haas_mdc_build_q	216	non
 src/services/machine_tool/haas_mdc/haas_mdc.c:protocore_haas_mdc_build_var	216	none
 src/services/machine_tool/haas_mdc/haas_mdc.c:protocore_haas_mdc_dprnt_line	664	none
 src/services/machine_tool/haas_mdc/haas_mdc.c:protocore_haas_mdc_field	8	none
-src/services/machine_tool/haas_mdc/haas_mdc.c:protocore_haas_mdc_is_error	472	none
+src/services/machine_tool/haas_mdc/haas_mdc.c:protocore_haas_mdc_is_error	488	none
 src/services/machine_tool/haas_mdc/haas_mdc.c:protocore_haas_mdc_parse	648	none
-src/services/machine_tool/haas_mdc/haas_mdc.c:protocore_haas_mdc_parse_macro	520	none
-src/services/machine_tool/haas_mdc/haas_mdc.c:protocore_haas_mdc_parse_status	504	none
+src/services/machine_tool/haas_mdc/haas_mdc.c:protocore_haas_mdc_parse_macro	536	none
+src/services/machine_tool/haas_mdc/haas_mdc.c:protocore_haas_mdc_parse_status	520	none
 src/services/machine_tool/haas_mdc/haas_mdc.c:protocore_haas_mdc_value	16	none
 src/services/machine_tool/lsv2/lsv2.c:protocore_lsv2_build	520	none
 src/services/machine_tool/lsv2/lsv2.c:protocore_lsv2_build_filename	568	none
@@ -2283,7 +2283,7 @@ src/services/net/http_client/http_client.c:protocore_http_client_parse_response	
 src/services/net/http_client/http_client.c:protocore_http_client_parse_target_uri	728	none
 src/services/net/http_client/http_client.c:protocore_http_client_post	2784	(*available) 200; (*begin) 376; (*buf_release) 504; (*cache_clean) 1864; (*end) 232; (*ended) 120; (*failed) 120; (*link) 488; (*mac) 472; (*millis) 360; (*persistent_buf_alloc) 392; (*read) 88; (*rx_release) 736; (*send) 88; (*step) 104; (*temporary_buf_alloc) 472; (*tx_claim) 1720; (*tx_commit) 1864; pointer 712
 src/services/net/http_client/http_client.c:protocore_http_client_span	56	(*persistent_buf_alloc) 48
-src/services/net/smtp/smtp.c:protocore_smtp_run	984	(*recv) 656; (*send) 560; (*starttls) 384
+src/services/net/smtp/smtp.c:protocore_smtp_run	1000	(*recv) 656; (*send) 560; (*starttls) 384
 src/services/net/smtp/smtp.c:protocore_smtp_send	2760	(*begin) 352; (*buf_release) 480; (*cache_clean) 1840; (*end) 192; (*ended) 112; (*failed) 112; (*link) 464; (*mac) 448; (*millis) 336; (*persistent_buf_alloc) 368; (*recv) 704; (*rx_release) 712; (*send) 608; (*starttls) 432; (*step) 112; (*temporary_buf_alloc) 448; (*tx_claim) 1696; (*tx_commit) 1840; pointer 688
 src/services/net/smtp/smtp.c:protocore_smtp_span	56	(*persistent_buf_alloc) 48
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_add_dynamic	344	none
@@ -2336,7 +2336,7 @@ src/services/net/webhook/webhook.c:protocore_webhook_post	8	none
 src/services/net/ws_client/ws_client.c:protocore_ws_client_accept_for_key	952	(*buf_release) 480; (*spat.from) 480
 src/services/net/ws_client/ws_client.c:protocore_ws_client_build_frame	456	none
 src/services/net/ws_client/ws_client.c:protocore_ws_client_build_opening_handshake	1256	none
-src/services/net/ws_client/ws_client.c:protocore_ws_client_check_server_handshake	984	none
+src/services/net/ws_client/ws_client.c:protocore_ws_client_check_server_handshake	1000	none
 src/services/net/ws_client/ws_client.c:protocore_ws_client_close	544	(*end) 168; (*millis) 40; (*persistent_buf_alloc) 136; (*seed) 248; (*send) 104; pointer 392
 src/services/net/ws_client/ws_client.c:protocore_ws_client_connect	3496	(*begin) 1088; (*buf_release) 1264; (*cache_clean) 2576; (*end) 944; (*ended) 1104; (*failed) 1104; (*link) 1200; (*mac) 1184; (*millis) 1328; (*persistent_buf_alloc) 1120; (*read) 1088; (*rx_release) 1448; (*seed) 1024; (*send) 880; (*spat.from) 1264; (*step) 816; (*temporary_buf_alloc) 1184; (*tx_claim) 2432; (*tx_commit) 2576; pointer 1440
 src/services/net/ws_client/ws_client.c:protocore_ws_client_connected	8	none
@@ -2346,14 +2346,14 @@ src/services/net/ws_client/ws_client.c:protocore_ws_client_parse_frame	8	none
 src/services/net/ws_client/ws_client.c:protocore_ws_client_send_binary	536	(*persistent_buf_alloc) 128; (*seed) 240; (*send) 96; pointer 384
 src/services/net/ws_client/ws_client.c:protocore_ws_client_send_text	600	(*persistent_buf_alloc) 192; (*seed) 304; (*send) 160; pointer 448
 src/services/net/ws_client/ws_client.c:protocore_ws_client_span	56	(*persistent_buf_alloc) 48
-src/services/opcua/models/euromap77/euromap77.c:protocore_euromap77_bind	424	none
-src/services/opcua/models/euromap77/euromap77.c:protocore_euromap77_install	440	none
+src/services/opcua/models/euromap77/euromap77.c:protocore_euromap77_bind	440	none
+src/services/opcua/models/euromap77/euromap77.c:protocore_euromap77_install	456	none
 src/services/opcua/models/euromap77/euromap77.c:protocore_euromap77_span	56	(*persistent_buf_alloc) 48
-src/services/opcua/models/robotics/robotics.c:protocore_robotics_bind	424	none
-src/services/opcua/models/robotics/robotics.c:protocore_robotics_install	440	none
+src/services/opcua/models/robotics/robotics.c:protocore_robotics_bind	440	none
+src/services/opcua/models/robotics/robotics.c:protocore_robotics_install	456	none
 src/services/opcua/models/robotics/robotics.c:protocore_robotics_span	56	(*persistent_buf_alloc) 48
-src/services/opcua/models/umati/umati.c:protocore_umati_bind	424	none
-src/services/opcua/models/umati/umati.c:protocore_umati_install	440	none
+src/services/opcua/models/umati/umati.c:protocore_umati_bind	440	none
+src/services/opcua/models/umati/umati.c:protocore_umati_install	456	none
 src/services/opcua/models/umati/umati.c:protocore_umati_span	56	(*persistent_buf_alloc) 48
 src/services/opcua/opcua.c:protocore_opcua_browse_entry	8	none
 src/services/opcua/opcua.c:protocore_opcua_browse_handler	8	none
@@ -2371,7 +2371,7 @@ src/services/opcua/opcua.c:protocore_opcua_build_service_fault	616	none
 src/services/opcua/opcua.c:protocore_opcua_build_write_response	624	none
 src/services/opcua/opcua.c:protocore_opcua_filetime_from_unix	8	none
 src/services/opcua/opcua.c:protocore_opcua_namespace_count	16	none
-src/services/opcua/opcua.c:protocore_opcua_namespace_index	408	none
+src/services/opcua/opcua.c:protocore_opcua_namespace_index	424	none
 src/services/opcua/opcua.c:protocore_opcua_namespace_uri	16	none
 src/services/opcua/opcua.c:protocore_opcua_parse_browse	760	none
 src/services/opcua/opcua.c:protocore_opcua_parse_browse_next	728	none
@@ -2481,7 +2481,7 @@ src/services/radio/radio_sniff/radio_sniff.c:protocore_radio_sniff_global_header
 src/services/radio/radio_sniff/radio_sniff.c:protocore_radio_sniff_i2f32	8	none
 src/services/radio/radio_sniff/radio_sniff.c:protocore_radio_sniff_tap_record	536	none
 src/services/radio/sigfox/sigfox.c:protocore_sigfox_build_uplink	24	none
-src/services/radio/sigfox/sigfox.c:protocore_sigfox_parse_response	760	none
+src/services/radio/sigfox/sigfox.c:protocore_sigfox_parse_response	728	none
 src/services/radio/thread/thread.c:protocore_thread_spinel_command_build	456	none
 src/services/radio/thread/thread.c:protocore_thread_spinel_command_parse	96	none
 src/services/radio/thread/thread.c:protocore_thread_spinel_fcs	48	none
@@ -2634,7 +2634,7 @@ src/services/security/ikev2/ikev2_natt/ikev2_natt.c:protocore_ike_natt_source_bu
 src/services/security/jwt/jwt.c:protocore_jwt_claim_int	904	(*buf_release) 192; (*temporary_buf_alloc) 192
 src/services/security/jwt/jwt.c:protocore_jwt_claim_str	936	(*buf_release) 192; (*temporary_buf_alloc) 192
 src/services/security/jwt/jwt.c:protocore_jwt_scope_allows	744	none
-src/services/security/jwt/jwt.c:protocore_jwt_time_claims_valid	904	(*buf_release) 208; (*temporary_buf_alloc) 208
+src/services/security/jwt/jwt.c:protocore_jwt_time_claims_valid	1080	(*buf_release) 208; (*temporary_buf_alloc) 208
 src/services/security/jwt/jwt.c:protocore_jwt_verify_bearer	1336	(*buf_release) 304; (*temporary_buf_alloc) 304
 src/services/security/jwt/jwt.c:protocore_jwt_verify_bearer_at	1368	(*buf_release) 336; (*temporary_buf_alloc) 336
 src/services/security/jwt/jwt.c:protocore_jwt_verify_mac	1240	(*buf_release) 208; (*temporary_buf_alloc) 208
@@ -2655,15 +2655,15 @@ src/services/security/totp/totp.c:protocore_totp_totp	696	(*buf_release) 112; (*
 src/services/security/totp/totp.c:protocore_totp_verify	744	(*buf_release) 160; (*temporary_buf_alloc) 160
 src/services/southbound/sb_modbus/sb_modbus.c:protocore_sb_modbus_driver	8	none
 src/services/southbound/sb_modbus/sb_modbus.c:protocore_sb_modbus_init	8	none
-src/services/southbound/southbound/southbound.c:protocore_southbound_add	456	none
+src/services/southbound/southbound/southbound.c:protocore_southbound_add	472	none
 src/services/southbound/southbound/southbound.c:protocore_southbound_clear	8	none
 src/services/southbound/southbound/southbound.c:protocore_southbound_count	8	none
-src/services/southbound/southbound/southbound.c:protocore_southbound_find	440	none
-src/services/southbound/southbound/southbound.c:protocore_southbound_read	440	(*read) 16
-src/services/southbound/southbound/southbound.c:protocore_southbound_read_block	440	(*read_block) 16
+src/services/southbound/southbound/southbound.c:protocore_southbound_find	456	none
+src/services/southbound/southbound/southbound.c:protocore_southbound_read	456	(*read) 16
+src/services/southbound/southbound/southbound.c:protocore_southbound_read_block	456	(*read_block) 16
 src/services/southbound/southbound/southbound.c:protocore_southbound_span	56	(*persistent_buf_alloc) 48
-src/services/southbound/southbound/southbound.c:protocore_southbound_write	440	(*write) 16
-src/services/southbound/southbound/southbound.c:protocore_southbound_write_block	440	(*write_block) 16
+src/services/southbound/southbound/southbound.c:protocore_southbound_write	456	(*write) 16
+src/services/southbound/southbound/southbound.c:protocore_southbound_write_block	456	(*write_block) 16
 src/services/storage/dbm/dbm.c:protocore_dbm_compact	2680	(*parva_extremitas.rd) 2592; (*read) 2608; (*sync) 1264; (*write) 1648
 src/services/storage/dbm/dbm.c:protocore_dbm_contains	616	none
 src/services/storage/dbm/dbm.c:protocore_dbm_count	8	none
@@ -2740,11 +2740,11 @@ src/services/system/esp/ipsec_db/ipsec_db.c:protocore_ipsec_db_protocore_ipsec_s
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_ecef_m_to_01mm	8	none
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_ecef_to_geodetic	120	none
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_geodetic_to_ecef	136	none
-src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_gga_to_geodetic	488	none
+src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_gga_to_geodetic	1048	none
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_survey_accuracy_m	40	none
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_survey_add_ecef	8	none
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_survey_add_geodetic	200	none
-src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_survey_add_gga	568	none
+src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_survey_add_gga	1128	none
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_survey_complete	72	none
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_survey_count	8	none
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_survey_mean	8	none
@@ -2755,11 +2755,11 @@ src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_bu
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_build_str_record	1368	none
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_build_stream_response	472	none
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_build_unauthorized_response	440	none
-src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_request_parse	888	none
+src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_request_parse	856	none
 src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c:protocore_ntrip_caster_add_mount	1560	(*buf_release) 192; (*persistent_buf_alloc) 240; (*temporary_buf_alloc) 192
 src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c:protocore_ntrip_caster_broadcast	2520	(*cache_clean) 1600; (*conn_end) 240; (*persistent_buf_alloc) 128; (*tx_claim) 1456; (*tx_commit) 1600; (*write) 192; pointer 304
 src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c:protocore_ntrip_caster_reset	8	none
-src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c:protocore_ntrip_caster_subscriber_count	488	none
+src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c:protocore_ntrip_caster_subscriber_count	504	none
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm3_build_1005	712	none
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm3_build_1006	712	none
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm3_crc24q	8	none
@@ -2774,21 +2774,21 @@ src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm_bw_s	16	none
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm_bw_u	8	none
 src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_build	504	none
 src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_checksum	8	none
-src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_field_float	408	none
+src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_field_float	952	none
 src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_field_int	72	none
 src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse	488	none
-src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_dpt	520	none
-src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_gga	536	none
-src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_gll	520	none
-src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_gsa	536	none
-src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_gsv	472	none
-src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_hdg	520	none
-src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_mwv	520	none
-src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_rmc	520	none
-src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_vhw	520	none
-src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_vlw	520	none
-src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_vtg	520	none
-src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_zda	504	none
+src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_dpt	1064	none
+src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_gga	1080	none
+src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_gll	1064	none
+src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_gsa	1080	none
+src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_gsv	488	none
+src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_hdg	1064	none
+src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_mwv	1064	none
+src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_rmc	1064	none
+src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_vhw	1064	none
+src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_vlw	1064	none
+src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_vtg	1064	none
+src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_zda	1048	none
 src/services/timing_position/nmea2000/nmea2000.c:protocore_n2k_build_single	456	(*persistent_buf_alloc) 64
 src/services/timing_position/nmea2000/nmea2000.c:protocore_n2k_decode_actual_pressure	16	none
 src/services/timing_position/nmea2000/nmea2000.c:protocore_n2k_decode_attitude	16	none

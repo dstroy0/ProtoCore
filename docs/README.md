@@ -1048,6 +1048,7 @@ src/
 │   ├── CMakeLists.txt
 │   └── protocore.c
 ├── proximus_operor/
+│   ├── proxim_join.h
 │   └── proximus_operor.h
 ├── server/
 │   ├── clock/

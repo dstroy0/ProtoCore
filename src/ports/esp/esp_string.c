@@ -1,4 +1,4 @@
-// ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -9,9 +9,8 @@
  * as it is, and it has no copy, fill or compare of its own. The linker file src/<die>/protocore_names.ld assigns each
  * name of the C library to a function here. The link reads that file after the files of the core.
  *
- * memcpy calls memor.move_up of MMgr and not the copy of the shim. The radio driver writes the keys of the Wi-Fi
- * network into registers with memcpy, and those registers take a write of 32 bits alone. The move writes aligned data
- * in whole words. On a die with no vector unit, memor.cpy writes one byte at a time.
+ * The radio driver writes the keys of the Wi-Fi network into registers with memcpy, and those registers take a write of
+ * 32 bits alone. MMgr writes aligned data of whole words in words, from version 4.1.2.
  *
  * The flash driver of Espressif works while the die cannot read its flash. Thus a function that it calls has a
  * declaration here that puts it in RAM, with the code of MMgr in line. The functions memcpy, memset, memcmp, strlen and
@@ -69,7 +68,7 @@ int protocore_esp_strncasecmp(const char *left, const char *right, embed_size li
 
 // The shim defines the names of the C library. Each macro gives such a definition a name of this library.
 #define memset protocore_esp_memset
-#define memcpy protocore_esp_octets_copy
+#define memcpy protocore_esp_memcpy
 #define memmove protocore_esp_memmove
 #define memcmp protocore_esp_memcmp
 #define strlen protocore_esp_strlen
@@ -120,14 +119,6 @@ int protocore_esp_strncasecmp(const char *left, const char *right, embed_size li
 #undef strcasestr
 #undef strcasecmp
 #undef strncasecmp
-
-void *protocore_esp_memcpy(void *dest, const void *source, embed_size bytes)
-{
-    // The link puts a function of MMgr in line here where it knows the callee. Thus the call names it, and not its
-    // table
-    mmgr_memor_move_up(&(MemoriaCfg){.dst = dest, .src = source, .bytes = bytes});
-    return dest;
-}
 
 /** @brief Keeps protocore_esp_<name_> for the linker file, and gives it the name of the C library in this object also.
  */
