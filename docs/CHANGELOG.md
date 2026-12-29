@@ -2,10 +2,14 @@
 
 This file records each important change to ProtoCore.
 
-## [Unreleased]
+## [2.0.6] - 2026-12-29
 
-### CI / Build
+<details>
+<summary><b>Show Changelog for version 2.0.6 - 2026-12-29</b></summary>
 
+<h3>CI / Build</h3>
+- update test report + coverage [skip ci] ([`bac145f`](https://github.com/dstroy0/ProtoCore/commit/bac145fd7092d6e60dab6d0ecda2ae82181e985a))
+- update CHANGELOG.md [skip ci] ([`c95c87b`](https://github.com/dstroy0/ProtoCore/commit/c95c87b33ef8f775c4b2a9ea12e9330f1868549e))
 - update test report + coverage [skip ci] ([`7f31c90`](https://github.com/dstroy0/ProtoCore/commit/7f31c904cb19fe6189445ca1255df8af739ba918))
 - update CHANGELOG.md [skip ci] ([`46d8e13`](https://github.com/dstroy0/ProtoCore/commit/46d8e13c3d995069227ef5fc8741bd18b36c857c))
 - update test report + coverage [skip ci] ([`c1fb195`](https://github.com/dstroy0/ProtoCore/commit/c1fb1958b40417c6d32964eeeca8a6dd331ac352))
@@ -48,8 +52,8 @@ This file records each important change to ProtoCore.
 - update test report + coverage [skip ci] ([`cda5455`](https://github.com/dstroy0/ProtoCore/commit/cda54551dbf052a68492899717b03ddbaea23c99))
 - update CHANGELOG.md [skip ci] ([`a995848`](https://github.com/dstroy0/ProtoCore/commit/a995848d8ba8b9ccfcc58f3873f7f4c2b15a3920))
 
-### Changes
-
+<h3>Changes</h3>
+- The version is 2.0.6. ([`ff675b3`](https://github.com/dstroy0/ProtoCore/commit/ff675b333cabfc983a004619a8504c606172852c))
 - The library takes idemIP 3766e40d. ([`55dba5c`](https://github.com/dstroy0/ProtoCore/commit/55dba5c662caf93857f534a9b26bbd70bc639c18))
 - The stack task runs the calls of many tasks with no race and no stop, and CI proves it with the thread sanitizer. ([`3160af0`](https://github.com/dstroy0/ProtoCore/commit/3160af0183dfbe4f2510401487571fc7e82d500e))
 - The coverage counts a header function one time for each file, and the NTRIP caster includes the header of its constant. ([`7dda363`](https://github.com/dstroy0/ProtoCore/commit/7dda363cb6caaa55ace7dd5095f92891a4c8e001))
@@ -115,8 +119,8 @@ This file records each important change to ProtoCore.
 - CI refuses each new size_t and each new std name, and embed_index is the type of a length. ([`99cec63`](https://github.com/dstroy0/ProtoCore/commit/99cec636af182d304915c490b8ab883c207a3557))
 - Thirty more rules of RFC 6455 name their code and their tests, and two cases prove a new key and a new mask. ([`fbad20b`](https://github.com/dstroy0/ProtoCore/commit/fbad20bdeecaed9cf0a07ab1b69968577d182353))
 
-### Documentation
-
+<h3>Documentation</h3>
+- update the ESP32 build footprint table [skip ci] ([`0620cfc`](https://github.com/dstroy0/ProtoCore/commit/0620cfc2f5d5f1b6c7caecc201bb1ab22143d715))
 - update the ESP32 build footprint table [skip ci] ([`b935dc2`](https://github.com/dstroy0/ProtoCore/commit/b935dc22b8c1a7c3896be24c2ea4c8e75380e77a))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`8aba926`](https://github.com/dstroy0/ProtoCore/commit/8aba926dec4f69657b99b5ca6f4a78b0376de7c8))
 - update the ESP32 build footprint table [skip ci] ([`da16e45`](https://github.com/dstroy0/ProtoCore/commit/da16e4563f65dfc761e51a72cdbc4583b5e3128d))
@@ -154,6 +158,8 @@ This file records each important change to ProtoCore.
 - update the ESP32 build footprint table [skip ci] ([`cd5f9cf`](https://github.com/dstroy0/ProtoCore/commit/cd5f9cfb274abb34e2b428195f19a6971bec8d84))
 - update the ESP32 build footprint table [skip ci] ([`d6f63f7`](https://github.com/dstroy0/ProtoCore/commit/d6f63f70409c35ab00a1623f86ddd4cf5a51954a))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`e21c6ae`](https://github.com/dstroy0/ProtoCore/commit/e21c6ae31294f1ba9e65878f0692780acfdba898))
+
+</details>
 
 ## [2.0.5] - 2026-12-27
 
