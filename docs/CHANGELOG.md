@@ -6,16 +6,22 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`b1cd052`](https://github.com/dstroy0/ProtoCore/commit/b1cd052989f539fa27237b710493435805274b30))
 - update CHANGELOG.md [skip ci] ([`6a57de0`](https://github.com/dstroy0/ProtoCore/commit/6a57de0935d013c51b70a20a4d25fb13fdecadb8))
 - update CHANGELOG.md [skip ci] ([`04b5dab`](https://github.com/dstroy0/ProtoCore/commit/04b5dab28f8e404e219681decdc708a94e46fcd9))
 
 ### Changes
 
+- A job renders its changelog or its table again when another job is the first to change main. ([`ead5264`](https://github.com/dstroy0/ProtoCore/commit/ead52643fe987f2c0c08bb49e3a8596a79a98315))
+- An SNMP GetBulk with no binding that repeats ends at once, and the DHCPv4 suite tests a new address, a conflict and a new link. ([`cbdb903`](https://github.com/dstroy0/ProtoCore/commit/cbdb9039d4dd0d2c9085038a067890f1f6d6f7c3))
 - The check of the Wi-Fi vectors compares the frames, and not the version in the first line. ([`facce56`](https://github.com/dstroy0/ProtoCore/commit/facce564df4e31cf7c3178f42975f25bcd8ee2d7))
 - The README gives the DOI, and a DHCP renewal changes the mask and the router. ([`006ceeb`](https://github.com/dstroy0/ProtoCore/commit/006ceeb11a477f04c75305de94387b1760dab42b))
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`2fc9007`](https://github.com/dstroy0/ProtoCore/commit/2fc90072dcb0791d735287bbaeaeae52bacd031f))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`1b57fac`](https://github.com/dstroy0/ProtoCore/commit/1b57fac4ee810e0ced45f555f4c97d7e5d0b1be1))
+- update the ESP32 build footprint table [skip ci] ([`10480cf`](https://github.com/dstroy0/ProtoCore/commit/10480cf7b8e623125e50e94c74075114926e6c5e))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`229a605`](https://github.com/dstroy0/ProtoCore/commit/229a6058d89bee05c3e6f7abea83c9f2c02cf09a))
 
 ## [2.0.6] - 2026-12-29
