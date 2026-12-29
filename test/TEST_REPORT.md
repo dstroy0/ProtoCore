@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-29 18:19:24
+**Generated:** 2026-12-29 21:21:44
 **Command:** `harness.py run` over 429 native envs
-**Result:** ✅ 9189 passed, 0 failed - 4381s
+**Result:** ✅ 9205 passed, 0 failed - 3344s
 
 ---
 
@@ -107,9 +107,9 @@
 | test_form_params           | native_form_params              |     5 |   ✅   |        - |
 | test_forward               | native_forward                  |    33 |   ✅   |        - |
 | test_forwarded_trust       | native_forwarded_trust          |    15 |   ✅   |        - |
-| test_ftp                   | native_ftp                      |    17 |   ✅   |        - |
+| test_ftp                   | native_ftp                      |    21 |   ✅   |        - |
 | test_binary_asset_blobs    | native_binary_asset_blobs       |     6 |   ✅   |        - |
-| test_ftp_session           | native_ftp_session              |    22 |   ✅   |        - |
+| test_ftp_session           | native_ftp_session              |    25 |   ✅   |        - |
 | test_gateway               | native_gateway                  |    14 |   ✅   |        - |
 | test_gnss_survey           | native_gnss_survey              |    15 |   ✅   |        - |
 | test_gnss_survey           | native_gnss_survey_in           |    15 |   ✅   |        - |
@@ -118,7 +118,7 @@
 | test_gpio_map              | native_gpio_map                 |    23 |   ✅   |        - |
 | test_gpio_map_routes       | native_gpio_map_routes          |     5 |   ✅   |        - |
 | test_graphql               | native_graphql_exec             |    27 |   ✅   |        - |
-| test_grpcweb               | native_grpcweb_frame            |    14 |   ✅   |        - |
+| test_grpcweb               | native_grpcweb_frame            |    17 |   ✅   |        - |
 | test_guardrails            | native_guardrails               |    13 |   ✅   |        - |
 | test_boot                  | native_boot                     |    10 |   ✅   |        - |
 | test_h2_conn               | native_h2conn                   |    56 |   ✅   |        - |
@@ -140,7 +140,7 @@
 | test_hislip                | native_hislip                   |    15 |   ✅   |        - |
 | test_hmmd                  | native_hmmd                     |    16 |   ✅   |        - |
 | test_hmmd                  | native_hmmd_nobus               |    16 |   ✅   |        - |
-| test_hostlink              | native_hostlink                 |    10 |   ✅   |        - |
+| test_hostlink              | native_hostlink                 |    14 |   ✅   |        - |
 | test_hotswap               | native_hotswap                  |    31 |   ✅   |        - |
 | test_hpack_table           | native_hpack                    |    15 |   ✅   |        - |
 | test_hpack                 | native_codec_hpack_prim         |    16 |   ✅   |        - |
@@ -372,7 +372,7 @@
 | test_sunspec               | native_sunspec                  |    12 |   ✅   |        - |
 | test_syslog                | native_syslog                   |    15 |   ✅   |        - |
 | test_tcp_callbacks         | native_tcp                      |     5 |   ✅   |        - |
-| test_tcp_client            | native_tcp_client               |    26 |   ✅   |        - |
+| test_tcp_client            | native_tcp_client               |    28 |   ✅   |        - |
 | test_tcp_conn              | native_tcp_conn                 |    68 |   ✅   |        - |
 | test_tcp_secure            | native_tcp_secure               |     8 |   ✅   |        - |
 | test_tcp_evt               | native_tcp_evt                  |    13 |   ✅   |        - |
@@ -3496,7 +3496,7 @@
 
 ---
 
-## test_ftp - native_ftp - ✅ 17 passed
+## test_ftp - native_ftp - ✅ 21 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -3511,15 +3511,19 @@
 |   6 | `test_rfc2428_published_eprt_examples`                |   ✅   |                                                                                  |
 |   7 | `test_port_command_splits_into_eight_bit_fields`      |   ✅   | the extremes of both fields, from the same definition                            |
 |   8 | `test_pasv_tuple_decodes_to_the_same_pair`            |   ✅   |                                                                                  |
-|   9 | `test_pasv_refuses_out_of_range_and_malformed_tuples` |   ✅   |                                                                                  |
-|  10 | `test_rfc2428_published_epsv_example`                 |   ✅   |                                                                                  |
-|  11 | `test_epsv_accepts_any_legal_delimiter`               |   ✅   |                                                                                  |
-|  12 | `test_epsv_refuses_malformed_replies`                 |   ✅   |                                                                                  |
-|  13 | `test_command_line_form`                              |   ✅   | an argument may itself contain spaces; sec 5.3 makes the whole tail the argument |
-|  14 | `test_reply_class_follows_the_first_digit`            |   ✅   | a code outside the three-digit range has no class                                |
-|  15 | `test_builders_refuse_a_short_buffer`                 |   ✅   |                                                                                  |
-|  16 | `test_builders_refuse_bad_arguments`                  |   ✅   |                                                                                  |
-|  17 | `test_parsers_refuse_null_arguments`                  |   ✅   |                                                                                  |
+|   9 | `test_pasv_needs_no_parentheses`                      |   ✅   |                                                                                  |
+|  10 | `test_pasv_refuses_out_of_range_and_malformed_tuples` |   ✅   |                                                                                  |
+|  11 | `test_rfc2428_published_epsv_example`                 |   ✅   |                                                                                  |
+|  12 | `test_epsv_accepts_any_legal_delimiter`               |   ✅   |                                                                                  |
+|  13 | `test_epsv_refuses_malformed_replies`                 |   ✅   |                                                                                  |
+|  14 | `test_command_line_form`                              |   ✅   | an argument may itself contain spaces; sec 5.3 makes the whole tail the argument |
+|  15 | `test_reply_class_follows_the_first_digit`            |   ✅   | a code outside the three-digit range has no class                                |
+|  16 | `test_builders_refuse_a_short_buffer`                 |   ✅   |                                                                                  |
+|  17 | `test_builders_refuse_bad_arguments`                  |   ✅   |                                                                                  |
+|  18 | `test_parsers_refuse_null_arguments`                  |   ✅   |                                                                                  |
+|  19 | `test_a_reply_code_has_three_digits`                  |   ✅   |                                                                                  |
+|  20 | `test_each_cut_of_a_reply_needs_more`                 |   ✅   |                                                                                  |
+|  21 | `test_the_address_commands_refuse_each_short_buffer`  |   ✅   |                                                                                  |
 
 </details>
 
@@ -3543,7 +3547,7 @@
 
 ---
 
-## test_ftp_session - native_ftp_session - ✅ 22 passed
+## test_ftp_session - native_ftp_session - ✅ 25 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -3563,15 +3567,18 @@
 |  11 | `test_a_bad_pasv_reply_ends_the_transfer`                        |   ✅   |             |
 |  12 | `test_a_refused_stor_closes_the_data_connection`                 |   ✅   |             |
 |  13 | `test_a_completion_other_than_226_fails_the_transfer`            |   ✅   |             |
-|  14 | `test_a_short_source_stops_the_stream`                           |   ✅   |             |
-|  15 | `test_a_path_too_long_for_a_command_fails_the_transfer`          |   ✅   |             |
-|  16 | `test_a_230_to_user_goes_straight_to_type`                       |   ✅   |             |
-|  17 | `test_a_reply_too_big_for_the_buffer_fails_the_transfer`         |   ✅   |             |
-|  18 | `test_a_closed_control_connection_fails_the_transfer`            |   ✅   |             |
-|  19 | `test_a_reply_that_does_not_arrive_times_out`                    |   ✅   |             |
-|  20 | `test_a_command_the_connection_does_not_take_fails_the_transfer` |   ✅   |             |
-|  21 | `test_a_close_during_login_or_epsv_fails_the_transfer`           |   ✅   |             |
-|  22 | `test_a_host_name_that_does_not_resolve_fails_the_transfer`      |   ✅   |             |
+|  14 | `test_a_file_larger_than_the_send_buffer_arrives_whole`          |   ✅   |             |
+|  15 | `test_a_peer_that_takes_no_data_times_out`                       |   ✅   |             |
+|  16 | `test_a_data_connection_that_the_server_ends_fails_the_transfer` |   ✅   |             |
+|  17 | `test_a_short_source_stops_the_stream`                           |   ✅   |             |
+|  18 | `test_a_path_too_long_for_a_command_fails_the_transfer`          |   ✅   |             |
+|  19 | `test_a_230_to_user_goes_straight_to_type`                       |   ✅   |             |
+|  20 | `test_a_reply_too_big_for_the_buffer_fails_the_transfer`         |   ✅   |             |
+|  21 | `test_a_closed_control_connection_fails_the_transfer`            |   ✅   |             |
+|  22 | `test_a_reply_that_does_not_arrive_times_out`                    |   ✅   |             |
+|  23 | `test_a_command_the_connection_does_not_take_fails_the_transfer` |   ✅   |             |
+|  24 | `test_a_close_during_login_or_epsv_fails_the_transfer`           |   ✅   |             |
+|  25 | `test_a_host_name_that_does_not_resolve_fails_the_transfer`      |   ✅   |             |
 
 </details>
 
@@ -3802,27 +3809,30 @@
 
 ---
 
-## test_grpcweb - native_grpcweb_frame - ✅ 14 passed
+## test_grpcweb - native_grpcweb_frame - ✅ 17 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                  | Status | Description                                                                                                           |
-| --: | :---------------------------------------------------- | :----: | :-------------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_message_length_is_four_octets_big_endian`       |   ✅   | The same octets read back give the length again.                                                                      |
-|   2 | `test_compressed_flag_is_bit_zero_of_the_frame_byte`  |   ✅   |                                                                                                                       |
-|   3 | `test_msb_of_the_frame_byte_is_the_trailers_bit`      |   ✅   | A build stamps the same MSB.                                                                                          |
-|   4 | `test_trailer_section_is_lower_case_field_lines`      |   ✅   | A null or empty Status-Message omits the whole grpc-message line.                                                     |
-|   5 | `test_status_round_trips_the_published_code_values`   |   ✅   | The gRPC status codes, by name and number, as the project publishes them.                                             |
-|   6 | `test_message_slice_stays_percent_encoded`            |   ✅   | The slice points into the caller's octets and not a copy: "grpc-status:2\r\n" is 15 octets and "grpc-message:" is 13. |
-|   7 | `test_a_key_inside_a_value_is_not_a_field_name`       |   ✅   | A section with no Status at all, and one whose value is not 1*DIGIT.                                                  |
-|   8 | `test_empty_message_is_a_bare_prefix`                 |   ✅   |                                                                                                                       |
-|   9 | `test_parse_waits_for_the_whole_message`              |   ✅   |                                                                                                                       |
-|  10 | `test_a_stream_walks_frame_by_frame`                  |   ✅   |                                                                                                                       |
-|  11 | `test_frame_writes_the_given_frame_byte`              |   ✅   |                                                                                                                       |
-|  12 | `test_builders_refuse_a_short_buffer`                 |   ✅   | A trailers frame that cannot even hold its prefix.                                                                    |
-|  13 | `test_a_negative_status_is_refused`                   |   ✅   |                                                                                                                       |
-|  14 | `test_a_message_length_near_two_to_the_32_is_refused` |   ✅   |                                                                                                                       |
+|   # | Test                                                            | Status | Description                                                                                                           |
+| --: | :-------------------------------------------------------------- | :----: | :-------------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_message_length_is_four_octets_big_endian`                 |   ✅   | The same octets read back give the length again.                                                                      |
+|   2 | `test_compressed_flag_is_bit_zero_of_the_frame_byte`            |   ✅   |                                                                                                                       |
+|   3 | `test_msb_of_the_frame_byte_is_the_trailers_bit`                |   ✅   | A build stamps the same MSB.                                                                                          |
+|   4 | `test_trailer_section_is_lower_case_field_lines`                |   ✅   | A null or empty Status-Message omits the whole grpc-message line.                                                     |
+|   5 | `test_status_round_trips_the_published_code_values`             |   ✅   | The gRPC status codes, by name and number, as the project publishes them.                                             |
+|   6 | `test_message_slice_stays_percent_encoded`                      |   ✅   | The slice points into the caller's octets and not a copy: "grpc-status:2\r\n" is 15 octets and "grpc-message:" is 13. |
+|   7 | `test_a_key_inside_a_value_is_not_a_field_name`                 |   ✅   | A section with no Status at all, and one whose value is not 1*DIGIT.                                                  |
+|   8 | `test_empty_message_is_a_bare_prefix`                           |   ✅   |                                                                                                                       |
+|   9 | `test_parse_waits_for_the_whole_message`                        |   ✅   |                                                                                                                       |
+|  10 | `test_a_stream_walks_frame_by_frame`                            |   ✅   |                                                                                                                       |
+|  11 | `test_frame_writes_the_given_frame_byte`                        |   ✅   |                                                                                                                       |
+|  12 | `test_a_message_with_a_raw_control_octet_is_refused`            |   ✅   |                                                                                                                       |
+|  13 | `test_a_trailers_frame_with_no_room_for_its_message_is_refused` |   ✅   |                                                                                                                       |
+|  14 | `test_the_reads_of_a_trailer_section_have_their_limits`         |   ✅   |                                                                                                                       |
+|  15 | `test_builders_refuse_a_short_buffer`                           |   ✅   | A trailers frame that cannot even hold its prefix.                                                                    |
+|  16 | `test_a_negative_status_is_refused`                             |   ✅   |                                                                                                                       |
+|  17 | `test_a_message_length_near_two_to_the_32_is_refused`           |   ✅   |                                                                                                                       |
 
 </details>
 
@@ -4428,23 +4438,27 @@
 
 ---
 
-## test_hostlink - native_hostlink - ✅ 10 passed
+## test_hostlink - native_hostlink - ✅ 14 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                          | Status | Description                                         |
-| --: | :-------------------------------------------- | :----: | :-------------------------------------------------- |
-|   1 | `test_fcs_is_a_running_xor`                   |   ✅   | '@' ^ '0' ^ '0' = 0x40 ^ 0x30 ^ 0x30 = 0x40         |
-|   2 | `test_read_command_frame`                     |   ✅   |                                                     |
-|   3 | `test_write_command_frame`                    |   ✅   |                                                     |
-|   4 | `test_read_response_words`                    |   ✅   |                                                     |
-|   5 | `test_build_parse_round_trip`                 |   ✅   | A node above 99 has no two-digit form.              |
-|   6 | `test_fcs_rendering_and_acceptance`           |   ✅   |                                                     |
-|   7 | `test_single_character_corruption_is_refused` |   ✅   |                                                     |
-|   8 | `test_parse_rejects_bad_framing`              |   ✅   |                                                     |
-|   9 | `test_end_code_guards`                        |   ✅   | "@00RD" alone: the response has no end code at all. |
-|  10 | `test_builders_refuse_a_short_buffer`         |   ✅   |                                                     |
+|   # | Test                                                              | Status | Description                                         |
+| --: | :---------------------------------------------------------------- | :----: | :-------------------------------------------------- |
+|   1 | `test_fcs_is_a_running_xor`                                       |   ✅   | '@' ^ '0' ^ '0' = 0x40 ^ 0x30 ^ 0x30 = 0x40         |
+|   2 | `test_read_command_frame`                                         |   ✅   |                                                     |
+|   3 | `test_write_command_frame`                                        |   ✅   |                                                     |
+|   4 | `test_read_response_words`                                        |   ✅   |                                                     |
+|   5 | `test_build_parse_round_trip`                                     |   ✅   | A node above 99 has no two-digit form.              |
+|   6 | `test_fcs_rendering_and_acceptance`                               |   ✅   |                                                     |
+|   7 | `test_single_character_corruption_is_refused`                     |   ✅   |                                                     |
+|   8 | `test_parse_rejects_bad_framing`                                  |   ✅   |                                                     |
+|   9 | `test_end_code_guards`                                            |   ✅   | "@00RD" alone: the response has no end code at all. |
+|  10 | `test_a_word_that_is_not_in_the_response_is_refused`              |   ✅   |                                                     |
+|  11 | `test_a_word_with_a_character_that_is_not_hexadecimal_is_refused` |   ✅   |                                                     |
+|  12 | `test_the_end_code_with_no_place_and_with_a_bad_second_character` |   ✅   |                                                     |
+|  13 | `test_a_frame_with_no_text_and_a_write_with_too_many_words`       |   ✅   |                                                     |
+|  14 | `test_builders_refuse_a_short_buffer`                             |   ✅   |                                                     |
 
 </details>
 
@@ -12491,7 +12505,7 @@
 
 ---
 
-## test_tcp_client - native_tcp_client - ✅ 26 passed
+## test_tcp_client - native_tcp_client - ✅ 28 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -12509,21 +12523,23 @@
 |   9 | `test_an_unknown_connection_id_is_inert`                             |   ✅   |                                                                                   |
 |  10 | `test_an_unopened_slot_reports_no_connection`                        |   ✅   |                                                                                   |
 |  11 | `test_send_reaches_the_wire`                                         |   ✅   |                                                                                   |
-|  12 | `test_send_is_refused_once_the_connection_is_gone`                   |   ✅   |                                                                                   |
-|  13 | `test_send_reports_a_full_send_buffer`                               |   ✅   | The peer holds its ACKs back, and the send storage of the stack has no room left. |
-|  14 | `test_delivered_bytes_are_readable_in_order`                         |   ✅   |                                                                                   |
-|  15 | `test_arrival_alone_reopens_no_window`                               |   ✅   |                                                                                   |
-|  16 | `test_the_window_reopens_by_exactly_what_was_read`                   |   ✅   |                                                                                   |
-|  17 | `test_an_empty_read_reopens_no_window`                               |   ✅   |                                                                                   |
-|  18 | `test_a_segment_that_will_not_fit_is_refused_whole`                  |   ✅   | Fill the ring to one byte short of its usable capacity.                           |
-|  19 | `test_a_multi_buffer_segment_is_reassembled_in_order`                |   ✅   |                                                                                   |
-|  20 | `test_a_short_read_leaves_the_remainder_queued`                      |   ✅   |                                                                                   |
-|  21 | `test_a_peer_fin_closes_the_slot`                                    |   ✅   |                                                                                   |
-|  22 | `test_the_error_callback_drops_the_control_block_without_reusing_it` |   ✅   | Closing afterwards is safe: there is no control block left to act on.             |
-|  23 | `test_close_unwires_the_stack_callbacks`                             |   ✅   |                                                                                   |
-|  24 | `test_a_close_with_a_full_storage_sends_the_fin_later`               |   ✅   |                                                                                   |
-|  25 | `test_close_is_idempotent`                                           |   ✅   |                                                                                   |
-|  26 | `test_a_reopened_slot_starts_clean`                                  |   ✅   |                                                                                   |
+|  12 | `test_a_send_past_the_count_of_the_stack_is_refused_whole`           |   ✅   |                                                                                   |
+|  13 | `test_tls_does_not_start_with_no_name_or_no_connection`              |   ✅   | The connection stays usable with no TLS                                           |
+|  14 | `test_send_is_refused_once_the_connection_is_gone`                   |   ✅   |                                                                                   |
+|  15 | `test_send_reports_a_full_send_buffer`                               |   ✅   | The peer holds its ACKs back, and the send storage of the stack has no room left. |
+|  16 | `test_delivered_bytes_are_readable_in_order`                         |   ✅   |                                                                                   |
+|  17 | `test_arrival_alone_reopens_no_window`                               |   ✅   |                                                                                   |
+|  18 | `test_the_window_reopens_by_exactly_what_was_read`                   |   ✅   |                                                                                   |
+|  19 | `test_an_empty_read_reopens_no_window`                               |   ✅   |                                                                                   |
+|  20 | `test_a_segment_that_will_not_fit_is_refused_whole`                  |   ✅   | Fill the ring to one byte short of its usable capacity.                           |
+|  21 | `test_a_multi_buffer_segment_is_reassembled_in_order`                |   ✅   |                                                                                   |
+|  22 | `test_a_short_read_leaves_the_remainder_queued`                      |   ✅   |                                                                                   |
+|  23 | `test_a_peer_fin_closes_the_slot`                                    |   ✅   |                                                                                   |
+|  24 | `test_the_error_callback_drops_the_control_block_without_reusing_it` |   ✅   | Closing afterwards is safe: there is no control block left to act on.             |
+|  25 | `test_close_unwires_the_stack_callbacks`                             |   ✅   |                                                                                   |
+|  26 | `test_a_close_with_a_full_storage_sends_the_fin_later`               |   ✅   |                                                                                   |
+|  27 | `test_close_is_idempotent`                                           |   ✅   |                                                                                   |
+|  28 | `test_a_reopened_slot_starts_clean`                                  |   ✅   |                                                                                   |
 
 </details>
 

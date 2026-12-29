@@ -54,7 +54,7 @@ src/network_drivers/tls/tls13_msg/tls13_msg.c	0	3	2
 src/network_drivers/tls/tls13_rpk/tls13_rpk.c	1	1	1
 src/network_drivers/tls/tls_client/tls_client.c	8	22	22
 src/network_drivers/transport/proxy_protocol/proxy_protocol.c	4	16	16
-src/network_drivers/transport/tcp/client/client.c	7	27	28
+src/network_drivers/transport/tcp/client/client.c	1	13	14
 src/network_drivers/transport/tcp/conn_io/conn_io.h	0	1	1
 src/network_drivers/transport/tcp/lower/lower.c	6	11	10
 src/network_drivers/transport/tcp/protocol/protocol.c	2	5	5
@@ -113,13 +113,13 @@ src/services/energy/iccp/iccp.c	5	7	7
 src/services/energy/sunspec/sunspec.c	1	6	6
 src/services/fieldbus/cip/cip.c	6	4	4
 src/services/fieldbus/cotp/cotp.c	2	10	10
-src/services/fieldbus/hostlink/hostlink.c	4	16	16
+src/services/fieldbus/hostlink/hostlink.c	0	1	1
 src/services/fieldbus/mbus/mbus.c	0	3	3
 src/services/fieldbus/modbus/modbus/modbus.c	1	14	14
 src/services/fieldbus/profibus/profibus.c	0	0	1
 src/services/fieldbus/s7comm/s7comm.c	2	12	12
-src/services/file_transfer/ftp/ftp/ftp.c	6	15	15
-src/services/file_transfer/ftp/ftp_session/ftp_session.c	3	22	21
+src/services/file_transfer/ftp/ftp/ftp.c	0	3	3
+src/services/file_transfer/ftp/ftp_session/ftp_session.c	3	21	20
 src/services/file_transfer/http_delivery/http_delivery_routes/http_delivery_routes.c	none	none	none
 src/services/instrumentation/gpib/gpib.c	1	10	10
 src/services/iot/amqp/amqp.c	0	10	10
@@ -127,7 +127,7 @@ src/services/iot/coap/coap/coap.c	0	7	0
 src/services/iot/coap/coaps/coaps.c	1	3	3
 src/services/iot/coap/coaps_server/coaps_server.c	0	1	1
 src/services/iot/graphql/graphql.c	0	16	16
-src/services/iot/grpcweb/grpcweb.c	3	16	18
+src/services/iot/grpcweb/grpcweb.c	0	2	2
 src/services/iot/mqtt/mqtt/mqtt.c	0	3	3
 src/services/iot/sparkplug/sparkplug.c	0	1	0
 src/services/iot/telemetry/telemetry.c	0	8	8
