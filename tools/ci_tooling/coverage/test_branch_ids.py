@@ -50,6 +50,10 @@ class Lines(unittest.TestCase):
         two, four = runs([branch(n, 1, 5) for n in range(2)]), runs([branch(n, 0, 5) for n in range(4)])
         self.assertFalse({one[:2] for one in two} & {one[:2] for one in four})
 
+    def test_a_branch_with_no_position_gets_its_place(self):
+        line = [{"count": 3, "source_block_id": 2, "destination_block_id": 3}, {"count": 0, "source_block_id": 2}]
+        self.assertEqual([(0, 3), (1, 0)], [(one["branchno"], one["count"]) for one in branch_ids.of_line(line)])
+
     def test_a_line_with_no_branch(self):
         self.assertEqual([], branch_ids.of_line([]))
 
@@ -65,6 +69,19 @@ SOURCE = """int f(int a)
     return a > 5 ? 1 : 2;
 }
 """
+
+
+def as_new_gcc(path, block):
+    """Give the tracefile @p path the form of GCC 14 and later: block numbers from @p block, and no branch numbers."""
+    with open(path, encoding="utf-8") as fh:
+        trace = json.load(fh)
+    for line in trace["files"][0]["lines"]:
+        for at, one in enumerate(line["branches"]):
+            if "destination_block_id" not in one:
+                one.pop("branchno", None)
+                one.update(source_block_id=block + line["line_number"], destination_block_id=block + 100 + at)
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(trace, fh)
 
 
 class Programs(unittest.TestCase):
@@ -106,9 +123,8 @@ class Programs(unittest.TestCase):
                 lines = json.load(fh)["files"][0]["lines"]
             return [one["count"] for line in lines if line["line_number"] == 9 for one in line["branches"]]
 
-        with open(os.path.join(folder, "one.json"), encoding="utf-8") as fh:
-            if "destination_block_id" not in fh.read():
-                self.skipTest("this GCC writes no block numbers")
+        for name, block in (("one", 0), ("two", 7)):
+            as_new_gcc(os.path.join(folder, name + ".json"), block)
         self.assertIn(0, last_line())
         for name in ("one", "two"):
             branch_ids.stable(os.path.join(folder, name + ".json"))

@@ -10,6 +10,9 @@ new numbers. A union of two envs then has the branch two times, and one of them 
 This gives each branch its position alone, and the number of the branches of its line. A line that two envs compile to
 a different number of branches keeps both forms. A header that many files of one env include has one form of each branch.
 
+gcovr takes a position from the text of gcov, and none from its JSON, which GCC 14 and later give. Thus a branch with no
+position gets the place that it has in the list. Without it, the two sides of a decision have one identity.
+
 docs-check: quoting
     python -m tools.ci_tooling.coverage.branch_ids coverage_reports/native_mnt.json
 docs-check: end quoting
@@ -28,6 +31,7 @@ def of_line(branches):
             found[place]["count"] += branch["count"]
         else:
             found[place] = {name: value for name, value in branch.items() if not name.endswith("_block_id")}
+            found[place]["branchno"] = place
     for branch in found.values():
         branch["source_block_id"] = len(found)
     return [found[place] for place in sorted(found)]

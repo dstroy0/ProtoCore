@@ -211,7 +211,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `covmap.py`                |   | `--cov --limit --summary`                               |                      |
 | `covplan.py`               | W | `--cov --json`                                          |                      |
 | `dedupe_sonar_cov.py`      | W |                                                         |                      |
-| `test_branch_ids.py`       |   |                                                         | gcc, gcovr           |
+| `test_branch_ids.py`       | W |                                                         | gcc, gcovr           |
 | `test_cov_gate.py`         | W |                                                         |                      |
 | `test_coverage_scripts.py` | W | `--json`                                                |                      |
 | `test_kept_coverage.py`    | W |                                                         |                      |
