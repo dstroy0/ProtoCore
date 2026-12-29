@@ -4018,6 +4018,23 @@
         "env/http/test_http_ota"
       ]
     },
+    "native_ota_service": {
+      "desc": "The update route (server/update/ota_service) over real connections. One request with the right credentials writes the image, and the octets of each other request never get to it.",
+      "base": "env:native_stack_http",
+      "flags": [
+        "-DPROTOCORE_ENABLE_OTA=1",
+        "-DPROTOCORE_HAS_VENDOR_OTA=1",
+        "-DPROTOCORE_ENABLE_WEBSOCKET=1",
+        "-DPROTOCORE_ENABLE_SSE=1"
+      ],
+      "src": [
+        "+<server/update/ota_service/ota_service.c>",
+        "${env:native_stack_http.build_src_filter}"
+      ],
+      "tests": [
+        "env/http/test_ota_service"
+      ]
+    },
     "native_ota_rollback": {
       "desc": "OTA rollback decision (server/update/ota_rollback): pure decision matrix host-tested;\nthe esp_ota commit/rollback are ESP32-only.",
       "flags": [

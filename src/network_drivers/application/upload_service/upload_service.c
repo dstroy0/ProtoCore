@@ -23,17 +23,17 @@
 static const mmgr_field UPLOAD_OK[] = {{MMGR_FK_LIT, 0, 3, "OK "}, MMGR_U32, {MMGR_FK_LIT, 0, 6, " bytes"}, MMGR_END};
 
 // All upload-service state, owned by one instance (internal linkage): the server handle, the
-// route path, the destination filesystem + path, and the per-upload file/flags/counter (one
-// upload at a time on this single-task device). Grouped so it is one named owner, cross-TU
-// unreachable.
+// route path, the destination filesystem + path, and the per-upload file/flags/counter. The device has one
+// destination file. Thus one request owns it, and the octets of each other request never get to it.
 typedef struct
 {
     const char *path;
     const char *dest;
-    int handle;         ///< Open destination handle from the mount; only read while `active`.
-    embed_bool active;  ///< Destination file opened for the current upload.
-    embed_bool error;   ///< A write failed during the current upload.
-    embed_word written; ///< Bytes written so far / in the last upload.
+    const HttpReq *writer;            ///< the request whose octets go into the file, or EMBED_NULL
+    const protocore_mnt_backend *mnt; ///< the store of the open file, or EMBED_NULL with no open file
+    int handle;                       ///< Open destination handle from the store
+    embed_bool error;                 ///< the open or a write failed for this request
+    embed_word written;               ///< Bytes written so far / in the last upload.
 } UploadCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -84,55 +84,54 @@ embed_u8 *protocore_upload_service_span(void)
     return s_own.span;
 }
 
+// End the upload that owns the file: close the file, when it is open.
+static void upload_file_close(embed_u8 *work)
+{
+    UploadCtx *const c = UPLOAD_SERVICE_CTX(work);
+    if (c->mnt != EMBED_NULL)
+    {
+        c->mnt->close(c->handle);
+        c->mnt = EMBED_NULL;
+    }
+    c->writer = EMBED_NULL;
+}
+
 /// @brief Stream-begin hook: accept POST @p UPLOAD_SERVICE_CTX(work)->path and open the destination file.
 static embed_bool upload_stream_begin(HttpReq *req) // NOSONAR(c:S995): the stream hook type fixes it
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
     embed_u8 *work = protocore_upload_service_span();
+    UploadCtx *const c = UPLOAD_SERVICE_CTX(work);
 
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "POST", .cap = EMBED_SIZEOF("POST"),
+                    .ci = EMBED_FALSE) ||
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->path, .other = c->path, .cap = MAX_PATH_LEN,
                     .ci = EMBED_FALSE))
     {
         return EMBED_FALSE;
     }
-    // The `!UPLOAD_SERVICE_CTX(work)->path` half is unreachable: UPLOAD_SERVICE_CTX(work)->path is only ever set by
-    // protocore_upload_begin(), which immediately hands that same pointer to on_http() -> fill_route_base(), whose
-    // strncpy() would fault on a null path before any request could reach this hook. So by the
-    // time this hook is installed, UPLOAD_SERVICE_CTX(work)->path is always a live C string.
-    if (!UPLOAD_SERVICE_CTX(work)->path ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->path, .other = UPLOAD_SERVICE_CTX(work)->path,
-                    .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = UPLOAD_SERVICE_CTX(work)->path,
-                                      .cap = MAX_PATH_LEN - 1u) +
-                           1u,
-                    .ci = EMBED_FALSE))
+    // Another request writes the file. This body goes nowhere, and the handler answers it.
+    if (c->writer != EMBED_NULL && c->writer->body_streaming)
     {
-        return EMBED_FALSE;
+        return EMBED_TRUE;
     }
-
-    UPLOAD_SERVICE_CTX(work)->active = EMBED_FALSE;
-    UPLOAD_SERVICE_CTX(work)->error = EMBED_FALSE;
-    UPLOAD_SERVICE_CTX(work)->written = 0;
-    UPLOAD_SERVICE_CTX(work)->handle = -1;
+    upload_file_close(work); // a request that ended with no answer can leave its file open
+    c->writer = req;
+    c->error = EMBED_TRUE;
+    c->written = 0;
     // The seam fails closed when nothing is mounted. Thus a cold mount answers "upload failed"
     // and not faulting.
     Mnt.active(protocore_upload_service_span());
-    const protocore_mnt_backend *mnt = MntV.backend;
-    if (mnt && UPLOAD_SERVICE_CTX(work)->dest)
+    const protocore_mnt_backend *const mnt = MntV.backend;
+    if (mnt && c->dest)
     {
-        UPLOAD_SERVICE_CTX(work)->handle = mnt->open(UPLOAD_SERVICE_CTX(work)->dest, PROTOCORE_MNT_WRITE);
-        if (UPLOAD_SERVICE_CTX(work)->handle >= 0)
+        c->handle = mnt->open(c->dest, PROTOCORE_MNT_WRITE);
+        if (c->handle >= 0)
         {
-            UPLOAD_SERVICE_CTX(work)->active = EMBED_TRUE;
+            c->mnt = mnt;
+            c->error = EMBED_FALSE;
         }
-        else
-        {
-            UPLOAD_SERVICE_CTX(work)->error = EMBED_TRUE;
-        }
-    }
-    else
-    {
-        UPLOAD_SERVICE_CTX(work)->error = EMBED_TRUE;
     }
     // Stream regardless so the body is consumed and the route handler can reply.
     return EMBED_TRUE;
@@ -143,21 +142,27 @@ static void upload_stream_data(HttpReq *req, const embed_u8 *data, embed_word le
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    embed_u8 *work = protocore_upload_service_span();
+    UploadCtx *const c = UPLOAD_SERVICE_CTX(protocore_upload_service_span());
 
-    (void)req; // a single upload streams at a time
-    if (UPLOAD_SERVICE_CTX(work)->active && !UPLOAD_SERVICE_CTX(work)->error)
+    if (req != c->writer || c->error)
     {
-        Mnt.active(protocore_upload_service_span());
-        const protocore_mnt_backend *mnt = MntV.backend;
-        if (!mnt || mnt->write(UPLOAD_SERVICE_CTX(work)->handle, data, len) != (int)len)
-        {
-            UPLOAD_SERVICE_CTX(work)->error = EMBED_TRUE;
-        }
-        else
-        {
-            UPLOAD_SERVICE_CTX(work)->written += len;
-        }
+        return;
+    }
+    if (c->mnt->write(c->handle, data, len) != (int)len)
+    {
+        c->error = EMBED_TRUE;
+        return;
+    }
+    c->written += len;
+}
+
+/// @brief Stream-abort hook: the connection of the upload ended before its body did.
+static void upload_stream_abort(HttpReq *req) // NOSONAR(c:S995): hook type
+{
+    embed_u8 *work = protocore_upload_service_span();
+    if (req == UPLOAD_SERVICE_CTX(work)->writer)
+    {
+        upload_file_close(work);
     }
 }
 
@@ -173,17 +178,13 @@ static void upload_handle(embed_u8 slot_id, HttpReq *req)
         send_text(slot_id, 400, PROTOCORE_MIME_TEXT_PLAIN, "POST a file body");
         return;
     }
-    if (UPLOAD_SERVICE_CTX(work)->active)
+    if (req != UPLOAD_SERVICE_CTX(work)->writer)
     {
-        Mnt.active(protocore_upload_service_span());
-        const protocore_mnt_backend *mnt = MntV.backend;
-        if (mnt)
-        {
-            mnt->close(UPLOAD_SERVICE_CTX(work)->handle);
-        }
-        UPLOAD_SERVICE_CTX(work)->handle = -1;
+        send_text(slot_id, 503, PROTOCORE_MIME_TEXT_PLAIN, "another upload runs");
+        return;
     }
-    if (!UPLOAD_SERVICE_CTX(work)->active || UPLOAD_SERVICE_CTX(work)->error)
+    upload_file_close(work);
+    if (UPLOAD_SERVICE_CTX(work)->error)
     {
         send_text(slot_id, 500, PROTOCORE_MIME_TEXT_PLAIN, "upload failed");
         return;
@@ -202,11 +203,12 @@ embed_word protocore_upload_service_last_size(embed_u8 *work)
 void protocore_upload_service_begin(embed_u8 *work, const char *path, const char *dest_path)
 {
 
+    upload_file_close(work);
     UPLOAD_SERVICE_CTX(work)->path = path;
     UPLOAD_SERVICE_CTX(work)->dest = dest_path;
-    UPLOAD_SERVICE_CTX(work)->handle = -1;
 
-    HttpParser.set_stream_hooks(protocore_http_parser_span(), upload_stream_begin, upload_stream_data, EMBED_NULL);
+    HttpParser.set_stream_hooks(protocore_http_parser_span(), upload_stream_begin, upload_stream_data,
+                                upload_stream_abort);
     on_http(path, HTTP_POST, upload_handle);
 }
 

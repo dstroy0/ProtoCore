@@ -11,6 +11,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "server/clock/clock.h" // pcdelay
 #include "shared/octets/octets.h"
+#include "src/common.h" // The compare in constant time (span.eq).
 
 #if PROTOCORE_ENABLE_OTA && PROTOCORE_HAS_VENDOR_OTA
 
@@ -23,26 +24,25 @@ static embed_u8 base64_work[16]; // the borrow an entry takes; Base64 never read
 
 EMBED_BEGIN_DECLS
 
-// All OTA-service state, owned by one instance (internal linkage): the server handle, the
-// route path, the Basic-auth credentials, and the per-upload flags (one upload at a time on
-// this single-task device). Grouped so it is one named owner, unreachable cross-TU.
+// The state of the update route, in one owner of internal linkage. The device has one open image. Thus one request owns
+// it, and the octets of each other request never get to it.
 typedef struct
 {
-    const char *path;
+    const char *path; ///< the route, or EMBED_NULL before the install
     char user[MAX_AUTH_LEN];
     char pass[MAX_AUTH_LEN];
-    embed_bool authed; ///< Credentials validated for the current upload.
-    embed_bool active; ///< The platform opened an image write for the current upload.
-    embed_bool error;  ///< A write failed during the current upload.
+    const HttpReq *writer; ///< the request whose octets go into the open image, or EMBED_NULL
+    embed_bool error;      ///< a write of that request failed
 } OtaCtx;
 static OtaCtx s_ota;
 
-/// @brief Validate the request's HTTP Basic credentials against s_ota.user/s_ota.pass.
-static embed_bool ota_check_auth(HttpReq *req)
+// The Basic credentials of the request are those of the route (RFC 7617 sec 2). The compare of each part takes the same
+// time for each wrong one of the right length. An octet of zero inside the password does not end it.
+static embed_bool ota_check_auth(const HttpReq *req)
 {
-    const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Authorization");
-    const char *h = http_parser_text;
-    if (!h || !EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = h, .other = "Basic ", .cap = 6, .ci = EMBED_FALSE))
+    const char *const h = HttpParser.get_header(protocore_http_parser_span(), req, "Authorization");
+    // RFC 9110 sec 11.1: "It uses a case-insensitive token to identify the authentication scheme".
+    if (!h || !EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = h, .other = "Basic ", .cap = 6, .ci = EMBED_TRUE))
     {
         return EMBED_FALSE;
     }
@@ -50,75 +50,80 @@ static embed_bool ota_check_auth(HttpReq *req)
     embed_u8 decoded[MAX_AUTH_LEN * 2 + 2];
     Base64V.decode_args.src = h + 6;
     Base64V.decode_args.dst = decoded;
-    Base64V.decode_args.dst_cap = EMBED_SIZEOF(decoded) - 1;
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(decoded);
     Base64.decode(base64_work);
-    embed_word n = Base64V.n;
-    if (n == 0)
-    {
-        return EMBED_FALSE;
-    }
-    decoded[n] = '\0';
-
-    const char *colon = (const char *)protocore_octet_find(decoded, n, (embed_u8)':');
+    const embed_word n = Base64V.n;
+    const embed_u8 *const colon = protocore_octet_find(decoded, n, (embed_u8)':');
     if (!colon)
     {
         return EMBED_FALSE;
     }
-    embed_word ulen = (embed_word)(colon - (const char *)decoded);
-    const char *pass = colon + 1;
-    return (ulen == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_ota.user, .cap = EMBED_SIZEOF(s_ota.user))) &&
-           (protocore_octets_eq(decoded, s_ota.user, ulen)) &&
-           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = pass, .other = s_ota.pass, .cap = EMBED_SIZEOF(s_ota.pass),
-                      .ci = EMBED_FALSE);
+    const embed_word ulen = (embed_word)(colon - decoded); // explicit cast: the colon is inside the octets
+    const embed_word plen = n - ulen - 1u;
+    const embed_bool user_ok =
+        (embed_bool)(ulen == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_ota.user, .cap = MAX_AUTH_LEN) &&
+                     span.eq(decoded, (const embed_u8 *)s_ota.user, ulen)); // explicit cast: the octets of the text
+    const embed_bool pass_ok =
+        (embed_bool)(plen == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_ota.pass, .cap = MAX_AUTH_LEN) &&
+                     span.eq(colon + 1, (const embed_u8 *)s_ota.pass, plen)); // explicit cast: the octets of the text
+    return (embed_bool)(user_ok && pass_ok);
 }
 
-/// @brief Stream-begin hook: accept POST @p s_ota.path, and open an image write if authorized.
+// Drop the open image, when there is one.
+static void ota_image_drop(void)
+{
+    if (s_ota.writer != EMBED_NULL)
+    {
+        protocore_platform_ota_abort();
+        s_ota.writer = EMBED_NULL;
+    }
+}
+
+// The begin hook of a body: take each POST to the route. The request gets the image when its credentials are right and
+// no other request writes one. The hook takes the body of each other request too, and drops it. Thus the handler can
+// answer.
 static embed_bool ota_stream_begin(HttpReq *req)
 {
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "POST", .cap = EMBED_SIZEOF("POST"),
+                    .ci = EMBED_FALSE) ||
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->path, .other = s_ota.path, .cap = MAX_PATH_LEN,
                     .ci = EMBED_FALSE))
     {
         return EMBED_FALSE;
     }
-    if (!s_ota.path || !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->path, .other = s_ota.path,
-                                   .cap = MAX_PATH_LEN, .ci = EMBED_FALSE))
+    const embed_bool taken = (embed_bool)(s_ota.writer != EMBED_NULL && s_ota.writer->body_streaming);
+    if (taken || !ota_check_auth(req))
     {
-        return EMBED_FALSE;
+        return EMBED_TRUE;
     }
-
-    s_ota.authed = ota_check_auth(req);
-    s_ota.active = EMBED_FALSE;
-    s_ota.error = EMBED_FALSE;
-    if (s_ota.authed)
+    ota_image_drop(); // a request that ended with no answer can leave its image open
+    if (protocore_platform_ota_begin())
     {
-        if (protocore_platform_ota_begin())
-        {
-            s_ota.active = EMBED_TRUE;
-        }
-        else
-        {
-            s_ota.error = EMBED_TRUE;
-        }
+        s_ota.writer = req;
+        s_ota.error = EMBED_FALSE;
     }
-    // Stream regardless so the body is consumed and the route handler can reply;
-    // when unauthorized/!active the data hook simply discards.
     return EMBED_TRUE;
 }
 
-/// @brief Stream-data hook: write one chunk of the image.
+// The data hook: write one part of the image. Only the request that owns the image writes.
 static void ota_stream_data(HttpReq *req, const embed_u8 *data, embed_word len)
 {
-    (void)req; // a single OTA image streams at a time
-    if (s_ota.authed && s_ota.active && !s_ota.error)
+    if (req == s_ota.writer && !s_ota.error && !protocore_platform_ota_write(data, len))
     {
-        if (!protocore_platform_ota_write(data, len))
-        {
-            s_ota.error = EMBED_TRUE;
-        }
+        s_ota.error = EMBED_TRUE;
     }
 }
 
-/// @brief HttpRoute handler (runs at PARSE_COMPLETE): finalize and reply, then reboot.
+// The abort hook: the connection of a request ended before its body did.
+static void ota_stream_abort(HttpReq *req)
+{
+    if (req == s_ota.writer)
+    {
+        ota_image_drop();
+    }
+}
+
+// The route handler, behind the whole body: end the image, answer, and start again.
 static void ota_handle(embed_u8 slot_id, HttpReq *req)
 {
     if (!req->body_streaming)
@@ -126,18 +131,29 @@ static void ota_handle(embed_u8 slot_id, HttpReq *req)
         send_text(slot_id, 400, PROTOCORE_MIME_TEXT_PLAIN, "POST a raw firmware image");
         return;
     }
-    if (!s_ota.authed)
+    if (!ota_check_auth(req))
     {
+        // RFC 9110 sec 15.5.2: "The server generating a 401 response MUST send a WWW-Authenticate header field".
+        proto_add_response_header(slot_id, "WWW-Authenticate", "Basic realm=\"update\"");
         send_text(slot_id, 401, PROTOCORE_MIME_TEXT_PLAIN, "Unauthorized");
         return;
     }
-    embed_bool ok = s_ota.active && !s_ota.error && protocore_platform_ota_end();
-    if (!ok)
+    if (req != s_ota.writer)
     {
-        if (s_ota.active)
-        {
-            protocore_platform_ota_abort();
-        }
+        send_text(slot_id, 503, PROTOCORE_MIME_TEXT_PLAIN,
+                  "No image to write: another update runs, or the flash refused");
+        return;
+    }
+    if (s_ota.error)
+    {
+        ota_image_drop();
+        send_text(slot_id, 400, PROTOCORE_MIME_TEXT_PLAIN, "Update failed");
+        return;
+    }
+    // The end closes the image, also one that is not valid.
+    s_ota.writer = EMBED_NULL;
+    if (!protocore_platform_ota_end())
+    {
         send_text(slot_id, 400, PROTOCORE_MIME_TEXT_PLAIN, "Update failed");
         return;
     }
@@ -146,22 +162,35 @@ static void ota_handle(embed_u8 slot_id, HttpReq *req)
     protocore_platform_restart();
 }
 
+// Copy a credential that has one octet or more and fits its buffer. A cut one would be another credential.
+static embed_bool credential_take(char *out, const char *text)
+{
+    const embed_word length =
+        (text != EMBED_NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MAX_AUTH_LEN) : 0u;
+    if (length == 0u || length >= MAX_AUTH_LEN)
+    {
+        return EMBED_FALSE;
+    }
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = out, .src = text, .cap = MAX_AUTH_LEN);
+    return EMBED_TRUE;
+}
+
 void protocore_ota_service_begin(embed_u8 *work)
 {
     (void)work;
-    const char *path = OtaServiceV.args.path;
-    const char *user = OtaServiceV.args.user;
-    const char *pass = OtaServiceV.args.pass;
-
+    const char *const path = OtaServiceV.args.path;
+    // RFC 7617 sec 2: "a user-id containing a colon character is invalid", because the first colon ends the user-id.
+    OtaServiceV.ok = (embed_bool)(path != EMBED_NULL && credential_take(s_ota.user, OtaServiceV.args.user) &&
+                                  credential_take(s_ota.pass, OtaServiceV.args.pass) &&
+                                  EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_ota.user, .cap = MAX_AUTH_LEN,
+                                             .byte = (embed_u8)':') == EMBED_NULL);
+    if (!OtaServiceV.ok)
+    {
+        return;
+    }
+    ota_image_drop();
     s_ota.path = path;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_ota.user, .src = user ? user : "",
-               .cap = EMBED_SIZEOF(s_ota.user));
-    s_ota.user[EMBED_SIZEOF(s_ota.user) - 1] = '\0';
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_ota.pass, .src = pass ? pass : "",
-               .cap = EMBED_SIZEOF(s_ota.pass));
-    s_ota.pass[EMBED_SIZEOF(s_ota.pass) - 1] = '\0';
-
-    HttpParser.set_stream_hooks(protocore_http_parser_span(), ota_stream_begin, ota_stream_data, EMBED_NULL);
+    HttpParser.set_stream_hooks(protocore_http_parser_span(), ota_stream_begin, ota_stream_data, ota_stream_abort);
     on_http(path, HTTP_POST, ota_handle);
 }
 

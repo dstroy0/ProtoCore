@@ -5,6 +5,7 @@ protocore_add_module(server/update/ota_service
   GATE PROTOCORE_ENABLE_OTA AND PROTOCORE_HAS_VENDOR_OTA
   SOURCES ota_service.c
   PRIVATE_DEPS
+    idemip
     mmgr
     shared/octets
     network_drivers/presentation/codec/base64

@@ -68,8 +68,8 @@ CI does that on each push. A loop that no test enters has no check.
 
 | What                         | Count |
 | ---------------------------- | ----- |
-| Entries of the library       | 2900  |
-| With a formula               | 2875  |
+| Entries of the library       | 2897  |
+| With a formula               | 2872  |
 | Open                         | 25    |
 | Ceilings that a person wrote | 451   |
 

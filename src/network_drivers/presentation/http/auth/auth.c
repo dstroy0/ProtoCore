@@ -425,7 +425,7 @@ static embed_bool check_basic(embed_u8 slot_id, HttpReq *req, const AuthCred *c)
     const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Authorization");
     const char *auth_hdr = http_parser_text;
     if (!auth_hdr || !EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = auth_hdr, .other = "Basic ",
-                                 .cap = EMBED_SIZEOF("Basic "), .ci = EMBED_FALSE))
+                                 .cap = EMBED_SIZEOF("Basic "), .ci = EMBED_TRUE))
     {
         return EMBED_FALSE;
     }
@@ -473,7 +473,7 @@ static embed_bool check_digest(embed_u8 *work, embed_u8 slot_id, HttpReq *req, c
     // Digest header.
     const char *hdr = req->authorization;
     if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = hdr, .other = "Digest ", .cap = EMBED_SIZEOF("Digest "),
-                    .ci = EMBED_FALSE))
+                    .ci = EMBED_TRUE))
     {
         return EMBED_FALSE;
     }

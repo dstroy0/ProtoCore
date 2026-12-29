@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -240,6 +240,16 @@
 // sntrup761, the key exchange that the SSH hybrid uses.
 #ifndef IDEMIP_ENABLE_SNTRUP761
 #define IDEMIP_ENABLE_SNTRUP761 1
+#endif
+
+// The context of a DHCPv6 client. The default of idemIP has the room for a word of 32 bits. With a word of 64 bits, the
+// context takes 8 octets more. The assert in dhcp6.c proves the size.
+#ifndef IDEMIP_DHCP6_CTX_BYTES
+#define IDEMIP_DHCP6_CTX_BYTES                                                                                         \
+    (424u + (8u * (EMBED_WORD_BITS / 64u)) + (8u * IDEMIP_ENABLE_DHCP_ANONYMITY) +                                     \
+     (152u * IDEMIP_ENABLE_DHCP6_RECONFIGURE) +                                                                        \
+     (IDEMIP_ENABLE_DHCP6_PD *                                                                                         \
+      (32u + (72u * IDEMIP_DHCP6_PD_MAX) + (IDEMIP_ENABLE_DHCP6_PD_EXCLUDE * (16u + (32u * IDEMIP_DHCP6_PD_MAX))))))
 #endif
 
 #endif // PROTOCORE_IDEMIP_CAPABILITIES_H

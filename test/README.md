@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **431 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **432 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -329,6 +329,7 @@ The native test matrix has **431 environments**, one for each feature. [`harness
 | `native_openadr` | `PROTOCORE_ENABLE_OPENADR=1` | `unit/src/services/energy/openadr/test_openadr` | OpenADR 3.0 JSON codec (services/energy/openadr): the event (programID + eventName + interval payloads) and report (VEN reading) JSON documents build, with escapes + a no-stdlib 3-decimal formatter. |
 | `native_ota` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_OTA=1` | `env/http/test_http_ota` | Parser streaming-body hook (OTA) - exercises http_parser with PROTOCORE_ENABLE_OTA=1 with a mock sink (no ESP32 Update dependency). |
 | `native_ota_rollback` | `PROTOCORE_ENABLE_OTA_ROLLBACK=1`, `PROTOCORE_HAS_VENDOR_OTA=1` | `unit/src/server/update/test_ota_rollback` | OTA rollback decision (server/update/ota_rollback): pure decision matrix host-tested; the esp_ota commit/rollback are ESP32-only. |
+| `native_ota_service` | `PROTOCORE_ENABLE_OTA=1`, `PROTOCORE_HAS_VENDOR_OTA=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/http/test_ota_service` | The update route (server/update/ota_service) over real connections. |
 | `native_packml` | `PROTOCORE_ENABLE_PACKML=1` | `unit/src/services/machine_tool/packml/test_packml` | PackML / OMAC packaging-machine state model (services/machine_tool/packml), ISA-TR88.00.02. |
 | `native_partition` | `PROTOCORE_ENABLE_PARTITION_MONITOR=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/server/storage/partition_monitor/test_partition_monitor` | Flash partition-map monitor (server/storage/partition_monitor core): the kind classifier + JSON serializer host-test here; the esp_partition walk is ESP32-only. |
 | `native_partition_ota` | `PROTOCORE_ENABLE_PARTITION_MONITOR=1`, `PROTOCORE_HAS_VENDOR_OTA=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/server/storage/partition_monitor/test_partition_monitor` | The partition monitor's capability arm: the same suite as native_partition, built with PROTOCORE_HAS_VENDOR_OTA=1 so collect compiles the arm that walks the table through protocore_platform_partition_... |
@@ -392,10 +393,10 @@ The native test matrix has **431 environments**, one for each feature. [`harness
 | `native_s7comm` | `PROTOCORE_ENABLE_S7COMM=1` | `unit/src/services/fieldbus/s7comm/test_s7comm` | Siemens S7comm PDU codec (services/fieldbus/s7comm). |
 | `native_safety_scl` | `PROTOCORE_ENABLE_SAFETY_SCL=1` | `unit/src/services/machine_tool/safety_scl/test_safety_scl` | IEC 61784-3 black-channel Safety Communication Layer primitives (services/machine_tool/safety_scl): the monitoring-counter state machine, the receive watchdog, and the fail-safe latch the four safety ... |
 | `native_sb_modbus` | `PROTOCORE_ENABLE_SOUTHBOUND=1`, `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/southbound/sb_modbus/test_sb_modbus` | Modbus-master southbound driver adapter (services/southbound/sb_modbus): binds the transport-agnostic Modbus TCP master codec into the southbound driver framework. |
-| `native_scp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (RCP) protocol wire codec (network_drivers/application/scp). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_scp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (RCP) protocol wire codec (network_drivers/application/scp). |
 | `native_scp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_MNT_RAM_FILES=8`, `PROTOCORE_MNT_RAM_FILE_SIZE=2048` | `unit/src/network_drivers/application/scp/test_ssh_scp` | The SCP server (application/scp/ssh_scp/ssh_scp.c) on a live connection of the host link. |
 | `native_scp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (rcp) wire codec (network_drivers/application/scp). |
 | `native_scpi` | `PROTOCORE_ENABLE_SCPI=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/instrumentation/scpi/test_scpi` | SCPI / IEEE 488.2 instrument-control codec (services/instrumentation/scpi). |
@@ -495,10 +496,10 @@ The native test matrix has **431 environments**, one for each feature. [`harness
 | `native_trace_capture` | `PROTOCORE_ENABLE_TRACE_CAPTURE=1`, `PROTOCORE_TC_MAX_WINDOW_SAMPLES=32` | `unit/src/server/signaling/test_trace_capture` | Pre/post-trigger sample-window assembler (`server/signaling/trace_capture`), v5 high-rate acquisition. |
 | `native_transport` | default | `unit/src/network_drivers/presentation/ssh/transport/transport/test_transport` | test_transport against the native_stack_l46 stack. |
 | `native_tsan` | `g`, `O1`, `fsanitize=thread`, `pthread` | `env/transport/test_concurrency` | Same harness under ThreadSanitizer. |
-| `native_ubx_codec` | `PROTOCORE_ENABLE_UBX=1` | `unit/src/services/timing_position/ubx/test_ubx` | u-blox UBX binary protocol codec (services/timing_position/ubx). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_ubx_codec` | `PROTOCORE_ENABLE_UBX=1` | `unit/src/services/timing_position/ubx/test_ubx` | u-blox UBX binary protocol codec (services/timing_position/ubx). |
 | `native_udp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/transport/udp/test_udp` | The UDP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host. |
 | `native_udp_telemetry` | `PROTOCORE_ENABLE_UDP_TELEMETRY=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/udp_telemetry/test_udp_telemetry` | UDP telemetry line builder (services/iot/udp_telemetry): InfluxDB line-protocol formatting, host-tested. |
 | `native_udp_transport` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_UDP_RX_BUF_SIZE=512` | `env/transport/test_udp_transport` | UDP transport (network_drivers/transport/udp). |
@@ -763,7 +764,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7393 test cases**, in **385** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7405 test cases**, in **386** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -49231,6 +49232,123 @@ A full directory of all **7393 test cases**, in **385** test suite directories. 
 </details>
 
 <details>
+<summary><b>test_ota_service (10 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_update_with_the_right_credentials</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answered("HTTP/1.1 200 "))`
+      * `TEST_ASSERT_EQUAL_UINT32(2u * HALF, protocore_host_ota_bytes());`
+      * `Assert true (protocore_host_ota_ended())`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, protocore_host_restart_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_wrong_credential_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (protocore_host_ota_open(), HEADS[at])`
+      * `Assert true message (answered("HTTP/1.1 401 "), HEADS[at])`
+      * `Assert true (answered("WWW-Authenticate: Basic realm=\"update\"\r\n"))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_host_ota_bytes());`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_host_restart_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_scheme_in_another_case</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_host_ota_open())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_intruder_beside_an_update</b></summary>
+
+    * **Assertions**:
+      * `Assert true (owned > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT32(owned, protocore_host_ota_bytes());`
+      * `Assert true (answered("HTTP/1.1 401 "))`
+      * `Assert true (protocore_host_ota_open())`
+      * `Assert false (protocore_host_ota_ended())`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_host_restart_count());`
+      * `Assert true (answered("HTTP/1.1 200 "))`
+      * `TEST_ASSERT_EQUAL_UINT32(2u * HALF, protocore_host_ota_bytes());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_intruder_that_waits_for_an_update</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_host_ota_open())`
+      * `Assert true (answered("HTTP/1.1 401 "))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_host_ota_bytes());`
+      * `Assert true (protocore_host_ota_open())`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_host_restart_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_second_update_waits_its_turn</b></summary>
+
+    * **Assertions**:
+      * `Assert true (owned > 0u)`
+      * `Assert true (answered("HTTP/1.1 503 "))`
+      * `TEST_ASSERT_EQUAL_UINT32(owned, protocore_host_ota_bytes());`
+      * `Assert true (answered("HTTP/1.1 200 "))`
+      * `TEST_ASSERT_EQUAL_UINT32(2u * HALF, protocore_host_ota_bytes());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_lost_connection_drops_its_image</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_host_ota_open())`
+      * `Assert true message (protocore_host_ota_open(), "the end of another connection drops nothing")`
+      * `Assert false (protocore_host_ota_open())`
+      * `Assert false (protocore_host_ota_ended())`
+      * `Assert true (answered("HTTP/1.1 200 "))`
+      * `TEST_ASSERT_EQUAL_UINT32(2u * HALF, protocore_host_ota_bytes());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_refusal_of_the_flash</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (answered(ANSWERS[at]), ANSWERS[at])`
+      * `Assert false (protocore_host_ota_open())`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_host_restart_count());`
+      * `Assert true (answered("HTTP/1.1 200 "))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, protocore_host_restart_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_request_that_is_no_update</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (answered(ANSWERS[at]), ANSWERS[at])`
+      * `Assert false (protocore_host_ota_open())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_route_needs_whole_credentials</b></summary>
+
+    * **Assertions**:
+      * `Assert false (begin_with("/update", EMBED_NULL, "s3cret"))`
+      * `Assert false (begin_with("/update", "", "s3cret"))`
+      * `Assert false (begin_with("/update", "admin", EMBED_NULL))`
+      * `Assert false (begin_with("/update", "admin", ""))`
+      * `Assert false (begin_with("/update", large, "s3cret"))`
+      * `Assert false (begin_with("/update", "admin", large))`
+      * `Assert false (begin_with("/update", "ad:min", "s3cret"))`
+      * `Assert false (begin_with(EMBED_NULL, "admin", "s3cret"))`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, HttpRoutes.count(protocore_http_route_span()));`
+      * `Assert true (begin_with("/update", large, "s3cret"))`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, HttpRoutes.count(protocore_http_route_span()));`
+  </details>
+
+</details>
+
+<details>
 <summary><b>test_packml (17 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -79198,7 +79316,7 @@ A full directory of all **7393 test cases**, in **385** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_upload (8 tests)</b></summary>
+<summary><b>test_upload (10 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_upload_streams_body_to_file</b></summary>
@@ -79266,6 +79384,28 @@ A full directory of all **7393 test cases**, in **385** test suite directories. 
       * `Assert equal uint (0, upload_service_n)`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_two_uploads_do_not_mix</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (conn_pool[1].pcb)`
+      * `Assert true (answered("HTTP/1.1 503 "))`
+      * `Assert true (answered("HTTP/1.1 200 "))`
+      * `Assert equal uint (200u, mock_mnt_written())`
+      * `TEST_ASSERT_EACH_EQUAL_UINT8('A', mock_mnt_wdata(), 200u);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_lost_connection_closes_the_file</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, g_closes)`
+      * `Assert equal uint (1u, g_closes)`
+      * `Assert true (answered("HTTP/1.1 200 "))`
+      * `Assert equal uint (2u, g_closes)`
+      * `TEST_ASSERT_EACH_EQUAL_UINT8('C', mock_mnt_wdata(), 100u);`
   </details>
 
 </details>

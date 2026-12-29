@@ -190,7 +190,7 @@ src/network_drivers/application/smb/spnego/spnego.c:protocore_spnego_parse_respo
 src/network_drivers/application/smb/spnego/spnego.c:protocore_spnego_wrap_authenticate	440	none
 src/network_drivers/application/smb/spnego/spnego.c:protocore_spnego_wrap_negotiate	600	none
 src/network_drivers/application/ssh_forward/ssh_forward.c:protocore_ssh_forward_begin	88	(*persistent_buf_alloc) 80
-src/network_drivers/application/upload_service/upload_service.c:protocore_upload_service_begin	840	(*persistent_buf_alloc) 112
+src/network_drivers/application/upload_service/upload_service.c:protocore_upload_service_begin	856	(*close) 48; (*persistent_buf_alloc) 128
 src/network_drivers/application/upload_service/upload_service.c:protocore_upload_service_last_size	8	none
 src/network_drivers/application/upload_service/upload_service.c:protocore_upload_service_span	56	(*persistent_buf_alloc) 48
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_depth	424	none
@@ -1169,10 +1169,6 @@ src/server/io/response/response.c:set_cache_control	504	none
 src/server/io/response/response.c:set_cookie	664	none
 src/server/io/response/response.c:set_cors	504	none
 src/server/io/response/response.c:stats	5136	(*buf_available) 2496; (*buf_release) 2512; (*cache_clean) 4216; (*conn_end) 2856; (*fn) 2704; (*log_cb) 2560; (*persistent_buf_alloc) 2744; (*room) 2512; (*tx_claim) 4072; (*tx_commit) 4216; (*write) 2808; pointer 2920
-src/server/io/webdav_handler/webdav_handler.c:dav	1032	(*begin) 288; (*persistent_buf_alloc) 336
-src/server/io/webdav_handler/webdav_handler.c:protocore_dav_reset	16	none
-src/server/io/webdav_handler/webdav_handler.c:protocore_dav_try_serve_dav	7136	(*begin) 2016; (*buf_available) 4496; (*buf_release) 4512; (*cache_clean) 6216; (*close) 3088; (*conn_end) 4856; (*copy) 1264; (*exists) 1264; (*fn) 4704; (*log_cb) 4560; (*mkdir) 1264; (*open) 1984; (*opendir) 1264; (*persistent_buf_alloc) 4744; (*read) 3088; (*readdir) 1264; (*remove) 1264; (*rename) 1264; (*room) 4512; (*seed) 1424; (*seek) 3088; (*stat) 1984; (*temporary_buf_alloc) 1296; (*tx_claim) 6072; (*tx_commit) 6216; (*write) 4808; (*write_file) 1264; pointer 4920
-src/server/io/webdav_handler/webdav_handler.c:protocore_webdav_handler_span	56	(*persistent_buf_alloc) 48
 src/server/io/websocket_sse/websocket_sse.c:protocore_sse_broadcast	2600	(*cache_clean) 1680; (*conn_end) 320; (*persistent_buf_alloc) 208; (*tx_claim) 1536; (*tx_commit) 1680; (*write) 272; pointer 384
 src/server/io/websocket_sse/websocket_sse.c:protocore_sse_do_upgrade	2504	(*cache_clean) 1584; (*conn_end) 224; (*handler) 64; (*persistent_buf_alloc) 112; (*tx_claim) 1440; (*tx_commit) 1584; (*write) 176; pointer 288
 src/server/io/websocket_sse/websocket_sse.c:protocore_sse_send	2504	(*cache_clean) 1584; (*conn_end) 224; (*persistent_buf_alloc) 112; (*tx_claim) 1440; (*tx_commit) 1584; (*write) 176; pointer 288
@@ -1500,6 +1496,7 @@ src/server/update/ota_rollback/ota_rollback.c:protocore_ota_rollback_decide	8	no
 src/server/update/ota_rollback/ota_rollback.c:protocore_ota_rollback_rollback	8	none
 src/server/update/ota_rollback/ota_rollback.c:protocore_ota_rollback_state	16	none
 src/server/update/ota_rollback/ota_rollback.c:protocore_ota_rollback_tick	32	(*millis) 16
+src/server/update/ota_service/ota_service.c:protocore_ota_service_begin	904	(*persistent_buf_alloc) 176
 src/server/web/dashboard/dashboard.c:protocore_dashboard_begin	872	(*buf_release) 48; (*persistent_buf_alloc) 144; (*temporary_buf_alloc) 48
 src/server/web/dashboard/dashboard.c:protocore_dashboard_configure	296	none
 src/server/web/dashboard/dashboard.c:protocore_dashboard_dispatch_control	1000	(*buf_release) 48; (*control_cb) 48; (*temporary_buf_alloc) 48

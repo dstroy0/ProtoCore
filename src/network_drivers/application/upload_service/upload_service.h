@@ -17,7 +17,7 @@ EMBED_BEGIN_DECLS
  * never has to fit in RAM. Reuses the parser's streaming-body hook (the same
  * mechanism OTA uses). Thus it is zero-heap and bounded.
  *
- * One upload at a time (the device runs a single loop task). Only one streaming
+ * One upload at a time: another one that starts while it runs gets a 503. Only one streaming
  * sink can be installed. Thus PROTOCORE_ENABLE_UPLOAD and PROTOCORE_ENABLE_OTA share the
  * parser hook - register whichever you need (not both on the same build).
  *

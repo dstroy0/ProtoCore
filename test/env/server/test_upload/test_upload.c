@@ -270,3 +270,70 @@ void test_write_failure_replies_500()
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
                                            .other = ("upload failed"), .other_cap = MMGR_CARCER_MAX)));
 }
+
+// Give @p text and then @p count octets of @p fill to connection @p slot, and let the server work.
+static void sends(embed_u8 slot, const char *text, embed_word count, embed_u8 fill)
+{
+    push_str(slot, text);
+    for (embed_word at = 0u; at < count; at++)
+    {
+        push_bytes(slot, &fill, 1u);
+    }
+    HttpConnV.slot = slot;
+    HttpConn.parse(protocore_http_conn_span());
+    handle();
+}
+
+static embed_bool answered(const char *text)
+{
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = (const char *)tcp_captured(), .cap = tcp_captured_len() + 1u,
+                      .other = text, .other_cap = MMGR_CARCER_MAX);
+}
+
+static unsigned g_closes;
+static void counted_close(int handle)
+{
+    g_closes++;
+    mock_mnt_close(handle);
+}
+
+// One request owns the file. Another client that uploads at the same time gets a 503, and the file has no octet of it.
+void test_two_uploads_do_not_mix()
+{
+    conn_pool[1].pcb = host_peer_test_open(); // the entries share one connection of the host, and the 503 closes it
+    TEST_ASSERT_NOT_NULL(conn_pool[1].pcb);
+    tcp_capture_reset();
+    UploadService.begin(protocore_upload_service_span(), "/upload", "/dest.bin");
+    sends(0u, "POST /upload HTTP/1.1\r\nContent-Length: 200\r\n\r\n", 100u, (embed_u8)'A');
+    sends(1u, "POST /upload HTTP/1.1\r\nContent-Length: 100\r\n\r\n", 100u, (embed_u8)'B');
+    TEST_ASSERT_TRUE(answered("HTTP/1.1 503 "));
+    sends(0u, "", 100u, (embed_u8)'A');
+    TEST_ASSERT_TRUE(answered("HTTP/1.1 200 "));
+    TEST_ASSERT_EQUAL_UINT(200u, mock_mnt_written());
+    TEST_ASSERT_EACH_EQUAL_UINT8('A', mock_mnt_wdata(), 200u);
+}
+
+// A connection that ends in the middle of an upload closes the file. The end of another one does not.
+void test_a_lost_connection_closes_the_file()
+{
+    static protocore_mnt_backend store;
+    store = *mock_mnt();
+    store.close = counted_close;
+    MntV.args.backend = &store;
+    Mnt.mount(mnt_work);
+    g_closes = 0u;
+    UploadService.begin(protocore_upload_service_span(), "/upload", "/dest.bin");
+    sends(0u, "POST /upload HTTP/1.1\r\nContent-Length: 200\r\n\r\n", 100u, (embed_u8)'A');
+    sends(1u, "POST /upload HTTP/1.1\r\nContent-Length: 200\r\n\r\n", 100u, (embed_u8)'B');
+    HttpConnV.slot = 1u;
+    HttpConn.reset(protocore_http_conn_span());
+    TEST_ASSERT_EQUAL_UINT(0u, g_closes);
+    HttpConnV.slot = 0u;
+    HttpConn.reset(protocore_http_conn_span());
+    TEST_ASSERT_EQUAL_UINT(1u, g_closes);
+    mock_mnt_write_reset();
+    sends(1u, "POST /upload HTTP/1.1\r\nContent-Length: 100\r\n\r\n", 100u, (embed_u8)'C');
+    TEST_ASSERT_TRUE(answered("HTTP/1.1 200 "));
+    TEST_ASSERT_EQUAL_UINT(2u, g_closes);
+    TEST_ASSERT_EACH_EQUAL_UINT8('C', mock_mnt_wdata(), 100u);
+}

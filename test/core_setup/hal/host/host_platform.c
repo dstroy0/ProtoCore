@@ -52,6 +52,8 @@ typedef struct
     embed_u32 ota_bytes;                            ///< bytes the open write took
     int ota_ended;                                  ///< the last write closed and asked to boot the image
     int ota_fail_next_write;                        ///< a test sets it, and the next write fails
+    int ota_refuse_next_begin;                      ///< a test sets it, and the next open fails
+    int ota_fail_next_end;                          ///< a test sets it, and the next image is not valid
     const protocore_platform_partition *partitions; ///< the flash table of the test, or EMBED_NULL
     embed_u8 partition_count;
 #endif
@@ -164,6 +166,21 @@ void protocore_host_set_partitions(const protocore_platform_partition *table, em
 {
     s_hp.partitions = table;
     s_hp.partition_count = count;
+}
+
+void protocore_host_ota_refuse_next_begin(void)
+{
+    s_hp.ota_refuse_next_begin = 1;
+}
+
+void protocore_host_ota_fail_next_end(void)
+{
+    s_hp.ota_fail_next_end = 1;
+}
+
+int protocore_host_ota_open(void)
+{
+    return s_hp.ota_open;
 }
 
 void protocore_host_ota_fail_next_write(void)
@@ -324,6 +341,11 @@ void protocore_platform_img_commit(void)
 
 int protocore_platform_ota_begin(void)
 {
+    if (s_hp.ota_refuse_next_begin)
+    {
+        s_hp.ota_refuse_next_begin = 0;
+        return 0;
+    }
     s_hp.ota_open = 1;
     s_hp.ota_bytes = 0;
     s_hp.ota_ended = 0;
@@ -345,7 +367,8 @@ int protocore_platform_ota_write(const embed_u8 *data, embed_word len)
 
 int protocore_platform_ota_end(void)
 {
-    const int ok = s_hp.ota_open;
+    const int ok = s_hp.ota_open && !s_hp.ota_fail_next_end;
+    s_hp.ota_fail_next_end = 0;
     s_hp.ota_open = 0;
     s_hp.ota_ended = ok;
     return ok;

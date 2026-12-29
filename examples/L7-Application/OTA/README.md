@@ -18,9 +18,11 @@ OtaService.begin(ota_service_work);
 ```
 
 The body goes into flash part by part as it arrives. The server accepts only requests with the configured
-Basic credentials. It uses the same stream body hook as the file upload. Thus **turn on OTA or upload, not
-both** (see [FileUpload](../FileUpload)). Build your `firmware.bin` with `pio run`
-(it lands at `.pio/build/<env>/firmware.bin`).
+Basic credentials. One request writes the image at a time, and another update that starts then gets a `503`. With an
+empty credential, or one that is too long, there is no route, and `OtaServiceV.ok` tells it.
+
+The service uses the same stream body hook as the file upload. Thus **turn on OTA or upload, not both** (see
+[FileUpload](../FileUpload)). Build your `firmware.bin` with `pio run` (it lands at `.pio/build/<env>/firmware.bin`).
 
 ## Build and run
 
@@ -101,6 +103,11 @@ void setup()
     OtaServiceV.args.user = "admin";
     OtaServiceV.args.pass = "s3cret";
     OtaService.begin(ota_service_work);
+    if (!OtaServiceV.ok)
+    {
+        Serial.println("no update route: a credential is empty or too long");
+        return;
+    }
 
     Serial.println("Server up; OTA at POST /update");
 }

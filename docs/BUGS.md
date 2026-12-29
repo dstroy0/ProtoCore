@@ -8,6 +8,30 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## A client with no credentials writes into a firmware update that runs
+
+- **Status:** FIXED 2026-12-29. The review of a source with no test found it. Each release from v2.0.0 to this date has it,
+  in a build with `PROTOCORE_ENABLE_OTA`.
+- **What happens:** a client with the right credentials starts an update. Before it ends, another client with no
+  credentials sends a body to the same route. Its bytes go into the image, and the end of its request can end the update.
+  Thus this client can put its own firmware on the device. A route with no user and no password also takes each client
+  that sends an empty user and an empty password.
+- **Root cause:** the service had one flag for the credentials and one for the open image, and all connections shared them.
+  The hook that writes did not look at its request.
+- **Fix:** one request owns the image. The hooks drop the bytes of each other request, and only the owner ends the image. A
+  connection that ends in the middle drops its image. With a credential that is empty or too long, there is no route.
+  `native_ota_service` covers it.
+- **Until your build has the fix:** do not call `OtaService.begin()` on a network where another host can reach the device.
+
+## Two uploads at one time go into one file
+
+- **Status:** FIXED 2026-12-29. The review of the update service found it.
+- **What happens:** two clients send a file at the same time. The file on the device has parts of both. A client that leaves
+  in the middle leaves the file open.
+- **Root cause:** the upload service had one open file, and the hook that writes did not look at its request. It had no hook
+  for a lost connection.
+- **Fix:** one request owns the file, and another one gets a 503. A lost connection closes the file. `native_upload` covers it.
+
 ## A client gets a 408 at once after a refused upload
 
 - **Status:** FIXED 2026-12-26. A second upload to the ESP32-S3 rig found it.

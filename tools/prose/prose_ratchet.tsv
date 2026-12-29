@@ -136,7 +136,7 @@ src/network_drivers/application/ptp/ptp.h	10
 src/network_drivers/application/smb/ntlmssp/ntlmssp.h	7
 src/network_drivers/application/smb/spnego/spnego.c	1
 src/network_drivers/application/smb/spnego/spnego.h	2
-src/network_drivers/application/upload_service/upload_service.c	5
+src/network_drivers/application/upload_service/upload_service.c	2
 src/network_drivers/application/upload_service/upload_service.h	5
 src/network_drivers/application/web_assets/web_assets.h	1
 src/network_drivers/datalink/datalink/datalink.h	5
@@ -337,8 +337,7 @@ src/server/storage/wearlevel/wearlevel.c	2
 src/server/storage/wearlevel/wearlevel.h	24
 src/server/update/ota_rollback/ota_rollback.c	1
 src/server/update/ota_rollback/ota_rollback.h	9
-src/server/update/ota_service/ota_service.c	2
-src/server/update/ota_service/ota_service.h	5
+src/server/update/ota_service/ota_service.h	2
 src/server/web/dashboard/dashboard.h	4
 src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.h	6
 src/server/web/edge_cache/edge_cache_sd/edge_cache_sd.h	15

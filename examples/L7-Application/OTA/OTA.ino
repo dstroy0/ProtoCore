@@ -60,6 +60,11 @@ void setup()
     OtaServiceV.args.user = "admin";
     OtaServiceV.args.pass = "s3cret";
     OtaService.begin(ota_service_work);
+    if (!OtaServiceV.ok)
+    {
+        Serial.println("no update route: a credential is empty or too long");
+        return;
+    }
 
     Serial.println("Server up; OTA at POST /update");
 }

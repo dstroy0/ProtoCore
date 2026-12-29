@@ -367,6 +367,9 @@ src/server/io/websocket_sse/websocket_sse.c:ws_do_upgrade d7f5c892d521 c014f7d25
 src/server/io/websocket_sse/websocket_sse.c:ws_send_binary 36f880f1af4d 430f89e855c7
 src/server/io/websocket_sse/websocket_sse.c:ws_send_text e2587edfbf87 430f89e855c7
 src/server/io/websocket_sse/websocket_sse.c:ws_send_version_required a7f48fc0ff44 f4ad1a83eed6
+src/server/update/ota_service/ota_service.c:ota_check_auth 3ba21e36b34c 7390cddca4c3
+src/server/update/ota_service/ota_service.c:ota_handle 201001641160 7390cddca4c3
+src/server/update/ota_service/ota_service.c:ota_image_drop 645c91f5d263 7390cddca4c3
 src/services/iot/coap/coap/coap.c:accept_check e4caa5cb1db4 -
 src/services/iot/coap/coap/coap.c:append_opt c5ca2950be04 -
 src/services/iot/coap/coap/coap.c:client_ip 72f025bac5ea -
@@ -4715,6 +4718,16 @@ test_ota_rollback.test_the_confirm_window_closes_at_its_own_length
 test_ota_rollback.test_the_decision_carries_nothing_between_calls
 test_ota_rollback.test_the_image_states_are_distinct
 test_ota_rollback.test_the_seam_reports_the_state_the_part_holds
+test_ota_service.test_a_lost_connection_drops_its_image
+test_ota_service.test_a_request_that_is_no_update
+test_ota_service.test_a_route_needs_whole_credentials
+test_ota_service.test_a_second_update_waits_its_turn
+test_ota_service.test_an_intruder_beside_an_update
+test_ota_service.test_an_intruder_that_waits_for_an_update
+test_ota_service.test_an_update_with_the_right_credentials
+test_ota_service.test_each_refusal_of_the_flash
+test_ota_service.test_each_wrong_credential_is_refused
+test_ota_service.test_the_scheme_in_another_case
 test_packml.test_abort_is_legal_everywhere_but_the_abort_branch
 test_packml.test_acting_states_advance_and_wait_states_do_not
 test_packml.test_clear_and_reset_are_state_specific
@@ -7425,11 +7438,13 @@ test_umati.test_objects_folder_organizes_the_machine_tool
 test_umati.test_production_and_notification
 test_umati.test_reads_outside_the_model_are_refused
 test_umati.test_the_install_binds_the_model
+test_upload.test_a_lost_connection_closes_the_file
 test_upload.test_empty_body_not_streamed
 test_upload.test_non_post_body_rejected_by_begin
 test_upload.test_null_dest_replies_500
 test_upload.test_open_failure_replies_500
 test_upload.test_small_body_single_chunk
+test_upload.test_two_uploads_do_not_mix
 test_upload.test_upload_streams_body_to_file
 test_upload.test_write_failure_replies_500
 test_upload.test_wrong_path_rejected_by_begin
@@ -16290,7 +16305,6 @@ RFC9110-15.4.8-SHOULD-1 91ff6f94
 RFC9110-15.4.9-SHOULD-1 08299d1c
 RFC9110-15.5-SHOULD-1 72d67ea6
 RFC9110-15.5-SHOULD-2 8c165ac2
-RFC9110-15.5.2-MUST-1 931ae2fa
 RFC9110-15.5.2-SHOULD-1 d27de7b4
 RFC9110-15.5.4-SHOULD-1 0d890f03
 RFC9110-15.5.6-MUST-1 9ea1a208

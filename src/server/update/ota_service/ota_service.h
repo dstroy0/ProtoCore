@@ -27,14 +27,19 @@ EMBED_BEGIN_DECLS
 /**
  * @brief Register an authenticated streaming OTA endpoint.
  *
- * Call after begin(). A `POST @p path` carrying a raw firmware image and valid
- * HTTP Basic credentials is streamed into `Update`; on success the device
- * replies `200` and reboots. Unauthorized or failed uploads get `401` / `400`.
+ * Call after begin(). The octets of a `POST @p path` with valid HTTP Basic credentials go into the flash as they
+ * arrive. On success, the device replies `200` and reboots. A request with no right credentials gets `401`, and a
+ * failed one gets `400`.
  *
- * @param server  The running server (the route + stream hooks are installed on it).
+ * One request writes the image at a time. Another update that starts while it runs gets `503`. The octets of a request
+ * with no right credentials never get to the flash. A connection that ends in the middle drops its image.
+ *
  * @param path    URL to accept the upload on (e.g. "/update"). Persistent string.
  * @param user    Required HTTP Basic username.
  * @param pass    Required HTTP Basic password.
+ *
+ * Each credential has 1 to MAX_AUTH_LEN - 1 octets, and the username has no colon. With another one, the call installs
+ * no route, and OtaServiceVars::ok is false.
  *
  * @code
  * curl -u admin:s3cret --data-binary @firmware.bin http://<ip>/update
@@ -53,12 +58,15 @@ typedef struct
  *
  * @var OtaServiceVars::args
  *                                what installing the route takes
+ * @var OtaServiceVars::ok
+ *                                begin() installed the route
  * @var OtaServiceNs::begin
  *                              install the route and the streaming-body hooks
  */
 typedef struct
 {
     OtaServiceArgs args;
+    embed_bool ok;
 } OtaServiceVars;
 
 /** @brief The operands and the outcome. */
