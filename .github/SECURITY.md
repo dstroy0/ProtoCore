@@ -11,8 +11,8 @@ current automatically by the release bump (`.bumpversion.cfg`).
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 2.0.5   | :white_check_mark: |
-| < 2.0.5 | :x:                |
+| 2.0.6   | :white_check_mark: |
+| < 2.0.6 | :x:                |
 
 ## Reporting a vulnerability
 

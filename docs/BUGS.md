@@ -46,6 +46,7 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
   the end left the bytes of an earlier file in the gap.
 - **Fix:** the server opens by the flags of draft-ietf-secsh-filexfer-02 sec 6.3, and each store obeys its mode.
   `native_sftp_server` covers it on the RAM store. No test runs the ESP32 store.
+- **Releases with this fault:** v2.0.0 to v2.0.5.
 - **Until your build has the fix:** let the client send the whole file again, and do not go on with an upload.
 
 ## HTTP/2 keeps a connection open after an error, and loses the table of the headers
@@ -109,6 +110,7 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 - **Fix:** one request owns the image. The hooks drop the bytes of each other request, and only the owner ends the image. A
   connection that ends in the middle drops its image. With a credential that is empty or too long, there is no route.
   `native_ota_service` covers it.
+- **Releases with this fault:** v2.0.0 to v2.0.5.
 - **Until your build has the fix:** do not call `OtaService.begin()` on a network where another host can reach the device.
 
 ## Two uploads at one time go into one file

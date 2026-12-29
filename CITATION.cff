@@ -18,8 +18,8 @@ repository-code: "https://github.com/dstroy0/ProtoCore"
 url: "https://dstroy0.github.io/ProtoCore/"
 license: AGPL-3.0-or-later
 license-url: "https://github.com/dstroy0/ProtoCore#licensing--commercial-use"
-version: 2.0.5
-date-released: "2026-12-27"
+version: 2.0.6
+date-released: "2026-12-29"
 keywords:
   - esp32
   - http
