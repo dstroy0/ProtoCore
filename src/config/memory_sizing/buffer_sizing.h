@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -3597,7 +3597,7 @@
 // PROTOCORE_TLS13_KS_BORROW. Thus the pool follows the width of the key schedule. Key material, and thus the secure
 // end.
 #ifndef PROTOCORE_COAPS_SERVER_BORROW
-#define PROTOCORE_COAPS_SERVER_BORROW 25600u
+#define PROTOCORE_COAPS_SERVER_BORROW 26624u
 #endif
 
 // The MQTT session: its transport connection, keep-alive timers, inflight table and topic. Measured at 304 bytes. It is

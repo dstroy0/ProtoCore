@@ -8,6 +8,150 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## A TLS peer that changes its keys loses the connection
+
+- **Status:** FIXED 2026-12-29. A compare of the engine with RFC 8446 found it. No report from a device names it.
+- **What happens:** a peer can send a KeyUpdate at any time after the handshake, and some do so on a long connection. The
+  TLS server and the TLS client ended the connection with an `unexpected_message` alert.
+- **Root cause:** after the handshake, the engine took a session ticket and no other message. RFC 8446 sec 4.6.3 tells
+  each receiver to update its keys.
+- **Fix:** the engine moves its read keys, and it answers a request with a KeyUpdate ahead of its next data. It also takes
+  a new write key before the limit of RFC 8446 sec 5.5. `native_tls_conn`, `native_tls_seam` and `native_tls_client`
+  cover this.
+
+## An HTTP/3 client that changes its keys loses the connection
+
+- **Status:** FIXED 2026-12-29. A compare of the QUIC code with RFC 9001 found it. No report from a device names it.
+- **What happens:** after a key update of the client, no packet of it opens. The connection ends in a timeout.
+- **Root cause:** the server read the Key Phase bit of a packet, and nothing used it.
+- **Fix:** the server has two sets of keys for the packets of the client, and the bit selects one (RFC 9001 sec 6). It
+  updates its own key before the limit of sec 6.6, and it closes a connection that passes a limit. `native_quic_conn`
+  covers this.
+
+## The TLS server has only one signature algorithm and one classic group
+
+- **Status:** OPEN. The audit of the TLS code against the text of RFC 8446 found it on 2026-12-29. No report from a device
+  names it.
+- **What happens:** the server signs with Ed25519 alone, and it agrees on a key with X25519 alone, or with the hybrid of
+  X25519 and ML-KEM-768. A client that does not offer Ed25519 gets a `handshake_failure`.
+- **The rule:** sec 9.1 makes the group secp256r1 mandatory. It also makes the signatures `ecdsa_secp256r1_sha256` and
+  `rsa_pss_rsae_sha256` mandatory. The TLS client checks these signatures, but it offers no share for secp256r1.
+
+## The TLS server breaks rules of RFC 8446 for a ClientHello
+
+- **Status:** OPEN. The audit of the TLS code against the text of RFC 8446 found these on 2026-12-29. No report from a
+  device names one. The QUIC server and the DTLS server use the same parser.
+- **Sec 6:** a known extension with a malformed body has no effect. The RFC has a `decode_error` alert for it.
+- **Sec 4.2.3 and 9.2:** a ClientHello with no `signature_algorithms`, no `supported_groups` or no `key_share` extension
+  must get a `missing_extension` alert. The server answers with another alert, or with a HelloRetryRequest.
+- **Sec 4.1.2:** a compression method that is not zero must get an `illegal_parameter` alert. The server sends
+  `decode_error`.
+- **Sec 4.2.9:** a client that offers a PSK with no `psk_key_exchange_modes` extension must end the handshake. The server
+  goes on with a full handshake.
+- **Sec 4.2.10:** the server must read past the early data of a client. It ends the connection with `bad_record_mac`.
+- **RFC 9001 sec 8.2:** the QUIC transport parameters in a TLS connection must get an `unsupported_extension` alert. The
+  server reads past them.
+- **Sec 9.2:** the server does not read the `signature_algorithms_cert` extension, which is mandatory.
+- **Appendix D.2:** a ClientHello of TLS 1.2 can get `decode_error`, where `protocol_version` is the alert that tells the
+  client the cause.
+
+## The TLS client breaks rules of RFC 8446
+
+- **Status:** OPEN. The audit of the TLS code against the text of RFC 8446 found these on 2026-12-29. No report from a
+  device names one.
+- **Sec 4.1.4:** a HelloRetryRequest ends the handshake. The RFC tells the client to send a second ClientHello, with the
+  group and the cookie of the server. Thus a server that has no X25519 cannot get a connection.
+- **Sec 4.3.2 and 4.4.2:** a CertificateRequest ends the handshake. The RFC tells a client with no certificate to send a
+  Certificate message with an empty list.
+- **Sec 4.1.3:** a compression method that is not zero in a ServerHello gets `decode_error`. By sec 6, the alert is
+  `illegal_parameter`.
+- **Sec 5.1:** the record of the first ClientHello has the version 0x0303. The RFC has 0x0301 for it.
+
+## The TLS engine breaks rules of RFC 8446 after the handshake
+
+- **Status:** OPEN. The audit of the TLS code against the text of RFC 8446 found these on 2026-12-29. No report from a
+  device names one.
+- **Sec 5.1:** a message can come in more than one record. The engine does so in the handshake. After the handshake, it
+  ends the connection for a session ticket that comes in two records.
+- **Sec 5:** a `change_cipher_spec` record after the handshake must get `unexpected_message`. It gets `bad_record_mac`.
+- **Sec 4.6.1:** a new ticket of a connection from a ticket makes the life of the first key longer, with no limit. The RFC
+  has a limit as RECOMMENDED.
+
+## The DTLS server breaks rules of RFC 9147
+
+- **Status:** OPEN. The audit of the DTLS code against the text of RFC 9147 found these on 2026-12-29. No report from a
+  device names one.
+- **Sec 5.1 and 5.3:** the server ends a handshake and sends no alert. The RFC has an `illegal_parameter` alert for an
+  invalid cookie and for a `legacy_cookie` with bytes in it. For the second one, the server also has the wrong code.
+- **Sec 4.3 and 4.4:** the server puts its whole flight into one datagram, which can have 2048 bytes. Each record fits the
+  MTU of the path, and the datagram does not. IP must then divide it.
+- **Sec 5.1:** the server sends more than three times the bytes that came from an address with no check.
+- **Sec 5.5:** bytes that change in a fragment get `decode_error`. The RFC has `illegal_parameter`.
+- **Sec 5.8.1:** a second copy of the flight of the client does not start a new send. An ACK for a part of a flight changes
+  nothing.
+- **Sec 5.8.2:** each message behind the handshake starts with the first timer value again, and no measured time counts.
+- **Sec 5.8.3:** one send can have 16 records. The RFC has a limit of 10.
+- **Sec 4.4:** a send that repeats with no answer does not use smaller records.
+- **Sec 4:** a second record with the connection ID of another connection does not end the datagram.
+- **A fault with no rule of its own:** a key derivation can have no room in the pool. The old key then stays in place
+  with an IV of zero. The TLS record layer has a mark for a key that is ready, and the DTLS one has none.
+
+## The DTLS server answers an address that it did not check
+
+- **Status:** OPEN. A read of the DTLS code found it on 2026-12-29. No report from a device names it.
+- **What happens:** the server sends its cookie only to a client that has no key share in its ClientHello. For each other
+  ClientHello, it takes an entry of the pool, does the work of the key exchange and sends its whole flight. An attacker
+  can use a false address. RFC 9147 sec 5.1 has the cookie exchange as the default for each new handshake.
+
+## A CoAPs client that starts again gets no answer for a minute
+
+- **Status:** OPEN. A read of the CoAPs server found it on 2026-12-29. No report from a device names it.
+- **What happens:** a client starts again and uses the same port. The server has a connection for that address, and it drops
+  the new ClientHello until the idle time of the old connection ends. RFC 9147 sec 5.11 tells it to do the new handshake,
+  and to keep the old connection until the client proves its address.
+
+## A forged datagram ends a DTLS connection
+
+- **Status:** FIXED 2026-12-29. A read of the DTLS code found it. No report from a device names it.
+- **What happens:** an attacker that can forge the address of a client sends one handshake message in plaintext. The
+  server then ends the connection of that client. A CoAPs client must start a new handshake.
+- **Root cause:** the server gave a plaintext record to its handshake in each state. After the ClientHello, the client
+  protects each message (RFC 9147 sec 6.1).
+- **Fix:** the server drops a plaintext record after the ClientHello (sec 4.5.2). `native_dtls_conn` covers this.
+
+## A DTLS client cannot change its keys
+
+- **Status:** FIXED 2026-12-29. A read of the DTLS code found it. No report from a device names it.
+- **What happens:** the DTLS server dropped each message behind the handshake, and it sent no ACK. RFC 9147 sec 8 tells
+  the client to wait for the ACK of its KeyUpdate. Thus the client sent the message again and again.
+- **Fix:** the server takes a KeyUpdate, the two connection ID messages of sec 9 and the ACK of the client. It sends its
+  own message again until an ACK comes. It changes its key before the limits of sec 4.5.3.
+
+## The CoAPs server loses records and keeps closed connections
+
+- **Status:** FIXED 2026-12-29. A read of the bridge code found it. No report from a device names it.
+- **What happens:** the server read the first record of a datagram alone. A CoAP request behind it got no answer. A client
+  that closed its connection had one entry of the pool until the idle time ended.
+- **Fix:** the bridge takes each record of a datagram. A closure alert gets its answer, and the entry is free at once.
+  `native_coaps` and `native_coaps_server` cover this.
+
+## A TLS record that opens and breaks a rule gets the wrong alert
+
+- **Status:** FIXED 2026-12-29. A test of the KeyUpdate found it. No report from a device names it.
+- **What happens:** the engine answered `bad_record_mac` for each record that it did not take. RFC 8446 sec 5.4 has
+  `unexpected_message` for a handshake record with no content, and for a record that is padding alone.
+- **Fix:** the record layer now names the alert. `native_tls_record` covers each one.
+
+## The HTTP/3 server does not close for some frames and streams
+
+- **Status:** FIXED 2026-12-29. A compare of the server with RFC 9114 and RFC 9204 found it. No report from a device names
+  it.
+- **What happens:** the server read past these errors of a client. One is a DATA or a HEADERS frame on the control stream.
+  Others are a push stream and a second QPACK stream. It also read past a push ID that goes the wrong way, and past a QPACK instruction
+  that needs a dynamic table.
+- **Root cause:** the control stream had a rule for SETTINGS alone, and the QPACK streams had no reader.
+- **Fix:** each of these is now the connection error that its RFC names. `native_h3_conn` covers each one.
+
 ## An FTP upload larger than the send buffer fails
 
 - **Status:** FIXED 2026-12-29. A read of the session code found it. No report from a device names it.

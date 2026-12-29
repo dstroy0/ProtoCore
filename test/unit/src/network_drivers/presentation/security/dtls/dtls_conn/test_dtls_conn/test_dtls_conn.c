@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -1880,10 +1880,9 @@ void test_timer_idle_when_done_or_failed(void)
     DtlsServerV.process_args.out = out;
     DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
-    TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
-    DtlsServerV.alert_args.c = &g_dtls2;
-    DtlsServer.alert(dtls_server_work);
-    TEST_ASSERT_EQUAL_UINT8(10, DtlsServerV.value);
+    TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n); // An unprotected record does not end a handshake.
+    TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_WAIT_FINISHED, g_dtls2.state);
+    g_dtls2.state = DTLS_CONN_STATE_FAILED;
     DtlsServerV.timeout_ms_args.c = &g_dtls2;
     DtlsServer.timeout_ms(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
@@ -2683,35 +2682,6 @@ void test_epoch2_other_content_type_ignored(void)
     TEST_ASSERT_TRUE(DtlsServerV.ok);
 }
 
-void test_timer_stopped_by_done_state(void)
-{
-    embed_u8 server_ed_pub[32];
-    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
-    DtlsServerConfig cfg;
-    server_cfg(&cfg, server_ed_pub);
-    ClientSession st;
-    embed_u8 out[512];
-    TEST_ASSERT_TRUE(run_to_finished(&g_dtls, &cfg, &st));
-    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 0, out, EMBED_SIZEOF(out)) > 0);
-    DtlsServerV.established_args.c = &g_dtls;
-    DtlsServer.established(dtls_server_work);
-    TEST_ASSERT_TRUE(DtlsServerV.ok);
-
-    g_dtls.awaiting_reply = EMBED_TRUE;
-    advance_ms(PROTOCORE_DTLS_PTO_MAX_MS);
-    DtlsServerV.timeout_ms_args.c = &g_dtls;
-    DtlsServer.timeout_ms(dtls_server_work);
-    TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
-    DtlsServerV.on_timeout_args.c = &g_dtls;
-    DtlsServerV.on_timeout_args.out = out;
-    DtlsServerV.on_timeout_args.out_cap = EMBED_SIZEOF(out);
-    DtlsServer.on_timeout(dtls_server_work);
-    TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
-    DtlsServerV.alert_args.c = &g_dtls;
-    DtlsServer.alert(dtls_server_work);
-    TEST_ASSERT_EQUAL_UINT8(0, DtlsServerV.value);
-}
-
 void test_established_requires_app_keys(void)
 {
     embed_u8 server_ed_pub[32];
@@ -2726,7 +2696,7 @@ void test_established_requires_app_keys(void)
     DtlsServer.established(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.ok);
 
-    g_dtls.ep3_ready = EMBED_FALSE;
+    g_dtls.app_ready = EMBED_FALSE;
     DtlsServerV.established_args.c = &g_dtls;
     DtlsServer.established(dtls_server_work);
     TEST_ASSERT_FALSE(DtlsServerV.ok);
@@ -2994,7 +2964,7 @@ void test_application_records_with_a_connection_id(void)
     embed_word length = 0u;
     test_cid_handshake();
     const embed_word sent =
-        DtlsRecord.protect(dtls_record_work, &g_dtls.ep3_cli, 0, PROTOCORE_DTLS_CT_APPLICATION_DATA, PAYLOAD,
+        DtlsRecord.protect(dtls_record_work, &g_dtls.app_read[1].keys, 0, PROTOCORE_DTLS_CT_APPLICATION_DATA, PAYLOAD,
                            EMBED_SIZEOF(PAYLOAD), record, EMBED_SIZEOF(record), g_dtls.local_cid, g_dtls.local_cid_len);
     TEST_ASSERT_TRUE(sent > 0u);
     DtlsServerV.open_app_args.c = &g_dtls;
@@ -3017,7 +2987,525 @@ void test_application_records_with_a_connection_id(void)
     TEST_ASSERT_TRUE(DtlsServerV.n > 0);
     TEST_ASSERT_EQUAL_MEMORY(CLIENT_ID, record + 1, EMBED_SIZEOF(CLIENT_ID));
     DtlsCiphertext info;
-    TEST_ASSERT_TRUE(DtlsRecord.unprotect(dtls_record_work, &g_dtls.ep3_srv, 1, record, (embed_word)DtlsServerV.n,
+    TEST_ASSERT_TRUE(DtlsRecord.unprotect(dtls_record_work, &g_dtls.app_write, 1, record, (embed_word)DtlsServerV.n,
                                           plain, EMBED_SIZEOF(plain), &info, CLIENT_ID, EMBED_SIZEOF(CLIENT_ID)));
     TEST_ASSERT_EQUAL_MEMORY(PAYLOAD, plain, EMBED_SIZEOF(PAYLOAD));
+}
+
+// ---------------------------------------------------------------------------
+// Behind the handshake (RFC 9147 sec 5.8.4, sec 7, sec 8 and sec 9)
+// ---------------------------------------------------------------------------
+
+#define HS_REQUEST_CID 9u
+#define HS_NEW_CID 10u
+#define HS_KEY_UPDATE 24u
+
+// The client side of g_dtls: its keys, its secrets, and its next numbers.
+static DtlsRecordKeys g_cw, g_cr;
+static embed_u8 g_cw_secret[32], g_cr_secret[32];
+static embed_u64 g_cw_seq;
+static embed_u16 g_message; // the message_seq of the next message of the client
+static embed_u8 g_out[512]; // what the server sent
+static embed_word g_out_len;
+static embed_word g_data_len; // the application data that came out of the last record
+static embed_u8 g_data[256];
+static embed_bool g_is_data;
+
+static void client_follows(void)
+{
+    g_cw = g_dtls.app_read[1].keys;
+    g_cr = g_dtls.app_write;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_cw_secret, .src = g_dtls.ks.s + TLS13_KS_CLIENT_AP, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_cr_secret, .src = g_dtls.ks.s + TLS13_KS_SERVER_AP, .bytes = 32u);
+    g_cw_seq = 0u;
+    g_message = (embed_u16)(g_dtls.next_recv_msg_seq + 1u);
+}
+
+static void both_up(void)
+{
+    embed_u8 server_ed_pub[32];
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
+    DtlsServerConfig cfg;
+    server_cfg(&cfg, server_ed_pub);
+    ClientSession st;
+    TEST_ASSERT_TRUE(run_to_finished(&g_dtls, &cfg, &st));
+    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 0, g_out, EMBED_SIZEOF(g_out)) > 0);
+    client_follows();
+}
+
+// Move a secret and its keys by the rule of RFC 8446 sec 7.2, with HKDF itself and the label prefix of DTLS.
+static void side_moves(DtlsRecordKeys *keys, embed_u8 *secret)
+{
+    static embed_u8 work[IDEMIP_HKDF_WORK_BYTES] __attribute__((aligned(8)));
+    embed_u8 next[32];
+    const HkdfLabel terms = {.secret = secret, .prefix = "dtls13", .label = "traffic upd"};
+    TEST_ASSERT_TRUE(hkdf.expand_label(work, 32u, &terms, next, 32u));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = secret, .src = next, .bytes = 32u);
+    DtlsRecord.keys_derive(dtls_record_work, keys, DTLS_CIPHER_AES_128_GCM_SHA256, keys->epoch + 1u, next);
+}
+
+// The server opens the record in @p rec, and then writes what it owes into g_out.
+static void server_opens(const embed_u8 *rec, embed_word len)
+{
+    DtlsServerV.open_app_args.c = &g_dtls;
+    DtlsServerV.open_app_args.rec = rec;
+    DtlsServerV.open_app_args.rec_len = len;
+    DtlsServerV.open_app_args.out = g_data;
+    DtlsServerV.open_app_args.out_cap = EMBED_SIZEOF(g_data);
+    DtlsServerV.open_app_args.out_len = &g_data_len;
+    g_data_len = 0u;
+    DtlsServer.open_app(dtls_server_work);
+    g_is_data = DtlsServerV.ok;
+    DtlsServerV.control_args.c = &g_dtls;
+    DtlsServerV.control_args.out = g_out;
+    DtlsServerV.control_args.out_cap = EMBED_SIZEOF(g_out);
+    DtlsServer.control(dtls_server_work);
+    g_out_len = (embed_word)DtlsServerV.n;
+}
+
+// Send @p len octets as one record of the client under @p keys, with the number @p seq.
+static void client_puts(DtlsRecordKeys *keys, embed_u64 seq, embed_u8 type, const embed_u8 *body, embed_word len)
+{
+    embed_u8 rec[300];
+    const embed_word whole = DtlsRecord.protect(dtls_record_work, keys, seq, type, body, len, rec, EMBED_SIZEOF(rec),
+                                                g_dtls.cid_negotiated ? g_dtls.local_cid : EMBED_NULL,
+                                                g_dtls.cid_negotiated ? g_dtls.local_cid_len : 0u);
+    TEST_ASSERT_TRUE(whole > 0u);
+    server_opens(rec, whole);
+}
+
+// Send the message @p msg_seq of type @p type in one record under the current keys of the client.
+static void client_says(embed_u8 type, embed_u16 msg_seq, const embed_u8 *body, embed_u32 len)
+{
+    embed_u8 message[128];
+    const embed_word whole = DtlsHandshake.frag_build(dtls_handshake_work, type, msg_seq, len, 0u, body, len, message,
+                                                      EMBED_SIZEOF(message));
+    TEST_ASSERT_TRUE(whole > 0u);
+    client_puts(&g_cw, g_cw_seq++, PROTOCORE_DTLS_CT_HANDSHAKE, message, whole);
+}
+
+// Open the record of the server at @p at. The result is the place behind it, and @p info and @p plain have its content.
+static embed_word server_said(embed_word at, DtlsCiphertext *info, embed_u8 *plain)
+{
+    const embed_word cid_len = g_dtls.cid_negotiated ? g_dtls.peer_cid_len : 0u;
+    TEST_ASSERT_TRUE_MESSAGE(at < g_out_len, "the server sent fewer records");
+    const embed_word whole = ct_record_len(g_out + at, g_out_len - at, cid_len);
+    TEST_ASSERT_TRUE_MESSAGE(DtlsRecord.unprotect(dtls_record_work, &g_cr, 0u, g_out + at, whole, plain, 64u, info,
+                                                  cid_len != 0u ? g_dtls.peer_cid : EMBED_NULL, cid_len),
+                             "a record of the server did not open");
+    return at + whole;
+}
+
+// The record at @p at is an ACK of the record @p seq of epoch @p epoch.
+static embed_word server_acks(embed_word at, embed_u64 epoch, embed_u64 seq)
+{
+    embed_u8 plain[64];
+    DtlsCiphertext info;
+    DtlsRecordNumber named[2];
+    embed_word count = 0u;
+    const embed_word next = server_said(at, &info, plain);
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_ACK, info.content_type);
+    TEST_ASSERT_TRUE(DtlsHandshake.ack_parse(dtls_handshake_work, plain, info.pt_len, named, 2u, &count));
+    TEST_ASSERT_EQUAL_size_t(1u, count);
+    TEST_ASSERT_EQUAL_UINT64(epoch, named[0].epoch);
+    TEST_ASSERT_EQUAL_UINT64(seq, named[0].seq);
+    return next;
+}
+
+// The record at @p at has one message. @p seq gets the number of the record.
+static embed_word server_message(embed_word at, embed_u8 type, const embed_u8 *body, embed_word len, embed_u64 *seq)
+{
+    embed_u8 plain[64];
+    DtlsCiphertext info;
+    DtlsHsHeader head;
+    const embed_word next = server_said(at, &info, plain);
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_HANDSHAKE, info.content_type);
+    TEST_ASSERT_EQUAL_size_t(info.pt_len, DtlsHandshake.header_parse(dtls_handshake_work, plain, info.pt_len, &head));
+    TEST_ASSERT_EQUAL_UINT8(type, head.msg_type);
+    TEST_ASSERT_EQUAL_UINT32(len, head.length);
+    TEST_ASSERT_EQUAL_MEMORY(body, head.fragment, len);
+    *seq = info.seq;
+    return next;
+}
+
+static void client_acks(embed_u64 epoch, embed_u64 seq)
+{
+    embed_u8 body[32];
+    const DtlsRecordNumber named = {.epoch = epoch, .seq = seq};
+    const embed_word len = DtlsHandshake.ack_build(dtls_handshake_work, &named, 1u, body, EMBED_SIZEOF(body));
+    client_puts(&g_cw, g_cw_seq++, PROTOCORE_DTLS_CT_ACK, body, len);
+}
+
+static void data_opens(DtlsRecordKeys *keys, embed_u64 seq)
+{
+    client_puts(keys, seq, PROTOCORE_DTLS_CT_APPLICATION_DATA, (const embed_u8 *)"data", 4u);
+    TEST_ASSERT_TRUE(g_is_data);
+    TEST_ASSERT_EQUAL_size_t(4u, g_data_len);
+}
+
+// The server seals data, and the client opens it under its keys of the epoch @p epoch.
+static void server_data(embed_u64 epoch)
+{
+    embed_u8 plain[64];
+    DtlsCiphertext info;
+    DtlsServerV.seal_app_args.c = &g_dtls;
+    DtlsServerV.seal_app_args.data = (const embed_u8 *)"back";
+    DtlsServerV.seal_app_args.len = 4u;
+    DtlsServerV.seal_app_args.out = g_out;
+    DtlsServerV.seal_app_args.out_cap = EMBED_SIZEOF(g_out);
+    DtlsServer.seal_app(dtls_server_work);
+    g_out_len = (embed_word)DtlsServerV.n;
+    (void)server_said(0u, &info, plain);
+    TEST_ASSERT_EQUAL_UINT64(epoch, g_cr.epoch);
+    TEST_ASSERT_EQUAL_MEMORY("back", plain, 4u);
+}
+
+static const embed_u8 QUIET[1] = {0u};
+static const embed_u8 ASKS[1] = {1u};
+
+// RFC 9147 sec 8: the server ACKs a KeyUpdate and moves its read keys. It keeps the keys of the last epoch, for a
+// second copy of the message and for late records. The epoch bits of a record go round after four epochs.
+void test_rfc9147_s8_the_server_follows_a_key_update(void)
+{
+    both_up();
+    for (embed_u64 epoch = 3u; epoch < 9u; epoch++)
+    {
+        const embed_u64 seq = g_cw_seq;
+        client_says(HS_KEY_UPDATE, g_message, QUIET, 1u);
+        TEST_ASSERT_EQUAL_size_t(g_out_len, server_acks(0u, epoch, seq));
+        client_says(HS_KEY_UPDATE, g_message, QUIET, 1u); // The ACK did not arrive.
+        TEST_ASSERT_EQUAL_size_t(g_out_len, server_acks(0u, epoch, seq + 1u));
+        TEST_ASSERT_EQUAL_UINT64(epoch + 1u, g_dtls.read_epoch);
+        g_message++;
+        DtlsRecordKeys late = g_cw;
+        side_moves(&g_cw, g_cw_secret);
+        g_cw_seq = 0u;
+        data_opens(&g_cw, g_cw_seq++);
+        TEST_ASSERT_EQUAL_size_t(0u, g_out_len);
+        data_opens(&late, seq + 5u);
+    }
+    server_data(3u); // The client asked for nothing.
+}
+
+// RFC 9147 sec 8: a request gets a KeyUpdate back. The server sends it again until an ACK comes, and it uses the new
+// write keys only after that ACK. An ACK of any copy counts (sec 7.2).
+void test_rfc9147_s8_a_request_gets_a_key_update_back(void)
+{
+    both_up();
+    embed_u64 first = 0u;
+    embed_u64 copy = 0u;
+    client_says(HS_KEY_UPDATE, g_message++, ASKS, 1u);
+    side_moves(&g_cw, g_cw_secret);
+    g_cw_seq = 0u;
+    embed_word at = server_acks(0u, 3u, 0u);
+    TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(at, HS_KEY_UPDATE, QUIET, 1u, &first));
+    server_data(3u);
+    client_says(HS_KEY_UPDATE, g_message++, ASKS, 1u); // The KeyUpdate in flight stays the one message.
+    side_moves(&g_cw, g_cw_secret);
+    g_cw_seq = 0u;
+    TEST_ASSERT_EQUAL_size_t(g_out_len, server_acks(0u, 4u, 0u));
+
+    DtlsServerV.timeout_ms_args.c = &g_dtls;
+    DtlsServer.timeout_ms(dtls_server_work);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DTLS_PTO_INITIAL_MS, DtlsServerV.n);
+    advance_ms(PROTOCORE_DTLS_PTO_INITIAL_MS);
+    DtlsServerV.on_timeout_args.c = &g_dtls;
+    DtlsServerV.on_timeout_args.out = g_out;
+    DtlsServerV.on_timeout_args.out_cap = EMBED_SIZEOF(g_out);
+    DtlsServer.on_timeout(dtls_server_work);
+    g_out_len = (embed_word)DtlsServerV.n;
+    TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(0u, HS_KEY_UPDATE, QUIET, 1u, &copy));
+    TEST_ASSERT_GREATER_THAN_UINT64(first, copy);
+
+    client_acks(3u, copy + 7u); // The number of no copy
+    client_acks(4u, first);     // The wrong epoch
+    server_data(3u);
+    client_acks(3u, first);
+    side_moves(&g_cr, g_cr_secret);
+    // The second request gets its answer now, under the first new key.
+    TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(0u, HS_KEY_UPDATE, QUIET, 1u, &first));
+    TEST_ASSERT_EQUAL_UINT64(0u, first);
+    client_acks(4u, first);
+    side_moves(&g_cr, g_cr_secret);
+    TEST_ASSERT_EQUAL_size_t(0u, g_out_len);
+    server_data(5u);
+    DtlsServer.timeout_ms(dtls_server_work);
+    TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
+}
+
+// A client that never sends the ACK does not answer now. The connection ends after the last copy.
+void test_a_key_update_with_no_ack_ends_the_connection(void)
+{
+    both_up();
+    client_says(HS_KEY_UPDATE, g_message++, ASKS, 1u);
+    for (embed_word copy = 0u; copy <= PROTOCORE_DTLS_MAX_RETRANSMITS; copy++)
+    {
+        TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_DONE, g_dtls.state);
+        advance_ms(PROTOCORE_DTLS_PTO_MAX_MS);
+        DtlsServerV.on_timeout_args.c = &g_dtls;
+        DtlsServerV.on_timeout_args.out = g_out;
+        DtlsServerV.on_timeout_args.out_cap = EMBED_SIZEOF(g_out);
+        DtlsServer.on_timeout(dtls_server_work);
+        TEST_ASSERT_EQUAL(copy < PROTOCORE_DTLS_MAX_RETRANSMITS, DtlsServerV.n > 0);
+    }
+    TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);
+}
+
+// A message of the client that breaks a rule ends the connection, because its record has protection.
+void test_rfc9147_s9_a_malformed_message_ends_the_connection(void)
+{
+    static const embed_u8 IMMEDIATE[4] = {0u, 1u, 0u, 0u};
+    static const struct
+    {
+        embed_u8 type;
+        embed_u8 body[8];
+        embed_u32 len;
+        embed_bool with_cid;
+        embed_u8 alert;
+    } BAD[] = {{HS_KEY_UPDATE, {2u}, 1u, EMBED_FALSE, 47u},
+               {HS_KEY_UPDATE, {0u, 0u}, 2u, EMBED_FALSE, 50u},
+               {HS_KEY_UPDATE, {0u}, 0u, EMBED_FALSE, 50u},
+               {TLS_HS_CLIENT_HELLO, {0u}, 1u, EMBED_FALSE, 10u},
+               {HS_NEW_CID, {0u, 1u, 0u, 0u}, 4u, EMBED_FALSE, 10u},
+               {HS_REQUEST_CID, {1u}, 1u, EMBED_FALSE, 10u},
+               {HS_REQUEST_CID, {1u, 1u}, 2u, EMBED_TRUE, 50u},
+               {HS_NEW_CID, {0u, 0u}, 2u, EMBED_TRUE, 50u},
+               {HS_NEW_CID, {0u, 5u, 0u, 0u}, 4u, EMBED_TRUE, 50u},
+               {HS_NEW_CID, {0u, 2u, 2u, 1u, 0u}, 5u, EMBED_TRUE, 50u},
+               {HS_NEW_CID, {0u, 2u, 1u, 1u, 2u}, 5u, EMBED_TRUE, 47u},
+               {HS_NEW_CID, {0u, 0u, 0u}, 3u, EMBED_TRUE, 47u}};
+    for (embed_word i = 0u; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
+    {
+        if (BAD[i].with_cid)
+        {
+            test_cid_handshake();
+            client_follows();
+        }
+        else
+        {
+            both_up();
+        }
+        client_says(BAD[i].type, g_message, BAD[i].body, BAD[i].len);
+        TEST_ASSERT_EQUAL_size_t(0u, g_out_len);
+        TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);
+        DtlsServerV.alert_args.c = &g_dtls;
+        DtlsServer.alert(dtls_server_work);
+        TEST_ASSERT_EQUAL_UINT8(BAD[i].alert, DtlsServerV.value);
+    }
+    // Sec 9: a client that has an empty ID can send no new one.
+    test_cid_handshake();
+    client_follows();
+    g_dtls.peer_cid_len = 0u;
+    client_says(HS_NEW_CID, g_message, IMMEDIATE, EMBED_SIZEOF(IMMEDIATE));
+    TEST_ASSERT_EQUAL_UINT8(10u, g_dtls.alert);
+    test_cid_handshake();
+    client_follows();
+    // An empty ID of the server is in no record. Thus the client cannot ask for more of them.
+    const embed_u8 kept = g_dtls.local_cid_len;
+    embed_u8 rec[64];
+    embed_u8 message[16];
+    const embed_word whole = DtlsHandshake.frag_build(dtls_handshake_work, HS_REQUEST_CID, g_message, 1u, 0u, ASKS, 1u,
+                                                      message, EMBED_SIZEOF(message));
+    TEST_ASSERT_TRUE(kept > 0u);
+    g_dtls.local_cid_len = 0u;
+    server_opens(rec, DtlsRecord.protect(dtls_record_work, &g_cw, 0u, PROTOCORE_DTLS_CT_HANDSHAKE, message, whole, rec,
+                                         EMBED_SIZEOF(rec), EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT8(10u, g_dtls.alert);
+}
+
+// A record with a cut handshake header is a decode_error, and one with a message that is too long. A KeyUpdate ends its
+// record.
+void test_a_record_of_broken_messages_ends_the_connection(void)
+{
+    embed_u8 body[64] = {0u};
+    both_up();
+    client_puts(&g_cw, 0u, PROTOCORE_DTLS_CT_HANDSHAKE, body, 5u);
+    TEST_ASSERT_EQUAL_UINT8(50u, g_dtls.alert);
+
+    both_up();
+    const embed_word one =
+        DtlsHandshake.frag_build(dtls_handshake_work, HS_NEW_CID, g_message, 0xFFFFu, 0u, body, 1u, body + 32u, 32u);
+    client_puts(&g_cw, 0u, PROTOCORE_DTLS_CT_HANDSHAKE, body + 32u, one);
+    TEST_ASSERT_EQUAL_UINT8(50u, g_dtls.alert);
+
+    both_up();
+    embed_word two =
+        DtlsHandshake.frag_build(dtls_handshake_work, HS_KEY_UPDATE, g_message, 1u, 0u, QUIET, 1u, body, 32u);
+    two += DtlsHandshake.frag_build(dtls_handshake_work, HS_KEY_UPDATE, (embed_u16)(g_message + 1u), 1u, 0u, QUIET, 1u,
+                                    body + two, 32u);
+    client_puts(&g_cw, 0u, PROTOCORE_DTLS_CT_HANDSHAKE, body, two);
+    TEST_ASSERT_EQUAL_UINT8(10u, g_dtls.alert);
+}
+
+// RFC 9147 sec 9: with cid_immediate, each later record has the first new ID that has room. A spare ID changes nothing.
+// A request gets a NewConnectionId with no ID in it, as the section permits. A message can come in two records.
+void test_rfc9147_s9_the_connection_id_messages(void)
+{
+    static const embed_u8 SPARE[5] = {0u, 2u, 1u, 0x77u, 1u};
+    static const embed_u8 NEW[17] = {0u, 14u, 9u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 3u, 0xE1u, 0xE2u, 0xE3u, 0u};
+    static const embed_u8 NEW_ID[3] = {0xE1u, 0xE2u, 0xE3u};
+    static const embed_u8 NO_ID[3] = {0u, 0u, 1u};
+    test_cid_handshake();
+    client_follows();
+    client_says(HS_NEW_CID, g_message++, SPARE, EMBED_SIZEOF(SPARE));
+    (void)server_acks(0u, 3u, 0u);
+    TEST_ASSERT_EQUAL_HEX8(0xC1u, g_dtls.peer_cid[0]);
+
+    embed_u8 half[40];
+    embed_word len = DtlsHandshake.frag_build(dtls_handshake_work, HS_NEW_CID, g_message, EMBED_SIZEOF(NEW), 10u,
+                                              NEW + 10u, 7u, half, EMBED_SIZEOF(half));
+    client_puts(&g_cw, g_cw_seq++, PROTOCORE_DTLS_CT_HANDSHAKE, half, len);
+    (void)server_acks(0u, 3u, 1u); // This end kept the part.
+    len = DtlsHandshake.frag_build(dtls_handshake_work, HS_NEW_CID, g_message++, EMBED_SIZEOF(NEW), 0u, NEW, 10u, half,
+                                   EMBED_SIZEOF(half));
+    client_puts(&g_cw, g_cw_seq++, PROTOCORE_DTLS_CT_HANDSHAKE, half, len);
+    TEST_ASSERT_EQUAL_UINT8(3u, g_dtls.peer_cid_len);
+    TEST_ASSERT_EQUAL_MEMORY(NEW_ID, g_out + 1u, 3u);
+    (void)server_acks(0u, 3u, 2u);
+
+    embed_u64 seq = 0u;
+    g_dtls.update_due = EMBED_TRUE;
+    client_says(HS_REQUEST_CID, g_message++, ASKS, 1u);
+    const embed_word at = server_acks(0u, 3u, 3u);
+    TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(at, HS_NEW_CID, NO_ID, EMBED_SIZEOF(NO_ID), &seq));
+    client_acks(3u, seq);
+    TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(0u, HS_KEY_UPDATE, QUIET, 1u, &seq)); // It had to wait.
+    TEST_ASSERT_EQUAL_UINT64(3u, g_dtls.app_write.epoch);
+}
+
+// RFC 9147 sec 7: no ACK for a message that comes before its turn, because this end does not keep it.
+void test_rfc9147_s7_a_message_ahead_of_its_turn_gets_no_ack(void)
+{
+    both_up();
+    client_says(HS_KEY_UPDATE, (embed_u16)(g_message + 1u), QUIET, 1u);
+    TEST_ASSERT_EQUAL_size_t(0u, g_out_len);
+    TEST_ASSERT_EQUAL_UINT64(3u, g_dtls.read_epoch);
+    client_says(HS_KEY_UPDATE, g_message, QUIET, 1u);
+    (void)server_acks(0u, 3u, 1u);
+}
+
+// RFC 9147 sec 4.5.3: a new key before the limit of records, and no record past it. Records that do not open count for
+// each key. At one half of their limit the server asks for a new key of the client. Past the limit the connection ends.
+void test_rfc9147_s4_5_3_the_limits_of_a_key(void)
+{
+    embed_u64 seq = 0u;
+    both_up();
+    g_dtls.tx_seq_app = 0x400000u - 1u;
+    data_opens(&g_cw, g_cw_seq++);
+    TEST_ASSERT_EQUAL_size_t(0u, g_out_len);
+    for (embed_u8 turn = 0u; turn < 2u; turn++)
+    {
+        DtlsServerV.seal_app_args.c = &g_dtls;
+        DtlsServerV.seal_app_args.data = QUIET;
+        DtlsServerV.seal_app_args.len = 1u;
+        DtlsServerV.seal_app_args.out = g_out;
+        DtlsServerV.seal_app_args.out_cap = EMBED_SIZEOF(g_out);
+        DtlsServer.seal_app(dtls_server_work);
+        TEST_ASSERT_TRUE(DtlsServerV.n > 0);
+        TEST_ASSERT_EQUAL(turn == 1u, g_dtls.update_due);
+    }
+    g_dtls.tx_seq_app = 0x800000u;
+    DtlsServer.seal_app(dtls_server_work);
+    TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
+
+    both_up();
+    embed_u8 forged[32];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = forged, .val = 0xA5, .bytes = EMBED_SIZEOF(forged));
+    forged[0] = 0x2B; // The epoch bits of 3, a number of 16 bits, and no length
+    g_dtls.app_read[1].failed = 0x7FFFFFFFFull;
+    server_opens(forged, EMBED_SIZEOF(forged));
+    TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(0u, HS_KEY_UPDATE, ASKS, 1u, &seq));
+    server_opens(forged, EMBED_SIZEOF(forged));
+    TEST_ASSERT_EQUAL_size_t(0u, g_out_len);
+    g_dtls.app_read[1].failed = 0xFFFFFFFFFull;
+    server_opens(forged, EMBED_SIZEOF(forged));
+    TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_DONE, g_dtls.state);
+    server_opens(forged, EMBED_SIZEOF(forged));
+    TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);
+}
+
+// RFC 9147 sec 8: a sender does not pass the epoch 2^48-1, and it does not answer a request there.
+void test_rfc9147_s8_the_last_epoch_gets_no_key_update(void)
+{
+    both_up();
+    g_dtls.app_write.epoch = 0xFFFFFFFFFFFFull;
+    g_cr.epoch = 0xFFFFFFFFFFFFull;
+    client_says(HS_KEY_UPDATE, g_message, ASKS, 1u);
+    TEST_ASSERT_EQUAL_size_t(g_out_len, server_acks(0u, 3u, 0u));
+}
+
+// RFC 8446 sec 6.1: a close_notify gets the one of this end, and no data behind it counts (RFC 9147 sec 5.10). A fatal
+// alert ends the connection with no answer. A user_canceled asks for nothing.
+void test_rfc9147_s5_10_the_alerts_of_the_client(void)
+{
+    static const embed_u8 CLOSE[2] = {1u, 0u};
+    static const embed_u8 CANCELED[2] = {1u, 90u};
+    static const embed_u8 FATAL[2] = {2u, 80u};
+    embed_u8 plain[64];
+    DtlsCiphertext info;
+    both_up();
+    client_puts(&g_cw, 0u, PROTOCORE_DTLS_CT_ALERT, CANCELED, 2u);
+    data_opens(&g_cw, 1u);
+    client_puts(&g_cw, 2u, PROTOCORE_DTLS_CT_ALERT, CLOSE, 2u);
+    TEST_ASSERT_EQUAL_size_t(g_out_len, server_said(0u, &info, plain));
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_ALERT, info.content_type);
+    TEST_ASSERT_EQUAL_MEMORY(CLOSE, plain, 2u);
+    TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);
+    client_puts(&g_cw, 3u, PROTOCORE_DTLS_CT_APPLICATION_DATA, CLOSE, 2u);
+    TEST_ASSERT_FALSE(g_is_data);
+
+    both_up();
+    g_dtls.close_due = EMBED_TRUE;
+    client_puts(&g_cw, 0u, PROTOCORE_DTLS_CT_APPLICATION_DATA, CLOSE, 2u);
+    TEST_ASSERT_FALSE(g_is_data);
+    for (embed_word len = 1u; len <= 2u; len++)
+    {
+        both_up();
+        client_puts(&g_cw, 0u, PROTOCORE_DTLS_CT_ALERT, FATAL, len);
+        TEST_ASSERT_EQUAL_size_t(0u, g_out_len);
+        TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);
+    }
+}
+
+// RFC 9147 sec 4.5.2: anyone can forge a record with no protection. One of them does not end a handshake that waits for
+// the Finished, and it does not end a connection.
+void test_rfc9147_s4_5_2_a_forged_plaintext_record_changes_nothing(void)
+{
+    embed_u8 message[40] = {TLS_HS_CLIENT_HELLO, 0u, 0u, 4u};
+    embed_u8 rec[80];
+    both_up();
+    for (embed_u16 msg_seq = 0u; msg_seq < 4u; msg_seq++)
+    {
+        const embed_word len = plain_hs_record(rec, EMBED_SIZEOF(rec), message, 8u, msg_seq, msg_seq);
+        TEST_ASSERT_TRUE(len > 0u);
+        DtlsServerV.process_args.c = &g_dtls;
+        DtlsServerV.process_args.dgram = rec;
+        DtlsServerV.process_args.len = len;
+        DtlsServerV.process_args.out = g_out;
+        DtlsServerV.process_args.out_cap = EMBED_SIZEOF(g_out);
+        DtlsServer.process(dtls_server_work);
+        TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
+    }
+    data_opens(&g_cw, 0u);
+}
+
+// A record that is no application record of this end goes to the handshake, and open_app takes none of it.
+void test_the_records_of_an_application_epoch(void)
+{
+    both_up();
+    static const embed_u8 FIRST[5] = {0x2Fu, 0x2Cu, 0x2Eu, 0x16u, 0x2Du};
+    for (embed_word i = 0u; i < EMBED_SIZEOF(FIRST); i++)
+    {
+        DtlsServerV.is_app_args.c = &g_dtls;
+        DtlsServerV.is_app_args.first = FIRST[i];
+        DtlsServer.is_app(dtls_server_work);
+        TEST_ASSERT_EQUAL(i == 0u, DtlsServerV.ok);
+    }
+    server_opens(FIRST, 0u);
+    TEST_ASSERT_FALSE(g_is_data);
+    server_opens(FIRST, 1u); // A record that ends in its header
+    TEST_ASSERT_FALSE(g_is_data);
+    client_puts(&g_cw, 0u, PROTOCORE_DTLS_CT_CHANGE_CIPHER_SPEC, ASKS, 1u);
+    TEST_ASSERT_FALSE(g_is_data);
+    TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_DONE, g_dtls.state);
 }

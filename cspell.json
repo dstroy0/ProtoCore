@@ -1295,6 +1295,7 @@
     "rpos",
     "RPUSH",
     "rsa-sha2-256",
+    "rsae",
     "RSASSA",
     "RSSI",
     "rssi",

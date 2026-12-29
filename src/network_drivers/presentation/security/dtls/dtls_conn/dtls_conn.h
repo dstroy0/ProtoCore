@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -121,6 +121,14 @@ typedef struct
     embed_u16 pmtu;                 ///< largest datagram this path takes; 0 uses PROTOCORE_DTLS_PMTU_DEFAULT (§4.3)
 } DtlsServerConfig;
 
+/** @brief The read side of one application epoch: its keys, its replay window, and the records that did not open. */
+typedef struct
+{
+    DtlsRecordKeys keys;
+    DtlsReplayWindow replay;
+    embed_u64 failed; ///< the records that failed authentication under these keys (sec 4.5.3)
+} DtlsAppRead;
+
 /** @brief One DTLS 1.3 server handshake. Owns all per-connection state; no heap. */
 typedef struct
 {
@@ -142,22 +150,35 @@ typedef struct
     embed_u8 mac_work[IDEMIP_SHA256_STREAM_BYTES]; ///< the stateless HelloRetryRequest cookie's MAC
     DtlsRecordKeys ep2_srv;                        ///< epoch 2 server write keys (handshake traffic)
     DtlsRecordKeys ep2_cli;                        ///< epoch 2 client read keys
-    DtlsRecordKeys ep3_srv;                        ///< epoch 3 server write keys (application traffic)
-    DtlsRecordKeys ep3_cli;                        ///< epoch 3 client read keys
-    embed_bool ep2_ready;                          ///< epoch 2 keys installed
-    embed_bool ep3_ready;                          ///< epoch 3 keys installed
-    embed_u8 hs_finished_hash[TLS13_SECRET_MAX];   ///< Transcript-Hash(CH..server Finished)
+    DtlsRecordKeys app_write;                      ///< the write keys of the application epoch, 3 or later
+    DtlsAppRead app_read[2]; ///< the read side of read_epoch and of the epoch before it, each at epoch & 1
+    embed_u64 read_epoch;    ///< the epoch of the newest read keys (sec 8)
+    embed_bool ep2_ready;    ///< epoch 2 keys installed
+    embed_bool app_ready;    ///< the application keys are in place
+    embed_u8 hs_finished_hash[TLS13_SECRET_MAX]; ///< Transcript-Hash(CH..server Finished)
 
     embed_u64 tx_seq_ep0;        ///< next outbound record sequence number, epoch 0
     embed_u64 tx_seq_ep2;        ///< next outbound record sequence number, epoch 2
-    embed_u64 tx_seq_ep3;        ///< next outbound record sequence number, epoch 3
+    embed_u64 tx_seq_app;        ///< next outbound record sequence number, application epoch
     embed_u16 tx_msg_seq;        ///< next outbound handshake message_seq (advances across an optional HRR)
     embed_bool hrr_sent;         ///< a HelloRetryRequest was sent; the next ClientHello is the retry (§5.1)
     embed_u16 next_recv_msg_seq; ///< handshake message_seq expected next from the client
     DtlsReplayWindow replay_ep2; ///< anti-replay window for inbound epoch-2 records
-    DtlsReplayWindow replay_ep3; ///< anti-replay window for inbound epoch-3 (application) records
-    embed_u64 rx_ep2_seq;        ///< sequence number of the last inbound epoch-2 record (the client Finished)
-    embed_bool hs_ack_sent;      ///< the client Finished has been acknowledged (RFC 9147 §5.8.3 / §7)
+
+    // The messages behind the handshake (sec 5.8.4). One message of this end is in flight at a time, on the timer of
+    // the flight: a KeyUpdate, or the answer to a RequestConnectionId. An ACK of any copy of it ends the wait.
+    DtlsRecordNumber ack_rn;                                ///< the record that the next ACK names
+    embed_bool ack_due;                                     ///< this end owes that ACK
+    embed_bool update_due;                                  ///< a KeyUpdate must go out
+    embed_bool update_asks;                                 ///< that KeyUpdate asks for one of the client
+    embed_bool cid_due;                                     ///< a NewConnectionId must go out
+    embed_bool close_due;                                   ///< the client closed, and this end owes its close_notify
+    embed_u8 post_type;                                     ///< the type of the message in flight
+    embed_u16 post_msg_seq;                                 ///< its message_seq
+    embed_u64 post_seq[PROTOCORE_DTLS_MAX_RETRANSMITS + 1]; ///< the record of each copy of it
+
+    embed_u64 rx_ep2_seq;   ///< sequence number of the last inbound epoch-2 record (the client Finished)
+    embed_bool hs_ack_sent; ///< the client Finished has been acknowledged (RFC 9147 §5.8.3 / §7)
     embed_u8 peer_addr[PROTOCORE_DTLS_PEER_ADDR_MAX]; ///< serialized peer address the HRR cookie is bound to (§5.1)
     embed_u8 peer_addr_len;                           ///< bytes of @ref peer_addr in use (0 = no address bound)
 
@@ -265,6 +286,21 @@ typedef struct
     embed_word *out_len;
 } DtlsServerOpenAppArgs;
 
+/** @brief What is_app takes: c, first. */
+typedef struct
+{
+    const DtlsConn *c;
+    embed_u8 first; ///< the first octet of a record
+} DtlsServerIsAppArgs;
+
+/** @brief What control takes: c, out, out_cap. */
+typedef struct
+{
+    DtlsConn *c;
+    embed_u8 *out;
+    embed_word out_cap;
+} DtlsServerControlArgs;
+
 /** @brief What seal_app takes: c, data, len, out, out_cap. */
 typedef struct
 {
@@ -311,6 +347,10 @@ typedef struct
  *                                 what open_app takes: c, rec, rec_len, out, out_cap, out_len
  * @var DtlsServerVars::seal_app_args
  *                                 what seal_app takes: c, data, len, out, out_cap
+ * @var DtlsServerVars::is_app_args
+ *                               what is_app takes: c, first
+ * @var DtlsServerVars::control_args
+ *                                what control takes: c, out, out_cap
  * @var DtlsServerVars::ok
  *                      a call's true/false outcome
  * @var DtlsServerVars::n
@@ -338,7 +378,13 @@ typedef struct
  * @var DtlsConnNs::local_cid
  *                             this side's connection id, and its length
  * @var DtlsConnNs::open_app
- *                            open one application-data record once the handshake is done
+ *                            open one record of an application epoch. @c ok is true for application data.
+ *      @c n is the length of the record, thus the next record of the datagram starts there
+ * @var DtlsConnNs::is_app
+ *                          whether a record belongs to open_app. If not, it belongs to process
+ * @var DtlsConnNs::control
+ *                           write the records that open_app made due: an ACK, a KeyUpdate, a
+ *      NewConnectionId or a close_notify. @c n is their length
  * @var DtlsConnNs::seal_app
  *                            seal application data into one record
  *
@@ -358,6 +404,8 @@ typedef struct
     DtlsServerLocalCidArgs local_cid_args;
     DtlsServerOpenAppArgs open_app_args;
     DtlsServerSealAppArgs seal_app_args;
+    DtlsServerIsAppArgs is_app_args;
+    DtlsServerControlArgs control_args;
     embed_bool ok;
     int n;
     embed_u8 value;
@@ -381,6 +429,8 @@ typedef struct
     void (*const local_cid)(const embed_u8 *work);
     void (*const open_app)(const embed_u8 *work);
     void (*const seal_app)(const embed_u8 *work);
+    void (*const is_app)(const embed_u8 *work);
+    void (*const control)(const embed_u8 *work);
 } DtlsConnNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -396,6 +446,8 @@ void protocore_dtls_server_app_read_keys(const embed_u8 *work);
 void protocore_dtls_server_local_cid(const embed_u8 *work);
 void protocore_dtls_server_open_app(const embed_u8 *work);
 void protocore_dtls_server_seal_app(const embed_u8 *work);
+void protocore_dtls_server_is_app(const embed_u8 *work);
+void protocore_dtls_server_control(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `DtlsServer.init(work)` resolves to a named
@@ -413,6 +465,8 @@ static const DtlsConnNs DtlsServer __attribute__((unused)) = {
     .local_cid = protocore_dtls_server_local_cid,
     .open_app = protocore_dtls_server_open_app,
     .seal_app = protocore_dtls_server_seal_app,
+    .is_app = protocore_dtls_server_is_app,
+    .control = protocore_dtls_server_control,
 };
 
 EMBED_END_DECLS

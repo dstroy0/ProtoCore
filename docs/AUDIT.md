@@ -15,7 +15,10 @@ that a wire format is correct. Where no real peer is in the harness, the evidenc
 fixed vectors from the specification.
 
 A genuine gap breaks a compliant peer or violates a MUST. Each one becomes a bug in [BUGS.md](BUGS.md)
-and a regression test. No gap is open, apart from the scope boundaries in [ROADMAP.md](ROADMAP.md).
+and a regression test. The gaps that are open have the status OPEN there.
+
+A result mark says that a person read the key rules of a standard. It does not say that each rule has a check. The
+[traceability matrix](TRACEABILITY.md) has each rule of each RFC, and it lists the rules with no link to code or to a test.
 
 **Result marks:**
 

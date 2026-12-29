@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -102,7 +102,10 @@ typedef struct
 
     QuicPacketKeys hs_client; ///< Handshake: opens client packets
     QuicPacketKeys hs_server; ///< Handshake: seals server packets
-    QuicPacketKeys ap_client; ///< 1-RTT: opens client packets
+    // 1-RTT: opens client packets, one set for each value of the Key Phase bit (RFC 9001 sec 6). The set of
+    // key_phase is in use. The other one is the next set, or the last one for a time after a key update.
+    QuicPacketKeys ap_client[2];
+    embed_u8 key_phase;       ///< the Key Phase bit of the packets that this end sends
     QuicPacketKeys ap_server; ///< 1-RTT: seals server packets
 
     embed_u8 hs_finished_hash[TLS13_SECRET_MAX]; ///< H(ClientHello..server Finished), to verify client Finished
@@ -199,6 +202,11 @@ typedef struct
  *                               the pending outbound CRYPTO flight for level (QUIC_ENC_INITIAL / ...
  * @var QuicTlsServerNs::keys
  *                             the packet-protection keys for level (QUIC_ENC_HANDSHAKE / ...
+ * @var QuicTlsServerNs::key_update
+ *                                   move the 1-RTT keys of @c keys_args.qt to the other Key Phase
+ * @var QuicTlsServerNs::key_next
+ *                                 derive the next set of keys for the client packets of @c keys_args.qt, in
+ *      the place of the set that is not in use
  * @var QuicTlsServerNs::peer_params
  *                                    the client's parsed transport parameters (valid once the ...
  *
@@ -230,6 +238,8 @@ typedef struct
     void (*const flight)(const embed_u8 *work);
     void (*const keys)(const embed_u8 *work);
     void (*const peer_params)(const embed_u8 *work);
+    void (*const key_update)(const embed_u8 *work);
+    void (*const key_next)(const embed_u8 *work);
 } QuicTlsServerNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -239,6 +249,8 @@ void protocore_quic_tls_server_recv_crypto(const embed_u8 *work);
 void protocore_quic_tls_server_flight(const embed_u8 *work);
 void protocore_quic_tls_server_keys(const embed_u8 *work);
 void protocore_quic_tls_server_peer_params(const embed_u8 *work);
+void protocore_quic_tls_server_key_update(const embed_u8 *work);
+void protocore_quic_tls_server_key_next(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `QuicTlsServer.server_init(work)` resolves to a
@@ -250,6 +262,8 @@ static const QuicTlsServerNs QuicTlsServer __attribute__((unused)) = {
     .flight = protocore_quic_tls_server_flight,
     .keys = protocore_quic_tls_server_keys,
     .peer_params = protocore_quic_tls_server_peer_params,
+    .key_update = protocore_quic_tls_server_key_update,
+    .key_next = protocore_quic_tls_server_key_next,
 };
 
 EMBED_END_DECLS

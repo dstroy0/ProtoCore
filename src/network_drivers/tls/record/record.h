@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -181,6 +181,8 @@ typedef struct
  *                                   a call's true/false outcome
  * @var TlsRecordVars::n
  *                                   bytes written, or the record length consumed; 0 on refusal
+ * @var TlsRecordVars::alert
+ *                                   the alert for a record that an unprotect did not open
  * @var TlsRecordNs::keys_derive
  *                                derive the record keys of one direction from a 32-byte TLS 1.3 traffic
  *      secret. RFC 8446 sec 7.3: key and iv are each an HKDF-Expand-Label of it under the "tls13 "
@@ -214,6 +216,7 @@ typedef struct
     TlsRecordOut out_args;
     embed_bool ok;
     embed_word n;
+    embed_u8 alert;
 } TlsRecordVars;
 
 /** @brief The operands and the outcome. */

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_DTLS_RECORD_H
@@ -79,7 +79,7 @@ EMBED_ENUM_BYTE(DtlsCipher, DTLS_CIPHER_AES_128_GCM_SHA256 = 0);
 typedef struct
 {
     DtlsCipher cipher; ///< negotiated AEAD (phase 1: AES-128-GCM)
-    embed_u16 epoch;   ///< this epoch number; its low 2 bits appear in the unified header
+    embed_u64 epoch;   ///< this epoch number; its low 2 bits appear in the unified header
     EMBED_ALIGN(IDEMIP_ALIGN)
     embed_u8 gcm[IDEMIP_AES_GCM_WORK_BYTES]; ///< the working set of the record AEAD, with the key of this epoch
     EMBED_ALIGN(IDEMIP_ALIGN)
@@ -101,7 +101,7 @@ typedef struct
 typedef struct
 {
     embed_u8 content_type; ///< recovered inner content type (last non-zero byte of the inner plaintext)
-    embed_u16 epoch;       ///< epoch of @p keys (its low 2 bits matched the header)
+    embed_u64 epoch;       ///< epoch of @p keys (its low 2 bits matched the header)
     embed_u64 seq;         ///< reconstructed full sequence number
     embed_word pt_len;     ///< plaintext bytes written to @p out
 } DtlsCiphertext;
@@ -117,7 +117,7 @@ typedef struct
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*keys_derive)(const embed_u8 *, DtlsRecordKeys *, DtlsCipher, embed_u16, const embed_u8 *);
+    void (*keys_derive)(const embed_u8 *, DtlsRecordKeys *, DtlsCipher, embed_u64, const embed_u8 *);
     embed_word (*plaintext_build)(const embed_u8 *, embed_u8, embed_u16, embed_u64, const embed_u8 *, embed_word,
                                   embed_u8 *, embed_word);
     embed_word (*plaintext_parse)(const embed_u8 *, const embed_u8 *, embed_word, DtlsPlaintext *);
@@ -140,7 +140,7 @@ PROTOCORE_NS_LAYOUT(DtlsRecordNs, keys_derive, plaintext_build, plaintext_parse,
  * @param epoch Epoch
  * @param secret 32 bytes
  */
-void protocore_dtls_record_keys_derive(const embed_u8 *work, DtlsRecordKeys *out, DtlsCipher cipher, embed_u16 epoch,
+void protocore_dtls_record_keys_derive(const embed_u8 *work, DtlsRecordKeys *out, DtlsCipher cipher, embed_u64 epoch,
                                        const embed_u8 *secret);
 /**
  * @brief A DTLSPlaintext record; bytes written (13 + frag_len), or 0 on .

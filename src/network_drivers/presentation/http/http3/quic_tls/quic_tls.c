@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -179,6 +179,14 @@ static embed_bool client_params_ok(const QuicTls *qt)
     const QuicTransportParams *const peer = &qt->peer;
     return !peer->server_only && peer->has_initial_scid && peer->initial_scid_len == qt->cfg.peer_scid_len &&
            protocore_octets_eq(peer->initial_scid, qt->cfg.peer_scid, peer->initial_scid_len);
+}
+
+// RFC 9001 sec 6.3: an endpoint keeps the current keys and the next keys for the packets that it receives. The schedule
+// has the secret of the client for the next set.
+static void client_keys_next(const embed_u8 *work, QuicTls *qt)
+{
+    QuicCrypto.keys_next(work, qt->keys_work, qt->ks.s + TLS13_KS_CLIENT_AP, &qt->ap_client[qt->key_phase],
+                         &qt->ap_client[qt->key_phase ^ 1u]);
 }
 
 static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const embed_u8 *msg, embed_word msg_len)
@@ -410,7 +418,8 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
     ks_bind(qt);
     Tls13KsV.step.ch_sfin_hash = qt->hs_finished_hash;
     Tls13Ks.master(work);
-    QuicCrypto.keys_from_secret(work, qt->keys_work, qt->ks.s + TLS13_KS_CLIENT_AP, &qt->ap_client);
+    QuicCrypto.keys_from_secret(work, qt->keys_work, qt->ks.s + TLS13_KS_CLIENT_AP, &qt->ap_client[0]);
+    client_keys_next(work, qt);
     QuicCrypto.keys_from_secret(work, qt->keys_work, qt->ks.s + TLS13_KS_SERVER_AP, &qt->ap_server);
     qt->ap_keys_ready = EMBED_TRUE;
 
@@ -540,10 +549,23 @@ void protocore_quic_tls_server_keys(const embed_u8 *work)
     }
     if (level == QUIC_ENC_APP && qt->ap_keys_ready)
     {
-        QuicTlsServerV.pkt_keys = is_server ? &qt->ap_server : &qt->ap_client;
+        QuicTlsServerV.pkt_keys = is_server ? &qt->ap_server : &qt->ap_client[qt->key_phase];
         return;
     }
     QuicTlsServerV.pkt_keys = EMBED_NULL;
+}
+
+// The write secret and the write keys take the next generation. The keys of the client for that phase are in place.
+void protocore_quic_tls_server_key_update(const embed_u8 *work)
+{
+    QuicTls *const qt = QuicTlsServerV.keys_args.qt;
+    QuicCrypto.keys_next(work, qt->keys_work, qt->ks.s + TLS13_KS_SERVER_AP, &qt->ap_server, &qt->ap_server);
+    qt->key_phase ^= 1u;
+}
+
+void protocore_quic_tls_server_key_next(const embed_u8 *work)
+{
+    client_keys_next(work, QuicTlsServerV.keys_args.qt);
 }
 
 void protocore_quic_tls_server_peer_params(const embed_u8 *work)

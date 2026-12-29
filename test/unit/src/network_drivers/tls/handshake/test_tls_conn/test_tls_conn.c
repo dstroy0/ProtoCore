@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS 1.3 stream handshake driver (network_drivers/tls/tls.h).
@@ -2525,4 +2525,168 @@ void test_a_key_past_its_room_is_an_unsupported_certificate(void)
     g_made_spki = (X509Bytes){0};
     TEST_ASSERT_FALSE(run_handshake(&cli, &srv));
     TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_CERTIFICATE, client_alert());
+}
+
+// ---------------------------------------------------------------------------
+// KeyUpdate (RFC 8446 sec 4.6.3)
+// ---------------------------------------------------------------------------
+
+static embed_u8 g_record[256];
+
+// Seal @p len octets at @p body as one record of @p type under the write keys of @p from. The result is its length.
+static embed_word sealed_by(TlsConn *from, embed_u8 type, const embed_u8 *body, embed_word len)
+{
+    TlsRecordV.key.keys = &from->ap_tx;
+    TlsRecordV.content_type = type;
+    TlsRecordV.sealed.pt = body;
+    TlsRecordV.sealed.pt_len = len;
+    TlsRecordV.out_args.out = g_record;
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(g_record);
+    TlsRecord.protect(EMBED_NULL);
+    TEST_ASSERT_NOT_EQUAL(0u, TlsRecordV.n);
+    return TlsRecordV.n;
+}
+
+// Open the record of @p len octets at @p into. The result is the count of its application data, or -1 when it failed.
+static int opened_by(TlsConn *into, embed_word len)
+{
+    static embed_u8 plain[256];
+    embed_word plain_len = 0u;
+    TlsConnectionV.conn = into;
+    TlsConnectionV.io.rec = g_record;
+    TlsConnectionV.io.rec_len = len;
+    TlsConnectionV.out_args.out = plain;
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(plain);
+    TlsConnectionV.out_args.out_len = &plain_len;
+    TlsConnection.open_app(EMBED_NULL);
+    return TlsConnectionV.ok ? (int)plain_len : -1;
+}
+
+// Move the write keys of @p from by the rule of sec 7.2, with HKDF itself and not with the engine.
+static void write_keys_move(TlsConn *from, embed_word secret_at)
+{
+    static embed_u8 work[IDEMIP_HKDF_WORK_BYTES] __attribute__((aligned(8)));
+    embed_u8 next[TLS13_SECRET_MAX];
+    const HkdfLabel terms = {.secret = from->ks.s + secret_at, .prefix = "tls13 ", .label = "traffic upd"};
+    TEST_ASSERT_TRUE(hkdf.expand_label(work, from->ks.len, &terms, next, from->ks.len));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = from->ks.s + secret_at, .src = next, .bytes = from->ks.len);
+    TlsRecordV.key.keys = &from->ap_tx;
+    TlsRecordV.key.cipher = from->cfg->cipher;
+    TlsRecordV.key.secret = next;
+    TlsRecord.keys_derive(EMBED_NULL);
+}
+
+// The KeyUpdate that @p from owes, into g_record. The result is its length, or 0 for none.
+static embed_word update_of(TlsConn *from)
+{
+    TlsConnectionV.conn = from;
+    TlsConnectionV.out_args.out = g_record;
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(g_record);
+    TlsConnection.key_update(EMBED_NULL);
+    return TlsConnectionV.n;
+}
+
+static void data_goes(TlsConn *from, TlsConn *into)
+{
+    static const embed_u8 DATA[5] = "data";
+    TEST_ASSERT_EQUAL_INT(5, opened_by(into, sealed_by(from, PROTOCORE_TLS_CT_APPLICATION_DATA, DATA, 5u)));
+}
+
+// RFC 8446 sec 4.6.3: "Upon receiving a KeyUpdate, the receiver MUST update its receiving keys." A request gets one
+// KeyUpdate back ahead of the next data, and more requests before it get the same one. Each end and each suite does so.
+void test_rfc8446_s4_6_3_a_key_update_moves_the_keys(void)
+{
+    static const embed_u8 QUIET[5] = {24u, 0u, 0u, 1u, 0u};
+    static const embed_u8 ASKS[5] = {24u, 0u, 0u, 1u, 1u};
+    for (embed_u8 turn = 0u; turn < 4u; turn++)
+    {
+        drive_full_handshake((turn & 1u) != 0u ? TLS_CIPHER_AES_256_GCM_SHA384 : TLS_CIPHER_AES_128_GCM_SHA256);
+        TlsConn *const from = (turn & 2u) != 0u ? &g_conn : &g_cli_conn;
+        TlsConn *const into = (turn & 2u) != 0u ? &g_cli_conn : &g_conn;
+        const embed_word secret_at = (turn & 2u) != 0u ? TLS13_KS_SERVER_AP : TLS13_KS_CLIENT_AP;
+        TEST_ASSERT_EQUAL_INT(0, opened_by(into, sealed_by(from, PROTOCORE_TLS_CT_HANDSHAKE, QUIET, 5u)));
+        write_keys_move(from, secret_at);
+        data_goes(from, into);
+        TEST_ASSERT_EQUAL_size_t(0u, update_of(into));
+        for (embed_u8 again = 0u; again < 2u; again++)
+        {
+            TEST_ASSERT_EQUAL_INT(0, opened_by(into, sealed_by(from, PROTOCORE_TLS_CT_HANDSHAKE, ASKS, 5u)));
+            write_keys_move(from, secret_at);
+        }
+        data_goes(from, into);
+        const embed_word answer = update_of(into);
+        TEST_ASSERT_EQUAL_size_t(PROTOCORE_TLS_KEY_UPDATE_REC, answer);
+        TEST_ASSERT_EQUAL_INT(0, opened_by(from, answer));
+        TEST_ASSERT_EQUAL_size_t(0u, update_of(into));
+        TEST_ASSERT_EQUAL_size_t(0u, update_of(from)); // The answer asks for nothing.
+        data_goes(into, from);
+        data_goes(from, into);
+    }
+}
+
+// RFC 8446 sec 4.6.3: a value past 1 is an illegal_parameter. Sec 5.1: no octet follows a KeyUpdate in its record, and
+// no handshake record is empty. Sec 4.6.1: only a server sends a ticket.
+void test_rfc8446_s4_6_3_a_malformed_key_update_ends_the_connection(void)
+{
+    static const struct
+    {
+        embed_u8 message[8];
+        embed_word len;
+        embed_u8 alert;
+    } BAD[] = {{{24u, 0u, 0u, 1u, 2u}, 5u, TLS_ALERT_ILLEGAL_PARAMETER},
+               {{24u, 0u, 0u, 0u}, 4u, TLS_ALERT_DECODE_ERROR},
+               {{24u, 0u, 0u, 2u, 0u, 0u}, 6u, TLS_ALERT_DECODE_ERROR},
+               {{24u, 0u, 0u, 1u, 0u, 24u}, 6u, TLS_ALERT_UNEXPECTED_MESSAGE},
+               {{24u, 0u, 0u, 1u}, 4u, TLS_ALERT_UNEXPECTED_MESSAGE},
+               {{24u, 0u, 0u}, 3u, TLS_ALERT_UNEXPECTED_MESSAGE},
+               {{4u, 0u, 0u, 0u}, 4u, TLS_ALERT_UNEXPECTED_MESSAGE}};
+    for (embed_word at = 0u; at < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); at++)
+    {
+        drive_full_handshake(TLS_CIPHER_AES_128_GCM_SHA256);
+        const embed_word len = sealed_by(&g_cli_conn, PROTOCORE_TLS_CT_HANDSHAKE, BAD[at].message, BAD[at].len);
+        TEST_ASSERT_EQUAL_INT(-1, opened_by(&g_conn, len));
+        TEST_ASSERT_EQUAL_UINT8(BAD[at].alert, server_alert());
+    }
+}
+
+// RFC 8446 sec 5.1 permits no empty handshake record. The type 0 behind the octet 22 is padding (sec 5.4). Thus the
+// receiver finds the type 22 and no content.
+void test_rfc8446_s5_1_an_empty_record_behind_the_handshake_is_refused(void)
+{
+    static const embed_u8 TYPE[1] = {PROTOCORE_TLS_CT_HANDSHAKE};
+    drive_full_handshake(TLS_CIPHER_AES_128_GCM_SHA256);
+    TEST_ASSERT_EQUAL_INT(-1, opened_by(&g_conn, sealed_by(&g_cli_conn, 0u, TYPE, 1u)));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, server_alert());
+}
+
+// RFC 8446 sec 4.6.3: a KeyUpdate ahead of the Finished of its sender is an unexpected_message.
+void test_rfc8446_s4_6_3_a_key_update_before_the_finished_is_refused(void)
+{
+    static const embed_u8 QUIET[5] = {24u, 0u, 0u, 1u, 0u};
+    drive_full_handshake(TLS_CIPHER_AES_128_GCM_SHA256);
+    g_conn.state = TLS_CONN_WAIT_FINISHED;
+    TEST_ASSERT_EQUAL_INT(-1, opened_by(&g_conn, sealed_by(&g_cli_conn, PROTOCORE_TLS_CT_HANDSHAKE, QUIET, 5u)));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, server_alert());
+}
+
+// RFC 8446 sec 5.5: an end takes a new key before the limit of AES-GCM. A KeyUpdate that has no room stays due, and one
+// with no keys does not go out.
+void test_rfc8446_s5_5_a_key_ends_before_its_limit(void)
+{
+    drive_full_handshake(TLS_CIPHER_AES_128_GCM_SHA256);
+    g_conn.ap_tx.seq = 0xFFFFFFu;
+    g_cli_conn.ap_rx.seq = 0xFFFFFFu;
+    TEST_ASSERT_EQUAL_size_t(0u, update_of(&g_conn));
+    data_goes(&g_conn, &g_cli_conn);
+    TlsConnectionV.conn = &g_conn;
+    TlsConnectionV.out_args.out_cap = PROTOCORE_TLS_KEY_UPDATE_REC - 1u;
+    TlsConnectionV.out_args.out = g_record;
+    TlsConnection.key_update(EMBED_NULL);
+    TEST_ASSERT_EQUAL_size_t(0u, TlsConnectionV.n);
+    TEST_ASSERT_EQUAL_INT(0, opened_by(&g_cli_conn, update_of(&g_conn)));
+    TEST_ASSERT_EQUAL_UINT64(0u, g_conn.ap_tx.seq);
+    data_goes(&g_conn, &g_cli_conn);
+    g_conn.ap_keys_ready = EMBED_FALSE;
+    g_conn.key_update_due = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_size_t(0u, update_of(&g_conn));
 }

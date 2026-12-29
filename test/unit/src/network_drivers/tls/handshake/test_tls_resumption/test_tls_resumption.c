@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for TLS 1.3 session resumption in the stream handshake driver (network_drivers/tls/tls.h).
@@ -886,11 +886,12 @@ void test_rfc8446_s4_6_1_the_client_keeps_only_a_good_ticket(void)
     TEST_ASSERT_EQUAL_MEMORY(&kept, &g_ticket, EMBED_SIZEOF(kept));
     TEST_ASSERT_TRUE(client_reads_message(message, new_ticket_write(message, 60u, PROTOCORE_TLS_TICKET_MAX + 1u)));
     TEST_ASSERT_EQUAL_MEMORY(&kept, &g_ticket, EMBED_SIZEOF(kept));
-    TEST_ASSERT_FALSE(client_reads_message(message, new_ticket_write(message, 60u, 0u)));
-    TEST_ASSERT_EQUAL_MEMORY(&kept, &g_ticket, EMBED_SIZEOF(kept));
     TEST_ASSERT_TRUE(client_reads_message(message, new_ticket_write(message, 0xFFFFFFFFu, 32u)));
     TEST_ASSERT_EQUAL_UINT32(604800u, g_ticket.lifetime_seconds);
     TEST_ASSERT_EQUAL_size_t(32u, g_ticket.ticket_length);
+    const TlsTicket last = g_ticket;
+    TEST_ASSERT_FALSE(client_reads_message(message, new_ticket_write(message, 60u, 0u)));
+    TEST_ASSERT_EQUAL_MEMORY(&last, &g_ticket, EMBED_SIZEOF(last));
 }
 
 // A store that the program names after the handshake gets no ticket, because the client kept no secret for its PSK.

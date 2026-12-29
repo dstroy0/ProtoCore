@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -355,6 +355,13 @@ static embed_bool layer_send(int cid, const embed_u8 *data, embed_word len)
     TlsClientSession *const session = session_of(cid);
     if (session == EMBED_NULL || session->conn.state != TLS_CONN_DONE ||
         len > protocore_tls_room(protocore_tcp_client_wire_room(cid)))
+    {
+        return EMBED_FALSE;
+    }
+    TlsConnectionV.conn = &session->conn;
+    out_bind();
+    TlsConnection.key_update(protocore_tls_client_span());
+    if (!flight_send(session, TlsConnectionV.n))
     {
         return EMBED_FALSE;
     }

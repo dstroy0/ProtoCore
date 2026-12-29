@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -839,10 +839,12 @@
 // secrets. Secure and not plaintext, because of that last term. The bytes of the streams of the connection are the
 // plaintext borrow beside it (PROTOCORE_QUIC_CONN_BORROW). Only these carry key material.
 //
-// One for each connection. It comes from the persistent end, and thus it lasts as long as the connection. Measured at
-// 13568 bytes, a record of 88 for each stream, and in each packet number space a record of 16 for each packet in
-// flight. The QuicTls inside it carries ks_store (TLS13_KS_BORROW) and two transcript contexts (TLS13_TRANSCRIPT_BORROW
-// each). Thus it tracks both. Proved against EMBED_SIZEOF(QuicConnCtx) by a static_assert in quic_conn.c.
+// One for each connection. It comes from the persistent end, and thus it lasts as long as the connection.
+//
+// The first term has the TLS handshake and the packet keys: two sets for the packets of the client, one for each key
+// phase. A stream takes 88 bytes, and each packet in flight takes 16 in each packet number space. The QuicTls inside it
+// carries ks_store (TLS13_KS_BORROW) and two transcript contexts (TLS13_TRANSCRIPT_BORROW each). Thus it tracks both. A
+// static_assert in quic_conn.c proves it against EMBED_SIZEOF(QuicConnCtx).
 //
 // The key share of ML-KEM-768 makes the context larger by 2288 bytes.
 #ifndef PROTOCORE_QUIC_CONN_CTX_BORROW

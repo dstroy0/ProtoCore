@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -47,9 +47,12 @@ EMBED_BEGIN_DECLS
 #define TLS_HS_SERVER_HELLO 2
 #define PROTOCORE_TLS_HS_NEW_TICKET 4u ///< NewSessionTicket (RFC 8446 sec 4.6.1)
 #define TLS_HS_ENCRYPTED_EXTENSIONS 8
+#define PROTOCORE_DTLS_HS_REQUEST_CID 9u ///< RequestConnectionId (RFC 9147 sec 9)
+#define PROTOCORE_DTLS_HS_NEW_CID 10u    ///< NewConnectionId (RFC 9147 sec 9)
 #define TLS_HS_CERTIFICATE 11
 #define TLS_HS_CERTIFICATE_VERIFY 15
 #define TLS_HS_FINISHED 20
+#define PROTOCORE_TLS_HS_KEY_UPDATE 24
 
 // The two RFC 8446 sec B.4 mandatory-to-implement suites, as their IANA code points. These are the
 // numbers on the wire; ::TlsCipher names the same two for the record layer and takes its values here.

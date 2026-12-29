@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Same reason as test_quic_conn: this suite reads the engine's stream table. Thus it compiles
@@ -736,6 +736,139 @@ static void fresh_h3(void)
     H3ConnV.app_args.on_request = on_request;
     H3ConnV.app_args.app = EMBED_NULL;
     H3Conn.init(g_h3_b);
+}
+
+// A new connection whose control stream has its type and its SETTINGS.
+static void control_begun(void)
+{
+    embed_u8 s[64];
+    fresh_h3();
+    embed_word n = QuicVarint.encode(quic_varint_work, s, EMBED_SIZEOF(s), 0x00);
+    n += H3Frame.build_settings(h3_frame_work, s + n, EMBED_SIZEOF(s) - n, EMBED_NULL, EMBED_NULL, 0);
+    stream_bytes(2, s, n, EMBED_FALSE);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+}
+
+// One frame on the control stream, with @p id as its payload in one octet, or with no payload where @p id is -1.
+static void control_frame(embed_u64 type, int id)
+{
+    embed_u8 s[16];
+    const embed_word payload = id < 0 ? 0u : 1u;
+    embed_word n = H3Frame.write_header(h3_frame_work, s, EMBED_SIZEOF(s), type, payload);
+    s[n] = (embed_u8)(id < 0 ? 0 : id);
+    stream_bytes(2, s, n + payload, EMBED_FALSE);
+}
+
+// RFC 9114 sec 7.2.1, sec 7.2.2, sec 7.2.5 and sec 7.2.8: DATA, HEADERS, PUSH_PROMISE and the frame types of HTTP/2 on
+// the control stream are connection errors of type H3_FRAME_UNEXPECTED.
+void test_a_frame_of_a_request_on_the_control_stream_closes_the_connection(void)
+{
+    static const embed_u64 TYPES[] = {0x00u, 0x01u, 0x05u, 0x02u, 0x06u, 0x08u, 0x09u};
+    for (embed_word i = 0; i < EMBED_SIZEOF(TYPES) / EMBED_SIZEOF(TYPES[0]); i++)
+    {
+        control_begun();
+        control_frame(TYPES[i], 0);
+        TEST_ASSERT_TRUE(g_qc.close_queued);
+        TEST_ASSERT_EQUAL_UINT64(H3_FRAME_UNEXPECTED, g_qc.close_error);
+    }
+    control_begun();
+    control_frame(0x21u, 0); // sec 7.2.8: a reserved type has no effect
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+}
+
+// RFC 9114 sec 7.2.7 and sec 5.2: MAX_PUSH_ID cannot go down, and the push ID of GOAWAY cannot go up. Sec 7.2.3: this
+// server promised no push, thus a CANCEL_PUSH names a push that is not there.
+void test_a_push_id_that_the_rules_do_not_permit_closes_the_connection(void)
+{
+    control_begun();
+    control_frame(0x0Du, 4);
+    control_frame(0x0Du, 4);
+    control_frame(0x0Du, 9);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+    control_frame(0x0Du, 8);
+    TEST_ASSERT_TRUE(g_qc.close_queued);
+    TEST_ASSERT_EQUAL_UINT64(H3_ID_ERROR, g_qc.close_error);
+
+    control_begun();
+    control_frame(0x07u, 7);
+    control_frame(0x07u, 7);
+    control_frame(0x07u, 3);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+    control_frame(0x07u, 4);
+    TEST_ASSERT_TRUE(g_qc.close_queued);
+    TEST_ASSERT_EQUAL_UINT64(H3_ID_ERROR, g_qc.close_error);
+
+    control_begun();
+    control_frame(0x03u, 0);
+    TEST_ASSERT_TRUE(g_qc.close_queued);
+    TEST_ASSERT_EQUAL_UINT64(H3_ID_ERROR, g_qc.close_error);
+}
+
+// RFC 9114 sec 7.1: a payload with fewer or more octets than its fields is a connection error of type H3_FRAME_ERROR.
+void test_a_push_id_with_another_length_closes_the_connection(void)
+{
+    static const embed_u8 LONG[] = {0x0Du, 0x02u, 0x01u, 0x01u};
+    control_begun();
+    control_frame(0x0Du, -1);
+    TEST_ASSERT_TRUE(g_qc.close_queued);
+    TEST_ASSERT_EQUAL_UINT64(H3_FRAME_ERROR, g_qc.close_error);
+    control_begun();
+    stream_bytes(2, LONG, EMBED_SIZEOF(LONG), EMBED_FALSE);
+    TEST_ASSERT_TRUE(g_qc.close_queued);
+    TEST_ASSERT_EQUAL_UINT64(H3_FRAME_ERROR, g_qc.close_error);
+}
+
+// RFC 9114 sec 6.2.2: a client cannot open a push stream. RFC 9204 sec 4.2: each QPACK stream comes one time.
+void test_a_push_stream_and_a_second_qpack_stream_close_the_connection(void)
+{
+    static const embed_u8 PUSH[] = {0x01u, 0x00u};
+    fresh_h3();
+    stream_bytes(2, PUSH, EMBED_SIZEOF(PUSH), EMBED_FALSE);
+    TEST_ASSERT_TRUE(g_qc.close_queued);
+    TEST_ASSERT_EQUAL_UINT64(H3_STREAM_CREATION_ERROR, g_qc.close_error);
+    for (embed_u8 type = 0x02u; type <= 0x03u; type++)
+    {
+        fresh_h3();
+        stream_bytes(2, &type, 1u, EMBED_FALSE);
+        TEST_ASSERT_FALSE(g_qc.close_queued);
+        stream_bytes(6, &type, 1u, EMBED_FALSE);
+        TEST_ASSERT_TRUE(g_qc.close_queued);
+        TEST_ASSERT_EQUAL_UINT64(H3_STREAM_CREATION_ERROR, g_qc.close_error);
+    }
+}
+
+// RFC 9204 sec 4.3.1 and sec 4.4: the server has a dynamic table of 0 octets. Thus the encoder of the client can only
+// set a capacity of 0, and its decoder can only cancel streams. A stream ID can end in a later delivery.
+void test_a_qpack_instruction_that_needs_a_table_closes_the_connection(void)
+{
+    static const embed_u8 ZERO[] = {0x02u, 0x20u, 0x20u};
+    static const embed_u8 CAPACITY[] = {0x02u, 0x20u, 0x21u};
+    static const embed_u8 INSERT[] = {0x02u, 0xC0u, 0x00u};
+    static const embed_u8 CANCEL[] = {0x03u, 0x44u, 0x7Fu, 0x80u};
+    static const embed_u8 CANCEL_END[] = {0x01u, 0x40u};
+    static const embed_u8 ACKNOWLEDGE[] = {0x03u, 0x84u};
+    static const embed_u8 INCREMENT[] = {0x03u, 0x01u};
+    fresh_h3();
+    stream_bytes(2, ZERO, EMBED_SIZEOF(ZERO), EMBED_FALSE);
+    stream_bytes(6, CANCEL, EMBED_SIZEOF(CANCEL), EMBED_FALSE);
+    stream_bytes(6, CANCEL_END, EMBED_SIZEOF(CANCEL_END), EMBED_FALSE);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+    static const struct
+    {
+        const embed_u8 *octets;
+        embed_word len;
+        embed_u64 error;
+    } BAD[] = {{CAPACITY, EMBED_SIZEOF(CAPACITY), PROTOCORE_QPACK_ERR_ENCODER},
+               {INSERT, EMBED_SIZEOF(INSERT), PROTOCORE_QPACK_ERR_ENCODER},
+               {ACKNOWLEDGE, EMBED_SIZEOF(ACKNOWLEDGE), PROTOCORE_QPACK_ERR_DECODER},
+               {INCREMENT, EMBED_SIZEOF(INCREMENT), PROTOCORE_QPACK_ERR_DECODER}};
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
+    {
+        fresh_h3();
+        stream_bytes(2, BAD[i].octets, BAD[i].len, EMBED_FALSE);
+        TEST_ASSERT_TRUE(g_qc.close_queued);
+        TEST_ASSERT_EQUAL_UINT64(BAD[i].error, g_qc.close_error);
+    }
 }
 
 // The HEADERS frame of a request with a user-agent of @p agent_len characters, at @p out.

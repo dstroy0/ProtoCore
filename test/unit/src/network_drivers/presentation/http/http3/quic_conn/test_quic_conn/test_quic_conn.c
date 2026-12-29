@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "src/crypto/asymmetric/x25519.h"
@@ -230,12 +230,16 @@ static embed_word build_long(embed_u8 *out, embed_word cap, embed_u8 type, const
     return quic_crypto_n;
 }
 
+// The Key Phase bit of the packets of the client, and the bit of the last packet that open_short took.
+static embed_u8 g_phase;
+static embed_u8 g_phase_seen;
+
 static embed_word build_short(embed_u8 *out, embed_word cap, const embed_u8 *dcid, embed_u8 dcl, embed_u64 pn,
                               QuicPacketKeys *keys, const embed_u8 *frames, embed_word frame_len)
 {
     embed_u8 quic_packet_u8 = QuicPacket.pn_length(quic_packet_work, pn, -1);
     embed_u8 pn_len = quic_packet_u8;
-    out[0] = (embed_u8)(0x40 | (pn_len - 1));
+    out[0] = (embed_u8)(0x40 | (g_phase << 2) | (pn_len - 1));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + 1), .src = (dcid), .bytes = (dcl));
     embed_word pn_off = 1 + dcl;
     wr_pn(out + pn_off, pn, pn_len);
@@ -280,6 +284,7 @@ static embed_word open_short(const embed_u8 *dg, embed_word len, embed_u8 dcl, Q
     embed_u64 pn = 0;
     embed_word quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, work, 1 + dcl, len - (1 + dcl), 0, keys, EMBED_FALSE, plain, &pn);
+    g_phase_seen = (embed_u8)((work[0] >> 2) & 1u);
     return quic_crypto_n;
 }
 
@@ -365,8 +370,9 @@ static void on_stream_end(void *, embed_u8 *, embed_u64 id)
     g_closed_count++;
 }
 
-// The keys of the 1-RTT packets of the connection under test.
+// The keys of the 1-RTT packets of the connection under test, and their secrets.
 static QuicPacketKeys g_apc, g_aps;
+static embed_u8 g_client_secret[32], g_server_secret[32];
 
 // Complete a handshake on g_qc with every callback set.
 static void open_app()
@@ -1687,6 +1693,9 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
     Tls13Ks.master(EMBED_NULL);
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_CLIENT_AP, ap_client);
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_SERVER_AP, ap_server);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_client_secret, .src = cks.s + TLS13_KS_CLIENT_AP, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_server_secret, .src = cks.s + TLS13_KS_SERVER_AP, .bytes = 32u);
+    g_phase = 0u;
 
     embed_u8 ifr[64];
     quic_frame_n = QuicFrame.build_ack(quic_frame_work, ifr, EMBED_SIZEOF(ifr), 0, 0, 0);
@@ -3837,4 +3846,187 @@ void test_quic_conn_owns_its_two_ids()
         QuicConn.owns(g_qc_ctx);
         TEST_ASSERT_EQUAL(i < 2u, QuicConnV.ok);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Key update (RFC 9001 sec 6)
+// ---------------------------------------------------------------------------
+
+static const embed_u8 PING_FRAME[1] = {QUIC_FT_PING};
+
+// Move @p secret and @p keys by the rule of sec 6.1, with HKDF itself. The header protection key does not change.
+static void keys_move(embed_u8 *secret, QuicPacketKeys *keys)
+{
+    static embed_u8 work[IDEMIP_HKDF_WORK_BYTES] __attribute__((aligned(8)));
+    embed_u8 next[32];
+    embed_u8 header_key[EMBED_SIZEOF(keys->header_key)];
+    const HkdfLabel terms = {.secret = secret, .prefix = "tls13 ", .label = "quic ku"};
+    TEST_ASSERT_TRUE(hkdf.expand_label(work, 32u, &terms, next, 32u));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = secret, .src = next, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = header_key, .src = keys->header_key, .bytes = EMBED_SIZEOF(header_key));
+    QuicCrypto.keys_from_secret(quic_crypto_work, tw, next, keys);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = keys->header_key, .src = header_key, .bytes = EMBED_SIZEOF(header_key));
+}
+
+static void time_is(embed_u32 now_ms)
+{
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.timeout_args.now_ms = now_ms;
+    QuicConn.on_timeout(g_qc_ctx);
+}
+
+// The engine answers the PING of packet @p pn with an ACK of it, under the keys of @p phase.
+static void ping_gets_ack(embed_u64 pn, embed_u8 phase)
+{
+    QuicFrameHeader f;
+    recv_app(pn, PING_FRAME, 1u);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_EQUAL_UINT8(phase, g_phase_seen);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_ACK, &f));
+    TEST_ASSERT_TRUE(f.ack.largest >= pn);
+}
+
+// RFC 9001 sec 6.2: a packet that opens with the next keys is a key update, and the ACK of it has the new write keys.
+// Sec 6.5: a late packet with the old keys opens for a time. After that time, the client can update one more time.
+void test_rfc9001_s6_2_the_server_follows_a_key_update()
+{
+    open_app();
+    while (send_app() > 0u)
+    {
+    }
+    ping_gets_ack(10u, 0u);
+    const QuicPacketKeys old = g_apc;
+    embed_u32 now = 1000u;
+    for (embed_u8 turn = 1u; turn <= 3u; turn++)
+    {
+        const embed_u64 first = 10u + 10u * turn;
+        keys_move(g_client_secret, &g_apc);
+        keys_move(g_server_secret, &g_aps);
+        g_phase ^= 1u;
+        ping_gets_ack(first, g_phase);
+        ping_gets_ack(first + 1u, g_phase);
+        if (turn == 1u)
+        {
+            const QuicPacketKeys current = g_apc;
+            g_apc = old;
+            g_phase = 0u;
+            recv_app(first - 1u, PING_FRAME, 1u);
+            TEST_ASSERT_TRUE(g_qc.space[QUIC_ENC_APP].ack_eliciting_rx);
+            g_apc = current;
+            g_phase = 1u;
+            TEST_ASSERT_TRUE(send_app() > 0u);
+        }
+        time_is(now);
+        time_is(now + 3u * PROTOCORE_QUIC_PTO_MS - 1u);
+        TEST_ASSERT_TRUE(g_qc.phase_old);
+        time_is(now + 3u * PROTOCORE_QUIC_PTO_MS);
+        TEST_ASSERT_FALSE(g_qc.phase_old);
+        now += 10u * PROTOCORE_QUIC_PTO_MS;
+    }
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+    TEST_ASSERT_EQUAL_UINT64(0u, g_qc.open_failed);
+}
+
+// RFC 9001 sec 6.4: old keys on a packet that is later than one with new keys are a KEY_UPDATE_ERROR.
+void test_rfc9001_s6_4_old_keys_on_a_later_packet_close_the_connection()
+{
+    open_app();
+    const QuicPacketKeys old = g_apc;
+    keys_move(g_client_secret, &g_apc);
+    g_phase = 1u;
+    recv_app(20u, PING_FRAME, 1u);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+    g_apc = old;
+    g_phase = 0u;
+    recv_app(21u, PING_FRAME, 1u);
+    TEST_ASSERT_TRUE(g_qc.close_queued);
+    TEST_ASSERT_EQUAL_UINT64(PROTOCORE_QUIC_ERR_KEY_UPDATE, g_qc.close_error);
+}
+
+// Put the start of the key phase so that the write key sealed @p packets packets.
+static void sealed_packets(embed_u64 packets)
+{
+    g_qc.phase_tx_pn = g_qc.space[QUIC_ENC_APP].next_pn - packets;
+}
+
+// RFC 9001 sec 6.6: an endpoint updates its write key before the limit of 2^23 packets. Sec 6.1: it keeps the old keys
+// of the client until a packet with the new keys came.
+void test_rfc9001_s6_6_the_server_updates_before_the_limit()
+{
+    open_app();
+    while (send_app() > 0u)
+    {
+    }
+    ping_gets_ack(10u, 0u);
+    const embed_u64 last = g_qc.space[QUIC_ENC_APP].next_pn - 1u;
+    recv_ack(11u, last, 0u);
+    sealed_packets(0x400000u - 1u);
+    ping_gets_ack(12u, 0u);
+    keys_move(g_server_secret, &g_aps);
+    ping_gets_ack(13u, 1u); // The client still has the old phase.
+    time_is(1000u);
+    time_is(1000u + 100u * PROTOCORE_QUIC_PTO_MS);
+    TEST_ASSERT_TRUE(g_qc.phase_old);
+    ping_gets_ack(14u, 1u);
+    keys_move(g_client_secret, &g_apc);
+    g_phase = 1u;
+    ping_gets_ack(15u, 1u);
+    TEST_ASSERT_EQUAL_UINT64(15u, g_qc.phase_rx_pn);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+}
+
+// RFC 9001 sec 6.6: with no ACK in this phase, no update is possible (sec 6.1). The connection then closes with
+// AEAD_LIMIT_REACHED, and the key seals no packet past its limit.
+void test_rfc9001_s6_6_a_connection_that_cannot_update_closes()
+{
+    open_app();
+    while (send_app() > 0u)
+    {
+    }
+    ping_gets_ack(10u, 0u);
+    g_qc.phase_old = EMBED_TRUE;
+    sealed_packets(0x800000u - 16u);
+    QuicFrameHeader f;
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_CONNECTION_CLOSE, &f));
+    TEST_ASSERT_EQUAL_UINT64(PROTOCORE_QUIC_ERR_AEAD_LIMIT, g_qc.close_error);
+    TEST_ASSERT_TRUE(g_qc.closed);
+
+    open_app();
+    g_qc.phase_old = EMBED_TRUE;
+    sealed_packets(0x800000u);
+    TEST_ASSERT_EQUAL_size_t(0u, send_app());
+
+    open_app();
+    while (send_app() > 0u)
+    {
+    }
+    sealed_packets(0x400000u);
+    g_qc.space[QUIC_ENC_APP].next_pn += 0x400000u;
+    g_qc.phase_tx_pn += 0x400000u; // No packet of the phase has an ACK.
+    recv_app(10u, PING_FRAME, 1u);
+    QuicConnV.bind.b = g_qc_b;
+    static embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
+    QuicConnV.send_args.out = out;
+    QuicConnV.send_args.cap = EMBED_SIZEOF(out);
+    QuicConn.send(g_qc_ctx);
+    TEST_ASSERT_NOT_EQUAL(0u, QuicConnV.n);
+    TEST_ASSERT_EQUAL_UINT8(0u, g_qc.tls.key_phase);
+}
+
+// RFC 9001 sec 6.6: more than 2^52 packets that do not open end the connection with AEAD_LIMIT_REACHED.
+void test_rfc9001_s6_6_too_many_forged_packets_close_the_connection()
+{
+    open_app();
+    QuicPacketKeys forged = g_apc;
+    forged.iv[0] ^= 1u;
+    const QuicPacketKeys good = g_apc;
+    g_apc = forged;
+    g_qc.open_failed = 0xFFFFFFFFFFFFFull;
+    recv_app(10u, PING_FRAME, 1u);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+    recv_app(10u, PING_FRAME, 1u);
+    TEST_ASSERT_TRUE(g_qc.close_queued);
+    TEST_ASSERT_EQUAL_UINT64(PROTOCORE_QUIC_ERR_AEAD_LIMIT, g_qc.close_error);
+    g_apc = good;
 }

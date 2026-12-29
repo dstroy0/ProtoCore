@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -396,9 +396,9 @@ static void route_datagram(embed_u8 *work, const CoapsIngest *ig, embed_u32 now,
     {
         server_send(work, s->peer_ip, s->peer_port, out, (embed_word)CoapsV.i32);
     }
-    else if (CoapsV.i32 < 0)
+    if (CoapsV.i32 < 0 || s->conn.state == DTLS_CONN_STATE_FAILED)
     {
-        s->used = EMBED_FALSE; // the handshake failed. Thus the entry goes back
+        s->used = EMBED_FALSE; // the handshake failed, or the client closed. Thus the entry goes back
     }
 }
 

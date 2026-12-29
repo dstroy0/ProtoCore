@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/network_drivers/tls/tls.h, the surface with a connection index that the transport and the
@@ -1058,7 +1058,7 @@ void test_rfc8446_s5_3_a_send_with_no_room_takes_no_record_number(void)
     static const embed_u8 DATA[8] = {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u};
     embed_u8 got[32];
     both_ends_up();
-    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, EMBED_SIZEOF(DATA) + 21u));
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, PROTOCORE_TLS_KEY_UPDATE_REC + EMBED_SIZEOF(DATA) + 21u));
     embed_word len = 0u;
     tcp_capture_reset();
     TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, DATA, EMBED_SIZEOF(DATA)));
@@ -1086,6 +1086,47 @@ void test_a_record_that_the_transport_refuses_ends_the_connection(void)
     conn_pool[0].pcb = pcb;
     protocore_tls_conn_free(0);
     TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, "x", 1u)); // the connection gave its block back
+    client_gone();
+#else
+    TEST_IGNORE_MESSAGE("the build has no TLS client");
+#endif
+}
+
+// RFC 8446 sec 4.6.3: the KeyUpdate that this end owes goes out ahead of the next data, and the data has the new key.
+// One that the transport does not take ends the connection, because the write key moved on.
+void test_rfc8446_s4_6_3_a_key_update_goes_ahead_of_the_data(void)
+{
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    static embed_u8 plain[64];
+    embed_word len = 0u;
+    embed_word opened = 0u;
+    both_ends_up();
+    protocore_tls_conn_at(0)->key_update_due = EMBED_TRUE;
+    tcp_capture_reset();
+    TEST_ASSERT_EQUAL_INT(4, protocore_tls_write(0, "data", 4u));
+    const embed_u8 *const sent = protocore_net_host_sent(&len);
+    TEST_ASSERT_EQUAL_UINT(PROTOCORE_TLS_KEY_UPDATE_REC + 4u + PROTOCORE_TLS_RECORD_ADDS, len);
+    for (embed_u8 record = 0u; record < 2u; record++)
+    {
+        TlsConnectionV.conn = &g_client;
+        TlsConnectionV.io.rec = record == 0u ? sent : sent + PROTOCORE_TLS_KEY_UPDATE_REC;
+        TlsConnectionV.io.rec_len = record == 0u ? PROTOCORE_TLS_KEY_UPDATE_REC : len - PROTOCORE_TLS_KEY_UPDATE_REC;
+        TlsConnectionV.out_args.out = plain;
+        TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(plain);
+        TlsConnectionV.out_args.out_len = &opened;
+        TlsConnection.open_app(EMBED_NULL);
+        TEST_ASSERT_TRUE(TlsConnectionV.ok);
+        TEST_ASSERT_EQUAL_UINT(record == 0u ? 0u : 4u, opened);
+    }
+    TEST_ASSERT_EQUAL_MEMORY("data", plain, 4u);
+
+    protocore_tls_conn_at(0)->key_update_due = EMBED_TRUE;
+    protocore_pcb *const pcb = conn_pool[0].pcb;
+    conn_pool[0].pcb = EMBED_NULL;
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, "x", 1u));
+    TEST_ASSERT_FALSE(protocore_tls_established(0));
+    conn_pool[0].pcb = pcb;
+    protocore_tls_conn_free(0);
     client_gone();
 #else
     TEST_IGNORE_MESSAGE("the build has no TLS client");

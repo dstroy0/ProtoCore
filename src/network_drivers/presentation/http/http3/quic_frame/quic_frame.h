@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_QUIC_FRAME_H
@@ -76,6 +76,8 @@ EMBED_BEGIN_DECLS
 #define QUIC_ERR_PROTOCOL_VIOLATION 0x0a     ///< a frame/packet violated the protocol
 #define QUIC_ERR_APPLICATION 0x0c            ///< the application abandoned the connection (sec 20.1)
 #define PROTOCORE_QUIC_ERR_CRYPTO_FULL 0x0d  ///< more CRYPTO data than the window has room for
+#define PROTOCORE_QUIC_ERR_KEY_UPDATE 0x0e   ///< a packet with old keys came after one with new keys
+#define PROTOCORE_QUIC_ERR_AEAD_LIMIT 0x0f   ///< the keys reached the limit of their AEAD
 #define QUIC_ERR_CRYPTO_BASE 0x0100          ///< 0x0100 + the TLS alert code (RFC 9001 sec 4.8)
 
 /** @brief ACK payload (RFC 9000 sec 19.3). */

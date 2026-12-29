@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -1020,6 +1020,7 @@ void protocore_tls_connection_init(const embed_u8 *work)
     conn->hrr_sent = EMBED_FALSE;
     conn->hs_keys_ready = EMBED_FALSE;
     conn->ap_keys_ready = EMBED_FALSE;
+    conn->key_update_due = EMBED_FALSE;
     conn->peer_verified = EMBED_FALSE;
     conn->flight_last = 0u;
     conn->rx_held = 0u;
@@ -1823,7 +1824,7 @@ void protocore_tls_connection_process(const embed_u8 *work)
     embed_u8 *const inner = rec + PROTOCORE_TLS_PLAINTEXT_HDR_LEN;
     if (!record_open(work, &c->hs_rx, rec, TlsConnectionV.io.rx_len, inner, pt.frag_len, &info))
     {
-        fail(TLS_ALERT_BAD_RECORD_MAC); // sec 5.2
+        fail(TlsRecordV.alert);
         return;
     }
     if (info.content_type == PROTOCORE_TLS_CT_ALERT)
@@ -1927,6 +1928,52 @@ void protocore_tls_connection_alert(const embed_u8 *work)
     TlsConnectionV.u8 = TlsConnectionV.conn->alert;
 }
 
+// Move the traffic secret at @p secret_at of the key schedule to its next generation, and derive @p keys from it. RFC
+// 8446 sec 7.2: application_traffic_secret_N+1 = HKDF-Expand-Label(application_traffic_secret_N, "traffic upd", "",
+// Hash.length). The new secret takes the place of the old one.
+static void keys_next(const embed_u8 *work, TlsRecordKeys *keys, embed_word secret_at)
+{
+    const TlsConn *const conn = TlsConnectionV.conn;
+    embed_u8 *const secret = conn->ks.s + secret_at;
+    embed_u8 *const next = conn->terms + TLS_TERM_SECRET; // The X25519 secret left this term in the handshake.
+    Tls13KsV.bind.kdf = conn->ks.kdf;
+    Tls13KsV.bind.is384 = conn->ks.is384;
+    Tls13KsV.derive_args.work = conn->ks.s + TLS13_KS_WORK;
+    Tls13KsV.derive_args.secret = secret;
+    Tls13KsV.derive_args.label = "traffic upd";
+    Tls13KsV.derive_args.out = next;
+    Tls13KsV.derive_args.out_len = conn->ks.len;
+    Tls13Ks.expand_label(work);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = secret, .src = next, .bytes = conn->ks.len);
+    mmgr_buf_zero(next, TLS13_SECRET_MAX);
+    keys_derive(work, keys, secret);
+}
+
+// The records that one key seals before this end takes the next key. RFC 8446 sec 5.5 permits 2^24.5 of them for
+// AES-GCM.
+#define TLS_KEY_RECORDS_MAX 0x1000000u
+
+// RFC 8446 sec 4.6.3: a KeyUpdate goes out under the old key, and each record behind it has the new one. The value 0
+// asks the peer for nothing.
+void protocore_tls_connection_key_update(const embed_u8 *work)
+{
+    static const embed_u8 MESSAGE[TLS_HS_HDR_LEN + 1u] = {PROTOCORE_TLS_HS_KEY_UPDATE, 0u, 0u, 1u, 0u};
+    TlsConn *const conn = TlsConnectionV.conn;
+    TlsConnectionV.n = 0u;
+    if (!conn->ap_keys_ready || (!conn->key_update_due && conn->ap_tx.seq < TLS_KEY_RECORDS_MAX))
+    {
+        return;
+    }
+    TlsConnectionV.n = record_seal(work, &conn->ap_tx, PROTOCORE_TLS_CT_HANDSHAKE, MESSAGE, EMBED_SIZEOF(MESSAGE),
+                                   TlsConnectionV.out_args.out, TlsConnectionV.out_args.out_cap);
+    if (TlsConnectionV.n == 0u)
+    {
+        return; // the KeyUpdate stays due, and the keys stay in step with those of the peer
+    }
+    conn->key_update_due = EMBED_FALSE;
+    keys_next(work, &conn->ap_tx, conn->role == TLS_ROLE_SERVER ? TLS13_KS_SERVER_AP : TLS13_KS_CLIENT_AP);
+}
+
 void protocore_tls_connection_seal_app(const embed_u8 *work)
 {
     TlsConnectionV.n = 0;
@@ -1975,39 +2022,67 @@ static embed_bool client_ticket_keep(const embed_u8 *work, const embed_u8 *messa
 }
 #endif
 
-// RFC 8446 sec 4.6.1: a server can send a NewSessionTicket at any time after its Finished, and one
-// record can carry more than one. The client reads each one. This end supports no other handshake
-// message after the handshake. The result is FALSE when a message is not a NewSessionTicket, or when
-// it does not parse.
-static embed_bool client_tickets_read(const embed_u8 *work, // NOSONAR(c:S995): the resumption arm writes through it
-                                      const embed_u8 *plain, embed_word plain_length)
+// Take one KeyUpdate of the peer, and move the read keys to the next generation (RFC 8446 sec 4.6.3). A request makes a
+// KeyUpdate of this end due ahead of its next application data. More requests before that data get the same one answer.
+// The result is the alert for a malformed message, or 0.
+static embed_u8 key_update_take(const embed_u8 *work, const embed_u8 *message, embed_word message_length)
 {
+    TlsConn *const conn = TlsConnectionV.conn;
+    if (message_length != TLS_HS_HDR_LEN + 1u)
+    {
+        return TLS_ALERT_DECODE_ERROR;
+    }
+    const embed_u8 request = message[TLS_HS_HDR_LEN];
+    if (request > 1u)
+    {
+        return TLS_ALERT_ILLEGAL_PARAMETER;
+    }
+    conn->key_update_due = (embed_bool)(conn->key_update_due || request == 1u);
+    keys_next(work, &conn->ap_rx, conn->role == TLS_ROLE_SERVER ? TLS13_KS_CLIENT_AP : TLS13_KS_SERVER_AP);
+    return 0u;
+}
+
+// Read the messages of one record behind the handshake (RFC 8446 sec 4.6). A client takes each NewSessionTicket, and
+// each end takes a KeyUpdate. A KeyUpdate changes the key, and thus it is the last message of its record (sec 5.1).
+// This end supports no other message. The result is the alert that ends the connection, or 0.
+static embed_u8 messages_read(const embed_u8 *work, const embed_u8 *plain, embed_word plain_length)
+{
+    const TlsConn *const conn = TlsConnectionV.conn;
     embed_word message_at = 0u;
+    if (conn->state != TLS_CONN_DONE)
+    {
+        return TLS_ALERT_UNEXPECTED_MESSAGE;
+    }
     while (message_at < plain_length)
     {
         const embed_word remaining = plain_length - message_at;
         if (remaining < TLS_HS_HDR_LEN)
         {
-            return EMBED_FALSE;
+            return TLS_ALERT_UNEXPECTED_MESSAGE;
         }
         const embed_u8 *const message = plain + message_at;
         const embed_word message_length = TLS_HS_HDR_LEN + hs_body_len(message);
-        if (message[0] != PROTOCORE_TLS_HS_NEW_TICKET || message_length > remaining)
+        if (message_length > remaining)
         {
-            return EMBED_FALSE;
+            return TLS_ALERT_UNEXPECTED_MESSAGE;
+        }
+        if (message[0] == PROTOCORE_TLS_HS_KEY_UPDATE && message_length == remaining)
+        {
+            return key_update_take(work, message, message_length);
+        }
+        if (message[0] != PROTOCORE_TLS_HS_NEW_TICKET || conn->role != TLS_ROLE_CLIENT)
+        {
+            return TLS_ALERT_UNEXPECTED_MESSAGE;
         }
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
         if (!client_ticket_keep(work, message, message_length))
         {
-            return EMBED_FALSE;
+            return TLS_ALERT_UNEXPECTED_MESSAGE;
         }
 #endif
         message_at += message_length;
     }
-#if !PROTOCORE_ENABLE_TLS_RESUMPTION
-    (void)work;
-#endif
-    return EMBED_TRUE;
+    return 0u;
 }
 
 void protocore_tls_connection_open_app(const embed_u8 *work)
@@ -2022,7 +2097,7 @@ void protocore_tls_connection_open_app(const embed_u8 *work)
     if (!record_open(work, &conn->ap_rx, TlsConnectionV.io.rec, TlsConnectionV.io.rec_len, TlsConnectionV.out_args.out,
                      TlsConnectionV.out_args.out_cap, &info))
     {
-        fail(TLS_ALERT_BAD_RECORD_MAC); // sec 5.2
+        fail(TlsRecordV.alert);
         return;
     }
     if (info.content_type == PROTOCORE_TLS_CT_ALERT)
@@ -2034,17 +2109,18 @@ void protocore_tls_connection_open_app(const embed_u8 *work)
         TlsConnectionV.ok = alert_take(TlsConnectionV.out_args.out, info.pt_len);
         return;
     }
-    // A client reads the NewSessionTicket messages of the server here. They carry no application data.
-    if (info.content_type == PROTOCORE_TLS_CT_HANDSHAKE && conn->role == TLS_ROLE_CLIENT)
+    // A message behind the handshake has no application data.
+    if (info.content_type == PROTOCORE_TLS_CT_HANDSHAKE)
     {
         if (TlsConnectionV.out_args.out_len)
         {
             *TlsConnectionV.out_args.out_len = 0u;
         }
-        TlsConnectionV.ok = client_tickets_read(work, TlsConnectionV.out_args.out, info.pt_len);
-        if (!TlsConnectionV.ok)
+        const embed_u8 alert = messages_read(work, TlsConnectionV.out_args.out, info.pt_len);
+        TlsConnectionV.ok = (embed_bool)(alert == 0u);
+        if (alert != 0u)
         {
-            fail(TLS_ALERT_UNEXPECTED_MESSAGE);
+            fail(alert);
         }
         return;
     }

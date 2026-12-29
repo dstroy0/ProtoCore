@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // TLS under the connections that this device opens (network_drivers/tls/tls_client/tls_client.h).
@@ -617,7 +617,7 @@ void test_a_send_past_the_room_sends_nothing(void)
     host_peer_room(host_peer_stack_pcb(g_conn), 1000u);
     TcpClientV.cid = cid;
     TcpClient.sndbuf(protocore_tcp_client_span());
-    TEST_ASSERT_EQUAL_size_t(1000u - PROTOCORE_TLS_RECORD_ADDS, TcpClientV.n);
+    TEST_ASSERT_EQUAL_size_t(1000u - PROTOCORE_TLS_KEY_UPDATE_REC - PROTOCORE_TLS_RECORD_ADDS, TcpClientV.n);
     const embed_word room = TcpClientV.n;
     TcpClientV.io.data = OCTETS;
     TcpClientV.io.len = room + 1u;
@@ -628,6 +628,53 @@ void test_a_send_past_the_room_sends_nothing(void)
     TEST_ASSERT_TRUE(TcpClientV.ok);
     server_turn();
     TEST_ASSERT_EQUAL_size_t(room, g_request_length);
+}
+
+// RFC 8446 sec 4.6.3: a server that asks for a KeyUpdate gets one ahead of the next data of the client.
+// Each side then goes on with new keys. The test moves the keys of the server by the rule of sec 7.2.
+void test_rfc8446_s4_6_3_a_server_asks_for_new_keys(void)
+{
+    static const embed_u8 ASKS[5] = {24u, 0u, 0u, 1u, 1u};
+    static embed_u8 work[IDEMIP_HKDF_WORK_BYTES] __attribute__((aligned(8)));
+    embed_u8 next[TLS13_SECRET_MAX];
+    char got[8] = {0};
+    int cid = -1;
+    g_answer = EMBED_NULL;
+    TEST_ASSERT_TRUE(dial(SERVER, &cid));
+    server_turn();
+    TlsRecordV.key.keys = &g_server.ap_tx;
+    TlsRecordV.content_type = PROTOCORE_TLS_CT_HANDSHAKE;
+    TlsRecordV.sealed.pt = ASKS;
+    TlsRecordV.sealed.pt_len = EMBED_SIZEOF(ASKS);
+    TlsRecordV.out_args.out = g_queue + g_queue_length;
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(g_queue) - g_queue_length;
+    TlsRecord.protect(EMBED_NULL);
+    g_queue_length += TlsRecordV.n;
+    embed_u8 *const secret = g_server.ks.s + TLS13_KS_SERVER_AP;
+    const HkdfLabel terms = {.secret = secret, .prefix = "tls13 ", .label = "traffic upd"};
+    TEST_ASSERT_TRUE(hkdf.expand_label(work, g_server.ks.len, &terms, next, g_server.ks.len));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = secret, .src = next, .bytes = g_server.ks.len);
+    TlsRecordV.key.keys = &g_server.ap_tx;
+    TlsRecordV.key.cipher = g_server.cfg->cipher;
+    TlsRecordV.key.secret = next;
+    TlsRecord.keys_derive(EMBED_NULL);
+    server_sends("data", 4u);
+    server_turn();
+    TcpClientV.cid = cid;
+    TcpClientV.io.buf = (embed_u8 *)got;
+    TcpClientV.io.cap = EMBED_SIZEOF(got);
+    TcpClient.read(protocore_tcp_client_span());
+    TEST_ASSERT_EQUAL_size_t(4u, TcpClientV.n);
+    TEST_ASSERT_EQUAL_STRING("data", got);
+    TcpClientV.io.data = "answer";
+    TcpClientV.io.len = 6u;
+    TcpClient.send(protocore_tcp_client_span());
+    TEST_ASSERT_TRUE(TcpClientV.ok);
+    server_turn();
+    TEST_ASSERT_EQUAL_size_t(6u, g_request_length);
+    TEST_ASSERT_EQUAL_MEMORY("answer", g_request, 6u);
+    TEST_ASSERT_FALSE(g_server.key_update_due);
+    TEST_ASSERT_EQUAL_UINT64(1u, g_server.ap_rx.seq); // the one record that came under the new key
 }
 
 // RFC 8446 sec 5.2: a record that does not open ends the connection with bad_record_mac.

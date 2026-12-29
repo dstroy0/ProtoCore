@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -50,6 +50,7 @@ typedef struct
     embed_bool responded; ///< this request stream has its response
     embed_bool head_read; ///< the search for an Expect field in the header section is over
     embed_bool whole;     ///< the request is here from its first byte to its end, and has no answer yet
+    embed_bool id_open;   ///< the stream ID of a QPACK Stream Cancellation has more octets to come
     embed_u8 *buf;        ///< PROTOCORE_H3_STREAM_BUF bytes of the connection's span
     embed_word buf_len;
 } H3Stream;
@@ -67,6 +68,9 @@ typedef struct
     H3Settings peer_settings;
     embed_bool control_opened;     ///< our control and QPACK streams are open
     embed_bool peer_settings_seen; ///< the peer's one SETTINGS frame arrived (sec 6.2.1)
+    embed_bool goaway_seen;        ///< the peer sent a GOAWAY, and goaway_id has its push ID
+    embed_u64 goaway_id;           ///< the push ID of the last GOAWAY (sec 5.2)
+    embed_u64 max_push_id;         ///< the push ID of the last MAX_PUSH_ID, 0 before the first one (sec 7.2.7)
     embed_u64 next_uni_id;         ///< next server-initiated unidirectional stream id (3, 7, 11, ...)
     H3Stream streams[PROTOCORE_H3_MAX_STREAMS];
 } H3ConnCtx;
@@ -421,6 +425,20 @@ static int excess_status(const H3Stream *st)
     return 431;
 }
 
+// If another stream of the connection has the role of @p st. RFC 9114 sec 6.2.1 and RFC 9204 sec 4.2 permit one control
+// stream and one QPACK stream of each type.
+static embed_bool role_taken(const H3ConnCtx *h3, const H3Stream *st, H3StreamRole role)
+{
+    for (embed_word i = 0; i < PROTOCORE_H3_MAX_STREAMS; i++)
+    {
+        if (&h3->streams[i] != st && h3->streams[i].role == role)
+        {
+            return EMBED_TRUE;
+        }
+    }
+    return EMBED_FALSE;
+}
+
 // Read the stream-type varint at the front of a unidirectional stream, set the role, and drop the varint from the
 // buffer. FALSE: the varint is not whole, and the buffer keeps its bytes.
 static embed_bool protocore_h3_classify_uni_stream(H3ConnCtx *h3, H3Stream *st)
@@ -433,34 +451,94 @@ static embed_bool protocore_h3_classify_uni_stream(H3ConnCtx *h3, H3Stream *st)
         return EMBED_FALSE; // need more bytes for the varint
     }
     st->type_read = EMBED_TRUE;
-    if (type == 0x00)
+    H3StreamRole role = H3_ROLE_OTHER_UNI;
+    if (type == 0x00u)
     {
-        // sec 6.2.1: one control stream per peer. A second one is fatal.
-        for (embed_word i = 0; i < PROTOCORE_H3_MAX_STREAMS; i++)
-        {
-            if (&h3->streams[i] != st && h3->streams[i].role == H3_ROLE_CONTROL)
-            {
-                h3_fail(h3, H3_STREAM_CREATION_ERROR);
-                return EMBED_FALSE;
-            }
-        }
-        st->role = H3_ROLE_CONTROL;
+        role = H3_ROLE_CONTROL;
     }
-    else if (type == 0x02)
+    else if (type == 0x02u)
     {
-        st->role = H3_ROLE_QPACK_ENC;
+        role = H3_ROLE_QPACK_ENC;
     }
-    else if (type == 0x03)
+    else if (type == 0x03u)
     {
-        st->role = H3_ROLE_QPACK_DEC;
+        role = H3_ROLE_QPACK_DEC;
     }
-    else
+    // Sec 6.2.2: only a server can push. The type 0x01 is a push stream, and a client cannot open one.
+    if (type == 0x01u || (role != H3_ROLE_OTHER_UNI && role_taken(h3, st, role)))
     {
-        st->role = H3_ROLE_OTHER_UNI;
+        h3_fail(h3, H3_STREAM_CREATION_ERROR);
+        return EMBED_FALSE;
     }
+    st->role = role;
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = st->buf, .src = st->buf + c, .bytes = st->buf_len - c);
     st->buf_len -= c;
     return EMBED_TRUE;
+}
+
+// Check one frame of the control stream behind the SETTINGS. The result is the connection error that it makes, or
+// H3_NO_ERROR. RFC 9114 sec 7.2.1, 7.2.2 and 7.2.5 keep DATA, HEADERS and PUSH_PROMISE off this stream, and sec 7.2.8
+// keeps the frame types of HTTP/2 off each stream. This server promises no push. Thus each push ID of a CANCEL_PUSH is
+// one that no PUSH_PROMISE has (sec 7.2.3).
+static embed_u64 control_frame_error(H3ConnCtx *h3, const H3FrameHeader *fr, const embed_u8 *payload)
+{
+    if (fr->type != H3_CANCEL_PUSH && fr->type != H3_GOAWAY && fr->type != H3_MAX_PUSH_ID)
+    {
+        const embed_bool misplaced =
+            (embed_bool)(fr->type == H3_DATA || fr->type == H3_HEADERS || frame_forbidden(fr->type));
+        return misplaced ? H3_FRAME_UNEXPECTED : H3_NO_ERROR;
+    }
+    embed_u64 id = 0u;
+    embed_word used = 0u;
+    // Explicit cast narrows a length that the stream buffer bounds. Sec 7.1: the payload has the field alone.
+    if (!QuicVarint.decode(quic_varint_work, payload, (embed_word)fr->length, &id, &used) || used != fr->length)
+    {
+        return H3_FRAME_ERROR;
+    }
+    if (fr->type == H3_MAX_PUSH_ID)
+    {
+        const embed_bool smaller = (embed_bool)(id < h3->max_push_id);
+        h3->max_push_id = id;
+        return smaller ? H3_ID_ERROR : H3_NO_ERROR;
+    }
+    if (fr->type == H3_GOAWAY)
+    {
+        const embed_bool larger = (embed_bool)(h3->goaway_seen && id > h3->goaway_id);
+        h3->goaway_seen = EMBED_TRUE;
+        h3->goaway_id = id;
+        return larger ? H3_ID_ERROR : H3_NO_ERROR;
+    }
+    return H3_ID_ERROR;
+}
+
+// The one octet of a Set Dynamic Table Capacity with 0 (RFC 9204 sec 4.3.1), and the two high bits of a Stream
+// Cancellation (sec 4.4.2).
+#define H3_QPACK_CAPACITY_ZERO 0x20u
+#define H3_QPACK_CANCEL 0x40u
+
+// Take the octets of a QPACK stream of the client. The SETTINGS of this server give a dynamic table of 0 octets. Thus
+// the encoder of the client can only set the capacity to 0 (RFC 9204 sec 4.3.1). This server sends no field that needs
+// an acknowledgment, and thus the decoder of the client can only cancel a stream (sec 4.4.2).
+static void qpack_stream_take(H3ConnCtx *h3, H3Stream *st)
+{
+    embed_bool good = EMBED_TRUE;
+    if (st->role == H3_ROLE_QPACK_ENC)
+    {
+        good = (embed_bool)(EMBED_CALL(memor.run, MemoriaCfg, .src = st->buf, .bytes = st->buf_len,
+                                       .val = H3_QPACK_CAPACITY_ZERO) == st->buf_len);
+    }
+    for (embed_word at = 0u; st->role == H3_ROLE_QPACK_DEC && good && at < st->buf_len; at++)
+    {
+        const embed_u8 octet = st->buf[at];
+        // RFC 9204 sec 4.4.2 has the stream ID in an integer with a prefix of 6 bits (RFC 7541 sec 5.1)
+        good = (embed_bool)(st->id_open || (octet & 0xC0u) == H3_QPACK_CANCEL);
+        st->id_open = st->id_open ? (embed_bool)((octet & 0x80u) != 0u) : (embed_bool)((octet & 0x3Fu) == 0x3Fu);
+    }
+    if (!good)
+    {
+        h3_fail(h3, st->role == H3_ROLE_QPACK_ENC ? PROTOCORE_QPACK_ERR_ENCODER : PROTOCORE_QPACK_ERR_DECODER);
+    }
+    st->buf_len = 0u;
 }
 
 // Read each whole frame of the control stream, SETTINGS first, and drop it from the buffer.
@@ -497,6 +575,15 @@ static void protocore_h3_consume_control(H3ConnCtx *h3, H3Stream *st)
             if (!h3_settings_ok)
             {
                 h3_fail(h3, H3_SETTINGS_ERROR);
+                return;
+            }
+        }
+        else
+        {
+            const embed_u64 error = control_frame_error(h3, &fr, st->buf + off + fr.header_len);
+            if (error != H3_NO_ERROR)
+            {
+                h3_fail(h3, error);
                 return;
             }
         }
@@ -555,9 +642,14 @@ static void on_stream_data(void *app, embed_u8 *qc, embed_u64 stream_id, const e
         protocore_h3_consume_control(h3, st);
         return;
     }
+    if (st->role == H3_ROLE_QPACK_ENC || st->role == H3_ROLE_QPACK_DEC)
+    {
+        qpack_stream_take(h3, st);
+        return;
+    }
     if (st->role != H3_ROLE_REQUEST)
     {
-        st->buf_len = 0; // QPACK/other uni streams: nothing to do (static-table only)
+        st->buf_len = 0; // sec 6.2: a stream of an unknown type has no effect
         return;
     }
 

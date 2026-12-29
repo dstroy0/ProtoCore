@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,7 +18,8 @@
 
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/tls13_rpk/tls13_rpk.h" // the RFC 7250 RawPublicKey Certificate
-#include "server/clock/clock.h" // protocore_millis() stamps / checks the HelloRetryRequest cookie freshness
+#include "server/clock/clock.h"   // protocore_millis() stamps / checks the HelloRetryRequest cookie freshness
+#include "shared/octets/octets.h" // the compare of a record number
 #include "src/crypto/asymmetric/ed25519.h"
 #include "src/crypto/asymmetric/x25519.h"
 
@@ -33,6 +34,21 @@ static const embed_u8 ALERT_DECODE_ERROR = 50;
 static const embed_u8 ALERT_DECRYPT_ERROR = 51;
 static const embed_u8 ALERT_PROTOCOL_VERSION = 70;
 static const embed_u8 ALERT_INTERNAL_ERROR = 80;
+static const embed_u8 ALERT_USER_CANCELED = 90;
+
+// RFC 9147 sec 6.1: epoch 3 has the first application keys, and each KeyUpdate starts the next epoch. Sec 8: a sender
+// does not go past 2^48-1.
+#define DTLS_EPOCH_APP 3u
+#define DTLS_EPOCH_MAX 0xFFFFFFFFFFFFull
+
+// The body of an ACK: a length, then one record number for each record (sec 7).
+#define DTLS_ACK_HEAD 2u
+#define DTLS_ACK_NUMBER 16u
+
+// Sec 4.5.3, with sec 5.5 of RFC 8446: 2^23 records under one write key, and 2^36 records that fail under one read key.
+// A KeyUpdate starts at one half of each limit.
+#define DTLS_KEY_RECORDS_MAX 0x800000u
+#define DTLS_KEY_FAILED_MAX 0x1000000000ull
 
 // HelloRetryRequest cookie freshness window: the client must echo the cookie in this many milliseconds after its
 // creation (RFC 9147 §5.1). protocore_millis() supplies both timestamps.
@@ -535,9 +551,11 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     Tls13KsV.bind.ks = &c->ks;
     Tls13KsV.step.ch_sfin_hash = c->hs_finished_hash;
     Tls13Ks.master(work);
-    DtlsRecord.keys_derive(work, &c->ep3_srv, DTLS_CIPHER_AES_128_GCM_SHA256, 3, c->ks.s + TLS13_KS_SERVER_AP);
-    DtlsRecord.keys_derive(work, &c->ep3_cli, DTLS_CIPHER_AES_128_GCM_SHA256, 3, c->ks.s + TLS13_KS_CLIENT_AP);
-    c->ep3_ready = EMBED_TRUE;
+    DtlsRecord.keys_derive(work, &c->app_write, DTLS_CIPHER_AES_128_GCM_SHA256, 3, c->ks.s + TLS13_KS_SERVER_AP);
+    c->read_epoch = DTLS_EPOCH_APP;
+    DtlsRecord.keys_derive(work, &c->app_read[DTLS_EPOCH_APP & 1u].keys, DTLS_CIPHER_AES_128_GCM_SHA256, DTLS_EPOCH_APP,
+                           c->ks.s + TLS13_KS_CLIENT_AP);
+    c->app_ready = EMBED_TRUE;
 
     if (!flight_transmit(work, c, out, out_cap, out_len)) // protect the whole flight now that ep2 keys exist
     {
@@ -569,9 +587,9 @@ static int handle_client_finished(const embed_u8 *work, DtlsConn *c, const embed
     transcript_add(c, c->transcript, msg, msg_len);
     c->state = DTLS_CONN_STATE_DONE;
     flight_disarm(c); // The reply arrived. Stop the retransmissions of the server flight.
-    // Arm the reassembler again for the same message_seq. Thus a retransmitted Finished (its ACK did not arrive)
-    // completes again, and we acknowledge it again. The code does not reject it as unexpected (RFC 9147 §5.8.3).
-    DtlsHandshake.reasm_init(work, &c->reasm, c->next_recv_msg_seq, c->reasm_buf + 4, PROTOCORE_DTLS_CONN_REASM_CAP);
+    // The next message of the client is one behind the handshake (RFC 9147 sec 5.8.4).
+    DtlsHandshake.reasm_init(work, &c->reasm, (embed_u16)(c->next_recv_msg_seq + 1u), c->reasm_buf + 4,
+                             PROTOCORE_DTLS_CONN_REASM_CAP); // explicit cast: the field has 16 bits
     return 0;
 }
 
@@ -585,13 +603,6 @@ static int dispatch_message(const embed_u8 *work, DtlsConn *c, const embed_u8 *t
     if (c->state == DTLS_CONN_STATE_WAIT_FINISHED && tls_msg[0] == TLS_HS_FINISHED)
     {
         return handle_client_finished(work, c, tls_msg, tls_len);
-    }
-    if (c->state == DTLS_CONN_STATE_DONE && tls_msg[0] == TLS_HS_FINISHED)
-    {
-        c->hs_ack_sent = EMBED_FALSE; // a retransmitted client Finished (our ACK did not arrive): acknowledge it again
-        DtlsHandshake.reasm_init(work, &c->reasm, c->next_recv_msg_seq, c->reasm_buf + 4,
-                                 PROTOCORE_DTLS_CONN_REASM_CAP); // accept the next one too
-        return 0;
     }
     return fail(c, ALERT_UNEXPECTED_MESSAGE);
 }
@@ -612,6 +623,17 @@ static int drive_handshake(const embed_u8 *work, DtlsConn *c, const embed_u8 *pa
             break;
         }
         p += used;
+        if (c->state == DTLS_CONN_STATE_DONE)
+        {
+            // The client sends its Finished again when the ACK of it did not arrive (RFC 9147 sec 5.8.3). Another
+            // message in its place is an error of the client, because the record has protection.
+            if (hh.msg_seq == c->next_recv_msg_seq && hh.msg_type != TLS_HS_FINISHED)
+            {
+                return fail(c, ALERT_UNEXPECTED_MESSAGE);
+            }
+            c->hs_ack_sent = (embed_bool)(c->hs_ack_sent && hh.msg_seq != c->next_recv_msg_seq);
+            continue;
+        }
         const int r = DtlsHandshake.reasm_add(work, &c->reasm, &hh); // ignores fragments for other message_seqs
         if (r < 0)
         {
@@ -638,7 +660,7 @@ static int drive_handshake(const embed_u8 *work, DtlsConn *c, const embed_u8 *pa
 // retransmits the whole flight, and that is always correct.
 static void process_ack(const embed_u8 *work, DtlsConn *c, const embed_u8 *body, embed_word len)
 {
-    if (!c->awaiting_reply)
+    if (!c->awaiting_reply || c->state == DTLS_CONN_STATE_DONE)
     {
         return;
     }
@@ -740,12 +762,30 @@ static DtlsRecStep process_plaintext_record(const embed_u8 *work, DtlsConn *c, c
         return DTLS_REC_STEP_STOP;
     }
     *off += rlen;
-    if (pt.content_type == PROTOCORE_DTLS_CT_HANDSHAKE &&
+    // Anyone can make a record with no protection. After the ClientHello, the client protects each message (RFC 9147
+    // sec 6.1). Thus the code drops a plaintext record then, and the association continues (sec 4.5.2).
+    if (pt.content_type == PROTOCORE_DTLS_CT_HANDSHAKE && c->state == DTLS_CONN_STATE_START &&
         drive_handshake(work, c, pt.fragment, pt.frag_len, out, out_cap, out_len) < 0)
     {
         return DTLS_REC_STEP_FATAL;
     }
     return DTLS_REC_STEP_NEXT;
+}
+
+// Seal one record under the write keys of the application epoch. The result is its length, or 0.
+static embed_word app_put(const embed_u8 *work, DtlsConn *c, embed_u8 type, const embed_u8 *body, embed_word len,
+                          embed_u8 *out, embed_word out_cap)
+{
+    return DtlsRecord.protect(work, &c->app_write, c->tx_seq_app++, type, body, len, out, out_cap,
+                              c->cid_negotiated ? c->peer_cid : EMBED_NULL, c->cid_negotiated ? c->peer_cid_len : 0);
+}
+
+// Write an ACK of one record (RFC 9147 sec 7). The result is its length, or 0.
+static embed_word ack_put(const embed_u8 *work, DtlsConn *c, const DtlsRecordNumber *rn, embed_u8 *out,
+                          embed_word out_cap)
+{
+    const embed_word len = DtlsHandshake.ack_build(work, rn, 1, c->msgbuf, EMBED_SIZEOF(c->msgbuf));
+    return app_put(work, c, PROTOCORE_DTLS_CT_ACK, c->msgbuf, len, out, out_cap);
 }
 
 // Called above its definition; the ACK helper below reads the handshake state through it.
@@ -763,19 +803,257 @@ static void maybe_send_completion_ack(const embed_u8 *work, DtlsConn *c, embed_u
     {
         return;
     }
-    DtlsRecordNumber rn = {2, c->rx_ep2_seq};
-    embed_u8 ack_body[2 + 16];
-    embed_word dtls_handshake_n = DtlsHandshake.ack_build(work, &rn, 1, ack_body, EMBED_SIZEOF(ack_body));
-    embed_word bl = dtls_handshake_n;
-    embed_word dtls_record_n = DtlsRecord.protect(
-        work, &c->ep3_srv, c->tx_seq_ep3++, PROTOCORE_DTLS_CT_ACK, ack_body, bl, out + *out_len, out_cap - *out_len,
-        c->cid_negotiated ? c->peer_cid : EMBED_NULL, c->cid_negotiated ? c->peer_cid_len : 0);
-    embed_word rec = dtls_record_n;
+    const DtlsRecordNumber rn = {2, c->rx_ep2_seq};
+    const embed_word rec = ack_put(work, c, &rn, out + *out_len, out_cap - *out_len);
     if (rec)
     {
         *out_len += rec;
         c->hs_ack_sent = EMBED_TRUE;
     }
+}
+
+// Move the application traffic secret at @p secret_at to its next generation, in its place. RFC 9147 sec 8 has the rule
+// of RFC 8446 sec 7.2, with the label prefix of DTLS.
+static void app_secret_next(const embed_u8 *work, DtlsConn *c, embed_word secret_at)
+{
+    embed_u8 *const secret = c->ks.s + secret_at;
+    embed_u8 *const next = c->ks.s + TLS13_KS_VERIFY; // The Finished of the client left this term.
+    Tls13KsV.bind.kdf = c->ks.kdf;
+    Tls13KsV.bind.is384 = c->ks.is384;
+    Tls13KsV.derive_args.work = c->ks.s + TLS13_KS_WORK;
+    Tls13KsV.derive_args.secret = secret;
+    Tls13KsV.derive_args.label = "traffic upd";
+    Tls13KsV.derive_args.out = next;
+    Tls13KsV.derive_args.out_len = c->ks.len;
+    Tls13Ks.expand_label(work);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = secret, .src = next, .bytes = c->ks.len);
+    mmgr_buf_zero(next, TLS13_SECRET_MAX);
+}
+
+// The client updated its keys: the next read epoch takes the place of the epoch before the last one. The keys of the
+// last epoch stay, because the ACK can fail to arrive and because records can come late (RFC 9147 sec 8).
+static void app_read_next(const embed_u8 *work, DtlsConn *c)
+{
+    c->read_epoch++;
+    DtlsAppRead *const side = &c->app_read[c->read_epoch & 1u];
+    app_secret_next(work, c, TLS13_KS_CLIENT_AP);
+    DtlsRecord.keys_derive(work, &side->keys, DTLS_CIPHER_AES_128_GCM_SHA256, c->read_epoch,
+                           c->ks.s + TLS13_KS_CLIENT_AP);
+    DtlsRecord.replay_init(work, &side->replay);
+    side->failed = 0u;
+}
+
+// The read side for the epoch bits of a record, or EMBED_NULL (RFC 9147 sec 4.2.2).
+static DtlsAppRead *app_read_for(DtlsConn *c, embed_u8 first)
+{
+    const embed_u64 bits = first & 3u;
+    if (!is_ciphertext(first) || c->state != DTLS_CONN_STATE_DONE)
+    {
+        return EMBED_NULL;
+    }
+    if (bits == (c->read_epoch & 3u))
+    {
+        return &c->app_read[c->read_epoch & 1u];
+    }
+    if (c->read_epoch > DTLS_EPOCH_APP && bits == ((c->read_epoch - 1u) & 3u))
+    {
+        return &c->app_read[(c->read_epoch - 1u) & 1u];
+    }
+    return EMBED_NULL;
+}
+
+// Take a NewConnectionId of the client (RFC 9147 sec 9). With cid_immediate, the first ID that has room is in each
+// record from now on. The code drops the spare ones, as the section permits.
+static int new_cid_take(DtlsConn *c, const embed_u8 *body, embed_word len)
+{
+    if (!c->cid_negotiated || c->peer_cid_len == 0u)
+    {
+        return fail(c, ALERT_UNEXPECTED_MESSAGE);
+    }
+    const embed_word list = len >= 3u ? ((embed_word)body[0] << 8) | body[1] : 0u;
+    if (len != list + 3u)
+    {
+        return fail(c, ALERT_DECODE_ERROR);
+    }
+    const embed_u8 usage = body[len - 1u];
+    if (usage > 1u)
+    {
+        return fail(c, ALERT_ILLEGAL_PARAMETER);
+    }
+    const embed_u8 *chosen = EMBED_NULL;
+    embed_word at = 2u;
+    while (at < 2u + list)
+    {
+        const embed_u8 *const cid = body + at;
+        at += 1u + (embed_word)cid[0];
+        if (chosen == EMBED_NULL && cid[0] <= PROTOCORE_DTLS_CID_MAX)
+        {
+            chosen = cid;
+        }
+    }
+    if (at != 2u + list)
+    {
+        return fail(c, ALERT_DECODE_ERROR);
+    }
+    if (usage == 1u)
+    {
+        return 0;
+    }
+    if (chosen == EMBED_NULL)
+    {
+        return fail(c, ALERT_ILLEGAL_PARAMETER);
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = c->peer_cid, .src = chosen + 1u, .bytes = chosen[0]);
+    c->peer_cid_len = chosen[0];
+    return 0;
+}
+
+// Take one whole message behind the handshake. @p last tells that it ends its record. A KeyUpdate changes the keys,
+// thus no message follows it there (RFC 8446 sec 5.1).
+static int post_message_take(const embed_u8 *work, DtlsConn *c, embed_bool last)
+{
+    const embed_u8 *const body = c->reasm_buf + 4;
+    const embed_word len = c->reasm.length;
+    switch (c->reasm.msg_type)
+    {
+    case PROTOCORE_TLS_HS_KEY_UPDATE:
+        if (!last)
+        {
+            return fail(c, ALERT_UNEXPECTED_MESSAGE);
+        }
+        if (len != 1u)
+        {
+            return fail(c, ALERT_DECODE_ERROR);
+        }
+        if (body[0] > 1u)
+        {
+            return fail(c, ALERT_ILLEGAL_PARAMETER);
+        }
+        c->update_due = (embed_bool)(c->update_due || body[0] == 1u);
+        app_read_next(work, c);
+        return 0;
+    case PROTOCORE_DTLS_HS_NEW_CID:
+        return new_cid_take(c, body, len);
+    case PROTOCORE_DTLS_HS_REQUEST_CID:
+        if (!c->cid_negotiated || c->local_cid_len == 0u)
+        {
+            return fail(c, ALERT_UNEXPECTED_MESSAGE);
+        }
+        c->cid_due = EMBED_TRUE;
+        return len == 1u ? 0 : fail(c, ALERT_DECODE_ERROR);
+    default:
+        return fail(c, ALERT_UNEXPECTED_MESSAGE);
+    }
+}
+
+// Take the handshake messages of one record of an application epoch. The ACK names the record when this end processed
+// or kept each message in it, a second copy of one included (RFC 9147 sec 7).
+static void post_handshake_take(const embed_u8 *work, DtlsConn *c, const embed_u8 *plain, const DtlsCiphertext *info)
+{
+    embed_word at = 0u;
+    while (at < info->pt_len)
+    {
+        DtlsHsHeader part;
+        const embed_word used = DtlsHandshake.header_parse(work, plain + at, info->pt_len - at, &part);
+        if (used == 0u)
+        {
+            (void)fail(c, ALERT_DECODE_ERROR);
+            return;
+        }
+        at += used;
+        // Explicit cast: the distance of two numbers of 16 bits, thus a wrap is safe
+        const embed_i16 ahead = (embed_i16)(embed_u16)(part.msg_seq - c->reasm.msg_seq);
+        if (ahead > 0)
+        {
+            return; // a message before it did not arrive. The client sends this one again
+        }
+        const int state = ahead == 0 ? DtlsHandshake.reasm_add(work, &c->reasm, &part) : 0;
+        if (state < 0)
+        {
+            (void)fail(c, ALERT_DECODE_ERROR);
+            return;
+        }
+        if (state == 1)
+        {
+            if (post_message_take(work, c, (embed_bool)(at == info->pt_len)) < 0)
+            {
+                return;
+            }
+            DtlsHandshake.reasm_init(work, &c->reasm, (embed_u16)(c->reasm.msg_seq + 1u), c->reasm_buf + 4,
+                                     PROTOCORE_DTLS_CONN_REASM_CAP); // explicit cast: the field has 16 bits
+        }
+    }
+    c->ack_rn = (DtlsRecordNumber){.epoch = info->epoch, .seq = info->seq};
+    c->ack_due = EMBED_TRUE;
+}
+
+// Write a copy of the message in flight, in a record of its own. The result is its length, or 0.
+static embed_word post_put(const embed_u8 *work, DtlsConn *c, embed_u8 *out, embed_word out_cap)
+{
+    // RFC 9147 sec 9: a server can answer a request with no ID at all: an empty list, then cid_spare
+    static const embed_u8 NO_CID[3] = {0u, 0u, 1u};
+    static const embed_u8 QUIET[1] = {0u}; // update_not_requested
+    static const embed_u8 ASKS[1] = {1u};  // update_requested
+    const embed_bool is_update = (embed_bool)(c->post_type == PROTOCORE_TLS_HS_KEY_UPDATE);
+    const embed_u8 *const update = c->update_asks ? ASKS : QUIET;
+    const embed_u8 *const body = is_update ? update : NO_CID;
+    const embed_u32 len = is_update ? EMBED_SIZEOF(QUIET) : EMBED_SIZEOF(NO_CID);
+    const embed_word whole = DtlsHandshake.frag_build(work, c->post_type, c->post_msg_seq, len, 0u, body, len,
+                                                      c->msgbuf, EMBED_SIZEOF(c->msgbuf));
+    c->post_seq[c->retransmits] = c->tx_seq_app;
+    return app_put(work, c, PROTOCORE_DTLS_CT_HANDSHAKE, c->msgbuf, whole, out, out_cap);
+}
+
+// Take an ACK of the client. One that names a copy of the message in flight ends the wait for it. The write keys move
+// after the ACK of a KeyUpdate, and not before it (RFC 9147 sec 8).
+static void post_ack_take(const embed_u8 *work, DtlsConn *c, const embed_u8 *body, embed_word len)
+{
+    // Sec 7: the length of the list, then record numbers of 16 octets
+    const embed_word list = len >= DTLS_ACK_HEAD ? ((embed_word)body[0] << 8) | body[1] : 0u;
+    if (!c->awaiting_reply || len != DTLS_ACK_HEAD + list || list % DTLS_ACK_NUMBER != 0u)
+    {
+        return;
+    }
+    embed_bool found = EMBED_FALSE;
+    for (embed_u8 copy = 0u; copy <= c->retransmits; copy++)
+    {
+        // The ACK that names this copy alone has the octets to look for.
+        const DtlsRecordNumber sent = {.epoch = c->app_write.epoch, .seq = c->post_seq[copy]};
+        (void)DtlsHandshake.ack_build(work, &sent, 1, c->msgbuf, EMBED_SIZEOF(c->msgbuf));
+        for (embed_word at = DTLS_ACK_HEAD; at < len; at += DTLS_ACK_NUMBER)
+        {
+            found = (embed_bool)(found || protocore_octets_eq(body + at, c->msgbuf + DTLS_ACK_HEAD, DTLS_ACK_NUMBER));
+        }
+    }
+    if (!found)
+    {
+        return;
+    }
+    flight_disarm(c);
+    if (c->post_type == PROTOCORE_TLS_HS_KEY_UPDATE)
+    {
+        c->update_asks = EMBED_FALSE;
+        app_secret_next(work, c, TLS13_KS_SERVER_AP);
+        DtlsRecord.keys_derive(work, &c->app_write, DTLS_CIPHER_AES_128_GCM_SHA256, c->app_write.epoch + 1u,
+                               c->ks.s + TLS13_KS_SERVER_AP);
+        c->tx_seq_app = 0u;
+    }
+}
+
+// Take an alert of the client (RFC 8446 sec 6). A close_notify gets the close_notify of this end, and the connection
+// then ends. Each other one ends it at once, and a user_canceled asks for nothing.
+static void app_alert_take(DtlsConn *c, const embed_u8 *alert, embed_word len)
+{
+    if (len == 2u && alert[1] == ALERT_USER_CANCELED)
+    {
+        return;
+    }
+    if (len == 2u && alert[1] == 0u)
+    {
+        c->close_due = EMBED_TRUE;
+        return;
+    }
+    (void)fail(c, 0u);
 }
 
 // --- the entries -----------------------------------------------------------
@@ -813,7 +1091,7 @@ void protocore_dtls_server_init(const embed_u8 *work)
     c->transcript = c->hash_work;
     transcript_start(c, c->transcript);
     DtlsRecord.replay_init(work, &c->replay_ep2);
-    DtlsRecord.replay_init(work, &c->replay_ep3);
+    DtlsRecord.replay_init(work, &c->app_read[DTLS_EPOCH_APP & 1u].replay);
     c->next_recv_msg_seq = 0;
     DtlsHandshake.reasm_init(work, &c->reasm, 0, c->reasm_buf + 4, PROTOCORE_DTLS_CONN_REASM_CAP);
 }
@@ -858,7 +1136,7 @@ void protocore_dtls_server_timeout_ms(const embed_u8 *work)
     (void)work;
     const DtlsConn *c = DtlsServerV.timeout_ms_args.c;
 
-    if (!c->awaiting_reply || c->state == DTLS_CONN_STATE_FAILED || c->state == DTLS_CONN_STATE_DONE)
+    if (!c->awaiting_reply || c->state == DTLS_CONN_STATE_FAILED)
     {
         DtlsServerV.n = -1;
         return;
@@ -875,7 +1153,7 @@ void protocore_dtls_server_on_timeout(const embed_u8 *work)
     embed_u8 *out = DtlsServerV.on_timeout_args.out;
     embed_word out_cap = DtlsServerV.on_timeout_args.out_cap;
 
-    if (!c->awaiting_reply || c->state == DTLS_CONN_STATE_FAILED || c->state == DTLS_CONN_STATE_DONE)
+    if (!c->awaiting_reply || c->state == DTLS_CONN_STATE_FAILED)
     {
         DtlsServerV.n = 0;
         return;
@@ -894,12 +1172,16 @@ void protocore_dtls_server_on_timeout(const embed_u8 *work)
         return;
     }
     embed_word out_len = 0;
-    if (!flight_transmit(work, c, out, out_cap, &out_len))
+    c->retransmits++;
+    if (c->state == DTLS_CONN_STATE_DONE)
+    {
+        out_len = post_put(work, c, out, out_cap);
+    }
+    else if (!flight_transmit(work, c, out, out_cap, &out_len))
     {
         DtlsServerV.n = -1;
         return;
     }
-    c->retransmits++;
     c->pto_ms = c->pto_ms >= PROTOCORE_DTLS_PTO_MAX_MS / 2 ? PROTOCORE_DTLS_PTO_MAX_MS
                                                            : c->pto_ms * 2; // §5.8.1 backoff, capped
     c->flight_sent_ms = Clock.ms;
@@ -911,7 +1193,7 @@ void protocore_dtls_server_established(const embed_u8 *work)
     (void)work;
     const DtlsConn *c = DtlsServerV.established_args.c;
 
-    DtlsServerV.ok = c->state == DTLS_CONN_STATE_DONE && c->ep3_ready;
+    DtlsServerV.ok = c->state == DTLS_CONN_STATE_DONE && c->app_ready;
 }
 
 void protocore_dtls_server_alert(const embed_u8 *work)
@@ -927,7 +1209,7 @@ void protocore_dtls_server_app_write_keys(const embed_u8 *work)
     (void)work;
     DtlsConn *c = DtlsServerV.app_write_keys_args.c;
 
-    DtlsServerV.ptr = c->ep3_ready ? &c->ep3_srv : EMBED_NULL;
+    DtlsServerV.ptr = c->app_ready ? &c->app_write : EMBED_NULL;
 }
 
 void protocore_dtls_server_app_read_keys(const embed_u8 *work)
@@ -935,7 +1217,7 @@ void protocore_dtls_server_app_read_keys(const embed_u8 *work)
     (void)work;
     DtlsConn *c = DtlsServerV.app_read_keys_args.c;
 
-    DtlsServerV.ptr = c->ep3_ready ? &c->ep3_cli : EMBED_NULL;
+    DtlsServerV.ptr = c->app_ready ? &c->app_read[c->read_epoch & 1u].keys : EMBED_NULL;
 }
 
 void protocore_dtls_server_local_cid(const embed_u8 *work)
@@ -962,37 +1244,103 @@ void protocore_dtls_server_open_app(const embed_u8 *work)
     embed_word out_cap = DtlsServerV.open_app_args.out_cap;
     embed_word *out_len = DtlsServerV.open_app_args.out_len;
 
-    DtlsServerV.established_args.c = c;
-    protocore_dtls_server_established(work);
-    if (!DtlsServerV.ok)
+    DtlsServerV.ok = EMBED_FALSE;
+    DtlsServerV.n = 0;
+    DtlsAppRead *const side = rec_len != 0u ? app_read_for(c, rec[0]) : EMBED_NULL;
+    if (side == EMBED_NULL || c->close_due)
     {
-        DtlsServerV.ok = EMBED_FALSE;
+        return;
+    }
+    const embed_word whole = ciphertext_record_len(rec, rec_len, c->cid_negotiated ? c->local_cid_len : 0);
+    DtlsServerV.n = (int)whole; // explicit cast: a datagram has fewer than 65536 octets
+    if (whole == 0u)
+    {
         return;
     }
     DtlsCiphertext info;
-    embed_u64 next = c->replay_ep3.seeded ? c->replay_ep3.highest + 1 : 0;
-    embed_bool dtls_record_ok =
-        DtlsRecord.unprotect(work, &c->ep3_cli, next, rec, rec_len, out, out_cap, &info,
-                             c->cid_negotiated ? c->local_cid : EMBED_NULL, c->cid_negotiated ? c->local_cid_len : 0);
-    if (!dtls_record_ok)
+    const embed_u64 next = side->replay.seeded ? side->replay.highest + 1 : 0;
+    if (!DtlsRecord.unprotect(work, &side->keys, next, rec, whole, out, out_cap, &info,
+                              c->cid_negotiated ? c->local_cid : EMBED_NULL, c->cid_negotiated ? c->local_cid_len : 0))
     {
-        DtlsServerV.ok = EMBED_FALSE;
+        // Sec 4.5.3: a new key before the limit, and an end of the connection at the limit
+        side->failed++;
+        if (side->failed == DTLS_KEY_FAILED_MAX / 2u)
+        {
+            c->update_due = EMBED_TRUE;
+            c->update_asks = EMBED_TRUE;
+        }
+        if (side->failed > DTLS_KEY_FAILED_MAX)
+        {
+            (void)fail(c, 0u);
+        }
         return;
     }
-    dtls_record_ok = DtlsRecord.replay_check(work, &c->replay_ep3, info.seq);
-    if (!dtls_record_ok)
+    if (!DtlsRecord.replay_check(work, &side->replay, info.seq))
     {
-        DtlsServerV.ok = EMBED_FALSE; // replay or too old
+        return; // replay or too old
+    }
+    DtlsRecord.replay_mark(work, &side->replay, info.seq);
+    switch (info.content_type)
+    {
+    case PROTOCORE_DTLS_CT_APPLICATION_DATA:
+        *out_len = info.pt_len;
+        DtlsServerV.ok = EMBED_TRUE;
+        break;
+    case PROTOCORE_DTLS_CT_HANDSHAKE:
+        post_handshake_take(work, c, out, &info);
+        break;
+    case PROTOCORE_DTLS_CT_ACK:
+        post_ack_take(work, c, out, info.pt_len);
+        break;
+    case PROTOCORE_DTLS_CT_ALERT:
+        app_alert_take(c, out, info.pt_len);
+        break;
+    default:
+        break; // sec 4.5.2: the code drops it
+    }
+}
+
+void protocore_dtls_server_is_app(const embed_u8 *work)
+{
+    (void)work;
+    // Explicit cast drops const, because the search gives a side that open_app writes. This entry writes nothing.
+    DtlsServerV.ok =
+        (embed_bool)(app_read_for((DtlsConn *)DtlsServerV.is_app_args.c, DtlsServerV.is_app_args.first) != EMBED_NULL);
+}
+
+void protocore_dtls_server_control(const embed_u8 *work)
+{
+    DtlsConn *const c = DtlsServerV.control_args.c;
+    embed_u8 *const out = DtlsServerV.control_args.out;
+    const embed_word out_cap = DtlsServerV.control_args.out_cap;
+    embed_word n = 0u;
+    if (c->state != DTLS_CONN_STATE_DONE)
+    {
+        DtlsServerV.n = 0;
         return;
     }
-    DtlsRecord.replay_mark(work, &c->replay_ep3, info.seq);
-    if (info.content_type != PROTOCORE_DTLS_CT_APPLICATION_DATA)
+    if (c->ack_due)
     {
-        DtlsServerV.ok = EMBED_FALSE;
-        return;
+        n = ack_put(work, c, &c->ack_rn, out, out_cap);
+        c->ack_due = (embed_bool)(n == 0u);
     }
-    *out_len = info.pt_len;
-    DtlsServerV.ok = EMBED_TRUE;
+    if (c->close_due)
+    {
+        static const embed_u8 CLOSE[2] = {1u, 0u}; // warning(1), close_notify(0)
+        n += app_put(work, c, PROTOCORE_DTLS_CT_ALERT, CLOSE, EMBED_SIZEOF(CLOSE), out + n, out_cap - n);
+        (void)fail(c, 0u);
+    }
+    else if (!c->awaiting_reply && (c->cid_due || (c->update_due && c->app_write.epoch < DTLS_EPOCH_MAX)))
+    {
+        // One message at a time. The answer to a request goes ahead of a KeyUpdate.
+        c->post_type = c->cid_due ? PROTOCORE_DTLS_HS_NEW_CID : PROTOCORE_TLS_HS_KEY_UPDATE;
+        c->post_msg_seq = c->tx_msg_seq++;
+        c->update_due = (embed_bool)(c->cid_due && c->update_due);
+        c->cid_due = EMBED_FALSE;
+        flight_arm(c);
+        n += post_put(work, c, out + n, out_cap - n);
+    }
+    DtlsServerV.n = (int)n; // explicit cast: out_cap bounds the records
 }
 
 void protocore_dtls_server_seal_app(const embed_u8 *work)
@@ -1010,12 +1358,15 @@ void protocore_dtls_server_seal_app(const embed_u8 *work)
         DtlsServerV.n = 0;
         return;
     }
-    // The completion ACK also uses tx_seq_ep3. Thus app records never use its sequence number again.
-    embed_word dtls_record_n = DtlsRecord.protect(
-        work, &c->ep3_srv, c->tx_seq_ep3++, PROTOCORE_DTLS_CT_APPLICATION_DATA, data, len, out, out_cap,
-        c->cid_negotiated ? c->peer_cid : EMBED_NULL, c->cid_negotiated ? c->peer_cid_len : 0);
+    // Sec 4.5.3: a new key before the limit, and no record past the limit
+    if (c->tx_seq_app >= DTLS_KEY_RECORDS_MAX)
+    {
+        DtlsServerV.n = 0;
+        return;
+    }
+    c->update_due = (embed_bool)(c->update_due || c->tx_seq_app == DTLS_KEY_RECORDS_MAX / 2u);
     // Explicit cast narrows the record length, which protect holds at out_cap, as the handshake path does
-    DtlsServerV.n = (int)dtls_record_n;
+    DtlsServerV.n = (int)app_put(work, c, PROTOCORE_DTLS_CT_APPLICATION_DATA, data, len, out, out_cap);
 }
 
 /** @brief The operands and the outcome. */

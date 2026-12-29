@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -999,6 +999,27 @@ static void test_fatal_handshake_frees_slot(void)
     TEST_ASSERT_FALSE(take_out_for("10.0.0.5", 40001, &dg));
 }
 
+// A client that closes gets the close_notify of the server (RFC 8446 sec 6.1), and its entry is free at once. A fatal
+// alert gets no answer, and its entry is free also.
+static void test_a_client_that_closes_frees_its_slot(void)
+{
+    static const embed_u8 ALERTS[2][2] = {{1u, 0u}, {2u, 80u}};
+    for (embed_word i = 0u; i < 2u; i++)
+    {
+        DtlsRecordKeys w, r;
+        client_handshake("10.0.0.5", 40001, &w, &r, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL);
+        embed_u8 rec[64];
+        const embed_word n = DtlsRecord.protect(dtls_record_work, &w, 0, PROTOCORE_DTLS_CT_ALERT, ALERTS[i], 2u, rec,
+                                                EMBED_SIZEOF(rec), EMBED_NULL, 0);
+        TEST_ASSERT_TRUE(ingest_dgram(rec, n, "10.0.0.5", 40001));
+        pump();
+        OutDg dg;
+        TEST_ASSERT_EQUAL(i == 0u, take_out_for("10.0.0.5", 40001, &dg));
+        CoapsServer.active_conns(protocore_coaps_server_span());
+        TEST_ASSERT_EQUAL_UINT8(0, CoapsServerV.u8);
+    }
+}
+
 static void test_pool_full_rejects_new_peer(void)
 {
     for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
@@ -1209,6 +1230,7 @@ int main(void)
     RUN_TEST(test_a_server_with_no_sink);
 #endif
     RUN_TEST(test_fatal_handshake_frees_slot);
+    RUN_TEST(test_a_client_that_closes_frees_its_slot);
     RUN_TEST(test_pool_full_rejects_new_peer);
     RUN_TEST(test_pto_ceiling_frees_slot);
     RUN_TEST(test_unknown_cid_dropped);

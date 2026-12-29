@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -182,8 +182,13 @@ EMBED_STATIC_ASSERT(PROTOCORE_TLS_RECORD_TEXT <= PROTOCORE_TLS_MAX_PLAINTEXT,
 
 embed_word protocore_tls_room(embed_word wire)
 {
-    const embed_word last = wire % PROTOCORE_TLS_SEAM_OUT_CAP;
-    return wire / PROTOCORE_TLS_SEAM_OUT_CAP * PROTOCORE_TLS_RECORD_TEXT +
+    if (wire <= PROTOCORE_TLS_KEY_UPDATE_REC)
+    {
+        return 0u;
+    }
+    const embed_word data = wire - PROTOCORE_TLS_KEY_UPDATE_REC;
+    const embed_word last = data % PROTOCORE_TLS_SEAM_OUT_CAP;
+    return data / PROTOCORE_TLS_SEAM_OUT_CAP * PROTOCORE_TLS_RECORD_TEXT +
            (last > PROTOCORE_TLS_RECORD_ADDS ? last - PROTOCORE_TLS_RECORD_ADDS : 0u);
 }
 
@@ -584,6 +589,15 @@ int protocore_tls_write(embed_u8 slot, const void *data, embed_word len)
     if (!connection->ap_keys_ready || storage->pcb[slot] == EMBED_NULL ||
         len > protocore_tls_room(protocore_net_sndbuf(storage->pcb[slot])))
     {
+        return -1;
+    }
+    TlsConnectionV.conn = connection;
+    TlsConnectionV.out_args.out = storage->out;
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(storage->out);
+    TlsConnection.key_update(work);
+    if (!emit(work, slot, TlsConnectionV.n))
+    {
+        connection->state = TLS_CONN_FAILED; // the write keys moved on, and the peer never learns of it
         return -1;
     }
     const embed_u8 *const text = (const embed_u8 *)data;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -432,6 +432,85 @@ void test_coap_over_dtls_replay_dropped(void)
     CoapsV.dgram.out_cap = EMBED_SIZEOF(out);
     Coaps.process(coaps_work);
     TEST_ASSERT_EQUAL_INT(0, CoapsV.i32);
+}
+
+// Seal one record of the client behind the @p at octets of @p dgram. The result is the new length.
+static embed_word record_add(DtlsRecordKeys *keys, embed_u64 seq, embed_u8 type, const embed_u8 *body, embed_word len,
+                             embed_u8 *dgram, embed_word at)
+{
+    const embed_word whole =
+        DtlsRecord.protect(dtls_record_work, keys, seq, type, body, len, dgram + at, 256u - at, EMBED_NULL, 0);
+    TEST_ASSERT_TRUE(whole > 0u);
+    return at + whole;
+}
+
+static embed_word coaps_answers(const embed_u8 *dgram, embed_word len, embed_u8 *out, embed_word cap)
+{
+    CoapsV.conn = &g_dtls;
+    CoapsV.dgram.data = dgram;
+    CoapsV.dgram.len = len;
+    CoapsV.dgram.out = out;
+    CoapsV.dgram.out_cap = cap;
+    Coaps.process(coaps_work);
+    TEST_ASSERT_TRUE(CoapsV.i32 >= 0);
+    return (embed_word)CoapsV.i32;
+}
+
+// RFC 9147 sec 4.3: a datagram can have more than one record. Each one counts. The answer has the CoAP response, then
+// the ACK and the KeyUpdate that the client asked for (sec 8). A record of the handshake epoch can come behind them.
+void test_a_datagram_of_more_records(void)
+{
+    static const embed_u8 GET[] = {0x40, 0x01, 0x12, 0x34, 0xB4, 't', 'e', 'm', 'p'};
+    static const embed_u8 ASKS[1] = {1u};
+    static const embed_u8 EXPECTED[4] = {PROTOCORE_DTLS_CT_APPLICATION_DATA, PROTOCORE_DTLS_CT_ACK,
+                                         PROTOCORE_DTLS_CT_HANDSHAKE, PROTOCORE_DTLS_CT_APPLICATION_DATA};
+    DtlsRecordKeys cli_app_write, cli_app_read;
+    handshake(&g_dtls, &cli_app_write, &cli_app_read);
+    embed_u8 update[32];
+    const embed_word update_len =
+        DtlsHandshake.frag_build(dtls_handshake_work, 24u, (embed_u16)(g_dtls.next_recv_msg_seq + 1u), 1u, 0u, ASKS, 1u,
+                                 update, EMBED_SIZEOF(update));
+    embed_u8 dgram[256] = {0};
+    embed_word len =
+        record_add(&cli_app_write, 0, PROTOCORE_DTLS_CT_APPLICATION_DATA, GET, EMBED_SIZEOF(GET), dgram, 0u);
+    len = record_add(&cli_app_write, 1, PROTOCORE_DTLS_CT_HANDSHAKE, update, update_len, dgram, len);
+    len = record_add(&cli_app_write, 2, PROTOCORE_DTLS_CT_APPLICATION_DATA, GET, EMBED_SIZEOF(GET), dgram, len);
+    dgram[len] = 0x26; // A record of epoch 2 that does not open
+    len += 24u;
+
+    embed_u8 out[512];
+    const embed_word sent = coaps_answers(dgram, len, out, EMBED_SIZEOF(out));
+    embed_word at = 0u;
+    for (embed_word i = 0u; i < EMBED_SIZEOF(EXPECTED); i++)
+    {
+        embed_u8 plain[128];
+        DtlsCiphertext info;
+        const embed_word whole = ct_record_len(out + at, sent - at);
+        TEST_ASSERT_TRUE(DtlsRecord.unprotect(dtls_record_work, &cli_app_read, i + 1u, out + at, whole, plain,
+                                              EMBED_SIZEOF(plain), &info, EMBED_NULL, 0));
+        TEST_ASSERT_EQUAL_UINT8(EXPECTED[i], info.content_type);
+        at += whole;
+    }
+    TEST_ASSERT_EQUAL_size_t(sent, at);
+}
+
+// A record that breaks a rule ends the connection, and the datagram has no answer. One whose header has no end gets
+// none also, and the connection goes on.
+void test_a_datagram_that_ends_the_connection(void)
+{
+    static const embed_u8 CUT[1] = {0x2Fu};
+    DtlsRecordKeys cli_app_write, cli_app_read;
+    handshake(&g_dtls, &cli_app_write, &cli_app_read);
+    embed_u8 dgram[256] = {0};
+    embed_u8 out[256];
+    TEST_ASSERT_EQUAL_size_t(0u, coaps_answers(CUT, 1u, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_DONE, g_dtls.state);
+    embed_word len = record_add(&cli_app_write, 0, PROTOCORE_DTLS_CT_HANDSHAKE, CUT, 1u, dgram, 0u);
+    len = record_add(&cli_app_write, 1, PROTOCORE_DTLS_CT_APPLICATION_DATA, CUT, 1u, dgram, len);
+    CoapsV.dgram.data = dgram;
+    CoapsV.dgram.len = len;
+    Coaps.process(coaps_work);
+    TEST_ASSERT_EQUAL_INT(-1, CoapsV.i32);
 }
 
 void test_coaps_no_coap_response(void)

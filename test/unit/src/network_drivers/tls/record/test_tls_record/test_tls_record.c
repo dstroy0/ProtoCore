@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS 1.3 record layer (network_drivers/tls/record/record.h).
@@ -381,7 +381,20 @@ void test_rfc8446_5_4_zero_length_inner_content(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rec), .src = (g_out), .bytes = (n));
     derive(C_AP_SECRET);
     TEST_ASSERT_FALSE(unprotect(rec, n, pt, EMBED_SIZEOF(pt), &info));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, TlsRecordV.alert);
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
+
+    // A seal of the one octet of a type, with an outer type of 0x00, is a record of that type with no content.
+    static const embed_u8 TYPES[2] = {PROTOCORE_TLS_CT_HANDSHAKE, PROTOCORE_TLS_CT_ALERT};
+    for (embed_word at = 0; at < EMBED_SIZEOF(TYPES); at++)
+    {
+        derive(C_AP_SECRET);
+        n = protect(0x00, &TYPES[at], 1, EMBED_SIZEOF(g_out));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rec), .src = (g_out), .bytes = (n));
+        derive(C_AP_SECRET);
+        TEST_ASSERT_FALSE(unprotect(rec, n, pt, EMBED_SIZEOF(pt), &info));
+        TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, TlsRecordV.alert);
+    }
 }
 
 // RFC 8446 sec 5.2 names the record header as the AEAD's additional data. Thus the AEAD covers every octet of the
@@ -400,6 +413,7 @@ void test_a_tampered_record_is_refused(void)
         derive(C_AP_SECRET);
         TEST_ASSERT_FALSE_MESSAGE(unprotect(rec, EMBED_SIZEOF(rec), pt, EMBED_SIZEOF(pt), &info),
                                   "a flipped bit must not verify");
+        TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_BAD_RECORD_MAC, TlsRecordV.alert);
         TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
     }
 }
@@ -425,6 +439,7 @@ void test_malformed_ciphertext_is_refused(void)
 
     // A destination too small for the recovered plaintext.
     TEST_ASSERT_FALSE(unprotect(APP_RECORD, EMBED_SIZEOF(APP_RECORD), pt, 4, &info));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_RECORD_OVERFLOW, TlsRecordV.alert);
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
 
     // A destination too small for the sealed record.

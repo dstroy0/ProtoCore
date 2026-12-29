@@ -452,7 +452,7 @@ void protocore_tcp_client_ended(embed_u8 *work)
 }
 
 // Queue wire octets on an entry in use. One send of the stack takes 65535 octets at most.
-// This function takes no octet of a larger one, because the caller then sends the rest one more time or not at all.
+// A larger length sends nothing and gives FALSE. Thus a send is whole or it does not occur.
 static embed_bool wire_send(embed_u8 *work, int cid, const void *data, embed_word len)
 {
     if (cid < 0 || cid >= PROTOCORE_CLIENT_CONNS || len > TCP_CLIENT_SEND_MAX ||

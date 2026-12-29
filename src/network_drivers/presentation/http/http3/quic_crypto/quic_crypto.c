@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -140,15 +140,35 @@ embed_word protocore_quic_crypto_packet_protect(const embed_u8 *work, embed_u8 *
     return total;
 }
 
-embed_word protocore_quic_crypto_packet_unprotect(const embed_u8 *work, embed_u8 *pkt, embed_word pn_offset,
-                                                  embed_word length, embed_u64 largest_pn, QuicPacketKeys *keys,
-                                                  embed_bool is_long, embed_u8 *out, embed_u64 *out_pn)
+void protocore_quic_crypto_keys_next(const embed_u8 *work, embed_u8 *keys_work, embed_u8 *secret,
+                                     const QuicPacketKeys *from, QuicPacketKeys *out)
+{
+    (void)work;
+    // RFC 9001 sec 6.1: secret_<n+1> = HKDF-Expand-Label(secret_<n>, "quic ku", "", Hash.length). A key update makes a
+    // new key and a new IV, and it does not change the header protection key.
+    embed_u8 *const next = keys_work + IDEMIP_HKDF_WORK_BYTES;
+    expand_label(keys_work, secret, "quic ku", next, IDEMIP_SHA256_LEN);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = secret, .src = next, .bytes = IDEMIP_SHA256_LEN);
+    expand_label(keys_work, secret, "quic key", next, IDEMIP_AES128_KEY_LEN);
+    (void)aes_gcm.key(out->gcm, next, IDEMIP_AES128_KEY_LEN); // the key length is right
+    expand_label(keys_work, secret, "quic iv", out->iv, EMBED_SIZEOF(out->iv));
+    if (out != from)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->header_key, .src = from->header_key,
+                   .bytes = EMBED_SIZEOF(out->header_key));
+    }
+    mmgr_buf_zero(next, IDEMIP_SHA256_LEN);
+}
+
+embed_u8 protocore_quic_crypto_header_unprotect(const embed_u8 *work, embed_u8 *pkt, embed_word pn_offset,
+                                                embed_word length, embed_u64 largest_pn, QuicPacketKeys *keys,
+                                                embed_bool is_long, embed_u64 *out_pn)
 {
     // Header protection needs a full sample of 16 bytes from pn_offset + 4. Without the packet number of up to 4
     // bytes, the AEAD region must hold at least the 16-byte tag.
     if (length < 4 + IDEMIP_AEAD_TAG_LEN)
     {
-        return (embed_word)-1;
+        return 0u;
     }
 
     // The key material holds the expanded header protection key.
@@ -156,7 +176,7 @@ embed_word protocore_quic_crypto_packet_unprotect(const embed_u8 *work, embed_u8
     aes.encrypt(keys->header_key, pkt + pn_offset + 4, protection_mask, 1u);
 
     pkt[0] ^= protection_mask[0] & (is_long ? 0x0f : 0x1f);
-    embed_u8 pn_len = (embed_u8)((pkt[0] & 0x03) + 1);
+    const embed_u8 pn_len = (embed_u8)((pkt[0] & 0x03) + 1); // explicit cast: 1 to 4
 
     embed_u64 truncated_pn = 0;
     for (embed_u8 i = 0; i < pn_len; i++)
@@ -164,24 +184,20 @@ embed_word protocore_quic_crypto_packet_unprotect(const embed_u8 *work, embed_u8
         pkt[pn_offset + i] ^= protection_mask[1 + i];
         truncated_pn = (truncated_pn << 8) | pkt[pn_offset + i];
     }
-    embed_u64 quic_packet_u64 = QuicPacket.pn_decode(work, largest_pn, truncated_pn, (embed_u8)(pn_len * 8));
-    embed_u64 full_pn = quic_packet_u64;
     if (out_pn)
     {
-        *out_pn = full_pn;
+        *out_pn = QuicPacket.pn_decode(work, largest_pn, truncated_pn, (embed_u8)(pn_len * 8)); // 32 bits at most
     }
+    return pn_len;
+}
 
-    embed_word hdr_len = pn_offset + pn_len;
-    embed_word ct_len = length - pn_len; // ciphertext + tag
-    // This check refuses a record too short to hold a tag. The detached-tag api takes the ciphertext length and the
-    // tag pointer separately. Thus it has no combined length to check for the caller, and ct_len comes off the wire.
-    // Without this check, the subtraction below would wrap to a huge embed_word and not fail.
-    if (ct_len < IDEMIP_AEAD_TAG_LEN)
-    {
-        return (embed_word)-1;
-    }
+embed_word protocore_quic_crypto_payload_open(const embed_u8 *work, const embed_u8 *pkt, embed_word hdr_len,
+                                              embed_word ct_len, embed_u64 full_pn, QuicPacketKeys *keys, embed_u8 *out)
+{
+    (void)work;
     embed_u8 nonce[12];
     build_nonce(keys->iv, full_pn, nonce);
+    // The test of the length in header_unprotect leaves 16 bytes or more behind the packet number
     const embed_word pt_len = ct_len - IDEMIP_AEAD_TAG_LEN;
     if (!aes_gcm.open(keys->gcm,
                       &(AeadRecord){.nonce = nonce,
@@ -199,7 +215,25 @@ embed_word protocore_quic_crypto_packet_unprotect(const embed_u8 *work, embed_u8
     // On success pkt[0] holds the unprotected first byte. The caller reads the Reserved Bits of RFC 9000 sec 17.2 and
     // 17.3.1 there. Only at this point are both protections off. Only the connection can answer a violation with a
     // CONNECTION_CLOSE.
-    return ct_len - IDEMIP_AEAD_TAG_LEN;
+    return pt_len;
+}
+
+embed_word protocore_quic_crypto_packet_unprotect(const embed_u8 *work, embed_u8 *pkt, embed_word pn_offset,
+                                                  embed_word length, embed_u64 largest_pn, QuicPacketKeys *keys,
+                                                  embed_bool is_long, embed_u8 *out, embed_u64 *out_pn)
+{
+    embed_u64 full_pn = 0;
+    const embed_u8 pn_len =
+        QuicCrypto.header_unprotect(work, pkt, pn_offset, length, largest_pn, keys, is_long, &full_pn);
+    if (pn_len == 0u)
+    {
+        return (embed_word)-1;
+    }
+    if (out_pn)
+    {
+        *out_pn = full_pn;
+    }
+    return QuicCrypto.payload_open(work, pkt, pn_offset + pn_len, length - pn_len, full_pn, keys, out);
 }
 
 void protocore_quic_crypto_retry_integrity_tag(const embed_u8 *work, const embed_u8 *odcid, embed_word odcid_len,

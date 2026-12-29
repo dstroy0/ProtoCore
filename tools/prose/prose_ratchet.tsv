@@ -417,7 +417,7 @@ src/services/iot/amqp/amqp.c	7
 src/services/iot/amqp/amqp.h	11
 src/services/iot/cloudevents/cloudevents.c	7
 src/services/iot/cloudevents/cloudevents.h	14
-src/services/iot/coap/coaps/coaps.c	5
+src/services/iot/coap/coaps/coaps.c	2
 src/services/iot/coap/coaps/coaps.h	10
 src/services/iot/coap/coaps_server/coaps_server.h	28
 src/services/iot/dds/dds.c	7

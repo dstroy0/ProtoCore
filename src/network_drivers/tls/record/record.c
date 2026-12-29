@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -265,6 +265,7 @@ void protocore_tls_record_unprotect(const embed_u8 *work)
     TlsCiphertext *out_info = TlsRecordV.sealed.info;
 
     TlsRecordV.ok = EMBED_FALSE;
+    TlsRecordV.alert = TLS_ALERT_BAD_RECORD_MAC; // sec 5.2
     if (!keys->ready || rec_len < PROTOCORE_TLS_PLAINTEXT_HDR_LEN)
     {
         return;
@@ -277,6 +278,7 @@ void protocore_tls_record_unprotect(const embed_u8 *work)
     const embed_word inner_len = body_len - PROTOCORE_TLS_TAG_LEN;
     if (inner_len > TlsRecordV.out_args.out_cap || inner_len > PROTOCORE_TLS_MAX_PLAINTEXT + 1)
     {
+        TlsRecordV.alert = TLS_ALERT_RECORD_OVERFLOW; // sec 6.2
         return;
     }
 
@@ -290,6 +292,7 @@ void protocore_tls_record_unprotect(const embed_u8 *work)
 
     // The real content type is the last non-zero byte; everything after it is padding (sec 5.2). An
     // all-zero inner plaintext names no type and is a fatal unexpected_message (sec 5.4).
+    TlsRecordV.alert = TLS_ALERT_UNEXPECTED_MESSAGE;
     embed_word n = inner_len;
     while (n != 0 && out[n - 1] == 0)
     {

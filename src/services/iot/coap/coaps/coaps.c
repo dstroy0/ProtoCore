@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -22,48 +22,66 @@ EMBED_BEGIN_DECLS
 EMBED_STATIC_ASSERT(2u * (PROTOCORE_COAPS_MSG_CAP + PROTOCORE_CELL_COST) <= PROTOCORE_SECURE_WORK_COAPS,
                     "PROTOCORE_SECURE_WORK_COAPS must cover the request and the response of a record");
 
-// RFC 9147 sec 4 Figure 3, the DTLSCiphertext unified header's first byte.
-#define COAPS_UHDR_FIXED_MASK 0xE0u ///< the three high bits
-#define COAPS_UHDR_FIXED 0x20u      ///< which are set to 001
-#define COAPS_UHDR_EPOCH_MASK 0x03u ///< the two low bits, the low-order bits of the epoch
-#define COAPS_EPOCH_APP 3u          ///< the epoch application data travels in
+// One datagram, and what the server puts in the datagram that answers it. The handler of a resource can send on this
+// server. Thus the walk of the records keeps its own copy of these.
+typedef struct
+{
+    DtlsConn *conn;
+    const embed_u8 *data;
+    embed_word len;
+    embed_u8 *out;
+    embed_word out_cap;
+    embed_word used; ///< the octets of the answer so far
+} CoapsTurn;
 
-// Answer the CoAP message in one application record. The return is the length of the record in ns->dgram.out, or 0 for
-// no answer. @p req and @p resp have room for PROTOCORE_COAPS_MSG_CAP octets.
-static embed_i32 answer_record(const embed_u8 *work, embed_u8 *req, embed_u8 *resp)
+// Take the application record at @p at. First goes what the DTLS connection owes, and then the answer to the CoAP
+// message. The result is the length of the record, or 0 for one that has no length. @p req and @p resp have room for
+// PROTOCORE_COAPS_MSG_CAP octets.
+static embed_word record_answer(const embed_u8 *work, CoapsTurn *turn, embed_word at, embed_u8 *req, embed_u8 *resp)
 {
     embed_word req_len = 0;
-    DtlsServerV.open_app_args.c = CoapsV.conn;
-    DtlsServerV.open_app_args.rec = CoapsV.dgram.data;
-    DtlsServerV.open_app_args.rec_len = CoapsV.dgram.len;
+    DtlsServerV.open_app_args.c = turn->conn;
+    DtlsServerV.open_app_args.rec = turn->data + at;
+    DtlsServerV.open_app_args.rec_len = turn->len - at;
     DtlsServerV.open_app_args.out = req;
     DtlsServerV.open_app_args.out_cap = PROTOCORE_COAPS_MSG_CAP;
     DtlsServerV.open_app_args.out_len = &req_len;
     DtlsServer.open_app(work);
-    if (!DtlsServerV.ok)
+    const embed_word whole = (embed_word)DtlsServerV.n; // explicit cast: the length is 0 or more
+    const embed_bool is_data = DtlsServerV.ok;
+    if (is_data)
     {
-        return 0; // replayed, truncated, or not application data
+        CoapV.msg.req = req;
+        CoapV.msg.req_len = req_len;
+        CoapV.msg.resp = resp;
+        CoapV.msg.resp_cap = PROTOCORE_COAPS_MSG_CAP;
+        Coap.process(protocore_coap_span());
+        if (CoapV.n != 0) // 0: nothing to send, as for a Non-confirmable message the server does not answer
+        {
+            DtlsServerV.seal_app_args.c = turn->conn;
+            DtlsServerV.seal_app_args.data = resp;
+            DtlsServerV.seal_app_args.len = CoapV.n;
+            DtlsServerV.seal_app_args.out = turn->out + turn->used;
+            DtlsServerV.seal_app_args.out_cap = turn->out_cap - turn->used;
+            DtlsServer.seal_app(work);
+            turn->used += (embed_word)DtlsServerV.n; // explicit cast: a record is shorter than out_cap
+        }
     }
-    // The handler of a resource can send on this server. Thus the call keeps the connection and the output here.
-    DtlsConn *const conn = CoapsV.conn;
-    embed_u8 *const out = CoapsV.dgram.out;
-    const embed_word out_cap = CoapsV.dgram.out_cap;
-    CoapV.msg.req = req;
-    CoapV.msg.req_len = req_len;
-    CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = PROTOCORE_COAPS_MSG_CAP;
-    Coap.process(protocore_coap_span());
-    if (CoapV.n == 0)
-    {
-        return 0; // nothing to send, as for a Non-confirmable message the server does not answer
-    }
-    DtlsServerV.seal_app_args.c = conn;
-    DtlsServerV.seal_app_args.data = resp;
-    DtlsServerV.seal_app_args.len = CoapV.n;
-    DtlsServerV.seal_app_args.out = out;
-    DtlsServerV.seal_app_args.out_cap = out_cap;
-    DtlsServer.seal_app(work);
-    return (embed_i32)DtlsServerV.n; // explicit cast: a record is shorter than out_cap
+    DtlsServerV.control_args.c = turn->conn;
+    DtlsServerV.control_args.out = turn->out + turn->used;
+    DtlsServerV.control_args.out_cap = turn->out_cap - turn->used;
+    DtlsServer.control(work);
+    turn->used += (embed_word)DtlsServerV.n; // explicit cast: the records are shorter than out_cap
+    return whole;
+}
+
+// If the record that starts with @p first belongs to an application epoch of the connection.
+static embed_bool is_app_record(const embed_u8 *work, const DtlsConn *conn, embed_u8 first)
+{
+    DtlsServerV.is_app_args.c = conn;
+    DtlsServerV.is_app_args.first = first;
+    DtlsServer.is_app(work);
+    return DtlsServerV.ok;
 }
 
 // Turn one datagram for the connection in ns->conn.
@@ -82,24 +100,11 @@ void protocore_coaps_process(const embed_u8 *work)
         return;
     }
 
-    DtlsServerV.established_args.c = c;
-    DtlsServer.established(work);
-    if (!DtlsServerV.ok)
-    {
-        DtlsServerV.process_args.c = c;
-        DtlsServerV.process_args.dgram = dgram;
-        DtlsServerV.process_args.len = len;
-        DtlsServerV.process_args.out = out;
-        DtlsServerV.process_args.out_cap = out_cap;
-        DtlsServer.process(work);
-        CoapsV.i32 = DtlsServerV.n; // still handshaking, or -1 fatal
-        return;
-    }
-
-    // Established. Application data is an epoch-3 DTLSCiphertext record (RFC 9147 sec 4); anything
-    // else is a handshake record and goes back to the state machine to be re-acknowledged.
-    if (len >= 1 && (dgram[0] & COAPS_UHDR_FIXED_MASK) == COAPS_UHDR_FIXED &&
-        (dgram[0] & COAPS_UHDR_EPOCH_MASK) == COAPS_EPOCH_APP)
+    // A datagram can have more than one record (RFC 9147 sec 4.3). The records of the application epochs come first,
+    // and the handshake takes what is behind them.
+    CoapsTurn turn = {.conn = c, .data = dgram, .len = len, .out = out, .out_cap = out_cap, .used = 0u};
+    embed_word at = 0u;
+    if (len != 0u && is_app_record(work, c, dgram[0]))
     {
         // The messages of a secured channel are in the secure pool, whose release wipes them. With no room for them,
         // the record gets no answer, and the client sends its message again.
@@ -107,21 +112,35 @@ void protocore_coaps_process(const embed_u8 *work)
         embed_u8 *const req = (embed_u8 *)guard->temporary_buf_alloc(PROTOCORE_COAPS_MSG_CAP, protocore_secure_owner());
         embed_u8 *const resp =
             (embed_u8 *)guard->temporary_buf_alloc(PROTOCORE_COAPS_MSG_CAP, protocore_secure_owner());
-        if (req && resp)
+        embed_word taken = (req && resp) ? 1u : 0u;
+        while (taken != 0u && at < len && is_app_record(work, c, dgram[at]))
         {
-            CoapsV.i32 = answer_record(work, req, resp);
+            taken = record_answer(work, &turn, at, req, resp);
+            at += taken;
         }
         guard->buf_release(resp, protocore_secure_owner());
         guard->buf_release(req, protocore_secure_owner());
-        return;
+        if (taken == 0u)
+        {
+            at = len; // no room, or a record with no whole header: the rest has no place to start
+        }
     }
-    DtlsServerV.process_args.c = c;
-    DtlsServerV.process_args.dgram = dgram;
-    DtlsServerV.process_args.len = len;
-    DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = out_cap;
-    DtlsServer.process(work);
-    CoapsV.i32 = DtlsServerV.n;
+    if (at < len)
+    {
+        DtlsServerV.process_args.c = c;
+        DtlsServerV.process_args.dgram = dgram + at;
+        DtlsServerV.process_args.len = len - at;
+        DtlsServerV.process_args.out = out + turn.used;
+        DtlsServerV.process_args.out_cap = out_cap - turn.used;
+        DtlsServer.process(work);
+        if (DtlsServerV.n < 0)
+        {
+            CoapsV.i32 = -1; // the handshake failed, or the connection ended before
+            return;
+        }
+        turn.used += (embed_word)DtlsServerV.n; // explicit cast: the records are shorter than out_cap
+    }
+    CoapsV.i32 = (embed_i32)turn.used; // explicit cast: a datagram has fewer than 65536 octets
 }
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.

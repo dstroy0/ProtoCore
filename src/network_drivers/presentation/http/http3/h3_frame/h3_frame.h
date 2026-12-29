@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_H3_FRAME_H
@@ -64,6 +64,8 @@ EMBED_BEGIN_DECLS
 
 /** @brief The connection error for a field section that does not decode (RFC 9204 sec 6). */
 #define PROTOCORE_QPACK_ERR_DECODE 0x0200
+#define PROTOCORE_QPACK_ERR_ENCODER 0x0201
+#define PROTOCORE_QPACK_ERR_DECODER 0x0202
 
 /** @brief SETTINGS parameter identifiers (RFC 9114 sec 7.2.4.1 + RFC 9204). */
 #define H3_SETTINGS_QPACK_MAX_TABLE_CAPACITY 0x01

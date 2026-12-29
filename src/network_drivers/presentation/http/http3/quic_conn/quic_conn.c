@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -349,6 +349,13 @@ typedef struct
     embed_u64 sent_bytes;         ///< total bytes sent before address validation
     embed_bool address_validated; ///< handshake-complete or received enough to lift the 3x limit
 
+    embed_u64 phase_tx_pn;       ///< the first packet that went out in this key phase
+    embed_u64 phase_rx_pn;       ///< the lowest packet that came in this key phase, or QUIC_NO_PACKET
+    embed_u64 open_failed;       ///< the packets that did not open (RFC 9001 sec 6.6)
+    embed_u32 phase_deadline_ms; ///< when the keys of the last phase end (valid when phase_armed)
+    embed_bool phase_old;        ///< the keys of the last phase are still here
+    embed_bool phase_armed;      ///< the time of those keys runs
+
     embed_bool pto_armed;      ///< a Probe Timeout runs for the handshake flight in flight
     embed_u8 pto_count;        ///< consecutive PTO expirations (exponential backoff exponent)
     embed_u32 pto_deadline_ms; ///< when the PTO fires (caller's monotonic ms; valid when pto_armed)
@@ -437,6 +444,28 @@ static QuicPacketKeys *seal_keys(QuicConnCtx *qc, int level)
     QuicTlsServerV.keys_args.is_server = /*is_server=*/EMBED_TRUE;
     QuicTlsServer.keys(quic_tls_work);
     return QuicTlsServerV.pkt_keys;
+}
+
+#define QUIC_NO_PACKET 0xFFFFFFFFFFFFFFFFull // Past each packet number, which has 62 bits.
+
+// RFC 9001 sec 6.6: AES-GCM permits 2^23 packets under one key, and 2^52 packets that do not open on one connection.
+// This end asks for new keys at one half of the first limit. It closes a little before the limit, thus the close has
+// room.
+#define QUIC_KEY_PACKETS_MAX 0x800000u
+#define QUIC_KEY_PACKETS_UPDATE (QUIC_KEY_PACKETS_MAX / 2u)
+#define QUIC_KEY_PACKETS_CLOSE (QUIC_KEY_PACKETS_MAX - 16u)
+#define QUIC_OPEN_FAILED_MAX 0x10000000000000ull
+
+// Move the 1-RTT keys to the next phase. @p rx_pn is the packet that asked for it, or QUIC_NO_PACKET for an update of
+// this end. The keys of the last phase stay for a time, because an older packet can come late (RFC 9001 sec 6.5).
+static void phase_move(QuicConnCtx *qc, embed_u64 rx_pn)
+{
+    QuicTlsServerV.keys_args.qt = &qc->tls;
+    QuicTlsServer.key_update(quic_tls_work);
+    qc->phase_tx_pn = qc->space[QUIC_ENC_APP].next_pn;
+    qc->phase_rx_pn = rx_pn;
+    qc->phase_old = EMBED_TRUE;
+    qc->phase_armed = EMBED_FALSE;
 }
 
 // The engine is one translation unit. Their definitions are below, in dependency order.
@@ -671,6 +700,7 @@ static void quic_conn_open(const embed_u8 *work, QuicConnCtx *qc, const QuicTlsC
     qc->scid_len = our_scid_len;
     qc->cb = *cb;
 
+    qc->phase_rx_pn = QUIC_NO_PACKET;
     QuicCrypto.derive_initial_secrets(work, qc->tls.keys_work, odcid, odcid_len, &qc->initial);
 
     for (int i = 0; i < 3; i++)
@@ -1112,6 +1142,42 @@ static embed_bool parse_packet_header(const QuicConnCtx *qc, const embed_u8 *dg,
     return *pkt_len <= len;
 }
 
+// Open one 1-RTT packet. The Key Phase bit selects the keys (RFC 9001 sec 6). A packet that opens with the next keys is
+// a key update of the client. The write keys then move before an ACK of the packet goes out (sec 6.2). The header
+// protection has the same key in each phase. The result is the length of the plaintext, or (embed_word)-1.
+static embed_word app_unprotect(QuicConnCtx *qc, embed_u8 *pkt, embed_word pn_offset, embed_word length,
+                                embed_u8 *plain, embed_u64 *pn)
+{
+    QuicPacketKeys *const sets = qc->tls.ap_client;
+    const embed_u8 pn_len = QuicCrypto.header_unprotect(quic_crypto_work, pkt, pn_offset, length,
+                                                        qc->space[QUIC_ENC_APP].rx.largest, &sets[0], EMBED_FALSE, pn);
+    if (pn_len == 0u)
+    {
+        return (embed_word)-1;
+    }
+    const embed_u8 phase = (pkt[0] & 0x04u) != 0u ? 1u : 0u;
+    const embed_word pt =
+        QuicCrypto.payload_open(quic_crypto_work, pkt, pn_offset + pn_len, length - pn_len, *pn, &sets[phase], plain);
+    if (pt == (embed_word)-1)
+    {
+        return pt;
+    }
+    if (phase == qc->tls.key_phase)
+    {
+        qc->phase_rx_pn = *pn < qc->phase_rx_pn ? *pn : qc->phase_rx_pn;
+    }
+    else if (!qc->phase_old)
+    {
+        phase_move(qc, *pn);
+    }
+    else if (*pn > qc->phase_rx_pn)
+    {
+        // Sec 6.4: old keys on a packet that is later than one with new keys
+        quic_conn_close_transport(qc, PROTOCORE_QUIC_ERR_KEY_UPDATE);
+    }
+    return pt;
+}
+
 // Decrypt and process one packet at datagram offset; returns bytes consumed (0 to stop the datagram). The packet has
 // one octet or more.
 static embed_word recv_packet(QuicConnCtx *qc, const embed_u8 *dg, embed_word len)
@@ -1150,12 +1216,18 @@ static embed_word recv_packet(QuicConnCtx *qc, const embed_u8 *dg, embed_word le
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = work, .src = dg, .bytes = pkt_len);
     embed_u64 pn = 0;
-    embed_word quic_crypto_n =
-        QuicCrypto.packet_unprotect(quic_crypto_work, work, pn_offset, (embed_word)payload_length,
-                                    qc->space[level].rx.largest, keys, is_long, plain, &pn);
-    embed_word pt = quic_crypto_n;
+    // Explicit cast: the parse of the header proved the length against the datagram
+    const embed_word length = (embed_word)payload_length;
+    const embed_word pt = is_long ? QuicCrypto.packet_unprotect(quic_crypto_work, work, pn_offset, length,
+                                                                qc->space[level].rx.largest, keys, is_long, plain, &pn)
+                                  : app_unprotect(qc, work, pn_offset, length, plain, &pn);
     if (pt == (embed_word)-1)
     {
+        qc->open_failed++;
+        if (qc->open_failed > QUIC_OPEN_FAILED_MAX)
+        {
+            quic_conn_close_transport(qc, PROTOCORE_QUIC_ERR_AEAD_LIMIT); // RFC 9001 sec 6.6
+        }
         return is_long ? pkt_len : 0; // drop this packet, keep parsing later coalesced ones
     }
 
@@ -1433,6 +1505,26 @@ static embed_word packet_overhead(const QuicConnCtx *qc, embed_bool is_long, emb
     return overhead;
 }
 
+// Obey the limit of the write key (RFC 9001 sec 6.6). An update needs an ACK of a packet of this phase (sec 6.1), and
+// the end of the keys of the last phase. A connection that cannot update closes. FALSE: the key can seal no more
+// packets.
+static embed_bool phase_seals(QuicConnCtx *qc)
+{
+    const QuicPnSpace *const s = &qc->space[QUIC_ENC_APP];
+    const embed_u64 sealed = s->next_pn - qc->phase_tx_pn;
+    // Explicit cast: a packet number has 62 bits
+    if (sealed >= QUIC_KEY_PACKETS_UPDATE && !qc->phase_old && s->largest_acked >= (embed_i64)qc->phase_tx_pn)
+    {
+        phase_move(qc, QUIC_NO_PACKET);
+        return EMBED_TRUE;
+    }
+    if (sealed >= QUIC_KEY_PACKETS_CLOSE)
+    {
+        quic_conn_close_transport(qc, PROTOCORE_QUIC_ERR_AEAD_LIMIT);
+    }
+    return (embed_bool)(sealed < QUIC_KEY_PACKETS_MAX);
+}
+
 // Build one protected packet for a level into out; returns its length (0 = nothing to send).
 static embed_word build_packet(const embed_u8 *work, QuicConnCtx *qc, int level, embed_u8 *out, embed_word cap)
 {
@@ -1510,8 +1602,8 @@ static embed_word build_packet(const embed_u8 *work, QuicConnCtx *qc, int level,
     }
     else
     {
-        // Short header: 0x40 fixed bit | pn_len-1; then the peer's DCID (no length on the wire).
-        out[0] = (embed_u8)(0x40 | (pn_len - 1));
+        // Short header: 0x40 fixed bit | the Key Phase bit | pn_len-1; then the peer's DCID (no length on the wire).
+        out[0] = (embed_u8)(0x40u | ((embed_u32)qc->tls.key_phase << 2) | (pn_len - 1u)); // explicit cast: 7 bits
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 1, .src = qc->dcid, .bytes = qc->dcid_len);
         p = 1 + qc->dcid_len;
     }
@@ -1569,6 +1661,11 @@ static embed_word quic_conn_build(const embed_u8 *work, QuicConnCtx *qc, embed_u
     if (cap > PROTOCORE_QUIC_MAX_DATAGRAM)
     {
         cap = PROTOCORE_QUIC_MAX_DATAGRAM;
+    }
+
+    if (qc->established && !phase_seals(qc))
+    {
+        return 0;
     }
 
     // A queued transport CONNECTION_CLOSE goes out one time, at the highest encryption level whose keys we still hold.
@@ -1633,12 +1730,36 @@ static embed_bool space_outstanding(const QuicPnSpace *s)
     return (embed_bool)(!s->discarded && (waits.streams | waits.control) != 0u);
 }
 
+// The keys of the last phase end three Probe Timeouts after a packet with the new keys came (RFC 9001 sec 6.5). The
+// next set of keys then takes their place, and the client can update again.
+static void phase_timeout(QuicConnCtx *qc, embed_u32 now_ms)
+{
+    if (!qc->phase_old || qc->phase_rx_pn == QUIC_NO_PACKET)
+    {
+        return;
+    }
+    if (!qc->phase_armed)
+    {
+        qc->phase_armed = EMBED_TRUE;
+        qc->phase_deadline_ms = now_ms + 3u * pto_period(0u);
+        return;
+    }
+    if ((embed_i32)(now_ms - qc->phase_deadline_ms) < 0) // explicit cast: a wrap-safe compare
+    {
+        return;
+    }
+    QuicTlsServerV.keys_args.qt = &qc->tls;
+    QuicTlsServer.key_next(quic_tls_work);
+    qc->phase_old = EMBED_FALSE;
+}
+
 static void quic_conn_timeout(QuicConnCtx *qc, embed_u32 now_ms)
 {
     if (qc->closed)
     {
         return;
     }
+    phase_timeout(qc, now_ms);
     // Loss recovery (RFC 9002): a Probe Timeout drives the retransmission, because the peer does not trigger a lost
     // server packet again. A duplicate ClientHello delivers no CRYPTO again, and the peer never asks again for a lost
     // 1-RTT response. All data in a live space that the peer did not acknowledge is in flight. That is the handshake

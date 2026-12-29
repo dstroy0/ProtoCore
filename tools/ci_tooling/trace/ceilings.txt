@@ -154,6 +154,8 @@ src/network_drivers/presentation/presentation.c:protocore_http_conn_parse:1 (lef
 src/network_drivers/presentation/presentation.c:protocore_http_conn_parse:2 have each turn takes one octet or more of the input
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:drive_handshake:1 (plen/12+1) each turn takes a head of that size or more
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_add:1 (PROTOCORE_DTLS_FLIGHT_MSGS+1) a full table ends the loop
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:new_cid_take:1 (list+1) each turn takes one octet or more, and a cut item ends the loop
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:post_handshake_take:1 (info->pt_len/12+1) each turn takes a head of that size or more
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_process:1 len each turn takes a record, or ends the loop
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:reasm_merge:1 n each turn goes past a range or removes it
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:reasm_merge:2 n the count is of the rows of that table
@@ -188,7 +190,7 @@ src/network_drivers/presentation/ssh/transport/zlib/zlib.c:protocore_zlib_packet
 src/network_drivers/presentation/ssh/transport/zlib/zlib.c:zlib_chain_match:1 PROTOCORE_MAX_CHAIN the caller gives that count
 src/network_drivers/presentation/ssh/transport/zlib/zlib.c:zlib_chain_match:2 PROTOCORE_MAX_MATCH the caller gives that length or less
 src/network_drivers/tls/handshake/handshake.c:alpn_select:2 list_len each turn takes one octet or more of the input
-src/network_drivers/tls/handshake/handshake.c:client_tickets_read:1 (plain_length/TLS_HS_HDR_LEN+1) each turn takes a head of that size or more
+src/network_drivers/tls/handshake/handshake.c:messages_read:1 (plain_length/TLS_HS_HDR_LEN+1) each turn takes a head of that size or more
 src/network_drivers/tls/handshake/handshake.c:messages_take:1 (have/TLS_HS_HDR_LEN) each turn takes a head of that size or more
 src/network_drivers/tls/record/record.c:protocore_tls_record_unprotect:1 inner_len each turn takes one octet or more of the input
 src/network_drivers/tls/tls.c:frame_one:1 3 the third part ends the loop
@@ -325,6 +327,7 @@ src/services/instrumentation/scpi/scpi.c:scan_exponent:1 len each turn takes one
 src/services/iot/coap/coap/coap.c:find_resource_index:1 PROTOCORE_COAP_MAX_RESOURCES the count is of the rows of that table
 src/services/iot/coap/coap/coap.c:protocore_coap_process_observe:1 options_length=((embed_word)(end-p)) each turn takes one octet or more of the input
 src/services/iot/coap/coap/coap.c:protocore_coap_process_observe:2 PROTOCORE_COAP_MAX_RESOURCES the count is of the rows of that table
+src/services/iot/coap/coaps/coaps.c:protocore_coaps_process:1 len each turn takes a record, or ends the loop
 src/services/iot/dds/dds.c:protocore_rtps_parse:1 (len/RTPS_SUBMESSAGE_HEADER_LEN) each turn takes a head of that size or more
 src/services/iot/graphql/graphql.c:parse_field:1 (PROTOCORE_GQL_MAX_ARGS+1) each turn adds a row to the table, or ends the loop
 src/services/iot/graphql/graphql.c:parse_value:1 PROTOCORE_GQL_STRBUF each turn puts one octet or more into the store, or ends the loop
@@ -546,6 +549,7 @@ src/network_drivers/presentation/http/http2/h2_frame/h2_frame.c:h2_parse_setting
 src/network_drivers/presentation/http/http2/hpack/hpack.c:hpack_decode_run packet
 src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:answer_head caller
 src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:dispatch_request packet
+src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:qpack_stream_take packet
 src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c:protocore_h3_frame_build_settings caller
 src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c:protocore_h3_frame_parse_settings packet
 src/network_drivers/presentation/http/http3/h3_server/h3_server.c:rng caller
@@ -554,8 +558,8 @@ src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:build_packet c
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:in_ranges packet
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:process_frames packet
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:quic_conn_take packet
+src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c:protocore_quic_crypto_header_unprotect constant
 src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c:protocore_quic_crypto_packet_protect constant
-src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c:protocore_quic_crypto_packet_unprotect constant
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_parse packet
 src/network_drivers/presentation/http/http3/quic_packet/quic_packet.c:protocore_quic_packet_build_version_negotiation caller
 src/network_drivers/presentation/http/http3/quic_packet/quic_packet.c:protocore_quic_packet_pn_encode constant
@@ -591,6 +595,9 @@ src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_send_fr
 src/network_drivers/presentation/presentation.c:protocore_http_conn_parse packet
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:drive_handshake packet
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_transmit rows
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:new_cid_take packet
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:post_ack_take packet
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:post_handshake_take packet
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:process_ack rows
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_process packet
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:protocore_dtls_handshake_ack_build caller
@@ -812,6 +819,7 @@ src/services/instrumentation/vxi11/vxi11.c:xw_bytes constant
 src/services/iot/coap/coap/coap.c:append_opt caller
 src/services/iot/coap/coap/coap.c:opt_uint packet
 src/services/iot/coap/coap/coap.c:protocore_coap_process_observe packet
+src/services/iot/coap/coaps/coaps.c:protocore_coaps_process packet
 src/services/iot/graphql/graphql.c:arg_lookup rows
 src/services/iot/graphql/graphql.c:execute_field rows
 src/services/iot/graphql/graphql.c:parse_value packet

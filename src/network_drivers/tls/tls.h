@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -147,17 +147,18 @@ typedef struct
     embed_u8 alert;         ///< RFC 8446 sec 6 alert code of a failure at this end, 0 for each other end
     embed_bool read_closed; ///< the peer sent its close_notify, and this end ignores the data behind it (sec 6.1)
 
-    embed_u8 *transcript;     ///< running Transcript-Hash over the handshake messages
-    Tls13KeySchedule ks;      ///< TLS 1.3 key schedule
-    TlsRecordKeys hs_tx;      ///< handshake traffic keys, this end writing
-    TlsRecordKeys hs_rx;      ///< handshake traffic keys, this end reading
-    TlsRecordKeys ap_tx;      ///< application traffic keys, this end writing
-    TlsRecordKeys ap_rx;      ///< application traffic keys, this end reading
-    embed_bool hrr_sent;      ///< this connection answered a HelloRetryRequest (sec 4.1.4)
-    embed_bool hs_keys_ready; ///< the handshake traffic keys are in use
-    embed_bool ap_keys_ready; ///< the application traffic keys are in use
-    embed_bool peer_verified; ///< client: the CertificateVerify of the server verified (sec 4.4.3)
-    embed_u8 flight_last;     ///< client: the last handshake type of the flight of the server, 0 ahead of the first
+    embed_u8 *transcript;      ///< running Transcript-Hash over the handshake messages
+    Tls13KeySchedule ks;       ///< TLS 1.3 key schedule
+    TlsRecordKeys hs_tx;       ///< handshake traffic keys, this end writing
+    TlsRecordKeys hs_rx;       ///< handshake traffic keys, this end reading
+    TlsRecordKeys ap_tx;       ///< application traffic keys, this end writing
+    TlsRecordKeys ap_rx;       ///< application traffic keys, this end reading
+    embed_bool hrr_sent;       ///< this connection answered a HelloRetryRequest (sec 4.1.4)
+    embed_bool hs_keys_ready;  ///< the handshake traffic keys are in use
+    embed_bool ap_keys_ready;  ///< the application traffic keys are in use
+    embed_bool key_update_due; ///< this end owes a KeyUpdate ahead of its next application data (sec 4.6.3)
+    embed_bool peer_verified;  ///< client: the CertificateVerify of the server verified (sec 4.4.3)
+    embed_u8 flight_last;      ///< client: the last handshake type of the flight of the server, 0 ahead of the first
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     embed_bool psk_offered;             ///< client: the ClientHello offers the PSK of TlsConnConfig::resume_ticket
     embed_bool psk_resumed;             ///< the handshake runs from a PSK, with no certificate (sec 2.2)
@@ -261,6 +262,10 @@ typedef struct
  *                              whether the handshake completed
  * @var TlsConnNs::alert
  *                              the alert that ended the connection, or 0
+ * @var TlsConnNs::key_update
+ *                              write the KeyUpdate that this end owes into @c out_args.out. Then move the
+ *                              write keys to the next generation. @c n is its length, or 0 for none. A
+ *                              caller calls it ahead of the first seal_app of a send
  * @var TlsConnNs::seal_app
  *                              seal application data into one record; bytes written, or 0
  * @var TlsConnNs::open_app
@@ -296,6 +301,7 @@ typedef struct
     void (*const closing)(const embed_u8 *work);
     void (*const established)(const embed_u8 *work);
     void (*const alert)(const embed_u8 *work);
+    void (*const key_update)(const embed_u8 *work);
     void (*const seal_app)(const embed_u8 *work);
     void (*const open_app)(const embed_u8 *work);
 } TlsConnNs;
@@ -311,6 +317,7 @@ void protocore_tls_connection_record_fill(const embed_u8 *work);
 void protocore_tls_connection_closing(const embed_u8 *work);
 void protocore_tls_connection_established(const embed_u8 *work);
 void protocore_tls_connection_alert(const embed_u8 *work);
+void protocore_tls_connection_key_update(const embed_u8 *work);
 void protocore_tls_connection_seal_app(const embed_u8 *work);
 void protocore_tls_connection_open_app(const embed_u8 *work);
 
@@ -328,6 +335,7 @@ static const TlsConnNs TlsConnection __attribute__((unused)) = {
     .closing = protocore_tls_connection_closing,
     .established = protocore_tls_connection_established,
     .alert = protocore_tls_connection_alert,
+    .key_update = protocore_tls_connection_key_update,
     .seal_app = protocore_tls_connection_seal_app,
     .open_app = protocore_tls_connection_open_app,
 };
@@ -335,10 +343,17 @@ static const TlsConnNs TlsConnection __attribute__((unused)) = {
 /** @brief The octets that one record adds to its plaintext: the header, the type and the tag (RFC 8446 sec 5.2). */
 #define PROTOCORE_TLS_RECORD_ADDS (PROTOCORE_TLS_PLAINTEXT_HDR_LEN + 1u + PROTOCORE_TLS_TAG_LEN)
 
+/** @brief The octets of a record with one KeyUpdate: a message header and its one octet (RFC 8446 sec 4.6.3). */
+#define PROTOCORE_TLS_KEY_UPDATE_REC (PROTOCORE_TLS_RECORD_ADDS + 5u)
+
 /** @brief The plaintext of the largest record that a flight buffer holds. */
 #define PROTOCORE_TLS_RECORD_TEXT (PROTOCORE_TLS_SEAM_OUT_CAP - PROTOCORE_TLS_RECORD_ADDS)
 
-/** @brief The octets of plaintext that @p wire octets hold, in full records and a last one that is shorter. */
+/**
+ * @brief The octets of plaintext that @p wire octets hold, in full records and a last one that is shorter.
+ *
+ * The result leaves room for one KeyUpdate, which can go out ahead of the data.
+ */
 embed_word protocore_tls_room(embed_word wire);
 
 /** @brief The connection on @p slot, or EMBED_NULL when the index is out of range. */
