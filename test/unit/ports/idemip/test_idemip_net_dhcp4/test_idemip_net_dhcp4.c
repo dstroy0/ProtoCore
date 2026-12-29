@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DHCPv4 client of the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
@@ -14,6 +14,9 @@
 #include "test/core_setup/hal/host/host_link.h" // protocore_host_link_mac
 
 #include <unity.h>
+
+// Past T1 of the lease of the peer, which is half of its 3600 seconds and a random part (RFC 2131 sec 4.4.5).
+#define DHCP_T1_MS 1900000u
 
 void setUp(void)
 {
@@ -39,6 +42,21 @@ static embed_u32 held_address(void)
 static embed_u32 net_word(const embed_u8 *bytes)
 {
     return ((embed_u32)bytes[0] << 24) | ((embed_u32)bytes[1] << 16) | ((embed_u32)bytes[2] << 8) | (embed_u32)bytes[3];
+}
+
+// Sends one datagram to 198.51.100.9, which is not on the link. The stack then resolves the next hop of its route.
+static void send_off_link(void)
+{
+    protocore_udp_pcb *const pcb = protocore_net_udp_new();
+    TEST_ASSERT_NOT_NULL(pcb);
+    protocore_pbuf *const b = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM);
+    TEST_ASSERT_NOT_NULL(b);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->payload, .src = "ping", .bytes = 4u);
+    protocore_net_ip to;
+    protocore_net_ip4_set(&to, 198u, 51u, 100u, 9u);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_sendto(pcb, b, &to, 9u));
+    protocore_net_pbuf_free(b);
+    protocore_net_udp_remove(pcb);
 }
 
 // RFC 5227 sec 2.1: the host sends PROBE_NUM ARP Probes before it uses the address. Sec 2.3 then announces it
@@ -107,17 +125,51 @@ void test_an_option_121_route_gives_the_next_hop(void)
     const embed_u32 router = 0xC000024Du;
     host_peer_dhcp_options(0u, 0xC6336400u, 24u, router);
     TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
-    protocore_udp_pcb *const pcb = protocore_net_udp_new();
-    TEST_ASSERT_NOT_NULL(pcb);
-    protocore_pbuf *const b = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM);
-    TEST_ASSERT_NOT_NULL(b);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->payload, .src = "ping", .bytes = 4u);
-    protocore_net_ip to;
-    protocore_net_ip4_set(&to, 198u, 51u, 100u, 9u);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_sendto(pcb, b, &to, 9u));
-    protocore_net_pbuf_free(b);
-    protocore_net_udp_remove(pcb);
+    send_off_link();
     TEST_ASSERT_EQUAL_HEX32(router, host_peer_arp_target());
+}
+
+// RFC 2131 sec 4.4.5: the client renews its lease at T1, which is half of the 3600 seconds of the lease here. The
+// DHCPACK carries the parameters of the network again. A new mask and a new router take the place of the old ones,
+// and the address stays in use with no new probe.
+void test_a_renewal_changes_the_mask_and_the_router(void)
+{
+    const embed_u32 router = HOST_PEER_IP;
+    TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
+    const unsigned probes = host_peer_arp_probes();
+    host_peer_dhcp_network(0xFFFF0000u, router);
+    host_peer_advance(DHCP_T1_MS);
+    embed_u32 address = 0u;
+    embed_u32 mask = 0u;
+    embed_u32 gateway = 0u;
+    TEST_ASSERT_TRUE(protocore_net_get_addr4(&address, &mask, &gateway));
+    TEST_ASSERT_EQUAL_HEX32(HOST_PEER_STACK_IP, address);
+    TEST_ASSERT_EQUAL_HEX32(0xFFFF0000u, mask);
+    TEST_ASSERT_EQUAL_HEX32(router, gateway);
+    TEST_ASSERT_EQUAL_UINT(probes, host_peer_arp_probes());
+}
+
+// RFC 3442: the routes of the DHCPACK of a renewal replace the routes of the last one.
+void test_a_renewal_changes_the_routes(void)
+{
+    const embed_u32 router = 0xC000024Du;
+    TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
+    host_peer_dhcp_options(0u, 0xC6336400u, 24u, router);
+    host_peer_advance(DHCP_T1_MS);
+    TEST_ASSERT_EQUAL_HEX32(HOST_PEER_STACK_IP, held_address());
+    send_off_link();
+    TEST_ASSERT_EQUAL_HEX32(router, host_peer_arp_target());
+}
+
+// RFC 2131 sec 4.4.5: a client that gets no answer up to the end of its lease stops its use of the address.
+void test_the_end_of_a_lease_takes_the_address_away(void)
+{
+    TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
+    host_peer_dhcp_off();
+    host_peer_advance(DHCP_T1_MS);
+    TEST_ASSERT_EQUAL_HEX32(HOST_PEER_STACK_IP, held_address());
+    host_peer_advance(DHCP_T1_MS);
+    TEST_ASSERT_EQUAL_HEX32(0u, held_address());
 }
 
 // RFC 4361 sec 6.1: each message carries option 61 of type 255, then the IAID, then the DUID. The DUID is the DUID-LL

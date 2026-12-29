@@ -8,6 +8,19 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## A DHCP renewal does not change the mask or the router
+
+- **Status:** FIXED 2026-12-29. A test of the renewal found it. No report from a device names it.
+- **The first release with this fault:** v2.0.0.
+- **What happens:** a DHCP server gives another router or subnet mask in the answer to a renewal. The device holds its
+  address and continues to send through the old router. If that router stops, the device does not reach other
+  networks up to the end of its lease or a restart.
+- **Root cause:** `net_dhcp_apply` stops when the address is the same. The mask and the router went to the interface with
+  a new address, or with new routes of option 121.
+- **Until your build has the fix:** restart the device after you change the router of the network.
+- **Fix:** each DHCPACK for the address in use compares the mask, the router and the routes. A change goes to the
+  interface at once. `native_idemip_net_dhcp4` covers it.
+
 ## The network can stop when many tasks call it at one time
 
 - **Status:** FIXED 2026-12-29. A test with real threads found it. No report from a device names it.

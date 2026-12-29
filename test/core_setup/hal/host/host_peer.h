@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -248,6 +248,15 @@ void host_peer_dhcp_nak(unsigned count);
  * @param route_router the router of that route, host order, 0 for a subnet on the link
  */
 void host_peer_dhcp_options(embed_u32 ntp, embed_u32 route_dest, embed_u8 route_bits, embed_u32 route_router);
+
+/**
+ * @brief Set the subnet mask and the router of each later DHCPOFFER and DHCPACK of the peer (RFC 2132 sec 3.3 and
+ *        sec 3.5).
+ *
+ * @param mask   the mask of option 1, host order, 0 for HOST_PEER_MASK
+ * @param router the router of option 3, host order, 0 for HOST_PEER_GATEWAY
+ */
+void host_peer_dhcp_network(embed_u32 mask, embed_u32 router);
 
 /** @brief The target address of the last ARP REQUEST that the stack sent to resolve an address (RFC 826). */
 embed_u32 host_peer_arp_target(void);

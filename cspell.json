@@ -280,6 +280,7 @@
     "DGRAM",
     "dgst",
     "dh-group14-sha256",
+    "DHCPACK",
     "dialout",
     "dife",
     "Diffie",

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -98,6 +98,8 @@ typedef struct
     embed_u32 dhcp_address;       ///< the address of the lease that the peer serves, 0 for no DHCP server
     embed_u32 dhcp_dns;           ///< the name server of option 6 of the lease, 0 for no option 6
     embed_u32 dhcp_ntp;           ///< the time server of option 42 of the lease, 0 for no option 42
+    embed_u32 dhcp_mask;          ///< the subnet mask of the lease, 0 for HOST_PEER_MASK
+    embed_u32 dhcp_router;        ///< the router of the lease, 0 for HOST_PEER_GATEWAY
     embed_u32 dhcp_route_dest;    ///< the subnet of the option 121 route of the lease
     embed_u32 dhcp_route_router;  ///< the router of that route, 0 for a subnet on the link
     embed_u8 dhcp_route_bits;     ///< the width of that route, 0 for no option 121
@@ -617,8 +619,10 @@ static void peer_dhcp_answer(const embed_u8 *msg, embed_word len)
     if (!nak)
     {
         at = peer_dhcp_opt32(out, at, IDEMIP_DHCP4_OPT_LEASE_TIME, 3600u);
-        at = peer_dhcp_opt32(out, at, IDEMIP_DHCP4_OPT_SUBNET_MASK, HOST_PEER_MASK);
-        at = peer_dhcp_opt32(out, at, IDEMIP_DHCP4_OPT_ROUTER, HOST_PEER_GATEWAY);
+        at = peer_dhcp_opt32(out, at, IDEMIP_DHCP4_OPT_SUBNET_MASK,
+                             s_peer.dhcp_mask != 0u ? s_peer.dhcp_mask : HOST_PEER_MASK);
+        at = peer_dhcp_opt32(out, at, IDEMIP_DHCP4_OPT_ROUTER,
+                             s_peer.dhcp_router != 0u ? s_peer.dhcp_router : HOST_PEER_GATEWAY);
     }
     if (!nak && s_peer.dhcp_dns != 0u)
     {
@@ -2890,6 +2894,13 @@ void host_peer_dhcp_options(embed_u32 ntp, embed_u32 route_dest, embed_u8 route_
     s_peer.dhcp_route_dest = route_dest;
     s_peer.dhcp_route_bits = route_bits;
     s_peer.dhcp_route_router = route_router;
+}
+
+void host_peer_dhcp_network(embed_u32 mask, embed_u32 router)
+{
+    peer_ensure();
+    s_peer.dhcp_mask = mask;
+    s_peer.dhcp_router = router;
 }
 
 embed_u32 host_peer_arp_target(void)

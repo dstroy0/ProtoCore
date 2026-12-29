@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """One entry point for each CI operation. Thus the whole surface is in one place.
 
@@ -100,6 +100,7 @@ CHECK_DEFAULT = [
     "matrix_outputs",
     "module_graph",
     "arduino_shims",
+    "web_assets",
     "tests_run",
     "gate_proofs",
 ]
@@ -126,6 +127,7 @@ CHECK = {
     "test_matrix": "check.check_test_matrix",
     "matrix_outputs": "check.check_matrix_outputs",
     "arduino_shims": "generate.gen_arduino_shims",
+    "web_assets": "check.check_web_assets",
     "tests_run": "check.check_tests_run",
     "gate_proofs": "check.check_gate_proofs",
 }

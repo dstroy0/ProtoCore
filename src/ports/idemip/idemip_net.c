@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -1520,8 +1520,8 @@ static void net_dhcp_receive(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *
         n->ntp_server = n->dhcp4_ntp;
         n->ntp_of_dhcp6 = EMBED_FALSE;
     }
-    // RFC 3442: the routes of option 121 of each DHCPACK replace the routes of the last one. A renewal that changes
-    // them builds the route table of the address in use again.
+    // RFC 3442: the routes of option 121 of each DHCPACK replace the routes of the last one. A renewal can change
+    // them, the mask or the router. Each such change goes to the address in use, and builds its route table again.
     const embed_word route_bytes = (embed_word)io->route_count * EMBED_SIZEOF(Dhcp4Route);
     const embed_bool same_routes = (embed_bool)(io->route_count == n->dhcp_route_count &&
                                                 protocore_octets_eq(io->routes, n->dhcp_routes, route_bytes));
@@ -1529,11 +1529,14 @@ static void net_dhcp_receive(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *
     {
         n->dhcp_route_count = io->route_count;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->dhcp_routes, .src = io->routes, .bytes = route_bytes);
-        if (n->lease_address != 0u && n->lease_address == io->offered_ip &&
-            net_addr4_put(n, n->lease_address, io->subnet_mask, io->router))
-        {
-            net_dhcp_routes_add(n);
-        }
+    }
+    const NetifIo *const ni = net_netif(n);
+    const embed_bool same_network =
+        (embed_bool)(same_routes && ni != EMBED_NULL && ni->netmask == io->subnet_mask && ni->gw == io->router);
+    if (acked && !same_network && n->lease_address == io->offered_ip &&
+        net_addr4_put(n, n->lease_address, io->subnet_mask, io->router))
+    {
+        net_dhcp_routes_add(n);
     }
     net_dhcp_apply(n);
 }

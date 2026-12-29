@@ -8,6 +8,7 @@
 [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-4c1)](LICENSE)
 [![Documentation](https://img.shields.io/badge/documentation-ProtoCore-22d3ee)](https://dstroy0.github.io/ProtoCore/)
 [![Features](https://img.shields.io/badge/features-browse-6366f1)](https://dstroy0.github.io/ProtoCore/features.html)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25754139-1682d4)](https://doi.org/10.5281/zenodo.25754139)
 
 [![ESP32 Build](https://github.com/dstroy0/ProtoCore/actions/workflows/esp32-build.yml/badge.svg)](https://github.com/dstroy0/ProtoCore/actions/workflows/esp32-build.yml)
 [![Arduino Build](https://github.com/dstroy0/ProtoCore/actions/workflows/arduino-build.yml/badge.svg)](https://github.com/dstroy0/ProtoCore/actions/workflows/arduino-build.yml)
