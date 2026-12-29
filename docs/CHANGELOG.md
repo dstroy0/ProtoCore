@@ -6,13 +6,21 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`49fef85`](https://github.com/dstroy0/ProtoCore/commit/49fef85eace303ee3f3d479ae9b71172dc1985ca))
+- update CHANGELOG.md [skip ci] ([`859a0f7`](https://github.com/dstroy0/ProtoCore/commit/859a0f7bd5eb5fca9d3584d792b01dc887bcb63f))
 - update CHANGELOG.md [skip ci] ([`35fc12d`](https://github.com/dstroy0/ProtoCore/commit/35fc12dbc881633c602e27545babc4c8564d4967))
 
 ### Changes
 
+- Three more names of an ESP image leave the ROM, and idemIP 8b857cf7 gets a clock in microseconds. ([`7d53aa6`](https://github.com/dstroy0/ProtoCore/commit/7d53aa67acde851c205c0a2429864eba928c70d1))
 - Each string function that the SDK has in RAM is the function of MMgr in RAM, and the build check reads each die. ([`fe85f2a`](https://github.com/dstroy0/ProtoCore/commit/fe85f2ae1a591d5f68c0c66323cef491d59d266c))
 - The build check of the string functions in RAM reads each die, and it finds a call into the flash. ([`1e9346e`](https://github.com/dstroy0/ProtoCore/commit/1e9346e6e0a82c8a7842a80b5387fb7633d9a146))
 - An ESP image takes no function of the C library from the ROM, and the check of the link map proves it. ([`7e5b745`](https://github.com/dstroy0/ProtoCore/commit/7e5b7456982d87105aa3cba6a95aae8cfb62b864))
+
+### Documentation
+
+- update the ESP32 build footprint table [skip ci] ([`e8dfa15`](https://github.com/dstroy0/ProtoCore/commit/e8dfa150eadb24af273962b1ddd00f669e2027bc))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`8c2d04b`](https://github.com/dstroy0/ProtoCore/commit/8c2d04bdcea5bd4a4fbdecdf5e997305ff7115fe))
 
 ## [2.0.7] - 2026-12-29
 
