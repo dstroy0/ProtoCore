@@ -27,8 +27,7 @@
 // ---------------------------------------------------------------------------
 // The nodes are in namespace PROTOCORE_ROBOTICS_NS. The id of an Object ends in 0, and the ids of its variables count
 // up from it.
-enum : embed_u32 // NOSONAR(cpp:S3642): the node ids are bare embed_u32 values in arithmetic and in wire compares.
-                 // An enum class would force a cast at each use.
+enum
 {
     MOTIONDEVICESYSTEM = 6000,
 
@@ -69,8 +68,7 @@ enum : embed_u32 // NOSONAR(cpp:S3642): the node ids are bare embed_u32 values i
 };
 
 // Axis variable sub-ids (offset from the Axis_k object id).
-enum : embed_u32 // NOSONAR(cpp:S3642): anonymous table of OPC-UA sub-ids used as bare embed_u32 offsets; enum
-                 // class would force a cast at every use
+enum
 {
     AXVAR_POSITION = 1,
     AXVAR_SPEED = 2,
@@ -296,8 +294,7 @@ static embed_bool robotics_read(embed_u16 ns, embed_u32 id, embed_u32 attribute,
     if (decode_axis(id, mds->device.axis_count, &k, &sub) && sub >= AXVAR_POSITION && sub <= AXVAR_PROFILE)
     {
         const RoboticsAxis *ax = &mds->device.axes[k - 1];
-        // The guard above keeps sub in AXVAR_POSITION..AXVAR_PROFILE. Thus no call reaches the default edge. gcov
-        // cannot drop a single edge of a switch, and so the exclusion covers the whole dispatch line.
+        // The test above gives one of the four. Thus the last one needs no label of its own.
         switch (sub)
         {
         case AXVAR_POSITION:
@@ -309,11 +306,9 @@ static embed_bool robotics_read(embed_u16 ns, embed_u32 id, embed_u32 attribute,
         case AXVAR_ACCEL:
             set_f64(out, ax->actual_acceleration);
             return EMBED_TRUE;
-        case AXVAR_PROFILE:
+        default: // AXVAR_PROFILE
             set_i32(out, (embed_i32)ax->motion_profile);
             return EMBED_TRUE;
-        default:
-            return EMBED_FALSE;
         }
     }
 

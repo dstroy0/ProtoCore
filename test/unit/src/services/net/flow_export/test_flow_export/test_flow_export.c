@@ -461,3 +461,86 @@ void test_v5_refuses_a_short_span(void)
 
     TEST_ASSERT_EQUAL_HEX8(0xAA, g_buf[0]); // untouched throughout
 }
+
+// One message of each version with a template, a record and the padding behind it.
+static embed_word message_in(embed_word cap, embed_bool ipfix)
+{
+    if (ipfix)
+    {
+        begin_ipfix(cap);
+    }
+    else
+    {
+        begin_v9(cap);
+    }
+    emit_template(256, RFC_FIELDS, 5);
+    FlowExportV.template_id = 256;
+    FlowExport.data_set_begin(protocore_flow_export_span());
+    emit_record(REC1, 18u); // a record with no multiple of four octets, which v9 fills up
+    FlowExport.message_finish(protocore_flow_export_span());
+    return FlowExportV.ok ? FlowExportV.n : 0u;
+}
+
+// A buffer that is short of the message by one octet or by more gives no message, whatever part does not fit.
+void test_each_short_buffer_gives_no_message(void)
+{
+    for (unsigned version = 0u; version < 2u; version++)
+    {
+        const embed_bool ipfix = (embed_bool)(version == 1u);
+        const embed_word whole = message_in(EMBED_SIZEOF(g_buf), ipfix);
+        TEST_ASSERT_TRUE(whole > 0u);
+        for (embed_word cap = 0u; cap < whole; cap++)
+        {
+            TEST_ASSERT_EQUAL_UINT(0u, message_in(cap, ipfix));
+        }
+        TEST_ASSERT_EQUAL_UINT(whole, message_in(whole, ipfix));
+    }
+}
+
+// RFC 7011 sec 3.1: the Length has 16 bits. A longer message has no length to give, and thus it does not go out.
+void test_an_ipfix_message_past_its_length_field_is_refused(void)
+{
+    static embed_u8 large[66000];
+    static embed_u8 record[33000];
+    begin_ipfix(EMBED_SIZEOF(g_buf));
+    FlowExportV.out.buf = large;
+    FlowExportV.out.cap = EMBED_SIZEOF(large);
+    FlowExport.ipfix_begin(protocore_flow_export_span());
+    FlowExportV.template_id = 256;
+    FlowExport.data_set_begin(protocore_flow_export_span());
+    emit_record(record, 32000u);
+    emit_record(record, 32000u);
+    FlowExport.message_finish(protocore_flow_export_span());
+    TEST_ASSERT_TRUE(FlowExportV.ok);
+
+    // One set that is too long, in each version, and then two sets that are too long together.
+    static void (*const BEGINS[2])(embed_u8 *) = {protocore_flow_export_ipfix_begin, protocore_flow_export_v9_begin};
+    for (embed_word at = 0u; at < 3u; at++)
+    {
+        BEGINS[at % 2u](protocore_flow_export_span());
+        FlowExport.data_set_begin(protocore_flow_export_span());
+        emit_record(record, EMBED_SIZEOF(record));
+        if (at == 2u)
+        {
+            FlowExport.data_set_begin(protocore_flow_export_span());
+        }
+        emit_record(record, 32600u);
+        FlowExport.message_finish(protocore_flow_export_span());
+        TEST_ASSERT_FALSE(FlowExportV.ok);
+        TEST_ASSERT_EQUAL_UINT(0u, FlowExportV.n);
+    }
+}
+
+void test_v5_needs_its_buffer_and_its_record(void)
+{
+    static const FlowV5Record RECORD = {0};
+    FlowExportV.out.buf = EMBED_NULL;
+    FlowExportV.out.cap = EMBED_SIZEOF(g_buf);
+    FlowExportV.v5.record = &RECORD;
+    FlowExport.v5_record(protocore_flow_export_span());
+    TEST_ASSERT_FALSE(FlowExportV.ok);
+    FlowExportV.out.buf = g_buf;
+    FlowExportV.v5.record = EMBED_NULL;
+    FlowExport.v5_record(protocore_flow_export_span());
+    TEST_ASSERT_FALSE(FlowExportV.ok);
+}

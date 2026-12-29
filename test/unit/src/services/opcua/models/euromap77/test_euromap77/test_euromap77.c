@@ -640,3 +640,16 @@ void test_browse_respects_the_caller_bound(void)
     TEST_ASSERT_EQUAL_INT32(8, em77_browse(Euromap77V.ns, info, &empty));
     TEST_ASSERT_NULL(one[0].browse_name);
 }
+
+// An install with no model serves nothing, and one with a model serves it.
+void test_the_install_binds_the_model(void)
+{
+    Euromap77V.install_args.imm = EMBED_NULL;
+    Euromap77.install(protocore_euromap77_span());
+    TEST_ASSERT_EQUAL_INT32(-1, browse(0, 85));
+    Euromap77V.install_args.imm = &g_imm;
+    Euromap77.install(protocore_euromap77_span());
+    TEST_ASSERT_TRUE(Euromap77V.ok);
+    TEST_ASSERT_EQUAL_INT32(1, browse(0, 85));
+    TEST_ASSERT_EQUAL_INT32(-1, browse(0, 86));
+}

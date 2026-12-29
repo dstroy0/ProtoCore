@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **430 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **431 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -199,6 +199,7 @@ The native test matrix has **430 environments**, one for each feature. [`harness
 | `native_gateway` | `PROTOCORE_ENABLE_GATEWAY=1`, `PROTOCORE_GW_MAX_PORTS=4` | `unit/src/server/net/gateway/test_gateway` | Radio / wireless gateway bridge (server/net/gateway), v5 southbound-to-northbound. |
 | `native_gnss_nmea0183` | `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/nmea0183/test_nmea0183` | NMEA 0183 sentence codec (services/timing_position/nmea0183). |
 | `native_gnss_ntrip_caster` | `PROTOCORE_ENABLE_NTRIP_CASTER=1`, `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/gnss/ntrip_caster/test_ntrip_caster` | NTRIP caster protocol codec (services/timing_position/gnss/ntrip_caster). |
+| `native_gnss_ntrip_listener` | `PROTOCORE_ENABLE_NTRIP_CASTER=1`, `PROTOCORE_ENABLE_NMEA0183=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/services/timing_position/gnss/ntrip_caster_listener/test_ntrip_listener` | The listener of the NTRIP caster (services/timing_position/gnss/ntrip_caster_listener). |
 | `native_gnss_rtcm3` | `PROTOCORE_ENABLE_NTRIP_CASTER=1`, `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/gnss/test_rtcm3` | RTCM 3 framing + station-reference codec (services/timing_position/gnss/rtcm3). |
 | `native_gnss_survey` | `PROTOCORE_ENABLE_NTRIP_CASTER=1`, `PROTOCORE_ENABLE_NMEA0183=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/timing_position/nmea0183/test_gnss_survey` | GNSS survey-in core (services/timing_position/gnss/gnss_survey). |
 | `native_gnss_survey_in` | `PROTOCORE_ENABLE_NTRIP_CASTER=1`, `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/nmea0183/test_gnss_survey` | GNSS survey-in core (services/timing_position/gnss/gnss_survey, suite beside the NMEA sentence codec it folds fixes from). |
@@ -289,10 +290,10 @@ The native test matrix has **430 environments**, one for each feature. [`harness
 | `native_mdns_service` | `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_service/test_mdns_service` | The portable mDNS / DNS-SD responder (network_drivers/application/mdns_service, RFC 6762 / RFC 6763) on the build where PROTOCORE_HAS_VENDOR_MDNS is 0. |
 | `native_melsec` | `PROTOCORE_ENABLE_MELSEC=1` | `unit/src/services/fieldbus/melsec/test_melsec` | Mitsubishi MELSEC MC protocol binary 3E codec (services/fieldbus/melsec). |
 | `native_middleware` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/io/middleware/test_middleware` | test_middleware against the native_stack_http stack. |
-| `native_mms` | `PROTOCORE_ENABLE_MMS=1` | `unit/src/services/energy/mms/test_mms` | IEC 61850 MMS PDU codec (services/energy/mms): the BER confirmed-request/response Read PDUs (invokeID + read service + named ObjectName), build + parse. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_mms` | `PROTOCORE_ENABLE_MMS=1` | `unit/src/services/energy/mms/test_mms` | IEC 61850 MMS PDU codec (services/energy/mms): the BER confirmed-request/response Read PDUs (invokeID + read service + named ObjectName), build + parse. |
 | `native_mnt` | `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_MNT_RAM_FILES=16` | `unit/src/server/storage/mnt/test_mnt` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
 | `native_modbus` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_MODBUS_COILS=256`, `PROTOCORE_MODBUS_DISCRETE_INPUTS=256`, `PROTOCORE_MODBUS_HOLDING_REGS=256`, `PROTOCORE_MODBUS_INPUT_REGS=256`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/test_modbus` | Modbus TCP slave core + RTU framing (services/fieldbus/modbus). |
 | `native_modbus_master` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/modbus_master/test_modbus_master` | Modbus master codec + scanner (services/fieldbus/modbus/modbus_master): build read requests, parse responses; host-tested as a round-trip against the slave codec. |
@@ -383,7 +384,7 @@ The native test matrix has **430 environments**, one for each feature. [`harness
 | `native_rfc1951` | `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/codec/deflate/test_rfc1951` | The RFC 1951 sec 3.2.5 length and distance tables and the sec 3.2.6 fixed-Huffman construction over them, in codec/deflate/rfc1951.c. |
 | `native_rng` | default | `unit/src/crypto/rng/test_rng` | The random generator of the library (crypto/rng). |
 | `native_roaming` | `PROTOCORE_ENABLE_ROAMING=1` | `unit/src/network_drivers/datalink/roaming/test_roaming` | Wi-Fi roaming decision layer (network_drivers/network/roaming). |
-| `native_robotics` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_ROBOTICS=1` | `unit/src/services/opcua/models/robotics/test_robotics` | OPC UA for Robotics (OPC 40010-1) MotionDeviceSystem model (services/machine_tool/robotics). |
+| `native_robotics` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_ROBOTICS=1`, `PROTOCORE_ROBOTICS_AXES=12` | `unit/src/services/opcua/models/robotics/test_robotics` | OPC UA for Robotics (OPC 40010-1) MotionDeviceSystem model (services/machine_tool/robotics). |
 | `native_rsa_kat` | default | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 (crypto/asymmetric/rsa.h) on the software modular multiply. |
 | `native_rsn` | default | `unit/src/network_drivers/datalink/rsn/test_rsn` | The key exchange of a WPA2 network (IEEE 802.11 sec 12.7), against the vectors of the standard and of tools/crypto/gen_rsn_vectors.py. |
 | `native_rsn_unwrap` | default | `unit/src/network_drivers/datalink/rsn_unwrap/test_rsn_unwrap` | The AES key unwrap of RFC 3394 with a key of 128 bits. |
@@ -392,10 +393,10 @@ The native test matrix has **430 environments**, one for each feature. [`harness
 | `native_safety_scl` | `PROTOCORE_ENABLE_SAFETY_SCL=1` | `unit/src/services/machine_tool/safety_scl/test_safety_scl` | IEC 61784-3 black-channel Safety Communication Layer primitives (services/machine_tool/safety_scl): the monitoring-counter state machine, the receive watchdog, and the fail-safe latch the four safety ... |
 | `native_sb_modbus` | `PROTOCORE_ENABLE_SOUTHBOUND=1`, `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/southbound/sb_modbus/test_sb_modbus` | Modbus-master southbound driver adapter (services/southbound/sb_modbus): binds the transport-agnostic Modbus TCP master codec into the southbound driver framework. |
 | `native_scp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (RCP) protocol wire codec (network_drivers/application/scp). |
-| `native_scp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_MNT_RAM_FILES=8`, `PROTOCORE_MNT_RAM_FILE_SIZE=2048` | `unit/src/network_drivers/application/scp/test_ssh_scp` | The SCP server (application/scp/ssh_scp/ssh_scp.c) on a live connection of the host link. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_scp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_MNT_RAM_FILES=8`, `PROTOCORE_MNT_RAM_FILE_SIZE=2048` | `unit/src/network_drivers/application/scp/test_ssh_scp` | The SCP server (application/scp/ssh_scp/ssh_scp.c) on a live connection of the host link. |
 | `native_scp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (rcp) wire codec (network_drivers/application/scp). |
 | `native_scpi` | `PROTOCORE_ENABLE_SCPI=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/instrumentation/scpi/test_scpi` | SCPI / IEEE 488.2 instrument-control codec (services/instrumentation/scpi). |
 | `native_sdi12` | `PROTOCORE_ENABLE_SDI12=1` | `unit/src/server/peripherals/sdi12/test_sdi12` | SDI-12 sensor-bus codec (server/peripherals/sdi12): the command builders, the measurement response parser (atttn), the data-value splitter, and the SDI-12 CRC (compute/encode/verify). |
@@ -495,10 +496,10 @@ The native test matrix has **430 environments**, one for each feature. [`harness
 | `native_transport` | default | `unit/src/network_drivers/presentation/ssh/transport/transport/test_transport` | test_transport against the native_stack_l46 stack. |
 | `native_tsan` | `g`, `O1`, `fsanitize=thread`, `pthread` | `env/transport/test_concurrency` | Same harness under ThreadSanitizer. |
 | `native_ubx_codec` | `PROTOCORE_ENABLE_UBX=1` | `unit/src/services/timing_position/ubx/test_ubx` | u-blox UBX binary protocol codec (services/timing_position/ubx). |
-| `native_udp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/transport/udp/test_udp` | The UDP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_udp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/transport/udp/test_udp` | The UDP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host. |
 | `native_udp_telemetry` | `PROTOCORE_ENABLE_UDP_TELEMETRY=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/udp_telemetry/test_udp_telemetry` | UDP telemetry line builder (services/iot/udp_telemetry): InfluxDB line-protocol formatting, host-tested. |
 | `native_udp_transport` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_UDP_RX_BUF_SIZE=512` | `env/transport/test_udp_transport` | UDP transport (network_drivers/transport/udp). |
 | `native_umati` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_UMATI=1` | `unit/src/services/opcua/models/umati/test_umati` | umati / OPC UA for Machine Tools (OPC 40501-1) MachineTool model (services/machine_tool/umati). |
@@ -762,7 +763,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7366 test cases**, in **384** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7393 test cases**, in **385** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -12166,7 +12167,7 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_device_id (7 tests)</b></summary>
+<summary><b>test_device_id (9 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc9562_published_uuidv5_vector</b> &mdash; <i>the published SHA-1, before the version and variant octets are overwritten</i></summary>
@@ -12226,6 +12227,21 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
     * **Assertions**:
       * `Assert true ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (lower), .other = (upper)`
       * `Assert equal string (lower, got)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_uuid_of_this_device</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string (want, got)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_pool_gives_no_name</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (taken)`
+      * `Assert equal string ("", out)`
   </details>
 
 </details>
@@ -19265,7 +19281,7 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_euromap77 (19 tests)</b></summary>
+<summary><b>test_euromap77 (20 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_namespace_uris_are_the_published_model_uris</b></summary>
@@ -19487,6 +19503,16 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(g_refs[3u + i].target_id, few[i].target_id);`
       * `TEST_ASSERT_EQUAL_INT32(8, em77_browse(Euromap77V.ns, info, &empty));`
       * `Assert null (one[0].browse_name)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_install_binds_the_model</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse(0, 85));`
+      * `Assert true (Euromap77V.ok)`
+      * `TEST_ASSERT_EQUAL_INT32(1, browse(0, 85));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse(0, 86));`
   </details>
 
 </details>
@@ -20975,7 +21001,7 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_flow_export (13 tests)</b></summary>
+<summary><b>test_flow_export (16 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_v9_packet_header</b></summary>
@@ -21140,6 +21166,33 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
       * `Assert false (FlowExportV.ok)`
       * `Assert false (FlowExportV.ok)`
       * `TEST_ASSERT_EQUAL_HEX8(0xAA, g_buf[0]); // untouched throughout`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_short_buffer_gives_no_message</b></summary>
+
+    * **Assertions**:
+      * `Assert true (whole > 0u)`
+      * `Assert equal uint (0u, message_in(cap, ipfix))`
+      * `Assert equal uint (whole, message_in(whole, ipfix))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_ipfix_message_past_its_length_field_is_refused</b> &mdash; <i>One set that is too long, in each version, and then two sets that are too long together.</i></summary>
+
+    * **Objective**: One set that is too long, in each version, and then two sets that are too long together.
+    * **Assertions**:
+      * `Assert true (FlowExportV.ok)`
+      * `Assert false (FlowExportV.ok)`
+      * `Assert equal uint (0u, FlowExportV.n)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_v5_needs_its_buffer_and_its_record</b></summary>
+
+    * **Assertions**:
+      * `Assert false (FlowExportV.ok)`
+      * `Assert false (FlowExportV.ok)`
   </details>
 
 </details>
@@ -45789,7 +45842,7 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ntrip_caster (20 tests)</b></summary>
+<summary><b>test_ntrip_caster (22 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc9112_header_block_terminates_the_request</b></summary>
@@ -45853,8 +45906,9 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_non_get_requests_and_the_mountpoint_bound</b></summary>
+    <summary><b>test_non_get_requests_and_the_mountpoint_bound</b> &mdash; <i>The longest name that fits, and one character more.</i></summary>
 
+    * **Objective**: The longest name that fits, and one character more.
     * **Assertions**:
       * `Assert true (req("POST /BASE1 HTTP/1.1\r\n\r\n", &r))`
       * `Assert true (r.complete)`
@@ -45862,7 +45916,12 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
       * `Assert true (req("SOURCE pass /BASE1\r\n\r\n", &r))`
       * `Assert false (r.is_get)`
       * `Assert true (protocore_ntrip_request_parse(big, o, &r))`
-      * `Assert true (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (r.mountpoint), .cap = MMGR_CARCER_MAX)`
+      * `Assert equal string ("", r.mountpoint)`
+      * `Assert true (r.want_sourcetable)`
+      * `Assert true (protocore_ntrip_request_parse(big, 5u + name + 4u, &r))`
+      * `Assert equal int (name == PROTOCORE_NTRIP_MOUNT_MAX, r.want_sourcetable)`
+      * `Assert true (req("get /BASE1 HTTP/1.1\r\n\r\n", &r))`
+      * `Assert false message (r.is_get, "RFC 9110 sec 9.1: the method is case-sensitive")`
   </details>
 
   <details style="margin-left: 20px;">
@@ -46043,6 +46102,160 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
       * `Assert equal uint (0u, protocore_ntrip_build_sourcetable(out, cap, VERSIONS[at], mounts, 2u))`
       * `Assert equal uint (whole, protocore_ntrip_build_sourcetable(out, whole + 1u, VERSIONS[at], mounts, 2u))`
       * `Assert equal uint (0u, protocore_ntrip_build_sourcetable(out, EMBED_SIZEOF(out), NTRIP_V1, mounts, 2u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9110_s15_5_6_another_method_gets_the_allowed_one</b></summary>
+
+    * **Assertions**:
+      * `Assert true (req("POST /BASE1 HTTP/1.1\r\nNtrip-Version: Ntrip/2.0\r\n\r\n", &r))`
+      * `Assert false (r.is_get)`
+      * `Assert equal int (NTRIP_V2, r.version)`
+      * `Assert true (whole > 0u)`
+      * `TEST_ASSERT_EQUAL_STRING("HTTP/1.1 405 Method Not Allowed\r\nAllow: GET\r\nContent-Length: 0\r\n"`
+      * `Assert equal uint (0u, protocore_ntrip_build_method_response(out, whole, r.version))`
+      * `Assert true (protocore_ntrip_build_method_response(out, EMBED_SIZEOF(out), NTRIP_V1) > 0u)`
+      * `Assert equal string ("ERROR - Bad Request\r\n", out)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9110_s5_5_white_space_behind_the_credentials</b></summary>
+
+    * **Assertions**:
+      * `Assert true (req("GET /B HTTP/1.1\r\nAuthorization: Basic QWxh \t\r\n\r\n", &r))`
+      * `TEST_ASSERT_EQUAL_UINT16(4u, r.auth_b64_len);`
+      * `Assert equal memory ("QWxh", r.auth_b64, 4u)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_ntrip_listener (10 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_rover_streams_its_mount</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answered("ICY 200 OK\r\n\r\n"))`
+      * `Assert equal int (1, protocore_ntrip_caster_subscriber_count("BASE1"))`
+      * `Assert equal int (1, protocore_ntrip_caster_broadcast("BASE1", FRAME, EMBED_SIZEOF(FRAME)))`
+      * `Assert equal uint (EMBED_SIZEOF(FRAME), tcp_captured_len())`
+      * `Assert equal memory (FRAME, tcp_captured(), EMBED_SIZEOF(FRAME))`
+      * `Assert true (answered("HTTP/1.1 200 OK\r\n"))`
+      * `Assert true (answered("Content-Type: gnss/data\r\n"))`
+      * `Assert equal int (2, protocore_ntrip_caster_broadcast("BASE1", FRAME, EMBED_SIZEOF(FRAME)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_request_in_parts_and_the_position_of_a_rover</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, tcp_captured_len())`
+      * `Assert equal int (0, protocore_ntrip_caster_subscriber_count("BASE1"))`
+      * `Assert true (answered("ICY 200 OK"))`
+      * `Assert equal int (1, protocore_ntrip_caster_subscriber_count("BASE1"))`
+      * `Assert false (host_peer_fin_seen(connection))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_source_table_of_a_listener</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_ntrip_caster_add_mount((embed_u8)(g_listener + 1u), &BASE2, EMBED_NULL))`
+      * `Assert true (answered("SOURCETABLE 200 OK\r\n"))`
+      * `Assert true (answered("STR;BASE1;Roof;"))`
+      * `Assert false (answered("BASE2"))`
+      * `Assert true (answered("ENDSOURCETABLE\r\n"))`
+      * `Assert true (host_peer_fin_seen(connection))`
+      * `Assert true (answered("SOURCETABLE 200 OK\r\n"))`
+      * `Assert true (host_peer_fin_seen(connection))`
+      * `Assert equal int (0, protocore_ntrip_caster_subscriber_count("BASE2"))`
+      * `Assert true (answered("ICY 200 OK"))`
+      * `Assert equal int (1, protocore_ntrip_caster_subscriber_count("BASE2"))`
+      * `Assert equal int (0, protocore_ntrip_caster_broadcast("BASE1", (const embed_u8 *)"x", 1u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_pool_gives_no_table</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (taken)`
+      * `Assert equal uint (0u, tcp_captured_len())`
+      * `Assert true (host_peer_fin_seen(connection))`
+      * `Assert true (answered("SOURCETABLE 200 OK\r\n"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_mount_with_credentials</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_ntrip_caster_add_mount(g_listener, &BASE2, "QWxhZGRpbjpvcGVuIHNlc2FtZQ=="))`
+      * `Assert true message (answered("ERROR - Bad Password\r\n"), REFUSED[at])`
+      * `Assert true (host_peer_fin_seen(connection))`
+      * `Assert equal int (0, protocore_ntrip_caster_subscriber_count("BASE2"))`
+      * `Assert true (answered("ICY 200 OK"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_request_that_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answered("HTTP/1.1 405 Method Not Allowed\r\nAllow: GET\r\n"))`
+      * `Assert true (host_peer_fin_seen(connection))`
+      * `Assert true (answered("ERROR - Bad Request\r\n"))`
+      * `Assert true (host_peer_fin_seen(connection))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_table_of_the_rovers_is_full</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_NTRIP_MAX_ROVERS, protocore_ntrip_caster_subscriber_count("BASE1"))`
+      * `Assert true (refused < 0 || host_peer_fin_seen(refused))`
+      * `Assert equal int (PROTOCORE_NTRIP_MAX_ROVERS - 1, protocore_ntrip_caster_subscriber_count("BASE1"))`
+      * `Assert true (answered("ICY 200 OK"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_rover_with_no_room</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_room(pcb, 100u))`
+      * `Assert equal int (0, protocore_ntrip_caster_broadcast("BASE1", frame, EMBED_SIZEOF(frame)))`
+      * `Assert equal int (1, protocore_ntrip_caster_subscriber_count("BASE1"))`
+      * `Assert true (host_peer_room(host_peer_stack_pcb(second), 2u))`
+      * `Assert equal int (1, protocore_ntrip_caster_subscriber_count("BASE1"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_mount_that_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_ntrip_caster_add_mount(g_listener, EMBED_NULL, EMBED_NULL))`
+      * `Assert false (protocore_ntrip_caster_add_mount(g_listener, &mount, EMBED_NULL))`
+      * `Assert false (protocore_ntrip_caster_add_mount(g_listener, &mount, EMBED_NULL))`
+      * `Assert false (protocore_ntrip_caster_add_mount(g_listener, &mount, EMBED_NULL))`
+      * `Assert false (protocore_ntrip_caster_add_mount(g_listener, &mount, EMBED_NULL))`
+      * `Assert false (protocore_ntrip_caster_add_mount(g_listener, &mount, EMBED_NULL))`
+      * `Assert not null (taken)`
+      * `Assert false (protocore_ntrip_caster_add_mount(g_listener, &BASE2, EMBED_NULL))`
+      * `Assert true (protocore_ntrip_caster_add_mount(g_listener, &BASE2, EMBED_NULL))`
+      * `Assert false (protocore_ntrip_caster_add_mount(g_listener, &BASE2, EMBED_NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_broadcast_to_nobody</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, protocore_ntrip_caster_broadcast(EMBED_NULL, FRAME, 1u))`
+      * `Assert equal int (0, protocore_ntrip_caster_broadcast("BASE1", EMBED_NULL, 1u))`
+      * `Assert equal int (0, protocore_ntrip_caster_broadcast("BASE1", FRAME, 0u))`
+      * `Assert equal int (0, protocore_ntrip_caster_broadcast("BASE1", FRAME, 0x10000u))`
+      * `Assert equal int (0, protocore_ntrip_caster_broadcast("BASE9", FRAME, 1u))`
+      * `Assert equal int (0, protocore_ntrip_caster_broadcast(name, FRAME, 1u))`
+      * `Assert equal int (0, protocore_ntrip_caster_subscriber_count(EMBED_NULL))`
+      * `Assert equal int (0, protocore_ntrip_caster_subscriber_count("BASE9"))`
+      * `Assert equal int (1, protocore_ntrip_caster_broadcast("BASE1", FRAME, 1u))`
   </details>
 
 </details>
@@ -58996,7 +59209,7 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_robotics (15 tests)</b></summary>
+<summary><b>test_robotics (17 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_objects_folder_organizes_the_motion_device_system</b></summary>
@@ -59195,6 +59408,27 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
       * `Assert true message (robotics_read(model_ns(), kids[i].target_id, OPCUA_ATTR_VALUE, &v)`
       * `Assert true (tail < 64)`
       * `TEST_ASSERT_EQUAL_UINT32(30u, variables);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_ids_beside_the_nodes_are_refused</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse_first(0, 86, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), AXIS_BASE + 1u, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), AXIS_BASE + 10u + AXVAR_POSITION, g_ref, REF_MAX));`
+      * `Assert false (robotics_read(model_ns(), AXIS_BASE + 5u, OPCUA_ATTR_VALUE, &v))`
+      * `Assert false (robotics_read(model_ns(), AXIS_BASE + 10u, OPCUA_ATTR_VALUE, &v))`
+      * `Assert false (robotics_read(model_ns(), AXIS_BASE + 10u + AXVAR_PROFILE + 1u, OPCUA_ATTR_VALUE, &v))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_device_with_more_axes_than_names</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_ROBOTICS_AXES, references);`
+      * `Assert equal string ("Axis_10", ROBOTICS_CTX(protocore_robotics_span())->axis_name[9])`
+      * `Assert equal string ("Axis_9", ROBOTICS_CTX(protocore_robotics_span())->axis_name[8])`
   </details>
 
 </details>
@@ -78789,7 +79023,7 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_umati (11 tests)</b></summary>
+<summary><b>test_umati (12 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_objects_folder_organizes_the_machine_tool</b> &mdash; <i>an unnamed machine still browses, under the type's own name</i></summary>
@@ -78951,6 +79185,14 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
       * `Assert true message (umati_read(model_ns(), kids[i].target_id, OPCUA_ATTR_VALUE, &v)`
       * `Assert true (tail < 64)`
       * `TEST_ASSERT_EQUAL_UINT32(22u, variables);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_install_binds_the_model</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse_first(0, 86, g_ref, REF_MAX));`
   </details>
 
 </details>
@@ -84760,7 +85002,7 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_xmpp (18 tests)</b></summary>
+<summary><b>test_xmpp (22 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_predefined_entities</b></summary>
@@ -84936,6 +85178,47 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
       * `Assert equal string ("romeo@example.net", g_buf)`
       * `Assert equal string ("juliet@im.example.com/balcony", g_buf)`
       * `Assert equal string ("chat", g_buf)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_text_of_a_value_is_no_attribute</b></summary>
+
+    * **Assertions**:
+      * `Assert true (XmppV.ok)`
+      * `Assert equal string ("alice", g_buf)`
+      * `Assert equal string ("a > b", g_buf)`
+      * `Assert false (XmppV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_white_space_around_an_attribute</b></summary>
+
+    * **Assertions**:
+      * `Assert true (XmppV.ok)`
+      * `Assert equal string ("chat", g_buf)`
+      * `Assert false (XmppV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_stanza_that_is_cut</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (length >= 9u, XmppV.ok, WHOLE)`
+      * `Assert equal uint (length >= 9u ? 1u : 0u, XmppV.n)`
+      * `Assert equal int (length >= 2u, XmppV.ok)`
+      * `Assert false (XmppV.ok)`
+      * `Assert false (XmppV.ok)`
+      * `Assert false (XmppV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_size_of_the_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (cap > whole, XmppV.ok)`
+      * `Assert equal uint (cap > whole ? whole : 0u, XmppV.n)`
+      * `Assert false (XmppV.ok)`
+      * `Assert false (XmppV.ok)`
   </details>
 
 </details>
@@ -85127,7 +85410,7 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_zigbee (12 tests)</b></summary>
+<summary><b>test_zigbee (14 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_crc16_catalog_check_value</b></summary>
@@ -85248,6 +85531,23 @@ A full directory of all **7366 test cases**, in **384** test suite directories. 
 
     * **Assertions**:
       * `Assert equal int (0, zigbee_n)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_encode_refuses_each_short_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert true (whole > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, Zigbee.ash_frame_encode(zigbee_work, CONTROLS[at], MIXED, size, out, cap));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_decode_a_long_frame_and_no_place_for_the_answers</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, Zigbee.ash_frame_decode(zigbee_work, raw, EMBED_SIZEOF(raw)`
+      * `TEST_ASSERT_EQUAL_INT(`
+      * `Assert equal memory (PAYLOAD, back, EMBED_SIZEOF(PAYLOAD))`
   </details>
 
 </details>

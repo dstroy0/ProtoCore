@@ -17,6 +17,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
+#include "server/core/worker/worker.h" // the secure pool that a case fills
 #include "server/signaling/device_id/device_id.h"
 #include "src/sha1.h"
 
@@ -248,4 +249,32 @@ void test_the_name_is_lowercase_hex(void)
 
     uuid_of(MAC, got);
     TEST_ASSERT_EQUAL_STRING(lower, got);
+}
+
+// The name of this device comes from its own address.
+void test_the_uuid_of_this_device(void)
+{
+    embed_u8 mac[6] = {0};
+    (void)protocore_platform_mac_read(mac);
+    char want[PROTOCORE_UUID_STR_LEN];
+    char got[PROTOCORE_UUID_STR_LEN];
+    uuid_of(mac, want);
+    DeviceIdV.args.out = got;
+    DeviceId.uuid(device_id_work);
+    TEST_ASSERT_EQUAL_STRING(want, got);
+}
+
+// With no room for the hash, the name is empty. It is never a name with a part of an old one.
+void test_a_full_pool_gives_no_name(void)
+{
+    static const embed_u8 MAC[6] = {1, 2, 3, 4, 5, 6};
+    const MaxSecurityGuard *const guard = protocore_secure_guard();
+    void *const taken = guard->temporary_buf_alloc(guard->buf_available() - 64u, protocore_secure_owner());
+    TEST_ASSERT_NOT_NULL(taken);
+    char out[PROTOCORE_UUID_STR_LEN] = "old";
+    DeviceIdV.args.mac = MAC;
+    DeviceIdV.args.out = out;
+    DeviceId.from_mac(device_id_work);
+    guard->buf_release(taken, protocore_secure_owner());
+    TEST_ASSERT_EQUAL_STRING("", out);
 }

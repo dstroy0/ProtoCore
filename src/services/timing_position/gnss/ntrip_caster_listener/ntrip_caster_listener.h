@@ -27,8 +27,8 @@
  * @endcode
  *
  * The @c NtripMount's string fields must remain valid for the caster's lifetime (they are referenced, not
- * copied - configure them from static storage). Only the mountpoint name and optional credentials are
- * copied internally.
+ * copied - configure them from static storage), and so must the credentials. The caster copies only the
+ * name of the mountpoint.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -51,13 +51,18 @@ EMBED_BEGIN_DECLS
  * @param listener_id  the id from `server.listen(port, ProtoConn::PROTO_NTRIP_CASTER)`.
  * @param mount        the source-table description; string fields are referenced (keep them alive).
  * @param auth_b64     optional base64 of "user:pass" a rover must present via HTTP Basic, or null for open
- *                     access. Referenced, not copied.
- * @return true; false if @p mount / its mountpoint is null or too long, or the mount table is full.
+ *                     access. The caster keeps the pointer, and thus the text must stay.
+ * @return true. False where @p mount or its mountpoint is null, where the name is empty or too long, and where the
+ *         mount table is full. False too for a mount that has no record in the source table. Its coordinate is not on
+ *         the Earth, or its record has more than 191 octets. Such a mount would leave each rover with no table at all.
  */
 embed_bool protocore_ntrip_caster_add_mount(embed_u8 listener_id, const NtripMount *mount, const char *auth_b64);
 
 /**
  * @brief Push RTCM bytes to every rover currently streaming @p mountpoint.
+ *
+ * A rover gets the whole of @p data or nothing. A rover whose send window has no room for it loses this message alone.
+ * @param len  65535 at most. A longer message goes to no rover.
  * @return the number of rovers the bytes were queued to.
  */
 int protocore_ntrip_caster_broadcast(const char *mountpoint, const embed_u8 *data, embed_word len);

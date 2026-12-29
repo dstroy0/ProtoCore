@@ -28,6 +28,7 @@ Exit status: 1 for a byte or a call of one of these libraries, or for no input, 
 
 import collections
 import concurrent.futures
+import functools
 import os
 import re
 import shlex
@@ -129,17 +130,42 @@ def library_names():
     return names
 
 
+@functools.lru_cache(maxsize=None)
+def included_by(test):
+    """The sources of src/ that the test file @p test includes. A test does that to reach a static function."""
+    root = test.rpartition("/test/")[0]
+    try:
+        with open(test, encoding="utf-8", errors="replace") as handle:
+            names = re.findall(r'^#include "(\S+\.c)"', handle.read(), re.M)
+    except OSError:
+        return []
+    return [path for path in ("%s/src/%s" % (root, name) for name in names) if os.path.isfile(path)]
+
+
+def compiles_in(listing):
+    """Give (source, command) for each compile of the listing.
+
+    A source that a test includes has no command of its own. Thus it gets the one of that test, with its own name."""
+    for line in listing.splitlines():
+        found = re.search(r" -c (\S+\.c)$", line)
+        if found:
+            path = found[1]
+            yield path, line
+            if "/test/" in path and not re.search(r"/(deps|\.pio)/", path):
+                for source in included_by(path):
+                    yield source, line[: -len(path)] + source
+
+
 def commands_of(listing):
     """Give {source: command} for the sources of src/. The longest command of a source has the most features on."""
     chosen = {}
-    for line in listing.splitlines():
-        found = re.search(r" -c (\S*/src/\S+\.c)$", line)
+    for path, command in compiles_in(listing):
         if (
-            found
-            and not re.search(r"/(deps|include|test|\.pio)/", found[1])
-            and len(line) > len(chosen.get(found[1], ""))
+            "/src/" in path
+            and not re.search(r"/(deps|include|test|\.pio)/", path)
+            and len(command) > len(chosen.get(path, ""))
         ):
-            chosen[found[1]] = line
+            chosen[path] = command
     return chosen
 
 

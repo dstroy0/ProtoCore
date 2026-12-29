@@ -16,6 +16,7 @@
 #if PROTOCORE_ENABLE_XMPP
 
 #include "services/iot/xmpp/xmpp.h"
+#include "shared/octets/octets.h"
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len / cellul.starts: the bounded length and the attribute-name match
 #include "memoria_operor/memoria_operor.h" // memor.cpy: a literal and an entity move whole
@@ -49,14 +50,7 @@ static const XmppEntity s_entities[PROTOCORE_XMPP_ENTITY_COUNT] = {
 };
 
 // XML 1.0 sec 2.3 production [3]: S is one or more of space, tab, carriage return and line feed.
-static embed_bool xml_space(char c)
-{
-    if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
-    {
-        return EMBED_TRUE;
-    }
-    return EMBED_FALSE;
-}
+#define PROTOCORE_XMPP_SPACE " \t\r\n"
 
 // The entity reference XML 1.0 sec 4.6 gives for c, or EMBED_NULL when c stands as itself.
 static const char *entity_of(char c)
@@ -112,29 +106,33 @@ static void put_char(const embed_u8 *work, char c)
     XmppV.n++;
 }
 
-// Append a NUL-terminated run, keeping room for the terminator.
-static void put(const embed_u8 *work, const char *s)
+// Append a run of octets, with room for the terminator behind it.
+static void put_run(const char *s, embed_word len)
 {
-    (void)work;
     if (!XmppV.ok)
     {
         return;
     }
-    const embed_word cap = XmppV.out.cap;
-    const embed_word sl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap);
-    if (XmppV.n + sl >= cap)
+    if (len >= XmppV.out.cap - XmppV.n)
     {
         XmppV.ok = EMBED_FALSE;
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = XmppV.out.buf + XmppV.n, .src = s, .bytes = sl);
-    XmppV.n += sl;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = XmppV.out.buf + XmppV.n, .src = s, .bytes = len);
+    XmppV.n += len;
 }
 
-// Append len octets of s, each character carrying an entity written as that entity instead.
+// Append a NUL-terminated run, with room for the terminator behind it.
+static void put(const embed_u8 *work, const char *s)
+{
+    (void)work;
+    put_run(s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = XmppV.out.cap));
+}
+
+// Append len octets of s, and in place of a character with an entity, that entity.
 static void put_escaped(const embed_u8 *work, const char *s, embed_word len)
 {
-    if (!XmppV.ok || s == EMBED_NULL)
+    if (!XmppV.ok)
     {
         return;
     }
@@ -241,53 +239,102 @@ void protocore_xmpp_iq(const embed_u8 *work)
     finish(work);
 }
 
+// The offset of the first start-tag of @p xml, or @p len when it has none. A '<' opens a start-tag only when a Name
+// follows. A '<?' opens a processing instruction (XML 1.0 sec 2.6), a '<!' a comment or a declaration (sec 2.5,
+// sec 2.8), and a '</' an end-tag (sec 3.1).
+static embed_word start_tag(const char *xml, embed_word len)
+{
+    embed_word at = 0u;
+    for (;;)
+    {
+        at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = xml + at, .cap = len - at, .other = "<");
+        if (at + 1u >= len)
+        {
+            return len;
+        }
+        if (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = xml + at + 1u, .cap = 1u, .other = "?!/") == 0u)
+        {
+            return at;
+        }
+        at++;
+    }
+}
+
+// The octets of @p xml from @p at up to the first one that ends a Name (XML 1.0 sec 3.1, productions [40] and [41]).
+static embed_word name_length(const char *xml, embed_word len, embed_word at)
+{
+    return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = xml + at, .cap = len - at,
+                      .other = PROTOCORE_XMPP_SPACE "=/>\"'<");
+}
+
+// The offset behind the S at @p at, which can be empty.
+static embed_word past_space(const char *xml, embed_word len, embed_word at)
+{
+    return at +
+           EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = xml + at, .cap = len - at, .other = PROTOCORE_XMPP_SPACE);
+}
+
 // Read the Name of the first start-tag in stanza.xml, the element's type (XML 1.0 sec 3.1).
 void protocore_xmpp_stanza_name(const embed_u8 *work)
 {
     start(work);
-    const char *xml = XmppV.stanza.xml;
+    const char *const xml = XmppV.stanza.xml;
     const embed_word len = XmppV.stanza.len;
-    if (xml == EMBED_NULL)
+    const embed_word tag = (xml != EMBED_NULL) ? start_tag(xml, len) : len;
+    const embed_word name = (tag < len) ? name_length(xml, len, tag + 1u) : 0u;
+    if (name == 0u)
     {
         XmppV.ok = EMBED_FALSE;
     }
-    if (!XmppV.ok)
+    else
     {
-        finish(work);
-        return;
-    }
-
-    // A '<' opens a start-tag only when what follows is a Name: '<?' opens a processing instruction
-    // (sec 2.6), '<!' a comment or a declaration (sec 2.5, sec 2.8), and '</' an end-tag (sec 3.1).
-    embed_word i = 0;
-    embed_bool found = EMBED_FALSE;
-    while (i + 1 < len && !found)
-    {
-        if (xml[i] == '<' && xml[i + 1] != '?' && xml[i + 1] != '!' && xml[i + 1] != '/')
-        {
-            found = EMBED_TRUE;
-        }
-        else
-        {
-            i++;
-        }
-    }
-    if (!found)
-    {
-        XmppV.ok = EMBED_FALSE;
-        finish(work);
-        return;
-    }
-
-    // Production [40] and [44]: the Name runs from just past '<' to the S, the '/' or the '>' that
-    // ends it.
-    embed_word j = i + 1;
-    while (j < len && !xml_space(xml[j]) && xml[j] != '>' && xml[j] != '/')
-    {
-        put_char(work, xml[j]);
-        j++;
+        put_run(xml + tag + 1u, name);
     }
     finish(work);
+}
+
+// The value of the attribute @p name in the start-tag of @p xml, and its length at @p out_len, or EMBED_NULL. The read
+// takes one attribute after the other. Thus the text of a value never counts as an attribute, and a '>' in a value does
+// not end the tag: XML 1.0 sec 2.3 production [10] refuses only the '<', the '&' and the delimiter there.
+static const char *attribute(const char *xml, embed_word len, const char *name, embed_word *out_len)
+{
+    const embed_word wanted = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = len + 1u);
+    embed_word at = start_tag(xml, len);
+    if (at >= len)
+    {
+        return EMBED_NULL;
+    }
+    at += 1u + name_length(xml, len, at + 1u);
+    for (;;)
+    {
+        // Production [41]: Attribute ::= Name Eq AttValue. The '=' of the Eq can have an S on each side ([25]).
+        at = past_space(xml, len, at);
+        const embed_word found = name_length(xml, len, at);
+        const embed_word equals = past_space(xml, len, at + found);
+        if (found == 0u || equals >= len || xml[equals] != '=')
+        {
+            return EMBED_NULL; // the end of the tag, or no attribute
+        }
+        const embed_word open = past_space(xml, len, equals + 1u);
+        if (open >= len || (xml[open] != '"' && xml[open] != '\''))
+        {
+            return EMBED_NULL;
+        }
+        const char *const value = xml + open + 1u;
+        // Explicit cast: the search takes the delimiter as an octet
+        const char *const close =
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = value, .cap = len - open - 1u, .byte = (embed_u8)xml[open]);
+        if (close == EMBED_NULL)
+        {
+            return EMBED_NULL;
+        }
+        if (found == wanted && protocore_octets_eq(xml + at, name, found))
+        {
+            *out_len = (embed_word)(close - value); // explicit cast: the value is inside the text
+            return value;
+        }
+        at = (embed_word)(close - xml) + 1u; // explicit cast: the delimiter is inside the text
+    }
 }
 
 // Read the attribute value stanza.attr names out of the start-tag of stanza.xml, as the raw octets
@@ -295,74 +342,19 @@ void protocore_xmpp_stanza_name(const embed_u8 *work)
 void protocore_xmpp_attr(const embed_u8 *work)
 {
     start(work);
-    const char *xml = XmppV.stanza.xml;
-    const embed_word len = XmppV.stanza.len;
-    const char *name = XmppV.stanza.attr;
-    if (xml == EMBED_NULL || name == EMBED_NULL)
+    embed_word length = 0u;
+    const char *value = EMBED_NULL;
+    if (XmppV.stanza.xml != EMBED_NULL && XmppV.stanza.attr != EMBED_NULL)
+    {
+        value = attribute(XmppV.stanza.xml, XmppV.stanza.len, XmppV.stanza.attr, &length);
+    }
+    if (value == EMBED_NULL)
     {
         XmppV.ok = EMBED_FALSE;
     }
-    if (!XmppV.ok)
+    else
     {
-        finish(work);
-        return;
-    }
-    const embed_word nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = len);
-
-    // An attribute specification belongs to the start-tag, which ends at its '>'.
-    embed_word end = 0;
-    while (end < len && xml[end] != '>')
-    {
-        end++;
-    }
-
-    // Production [40] puts S in front of every attribute specification and production [41] puts Eq
-    // straight after its Name. Thus a name that is only the tail of another one never matches.
-    embed_word i = 0;
-    embed_bool found = EMBED_FALSE;
-    while (i + nl + 2 < end && !found)
-    {
-        embed_bool sep = EMBED_FALSE;
-        if (i == 0)
-        {
-            sep = EMBED_TRUE;
-        }
-        else if (xml_space(xml[i - 1]))
-        {
-            sep = EMBED_TRUE;
-        }
-        if (sep &&
-            EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = xml + i, .other = name, .cap = nl + 1,
-                       .ci = EMBED_FALSE) &&
-            xml[i + nl] == '=')
-        {
-            found = EMBED_TRUE;
-        }
-        else
-        {
-            i++;
-        }
-    }
-    if (!found)
-    {
-        XmppV.ok = EMBED_FALSE;
-        finish(work);
-        return;
-    }
-
-    // Production [10] AttValue: the value is delimited by a pair of '"' or a pair of '\''.
-    const char q = xml[i + nl + 1];
-    if (q != '"' && q != '\'')
-    {
-        XmppV.ok = EMBED_FALSE;
-        finish(work);
-        return;
-    }
-    embed_word j = i + nl + 2;
-    while (j < end && xml[j] != q)
-    {
-        put_char(work, xml[j]);
-        j++;
+        put_run(value, length);
     }
     finish(work);
 }

@@ -313,6 +313,9 @@ src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_epsv:3 len each tur
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_pasv:1 len each turn takes one octet or more of the input
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_pasv:3 len each turn takes one octet or more of the input
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_reply:1 len each turn takes one octet or more of the input
+src/services/file_transfer/ftp/ftp_session/ftp_session.c:ftp_await:1 (EMBED_SIZEOF(FTP_SESSION_CTX(work)->rx)+1) each turn reads one octet or more, or ends the loop
+src/services/file_transfer/ftp/ftp_session/ftp_session.c:protocore_ftp_session_store:1 9 each turn goes to a later step of the session, or ends the call
+src/services/file_transfer/ftp/ftp_session/ftp_session.c:protocore_ftp_session_store:2 (total/EMBED_SIZEOF(FTP_SESSION_CTX(work)->chunk)+1) each turn takes a whole part, and the last turn takes the rest
 src/services/instrumentation/gpib/gpib.c:protocore_gpib_parse_addr:1 len each turn takes one octet or more of the input
 src/services/instrumentation/gpib/gpib.c:protocore_gpib_parse_addr:2 len each turn takes one octet or more of the input
 src/services/instrumentation/gpib/gpib.c:protocore_gpib_parse_addr:3 len each turn takes one octet or more of the input
@@ -361,11 +364,8 @@ src/services/iot/udp_telemetry/udp_telemetry.c:line_append_escaped:1 text_length
 src/services/iot/wamp/wamp.c:protocore_wamp_element:1 len each turn takes one octet or more of the input
 src/services/iot/wamp/wamp.c:scan_container:1 len each turn takes one octet or more of the input
 src/services/iot/wamp/wamp.c:scan_string:1 len each turn takes one octet or more of the input
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_attr:1 len each turn takes one octet or more of the input
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_attr:2 len each turn takes one octet or more of the input
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_attr:3 len each turn takes one octet or more of the input
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_stanza_name:1 len each turn takes one octet or more of the input
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_stanza_name:2 len each turn takes one octet or more of the input
+src/services/iot/xmpp/xmpp.c:attribute:1 (len/4+1) each turn takes a name, an equals sign and two delimiters
+src/services/iot/xmpp/xmpp.c:start_tag:1 (len+1) each turn takes one octet or more of the input
 src/services/machine_tool/atc/atc.c:put_json_str:1 text_length=(s?__builtin_strlen(s):0u) each turn takes one octet or more of the input
 src/services/machine_tool/atc/atc.c:put_u8:1 3 each turn takes one digit or group of the number
 src/services/machine_tool/dnc/dnc/dnc.c:protocore_dnc_iso_add_parity:1 7 each turn clears one bit
@@ -439,10 +439,8 @@ src/services/storage/sqlite/sqlite_format/sqlite_format.c:record_size:2 9 each t
 src/services/storage/wal/wal/wal.c:protocore_wal_replay:1 (len/WAL_RECORD_HEADER) each turn takes a head of that size or more
 src/services/storage/wal/wal_store/wal_store.c:protocore_wal_store_scan:1 (s->head/WAL_RECORD_HEADER) each turn takes a head of that size or more
 src/services/storage/wal/wal_store/wal_store.c:tail_record_read:1 (*plen/EMBED_SIZEOF(chunk)+1) each turn takes a whole part, and the last turn takes the rest
-src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:ci_prefix:1 prefix_length=__builtin_strlen(prefix) each turn takes one octet or more of the input
-src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_request_parse:1 len each turn takes one octet or more of the input
+src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:find_header_end:1 (len+1) each turn takes one octet or more of the input
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:scan_headers:1 text_length=((embed_word)(end-line)) each turn takes one octet or more of the input
-src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:skip_ws:1 text_length=((embed_word)(end-s)) each turn takes one octet or more of the input
 src/services/transportation/j2735/j2735.c:protocore_uper_cint_bits:1 64 the head of the loop has this limit
 src/services/transportation/utmc/utmc.c:protocore_utmc_parse_request:1 len each turn takes one octet or more of the input
 src/services/transportation/utmc/utmc.c:protocore_utmc_parse_request:2 len each turn takes one octet or more of the input
@@ -801,6 +799,7 @@ src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_line_end packet
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_epsv packet
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_pasv packet
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_reply packet
+src/services/file_transfer/ftp/ftp_session/ftp_session.c:protocore_ftp_session_store caller
 src/services/file_transfer/http_delivery/http_delivery.c:protocore_http_delivery_sw_manifest caller
 src/services/instrumentation/gpib/gpib.c:protocore_gpib_build_data caller
 src/services/instrumentation/gpib/gpib.c:protocore_gpib_parse_addr packet
@@ -867,9 +866,9 @@ src/services/iot/wamp/wamp.c:protocore_wamp_element packet
 src/services/iot/wamp/wamp.c:protocore_wamp_get_id packet
 src/services/iot/wamp/wamp.c:scan_container packet
 src/services/iot/wamp/wamp.c:scan_string packet
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_attr packet
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_stanza_name packet
+src/services/iot/xmpp/xmpp.c:attribute packet
 src/services/iot/xmpp/xmpp.c:put_escaped caller
+src/services/iot/xmpp/xmpp.c:start_tag packet
 src/services/machine_tool/atc/atc.c:protocore_atc_get config
 src/services/machine_tool/atc/atc.c:protocore_atc_set_output config
 src/services/machine_tool/atc/atc.c:put_array config
@@ -1005,12 +1004,9 @@ src/services/storage/wal/wal_store/wal_store.c:tail_record_read packet
 src/services/system/control/control.c:protocore_control_pid_update_n caller
 src/services/system/esp/esp/esp.c:protocore_esp_gcm_encapsulate constant
 src/services/system/esp/ipsec_db/ipsec_db.c:protocore_ipsec_db_protocore_ipsec_spd_lookup rows
-src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:ci_prefix constant
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:find_header_end packet
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_build_sourcetable caller
-src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_request_parse packet
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:scan_headers packet
-src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:skip_ws packet
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm3_crc24q caller
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm3_sync packet
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm_br_u constant

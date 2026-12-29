@@ -278,7 +278,7 @@
 // out by pointer. That table has PROTOCORE_ROBOTICS_AXES names of "Axis_" plus up to two digits. Proved against
 // EMBED_SIZEOF(RoboticsCtx) by a static_assert in robotics.c.
 #ifndef PROTOCORE_ROBOTICS_BORROW
-#define PROTOCORE_ROBOTICS_BORROW 128
+#define PROTOCORE_ROBOTICS_BORROW (32u + 12u * PROTOCORE_ROBOTICS_AXES) // the name of an axis takes 12 octets
 #endif
 
 // The SIMATIC helper operands: the block that the helper walks, with its length, position and BCC variant. On the

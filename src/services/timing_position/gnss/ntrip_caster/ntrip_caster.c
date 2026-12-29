@@ -18,34 +18,18 @@
 
 EMBED_BEGIN_DECLS
 
-static char lower(char c)
+// Whether the text at [s, end) begins with @p prefix. With @p ci, the case of a letter has no effect.
+static embed_bool has_prefix(const char *s, const char *end, const char *prefix, embed_bool ci)
 {
-    return (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = prefix, .cap = MMGR_CARCER_MAX);
+    return (embed_bool)((embed_word)(end - s) >= length &&
+                        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s, .other = prefix, .cap = length, .ci = ci));
 }
 
-// Case-insensitive: does the line at [s,end) begin with prefix?
-static embed_bool ci_prefix(const char *s, const char *end, const char *prefix)
-{
-    while (*prefix)
-    {
-        if (s >= end || lower(*s) != lower(*prefix))
-        {
-            return EMBED_FALSE;
-        }
-        s++;
-        prefix++;
-    }
-    return EMBED_TRUE;
-}
-
-// Skip spaces / tabs.
+// The place behind the spaces and the tabs at @p s.
 static const char *skip_ws(const char *s, const char *end)
 {
-    while (s < end && (*s == ' ' || *s == '\t'))
-    {
-        s++;
-    }
-    return s;
+    return s + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = s, .cap = (embed_word)(end - s), .other = " \t");
 }
 
 // Format a degree value to 2 decimals with integer math (newlib-nano often stubs %f). The caller checked the value.
@@ -74,23 +58,29 @@ static void fmt_deg2(char *out, embed_word cap, double v)
 // just past the blank line and returns true; returns false if the block is incomplete (need more bytes).
 static embed_bool find_header_end(const char *buf, embed_word len, embed_word *hend)
 {
-    for (embed_word i = 0; i < len; i++)
+    embed_word at = 0u;
+    for (;;)
     {
-        if (i + 3 < len && buf[i] == '\r' && buf[i + 1] == '\n' && buf[i + 2] == '\r' && buf[i + 3] == '\n')
+        const embed_u8 *const lf = protocore_octet_find(buf + at, len - at, '\n');
+        if (lf == EMBED_NULL)
         {
-            *hend = i + 4;
+            return EMBED_FALSE;
+        }
+        at = (embed_word)(lf - (const embed_u8 *)buf) + 1u; // explicit cast: the octets of the text
+        const embed_word next = at + (at < len && buf[at] == '\r' ? 1u : 0u);
+        if (next < len && buf[next] == '\n')
+        {
+            *hend = next + 1u;
             return EMBED_TRUE;
         }
-        if (i + 1 < len && buf[i] == '\n' && buf[i + 1] == '\n')
+        if (at >= len)
         {
-            *hend = i + 2;
-            return EMBED_TRUE;
+            return EMBED_FALSE;
         }
     }
-    return EMBED_FALSE;
 }
 
-// Scan the header lines in [buf,end) for Ntrip-Version and Authorization: Basic, filling out.
+// Scan the header lines in [buf,end) for Ntrip-Version and Authorization: Basic, and write them to @p out.
 static void scan_headers(const char *buf, const char *end, NtripRequest *out)
 {
     const char *line = buf;
@@ -98,13 +88,13 @@ static void scan_headers(const char *buf, const char *end, NtripRequest *out)
     {
         // The block ends on a newline (find_header_end). Thus each line has one, and the search finds it.
         const char *const le = (const char *)protocore_octet_find(line, (embed_word)(end - line), '\n');
-        const char *lend = le; // exclusive; trim a trailing '\r'
+        const char *lend = le; // exclusive; a '\r' at the end is no part of the line
         if (lend > line && *(lend - 1) == '\r')
         {
             lend--;
         }
 
-        if (ci_prefix(line, lend, "ntrip-version:"))
+        if (has_prefix(line, lend, "ntrip-version:", EMBED_TRUE))
         {
             const char *const v = line + 14;
             if (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = v, .cap = (embed_word)(lend - v), .other = "2.0",
@@ -113,14 +103,18 @@ static void scan_headers(const char *buf, const char *end, NtripRequest *out)
                 out->version = NTRIP_V2;
             }
         }
-        else if (ci_prefix(line, lend, "authorization:"))
+        else if (has_prefix(line, lend, "authorization:", EMBED_TRUE))
         {
             const char *v = skip_ws(line + 14, lend);
-            if (ci_prefix(v, lend, "basic "))
+            if (has_prefix(v, lend, "basic ", EMBED_TRUE))
             {
                 v = skip_ws(v + 6, lend);
+                // RFC 9110 sec 5.5: the white space at the end of a line is no part of the value.
+                const embed_word length = (embed_word)(lend - v);
+                const embed_word trail =
+                    EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = v, .cap = length, .other = " \t");
                 out->auth_b64 = v;
-                out->auth_b64_len = (embed_u16)(lend - v);
+                out->auth_b64_len = (embed_u16)(length - trail); // explicit cast: the request buffer bounds the line
             }
         }
         line = le + 1;
@@ -142,22 +136,20 @@ embed_bool protocore_ntrip_request_parse(const char *buf, embed_word len, NtripR
 
     const char *end = buf + hend;
 
-    // Request line: "GET <target> HTTP/1.x".
-    const char *p = buf;
-    if (!ci_prefix(p, end, "GET "))
+    // The headers come first. Thus the answer to each method has the form of the version that the client speaks.
+    scan_headers(buf, end, out);
+
+    // Request line: "GET <target> HTTP/1.x". RFC 9110 sec 9.1: the method is case-sensitive.
+    if (!has_prefix(buf, end, "GET ", EMBED_FALSE))
     {
         out->is_get = EMBED_FALSE; // malformed / unsupported method
         return EMBED_TRUE;
     }
     out->is_get = EMBED_TRUE;
-    p = skip_ws(p + 4, end);
-    const char *target = p;
+    const char *const target = skip_ws(buf + 4, end);
     // The block ends on a newline (find_header_end). Thus the scan stops there at the latest.
-    while (*p != ' ' && *p != '\r' && *p != '\n' && *p != '?')
-    {
-        p++;
-    }
-    embed_word tlen = (embed_word)(p - target);
+    const embed_word tlen = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = target,
+                                       .cap = (embed_word)(end - target), .other = " \r\n?");
 
     if (tlen == 0 || (tlen == 1 && target[0] == '/'))
     {
@@ -172,16 +164,16 @@ embed_bool protocore_ntrip_request_parse(const char *buf, embed_word len, NtripR
             mp++;
             mlen--;
         }
+        // A name of this length is the name of no mount. A cut one could be the name of another mount. Thus the client
+        // gets the source table, as it does for each name that is not there.
         if (mlen >= EMBED_SIZEOF(out->mountpoint))
         {
-            mlen = EMBED_SIZEOF(out->mountpoint) - 1;
+            out->want_sourcetable = EMBED_TRUE;
+            return EMBED_TRUE;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->mountpoint, .src = mp, .bytes = mlen);
         out->mountpoint[mlen] = '\0';
     }
-
-    // Scan the header lines for Ntrip-Version and Authorization.
-    scan_headers(buf, end, out);
     return EMBED_TRUE;
 }
 
@@ -227,6 +219,19 @@ embed_word protocore_ntrip_build_error_response(char *out, embed_word cap, Ntrip
         return 0;
     }
     return (embed_word)n;
+}
+
+embed_word protocore_ntrip_build_method_response(char *out, embed_word cap, NtripVersion version)
+{
+    if (version != NTRIP_V2)
+    {
+        return protocore_ntrip_build_error_response(out, cap, version);
+    }
+    // RFC 9110 sec 15.5.6: "The origin server MUST generate an Allow header field in a 405 response".
+    const embed_word at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = 0u,
+                                     .text = "HTTP/1.1 405 Method Not Allowed\r\nAllow: GET\r\nContent-Length: 0\r\n"
+                                             "Connection: close\r\n\r\n");
+    return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = at);
 }
 
 embed_word protocore_ntrip_build_unauthorized_response(char *out, embed_word cap, NtripVersion version)

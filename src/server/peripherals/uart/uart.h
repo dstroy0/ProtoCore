@@ -45,16 +45,16 @@ EMBED_INLINE embed_bool protocore_uart_begin(embed_u8 unit, embed_u32 baud, int 
 /** @brief Write @p len bytes to @p unit. @return true if the driver took all of them. */
 EMBED_INLINE embed_bool protocore_uart_write(embed_u8 unit, const embed_u8 *buf, embed_word len)
 {
-    return protocore_platform_uart_write(unit, buf, (int)len) == (int)len;
+    return protocore_platform_uart_write(unit, buf, (embed_u32)len) == (int)len;
 }
 
 /**
- * @brief Take up to @p len bytes from @p unit's receive ring, waiting at most @p ms for them.
+ * @brief Take up to @p len bytes from @p unit's receive ring. The wait for them is @p wait_ms at most.
  * @return how many bytes were written into @p buf.
  */
-EMBED_INLINE embed_word protocore_uart_read(embed_u8 unit, embed_u8 *buf, embed_word len, embed_u32 ms)
+EMBED_INLINE embed_word protocore_uart_read(embed_u8 unit, embed_u8 *buf, embed_word len, embed_u32 wait_ms)
 {
-    int n = protocore_platform_uart_read(unit, buf, (embed_u32)len, ms);
+    int n = protocore_platform_uart_read(unit, buf, (embed_u32)len, wait_ms);
     return n > 0 ? (embed_word)n : 0u;
 }
 
@@ -89,12 +89,12 @@ EMBED_INLINE embed_bool protocore_uart_write(embed_u8 unit, const embed_u8 *buf,
     return EMBED_FALSE;
 }
 
-EMBED_INLINE embed_word protocore_uart_read(embed_u8 unit, embed_u8 *buf, embed_word len, embed_u32 ms)
+EMBED_INLINE embed_word protocore_uart_read(embed_u8 unit, embed_u8 *buf, embed_word len, embed_u32 wait_ms)
 {
     (void)unit;
     (void)buf;
     (void)len;
-    (void)ms;
+    (void)wait_ms;
     return 0u;
 }
 

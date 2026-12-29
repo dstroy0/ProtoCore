@@ -25,8 +25,7 @@
 // ---------------------------------------------------------------------------
 // The nodes are in namespace PROTOCORE_UMATI_NS. The id of an Object ends in 0, and the ids of its variables count
 // up from it.
-enum : embed_u32 // NOSONAR(cpp:S3642): the node ids are bare embed_u32 values in arithmetic and in wire compares.
-                 // An enum class would force a cast at each use.
+enum
 {
     MACHINETOOL = 5000,
 
@@ -72,7 +71,7 @@ enum : embed_u32 // NOSONAR(cpp:S3642): the node ids are bare embed_u32 values i
 // The ObjectTypes that Opc.Ua.MachineTool.NodeSet2.xml publishes for the containers above, at their ids in the
 // MachineTool namespace. The <MonitoredElement> placeholder of MonitoringType has the type ElementMonitoringType.
 // It is the nearest published base for an axis.
-enum : embed_u32 // NOSONAR(cpp:S3642): as above, node ids used as bare embed_u32
+enum
 {
     MT_NOTIFICATION_TYPE = 7,
     MT_IDENTIFICATION_TYPE = 11,
@@ -190,12 +189,6 @@ static embed_i32 add_prop(const UmatiCtx *c, const OpcUaBrowseWindow *window, em
 {
     return add_ref(c, window, n, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_PROPERTY, 0,
                    OPCUA_TYPEDEF_PROPERTY);
-}
-static embed_i32 add_obj(const UmatiCtx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
-                         const char *name)
-{
-    return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, 0,
-                   OPCUA_TYPEDEF_BASE_OBJECT);
 }
 static embed_i32 add_var(const UmatiCtx *c, const OpcUaBrowseWindow *window, embed_i32 n, embed_u32 id,
                          const char *name)

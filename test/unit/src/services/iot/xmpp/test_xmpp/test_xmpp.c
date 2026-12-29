@@ -387,3 +387,85 @@ void test_build_then_read_round_trip(void)
     Xmpp.attr(xmpp_work);
     TEST_ASSERT_EQUAL_STRING("chat", g_buf);
 }
+
+// XML 1.0 sec 2.3 production [10]: a value can have each character but the '<', the '&' and its delimiter. Thus a '>'
+// does not end the start-tag, and the text of a value is no attribute, whatever a peer puts there.
+void test_the_text_of_a_value_is_no_attribute(void)
+{
+    static const char *const FORGED = "<message id='a > b' note=\" from='mallory'\" from='alice'>";
+    read_stanza(FORGED, "from");
+    Xmpp.attr(xmpp_work);
+    TEST_ASSERT_TRUE(XmppV.ok);
+    TEST_ASSERT_EQUAL_STRING("alice", g_buf);
+    read_stanza(FORGED, "id");
+    Xmpp.attr(xmpp_work);
+    TEST_ASSERT_EQUAL_STRING("a > b", g_buf);
+
+    read_stanza("<message note=\" from='mallory'\">", "from");
+    Xmpp.attr(xmpp_work);
+    TEST_ASSERT_FALSE(XmppV.ok);
+}
+
+// Production [25]: Eq ::= S? '=' S?. Production [3] has four characters of white space.
+void test_the_white_space_around_an_attribute(void)
+{
+    read_stanza("<message\r\n\tto =\t'a'\n type= 'chat' />", "type");
+    Xmpp.attr(xmpp_work);
+    TEST_ASSERT_TRUE(XmppV.ok);
+    TEST_ASSERT_EQUAL_STRING("chat", g_buf);
+    read_stanza("<message/>", "to");
+    Xmpp.attr(xmpp_work);
+    TEST_ASSERT_FALSE(XmppV.ok);
+}
+
+// A stanza that ends early has no value and no name. Each cut of a whole one gives nothing, or the whole value.
+void test_a_stanza_that_is_cut(void)
+{
+    static const char WHOLE[] = "<a to='b'>";
+    for (embed_word length = 0u; length < EMBED_SIZEOF(WHOLE); length++)
+    {
+        read_stanza(WHOLE, "to");
+        XmppV.stanza.len = length;
+        Xmpp.attr(xmpp_work);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(length >= 9u, XmppV.ok, WHOLE);
+        TEST_ASSERT_EQUAL_UINT(length >= 9u ? 1u : 0u, XmppV.n);
+        read_stanza(WHOLE, EMBED_NULL);
+        XmppV.stanza.len = length;
+        Xmpp.stanza_name(xmpp_work);
+        TEST_ASSERT_EQUAL_INT(length >= 2u, XmppV.ok);
+    }
+    read_stanza("no tag", "to");
+    Xmpp.attr(xmpp_work);
+    TEST_ASSERT_FALSE(XmppV.ok);
+    read_stanza("< a>", EMBED_NULL);
+    Xmpp.stanza_name(xmpp_work);
+    TEST_ASSERT_FALSE(XmppV.ok);
+    read_stanza(EMBED_NULL, EMBED_NULL);
+    Xmpp.stanza_name(xmpp_work);
+    TEST_ASSERT_FALSE(XmppV.ok);
+}
+
+// A stanza goes into the buffer whole or not at all, at each size of the buffer.
+void test_each_size_of_the_buffer(void)
+{
+    embed_word whole = 0u;
+    for (embed_word cap = EMBED_SIZEOF(g_buf); cap > 0u; cap--)
+    {
+        reset();
+        XmppV.out.cap = cap;
+        XmppV.common.to = "a&b";
+        XmppV.child.body = "<hi>";
+        Xmpp.message(xmpp_work);
+        whole = (cap == EMBED_SIZEOF(g_buf)) ? XmppV.n : whole;
+        TEST_ASSERT_EQUAL_INT(cap > whole, XmppV.ok);
+        TEST_ASSERT_EQUAL_UINT(cap > whole ? whole : 0u, XmppV.n);
+    }
+    reset();
+    XmppV.out.cap = 0u;
+    Xmpp.presence(xmpp_work);
+    TEST_ASSERT_FALSE(XmppV.ok);
+    read_stanza("<message to='romeo'>", "to");
+    XmppV.out.cap = 5u;
+    Xmpp.attr(xmpp_work);
+    TEST_ASSERT_FALSE(XmppV.ok);
+}

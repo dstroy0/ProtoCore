@@ -387,6 +387,11 @@ void protocore_flow_export_data_set_end(embed_u8 *work)
         embed_word set_len = m->pos - m->set_start;
         put_zero(work, (4 - (set_len & 3)) & 3);
     }
+    // The Length of a set has 16 bits in the two versions.
+    if (m->pos - m->set_start > FLOW_IPFIX_LENGTH_MAX)
+    {
+        m->error = EMBED_TRUE;
+    }
     if (!m->error)
     {
         patch_u16(work, m->set_start + 2, (embed_u16)(m->pos - m->set_start));
@@ -401,13 +406,14 @@ void protocore_flow_export_data_set_end(embed_u8 *work)
 // and not reporting a truncated length.
 void protocore_flow_export_message_finish(embed_u8 *work)
 {
-    FlowExportV.ok = EMBED_FALSE;
-    FlowExportV.n = 0;
     const struct FlowExportStorage *m = FLOW_EXPORT_CTX(work);
     if (m->set_start)
     {
         protocore_flow_export_data_set_end(work);
     }
+    // The end of the set gives its own answer. Thus the answer of the message starts here.
+    FlowExportV.ok = EMBED_FALSE;
+    FlowExportV.n = 0;
     if (m->error)
     {
         return;

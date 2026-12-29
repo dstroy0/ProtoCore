@@ -46,9 +46,9 @@ typedef struct
     embed_bool is_get;    ///< the request line was a GET
     NtripVersion version; ///< NTRIP_V2 if an Ntrip-Version: Ntrip/2.0 header was present, else NTRIP_V1
     char mountpoint[PROTOCORE_NTRIP_MOUNT_MAX]; ///< requested mountpoint (empty = source-table request, "GET /")
-    embed_bool want_sourcetable;                ///< the request targets "/" (list the source table)
-    const char *auth_b64;                       ///< base64 of user:pass from an "Authorization: Basic" header, or null
-    embed_u16 auth_b64_len;                     ///< length of @c auth_b64 (0 if none)
+    embed_bool want_sourcetable; ///< the target is "/", or a name that is too long for a mount: list the table
+    const char *auth_b64;        ///< base64 of user:pass from an "Authorization: Basic" header, or null
+    embed_u16 auth_b64_len;      ///< length of @c auth_b64 (0 if none)
 } NtripRequest;
 
 /**
@@ -73,6 +73,13 @@ embed_word protocore_ntrip_build_stream_response(char *out, embed_word cap, Ntri
  *         this emits a 404-style line ("HTTP/1.1 404 Not Found" for V2, "ERROR - Bad Request" for V1).
  */
 embed_word protocore_ntrip_build_error_response(char *out, embed_word cap, NtripVersion version);
+
+/**
+ * @brief Build the answer to a request whose method is not GET.
+ * @return bytes written, or 0 on overflow. V1 = "ERROR - Bad Request". V2 = a 405 with an Allow header (RFC 9110 sec
+ *         15.5.6).
+ */
+embed_word protocore_ntrip_build_method_response(char *out, embed_word cap, NtripVersion version);
 
 /**
  * @brief Build an unauthorized response for a mountpoint that requires (and did not get valid) HTTP

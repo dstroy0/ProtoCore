@@ -422,3 +422,11 @@ void test_every_reference_resolves(void)
     // + 2 Notification = 22
     TEST_ASSERT_EQUAL_UINT32(22u, variables);
 }
+
+void test_the_install_binds_the_model(void)
+{
+    Umati.bind(protocore_umati_span(), EMBED_NULL);
+    Umati.install(protocore_umati_span(), &g_mt);
+    TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first(0, 86, g_ref, REF_MAX));
+}

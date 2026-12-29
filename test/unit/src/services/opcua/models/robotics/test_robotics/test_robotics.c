@@ -464,3 +464,28 @@ void test_every_reference_resolves(void)
     }
     TEST_ASSERT_EQUAL_UINT32(30u, variables);
 }
+
+// The Browse of a node that the model does not have, and the ids between two axes and behind their variables.
+void test_ids_beside_the_nodes_are_refused(void)
+{
+    OpcUaVariant v;
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first(0, 86, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), AXIS_BASE + 1u, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), AXIS_BASE + 10u + AXVAR_POSITION, g_ref, REF_MAX));
+    TEST_ASSERT_FALSE(robotics_read(model_ns(), AXIS_BASE + 5u, OPCUA_ATTR_VALUE, &v));
+    TEST_ASSERT_FALSE(robotics_read(model_ns(), AXIS_BASE + 10u, OPCUA_ATTR_VALUE, &v));
+    TEST_ASSERT_FALSE(robotics_read(model_ns(), AXIS_BASE + 10u + AXVAR_PROFILE + 1u, OPCUA_ATTR_VALUE, &v));
+}
+
+// The table of the names has a fixed count of axes, and a device with more axes shows the ones with a name.
+void test_a_device_with_more_axes_than_names(void)
+{
+    const embed_u32 count = g_mds.device.axis_count;
+    g_mds.device.axis_count = PROTOCORE_ROBOTICS_AXES + 1u;
+    Robotics.install(protocore_robotics_span(), &g_mds);
+    const embed_i32 references = browse_first(model_ns(), MD_AXES, g_ref, REF_MAX);
+    g_mds.device.axis_count = count;
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_ROBOTICS_AXES, references);
+    TEST_ASSERT_EQUAL_STRING("Axis_10", ROBOTICS_CTX(protocore_robotics_span())->axis_name[9]);
+    TEST_ASSERT_EQUAL_STRING("Axis_9", ROBOTICS_CTX(protocore_robotics_span())->axis_name[8]);
+}

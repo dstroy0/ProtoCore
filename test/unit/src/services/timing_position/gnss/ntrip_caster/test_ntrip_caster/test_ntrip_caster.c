@@ -179,8 +179,8 @@ void test_ntrip_a_request_without_a_mountpoint_asks_for_the_source_table(void)
 // case-sensitive token. Thus POST is also not a GET.
 //
 // [N2] field 2 caps a mountpoint at 100 characters; this codec's own bound is
-// PROTOCORE_NTRIP_MOUNT_MAX. Either way an over-long target must land inside the fixed buffer,
-// NUL-terminated, and not running past it.
+// PROTOCORE_NTRIP_MOUNT_MAX. A longer name is the name of no mount, and a cut one could be the name of another. Thus
+// the request asks for the source table.
 void test_non_get_requests_and_the_mountpoint_bound(void)
 {
     NtripRequest r;
@@ -202,8 +202,19 @@ void test_non_get_requests_and_the_mountpoint_bound(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (big + o), .src = (" HTTP/1.1\r\n\r\n"), .bytes = (13));
     o += 13;
     TEST_ASSERT_TRUE(protocore_ntrip_request_parse(big, o, &r));
-    TEST_ASSERT_TRUE(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (r.mountpoint), .cap = MMGR_CARCER_MAX) <
-                     PROTOCORE_NTRIP_MOUNT_MAX);
+    TEST_ASSERT_EQUAL_STRING("", r.mountpoint);
+    TEST_ASSERT_TRUE(r.want_sourcetable);
+
+    // The longest name that fits, and one character more.
+    for (embed_word name = PROTOCORE_NTRIP_MOUNT_MAX - 1u; name <= PROTOCORE_NTRIP_MOUNT_MAX; name++)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (big + 5u + name), .src = ("\r\n\r\n"), .bytes = 4u);
+        TEST_ASSERT_TRUE(protocore_ntrip_request_parse(big, 5u + name + 4u, &r));
+        TEST_ASSERT_EQUAL_INT(name == PROTOCORE_NTRIP_MOUNT_MAX, r.want_sourcetable);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (big + 5u + name), .val = (embed_u8)'A', .bytes = 4u);
+    }
+    TEST_ASSERT_TRUE(req("get /BASE1 HTTP/1.1\r\n\r\n", &r));
+    TEST_ASSERT_FALSE_MESSAGE(r.is_get, "RFC 9110 sec 9.1: the method is case-sensitive");
 }
 
 // Copy the value of header @p name out of a response head, or "" if absent.
@@ -830,4 +841,31 @@ void test_a_sourcetable_fits_whole_or_not_at_all(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = long_text, .val = 'x', .bytes = EMBED_SIZEOF(long_text) - 1u);
     mounts[1].identifier = long_text;
     TEST_ASSERT_EQUAL_UINT(0u, protocore_ntrip_build_sourcetable(out, EMBED_SIZEOF(out), NTRIP_V1, mounts, 2u));
+}
+
+// The answer to another method has the form of the version that the client speaks, and it fits whole or not at all.
+void test_rfc9110_s15_5_6_another_method_gets_the_allowed_one(void)
+{
+    char out[160];
+    NtripRequest r;
+    TEST_ASSERT_TRUE(req("POST /BASE1 HTTP/1.1\r\nNtrip-Version: Ntrip/2.0\r\n\r\n", &r));
+    TEST_ASSERT_FALSE(r.is_get);
+    TEST_ASSERT_EQUAL_INT(NTRIP_V2, r.version);
+    const embed_word whole = protocore_ntrip_build_method_response(out, EMBED_SIZEOF(out), r.version);
+    TEST_ASSERT_TRUE(whole > 0u);
+    TEST_ASSERT_EQUAL_STRING("HTTP/1.1 405 Method Not Allowed\r\nAllow: GET\r\nContent-Length: 0\r\n"
+                             "Connection: close\r\n\r\n",
+                             out);
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_ntrip_build_method_response(out, whole, r.version));
+    TEST_ASSERT_TRUE(protocore_ntrip_build_method_response(out, EMBED_SIZEOF(out), NTRIP_V1) > 0u);
+    TEST_ASSERT_EQUAL_STRING("ERROR - Bad Request\r\n", out);
+}
+
+// The white space at the end of a line is no part of the credentials.
+void test_rfc9110_s5_5_white_space_behind_the_credentials(void)
+{
+    NtripRequest r;
+    TEST_ASSERT_TRUE(req("GET /B HTTP/1.1\r\nAuthorization: Basic QWxh \t\r\n\r\n", &r));
+    TEST_ASSERT_EQUAL_UINT16(4u, r.auth_b64_len);
+    TEST_ASSERT_EQUAL_MEMORY("QWxh", r.auth_b64, 4u);
 }

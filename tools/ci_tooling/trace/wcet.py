@@ -885,9 +885,8 @@ def host_lines(build, parts=OURS):
         on = len(tested[path] & set(re.findall(r"-D(\w+)=1\b", line)))
         return on, len(re.findall(r" -D", line)), line.replace(matrix.ROOT.replace(os.sep, "/"), "")
 
-    for line in listing.splitlines():
-        found = re.search(r" -c (\S+\.c)$", line)
-        path = ours(found.group(1), matrix.ROOT, tuple(parts)) if found else None
+    for whole, line in check_libc.compiles_in(listing):
+        path = ours(whole, matrix.ROOT, tuple(parts))
         if path and (path not in lines or features(path, line) > features(path, lines[path])):
             lines[path] = line
     return lines

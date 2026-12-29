@@ -169,6 +169,24 @@ class TheObjectsOfAHostBuild(unittest.TestCase):
         self.assertIn("/r/src/a.c calls memcpy, sin", err)
         self.assertEqual(self.words[0][0], "clang")
 
+    def test_a_source_that_a_test_includes_gets_the_command_of_the_test(self):
+        root = WORK.replace(os.sep, "/")
+        for name, text in (
+            ("test/unit/test_b.c", '#include "b/b.c"\n#include "gone.c"\n#include "b/b.h"\n'),
+            ("src/b/b.c", ""),
+            ("deps/other/test/test_c.c", '#include "c.c"\n'),
+            ("deps/other/src/c.c", ""),
+        ):
+            os.makedirs(os.path.dirname(os.path.join(WORK, name)), exist_ok=True)
+            with open(os.path.join(WORK, name), "w", encoding="utf-8") as handle:
+                handle.write(text)
+        tests = [root + "/test/unit/test_b.c", root + "/deps/other/test/test_c.c", root + "/test/unit/test_gone.c"]
+        found = cl.commands_of("".join(BASE + path + "\n" for path in tests))
+        self.assertEqual({root + "/src/b/b.c": BASE + root + "/src/b/b.c"}, found)
+        self.listing = BASE + tests[0] + "\n"
+        self.undefined += "                 U memcpy\n"
+        self.assertIn("/src/b/b.c calls memcpy", said(["--objects", WORK])[2])
+
     def test_a_source_that_does_not_compile_fails(self):
         self.fails = True
         status, _, err = said(["--objects", WORK])

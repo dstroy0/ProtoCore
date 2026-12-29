@@ -28,8 +28,7 @@ EMBED_BEGIN_DECLS
 // ---------------------------------------------------------------------------
 // The nodes are in namespace PROTOCORE_EM77_NS. The id of an Object ends in 0, and the ids of its variables count
 // up from it.
-enum : embed_u32 // NOSONAR(cpp:S3642): the node ids are bare embed_u32 values in arithmetic and in wire compares.
-                 // An enum class would force a cast at each use.
+enum
 {
     IMM_MES_INTERFACE = 7000,
 
@@ -70,7 +69,7 @@ enum : embed_u32 // NOSONAR(cpp:S3642): the node ids are bare embed_u32 values i
 
 // The two ObjectTypes the GeneralTypes NodeSet publishes for the job objects, at their ids in that
 // model's namespace (Opc.Ua.PlasticsRubber.GeneralTypes.NodeSet2.xml).
-enum : embed_u32 // NOSONAR(cpp:S3642): as above, node ids used as bare embed_u32
+enum
 {
     GT_CYCLIC_JOB_INFORMATION_TYPE = 1024,
     GT_ACTIVE_CYCLIC_JOB_VALUES_TYPE = 1031,
@@ -431,10 +430,6 @@ void protocore_euromap77_install(embed_u8 *work)
 
     Euromap77V.bind_args.imm = imm;
     protocore_euromap77_bind(work);
-    if (!Euromap77V.ok)
-    {
-        return;
-    }
     protocore_opcua_set_read_handler(em77_read);
     protocore_opcua_set_browse_handler(em77_browse);
 }

@@ -302,7 +302,7 @@ src/server/peripherals/sen0192/sen0192.h	14
 src/server/peripherals/sht3x/sht3x.c	7
 src/server/peripherals/sht3x/sht3x.h	4
 src/server/peripherals/spi/spi.h	12
-src/server/peripherals/uart/uart.h	6
+src/server/peripherals/uart/uart.h	5
 src/server/peripherals/vl53l0x/vl53l0x.c	7
 src/server/peripherals/vl53l0x/vl53l0x.h	12
 src/server/regex/regex.c	1
@@ -445,7 +445,7 @@ src/services/iot/udp_telemetry/udp_telemetry.c	12
 src/services/iot/udp_telemetry/udp_telemetry.h	12
 src/services/iot/wamp/wamp.c	1
 src/services/iot/wamp/wamp.h	16
-src/services/iot/xmpp/xmpp.c	10
+src/services/iot/xmpp/xmpp.c	7
 src/services/iot/xmpp/xmpp.h	15
 src/services/machine_tool/atc/atc.h	7
 src/services/machine_tool/dnc/dnc/dnc.c	5
@@ -519,10 +519,9 @@ src/services/system/esp/ipsec_db/ipsec_db.c	2
 src/services/system/esp/ipsec_db/ipsec_db.h	7
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c	3
 src/services/timing_position/gnss/gnss_survey/gnss_survey.h	15
-src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c	2
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.h	11
 src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c	6
-src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.h	9
+src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.h	7
 src/services/timing_position/gnss/rtcm3/rtcm3.c	3
 src/services/timing_position/gnss/rtcm3/rtcm3.h	16
 src/services/timing_position/nmea0183/nmea0183.c	8

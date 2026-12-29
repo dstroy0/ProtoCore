@@ -115,6 +115,8 @@ src/network_drivers/application/ptp/ptp.c:protocore_ptp_ts_write	8	none
 src/network_drivers/application/scp/scp/scp.c:protocore_scp_build_cline	664	none
 src/network_drivers/application/scp/scp/scp.c:protocore_scp_parse_cline	472	none
 src/network_drivers/application/scp/scp/scp.c:protocore_scp_parse_cmd	456	none
+src/network_drivers/application/scp/ssh_scp/ssh_scp.c:protocore_ssh_scp_begin	104	(*begin) 32; (*persistent_buf_alloc) 96
+src/network_drivers/application/scp/ssh_scp/ssh_scp.c:protocore_ssh_scp_span	56	(*persistent_buf_alloc) 48
 src/network_drivers/application/sftp/sftp/sftp.c:protocore_sftp_build_attrs	80	none
 src/network_drivers/application/sftp/sftp/sftp.c:protocore_sftp_build_data	536	none
 src/network_drivers/application/sftp/sftp/sftp.c:protocore_sftp_build_handle	536	none
@@ -1197,11 +1199,17 @@ src/server/net/iface_bridge/iface_bridge/iface_bridge.c:protocore_iface_bridge_m
 src/server/net/iface_bridge/iface_bridge/iface_bridge.c:protocore_iface_bridge_span	56	(*persistent_buf_alloc) 48
 src/server/net/iface_bridge/iface_bridge/iface_bridge.c:protocore_iface_bridge_txn_build	424	none
 src/server/net/iface_bridge/iface_bridge/iface_bridge.c:protocore_iface_bridge_txn_parse	8	none
+src/server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.c:protocore_iface_bridge_hw_publish	1032	(*persistent_buf_alloc) 96
+src/server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.c:protocore_iface_bridge_hw_reset	72	(*persistent_buf_alloc) 64
+src/server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.c:protocore_iface_bridge_hw_span	56	(*persistent_buf_alloc) 48
 src/server/net/netadapt/netadapt.c:protocore_netadapt_dhcp_fallback	8	none
 src/server/net/netadapt/netadapt.c:protocore_netadapt_window	8	none
 src/server/net/relay/relay/relay.c:protocore_relay_init	312	none
 src/server/net/relay/relay/relay.c:protocore_relay_note_eof	8	none
 src/server/net/relay/relay/relay.c:protocore_relay_step	144	(*recv) 144; (*send) 144; (*shutdown) 144
+src/server/net/relay/relay_listener/relay_listener.c:protocore_relay_listener_publish	504	(*persistent_buf_alloc) 208
+src/server/net/relay/relay_listener/relay_listener.c:protocore_relay_listener_reset	8	none
+src/server/net/relay/relay_listener/relay_listener.c:protocore_relay_listener_span	56	(*persistent_buf_alloc) 48
 src/server/net/sockpool/sockpool.c:protocore_sockpool_acquire	16	none
 src/server/net/sockpool/sockpool.c:protocore_sockpool_find	8	none
 src/server/net/sockpool/sockpool.c:protocore_sockpool_in_use	8	none
@@ -1911,6 +1919,8 @@ src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_build_port	504	none
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_epsv	8	none
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_pasv	16	none
 src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_reply	40	none
+src/services/file_transfer/ftp/ftp_session/ftp_session.c:protocore_ftp_session_span	56	(*persistent_buf_alloc) 48
+src/services/file_transfer/ftp/ftp_session/ftp_session.c:protocore_ftp_session_store	3176	(*available) 688; (*begin) 768; (*buf_release) 896; (*cache_clean) 2256; (*end) 624; (*ended) 608; (*failed) 608; (*link) 880; (*mac) 864; (*millis) 832; (*persistent_buf_alloc) 784; (*read) 592; (*rx_release) 1128; (*send) 512; (*temporary_buf_alloc) 864; (*tx_claim) 2112; (*tx_commit) 2256; pointer 1104
 src/services/file_transfer/http_delivery/http_delivery.c:protocore_http_delivery_cache_control	552	none
 src/services/file_transfer/http_delivery/http_delivery.c:protocore_http_delivery_sw_manifest	632	none
 src/services/file_transfer/http_delivery/http_delivery.c:protocore_http_delivery_swr	8	none
@@ -2148,13 +2158,13 @@ src/services/iot/wamp/wamp.c:protocore_wamp_element	552	none
 src/services/iot/wamp/wamp.c:protocore_wamp_get_id	616	none
 src/services/iot/wamp/wamp.c:protocore_wamp_get_type	632	none
 src/services/iot/wamp/wamp.c:protocore_wamp_get_uri	648	none
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_attr	504	none
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_escape	552	none
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_iq	616	none
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_message	664	none
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_presence	616	none
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_stanza_name	16	none
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_stream_open	616	none
+src/services/iot/xmpp/xmpp.c:protocore_xmpp_attr	808	none
+src/services/iot/xmpp/xmpp.c:protocore_xmpp_escape	536	none
+src/services/iot/xmpp/xmpp.c:protocore_xmpp_iq	600	none
+src/services/iot/xmpp/xmpp.c:protocore_xmpp_message	648	none
+src/services/iot/xmpp/xmpp.c:protocore_xmpp_presence	600	none
+src/services/iot/xmpp/xmpp.c:protocore_xmpp_stanza_name	472	none
+src/services/iot/xmpp/xmpp.c:protocore_xmpp_stream_open	600	none
 src/services/machine_tool/atc/atc.c:protocore_atc_get	440	none
 src/services/machine_tool/atc/atc.c:protocore_atc_set_output	440	none
 src/services/machine_tool/atc/atc.c:protocore_atc_snapshot_json	744	none
@@ -2335,6 +2345,15 @@ src/services/net/ws_client/ws_client.c:protocore_ws_client_parse_frame	8	none
 src/services/net/ws_client/ws_client.c:protocore_ws_client_send_binary	544	(*persistent_buf_alloc) 128; (*seed) 240; (*send) 96; pointer 384
 src/services/net/ws_client/ws_client.c:protocore_ws_client_send_text	608	(*persistent_buf_alloc) 192; (*seed) 304; (*send) 160; pointer 448
 src/services/net/ws_client/ws_client.c:protocore_ws_client_span	56	(*persistent_buf_alloc) 48
+src/services/opcua/models/euromap77/euromap77.c:protocore_euromap77_bind	424	none
+src/services/opcua/models/euromap77/euromap77.c:protocore_euromap77_install	440	none
+src/services/opcua/models/euromap77/euromap77.c:protocore_euromap77_span	56	(*persistent_buf_alloc) 48
+src/services/opcua/models/robotics/robotics.c:protocore_robotics_bind	424	none
+src/services/opcua/models/robotics/robotics.c:protocore_robotics_install	440	none
+src/services/opcua/models/robotics/robotics.c:protocore_robotics_span	56	(*persistent_buf_alloc) 48
+src/services/opcua/models/umati/umati.c:protocore_umati_bind	424	none
+src/services/opcua/models/umati/umati.c:protocore_umati_install	440	none
+src/services/opcua/models/umati/umati.c:protocore_umati_span	56	(*persistent_buf_alloc) 48
 src/services/opcua/opcua.c:protocore_opcua_browse_entry	8	none
 src/services/opcua/opcua.c:protocore_opcua_browse_handler	8	none
 src/services/opcua/opcua.c:protocore_opcua_build_ack	536	none
@@ -2621,7 +2640,10 @@ src/services/security/jwt/jwt.c:protocore_jwt_verify_mac	1240	(*buf_release) 208
 src/services/security/jwt/jwt.c:protocore_jwt_verify_mac_at	1272	(*buf_release) 240; (*temporary_buf_alloc) 240
 src/services/security/oauth2/oauth2.c:protocore_oauth2_build_code_request	680	none
 src/services/security/oauth2/oauth2.c:protocore_oauth2_build_refresh_request	680	none
+src/services/security/oauth2/oauth2.c:protocore_oauth2_exchange_code	2928	(*available) 344; (*begin) 520; (*buf_release) 648; (*cache_clean) 2008; (*end) 376; (*ended) 264; (*failed) 264; (*link) 632; (*mac) 616; (*millis) 504; (*persistent_buf_alloc) 536; (*read) 232; (*rx_release) 880; (*send) 232; (*step) 248; (*temporary_buf_alloc) 616; (*tx_claim) 1864; (*tx_commit) 2008; pointer 856
 src/services/security/oauth2/oauth2.c:protocore_oauth2_parse_token_response	920	none
+src/services/security/oauth2/oauth2.c:protocore_oauth2_refresh	2928	(*available) 344; (*begin) 520; (*buf_release) 648; (*cache_clean) 2008; (*end) 376; (*ended) 264; (*failed) 264; (*link) 632; (*mac) 616; (*millis) 504; (*persistent_buf_alloc) 536; (*read) 232; (*rx_release) 880; (*send) 232; (*step) 248; (*temporary_buf_alloc) 616; (*tx_claim) 1864; (*tx_commit) 2008; pointer 856
+src/services/security/oauth2/oauth2.c:protocore_oauth2_span	56	(*persistent_buf_alloc) 48
 src/services/security/oidc/oidc.c:protocore_oidc_jwks_find	1272	(*buf_release) 224; (*temporary_buf_alloc) 224
 src/services/security/oidc/oidc.c:protocore_oidc_token_kid	920	(*buf_release) 80; (*temporary_buf_alloc) 80
 src/services/security/oidc/oidc.c:protocore_oidc_verify	1600	(*buf_release) 384; (*temporary_buf_alloc) 384
@@ -2727,11 +2749,16 @@ src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_surve
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_survey_mean	8	none
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_survey_reset	296	none
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_build_error_response	440	none
+src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_build_method_response	520	none
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_build_sourcetable	1784	none
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_build_str_record	1368	none
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_build_stream_response	472	none
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_build_unauthorized_response	440	none
-src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_request_parse	904	none
+src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_request_parse	888	none
+src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c:protocore_ntrip_caster_add_mount	1560	(*buf_release) 192; (*persistent_buf_alloc) 240; (*temporary_buf_alloc) 192
+src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c:protocore_ntrip_caster_broadcast	2536	(*cache_clean) 1616; (*conn_end) 256; (*persistent_buf_alloc) 144; (*tx_claim) 1472; (*tx_commit) 1616; (*write) 208; pointer 320
+src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c:protocore_ntrip_caster_reset	8	none
+src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c:protocore_ntrip_caster_subscriber_count	488	none
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm3_build_1005	712	none
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm3_build_1006	712	none
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm3_crc24q	8	none

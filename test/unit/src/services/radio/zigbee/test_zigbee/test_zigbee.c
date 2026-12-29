@@ -314,3 +314,44 @@ void test_decode_null_input(void)
     int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, EMBED_NULL, 8, EMBED_NULL, back, EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT(0, zigbee_n);
 }
+
+// A buffer that is short of the frame gets no part of it, whatever octet comes at its end. The payload has octets with
+// an escape and octets with none.
+void test_encode_refuses_each_short_buffer(void)
+{
+    static const embed_u8 MIXED[6] = {0x01, 0x7E, 0x02, 0x11, 0x7D, 0x03};
+    static const embed_u8 CONTROLS[2] = {0x00, 0x7E};
+    for (embed_word at = 0u; at < EMBED_SIZEOF(CONTROLS); at++)
+    {
+        for (embed_u16 size = 0u; size <= EMBED_SIZEOF(MIXED); size++)
+        {
+            embed_u8 out[32];
+            const embed_u16 whole =
+                Zigbee.ash_frame_encode(zigbee_work, CONTROLS[at], MIXED, size, out, EMBED_SIZEOF(out));
+            TEST_ASSERT_TRUE(whole > 0u);
+            for (embed_u16 cap = 0u; cap < whole; cap++)
+            {
+                TEST_ASSERT_EQUAL_UINT16(0u, Zigbee.ash_frame_encode(zigbee_work, CONTROLS[at], MIXED, size, out, cap));
+            }
+        }
+    }
+}
+
+// A frame of more octets than a frame can have is a fault, and a caller can leave out the control and the length.
+void test_decode_a_long_frame_and_no_place_for_the_answers(void)
+{
+    embed_u8 raw[PROTOCORE_ZIGBEE_MAX_DATA + 5];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = raw, .val = (embed_u8)0x41, .bytes = EMBED_SIZEOF(raw));
+    raw[EMBED_SIZEOF(raw) - 1u] = 0x7E;
+    embed_u8 back[PROTOCORE_ZIGBEE_MAX_DATA];
+    TEST_ASSERT_EQUAL_INT(-1, Zigbee.ash_frame_decode(zigbee_work, raw, EMBED_SIZEOF(raw), EMBED_NULL, back,
+                                                      EMBED_SIZEOF(back), EMBED_NULL));
+
+    static const embed_u8 PAYLOAD[2] = {0x55, 0x66};
+    embed_u8 out[16];
+    const embed_u16 whole =
+        Zigbee.ash_frame_encode(zigbee_work, 0x25, PAYLOAD, EMBED_SIZEOF(PAYLOAD), out, EMBED_SIZEOF(out));
+    TEST_ASSERT_EQUAL_INT(
+        whole, Zigbee.ash_frame_decode(zigbee_work, out, whole, EMBED_NULL, back, EMBED_SIZEOF(back), EMBED_NULL));
+    TEST_ASSERT_EQUAL_MEMORY(PAYLOAD, back, EMBED_SIZEOF(PAYLOAD));
+}

@@ -3751,6 +3751,24 @@
         "pre:test/gen_test_runners.py"
       ]
     },
+    "native_gnss_ntrip_listener": {
+      "desc": "The listener of the NTRIP caster (services/timing_position/gnss/ntrip_caster_listener). Rovers connect over the host stack, ask for a mount or for the source table, and get the corrections of their mount.",
+      "base": "env:native_stack_http",
+      "flags": [
+        "-DPROTOCORE_ENABLE_NTRIP_CASTER=1",
+        "-DPROTOCORE_ENABLE_NMEA0183=1",
+        "-DPROTOCORE_ENABLE_WEBSOCKET=1",
+        "-DPROTOCORE_ENABLE_SSE=1"
+      ],
+      "src": [
+        "+<services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c>",
+        "+<services/timing_position/gnss/ntrip_caster/ntrip_caster.c>",
+        "${env:native_stack_http.build_src_filter}"
+      ],
+      "tests": [
+        "unit/src/services/timing_position/gnss/ntrip_caster_listener/test_ntrip_listener"
+      ]
+    },
     "native_gnss_ntrip_caster": {
       "desc": "NTRIP caster protocol codec (services/timing_position/gnss/ntrip_caster). The suite covers the RFC 9112 sec 2.1 request line and empty-line-terminated header block with every prefix reported incomplete, RFC 9110 sec 5.1 case-insensitive field names, the RFC 7617 sec 2 Basic credential reproduced from its published Aladdin example, NTRIP 1.0 versus 2.0 response forms, the 404 and 401 refusals with a WWW-Authenticate challenge, and the source table's STR record field positions plus a Content-Length that matches the body it declares.",
       "flags": [
@@ -5125,7 +5143,8 @@
       "desc": "OPC UA for Robotics (OPC 40010-1) MotionDeviceSystem model (services/machine_tool/robotics). The host tests the Browse hierarchy + the Read resolver over a bound RoboticsMotionDeviceSystem, with the parametric Axes. Requires the OPC UA codec. No heap, no stdlib.",
       "flags": [
         "-DPROTOCORE_ENABLE_OPCUA=1",
-        "-DPROTOCORE_ENABLE_ROBOTICS=1"
+        "-DPROTOCORE_ENABLE_ROBOTICS=1",
+        "-DPROTOCORE_ROBOTICS_AXES=12"
       ],
       "src": [
         "+<server/core/worker/worker.c>",
