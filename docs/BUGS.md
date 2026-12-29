@@ -11,7 +11,7 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 ## One SNMP packet stops the SNMP agent for a long time
 
 - **Status:** FIXED 2026-12-29. The fuzz job of CI found it. No report from a device names it.
-- **The first release with this fault:** v2.0.0.
+- **Releases with this fault:** v2.0.0 to v2.0.6.
 - **What happens:** a client sends a GetBulk request with no binding that repeats, and with a large count of repetitions.
   The agent then takes one empty turn for each repetition, and a packet can ask for 2147483647 of them. The device does
   not answer other clients in that time. The packet needs a read community that the agent accepts.
@@ -24,7 +24,7 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 ## A DHCP renewal does not change the mask or the router
 
 - **Status:** FIXED 2026-12-29. A test of the renewal found it. No report from a device names it.
-- **The first release with this fault:** v2.0.0.
+- **Releases with this fault:** v2.0.0 to v2.0.6.
 - **What happens:** a DHCP server gives another router or subnet mask in the answer to a renewal. The device holds its
   address and continues to send through the old router. If that router stops, the device does not reach other
   networks up to the end of its lease or a restart.

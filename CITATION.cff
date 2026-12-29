@@ -19,7 +19,7 @@ url: "https://dstroy0.github.io/ProtoCore/"
 license: AGPL-3.0-or-later
 license-url: "https://github.com/dstroy0/ProtoCore#licensing--commercial-use"
 doi: 10.5281/zenodo.25754139
-version: 2.0.6
+version: 2.0.7
 date-released: "2026-12-29"
 keywords:
   - esp32
