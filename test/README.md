@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **428 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **429 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -148,7 +148,7 @@ The native test matrix has **428 environments**, one for each feature. [`harness
 | `native_df1` | `PROTOCORE_ENABLE_DF1=1` | `unit/src/services/fieldbus/df1/test_df1` | Allen-Bradley DF1 full-duplex frame codec (services/fieldbus/df1). |
 | `native_diag` | `PROTOCORE_ENABLE_DIAG=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_diag` | Build-flag reporter (diag() / PROTOCORE_ENABLE_DIAG). |
 | `native_diffserv` | `PROTOCORE_ENABLE_DIFFSERV=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/diffserv/test_diffserv` | DiffServ QoS marking (PROTOCORE_ENABLE_DIFFSERV). |
-| `native_digest_auth` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_KEEPALIVE=1`, `EXTRA_HDR_BUF_SIZE=32`, `RESP_HDR_BUF_SIZE=320`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/http/test_digest_auth` | test_digest_auth against the native_stack_http stack. |
+| `native_digest_auth` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_KEEPALIVE=1`, `EXTRA_HDR_BUF_SIZE=32`, `RESP_HDR_BUF_SIZE=384`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/http/test_digest_auth` | test_digest_auth against the native_stack_http stack. |
 | `native_directnet` | `PROTOCORE_ENABLE_DIRECTNET=1` | `unit/src/services/fieldbus/directnet/test_directnet` | AutomationDirect DirectNET serial frame codec (services/fieldbus/directnet). |
 | `native_dispatch` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/fieldbus/test_dispatch` | test_dispatch against the native_stack_http stack. |
 | `native_dmx` | `PROTOCORE_ENABLE_DMX=1` | `unit/src/server/peripherals/dmx/test_dmx` | DMX512 + RDM lighting codec (server/peripherals/dmx). |
@@ -378,8 +378,9 @@ The native test matrix has **428 environments**, one for each feature. [`harness
 | `native_relay` | `PROTOCORE_ENABLE_RELAY=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/net/relay/relay/test_relay` | TCP port-forward / DNAT byte pump (`server/net/relay`): the bidirectional engine that publishes an internal host:port through the server. |
 | `native_relay_listener` | `PROTOCORE_ENABLE_RELAY=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/net/relay/test_relay_listener` | Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds and the bridge allocator. |
 | `native_response_headers` | `PROTOCORE_ENABLE_NTP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `env/application/test_response_headers` | test_response_headers against the native_stack_http stack. |
-| `native_response_sink` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/io/response/test_response` | The way of an answer to the client (server/io/response): a stand-in response sink for HTTP/2 and HTTP/3, and the host stack for HTTP/1.1. |
+| `native_response_sink` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/io/response/test_response` | The way of an answer to the client (server/io/response): a stand-in response sink for HTTP/2 and HTTP/3, and the host stack for HTTP/1.1. |
 | `native_rfc1951` | `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/codec/deflate/test_rfc1951` | The RFC 1951 sec 3.2.5 length and distance tables and the sec 3.2.6 fixed-Huffman construction over them, in codec/deflate/rfc1951.c. |
+| `native_rng` | default | `unit/src/crypto/rng/test_rng` | The random generator of the library (crypto/rng). |
 | `native_roaming` | `PROTOCORE_ENABLE_ROAMING=1` | `unit/src/network_drivers/datalink/roaming/test_roaming` | Wi-Fi roaming decision layer (network_drivers/network/roaming). |
 | `native_robotics` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_ROBOTICS=1` | `unit/src/services/opcua/models/robotics/test_robotics` | OPC UA for Robotics (OPC 40010-1) MotionDeviceSystem model (services/machine_tool/robotics). |
 | `native_rsa_kat` | default | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 (crypto/asymmetric/rsa.h) on the software modular multiply. |
@@ -392,10 +393,10 @@ The native test matrix has **428 environments**, one for each feature. [`harness
 | `native_scp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (RCP) protocol wire codec (network_drivers/application/scp). |
 | `native_scp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_MNT_RAM_FILES=8`, `PROTOCORE_MNT_RAM_FILE_SIZE=2048` | `unit/src/network_drivers/application/scp/test_ssh_scp` | The SCP server (application/scp/ssh_scp/ssh_scp.c) on a live connection of the host link. |
 | `native_scp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (rcp) wire codec (network_drivers/application/scp). |
-| `native_scpi` | `PROTOCORE_ENABLE_SCPI=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/instrumentation/scpi/test_scpi` | SCPI / IEEE 488.2 instrument-control codec (services/instrumentation/scpi). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_scpi` | `PROTOCORE_ENABLE_SCPI=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/instrumentation/scpi/test_scpi` | SCPI / IEEE 488.2 instrument-control codec (services/instrumentation/scpi). |
 | `native_sdi12` | `PROTOCORE_ENABLE_SDI12=1` | `unit/src/server/peripherals/sdi12/test_sdi12` | SDI-12 sensor-bus codec (server/peripherals/sdi12): the command builders, the measurement response parser (atttn), the data-value splitter, and the SDI-12 CRC (compute/encode/verify). |
 | `native_security_totp` | `PROTOCORE_ENABLE_TOTP=1` | `unit/src/services/security/totp/test_totp` | One-time passwords (services/security/totp). |
 | `native_sen0192` | `PROTOCORE_ENABLE_SEN0192=1` | `unit/src/server/peripherals/sen0192/test_sen0192` | SEN0192 microwave motion sensor presence state machine (server/peripherals/sen0192). |
@@ -495,10 +496,10 @@ The native test matrix has **428 environments**, one for each feature. [`harness
 | `native_ubx_codec` | `PROTOCORE_ENABLE_UBX=1` | `unit/src/services/timing_position/ubx/test_ubx` | u-blox UBX binary protocol codec (services/timing_position/ubx). |
 | `native_udp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/transport/udp/test_udp` | The UDP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host. |
 | `native_udp_telemetry` | `PROTOCORE_ENABLE_UDP_TELEMETRY=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/udp_telemetry/test_udp_telemetry` | UDP telemetry line builder (services/iot/udp_telemetry): InfluxDB line-protocol formatting, host-tested. |
-| `native_udp_transport` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_UDP_RX_BUF_SIZE=512` | `env/transport/test_udp_transport` | UDP transport (network_drivers/transport/udp). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_udp_transport` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_UDP_RX_BUF_SIZE=512` | `env/transport/test_udp_transport` | UDP transport (network_drivers/transport/udp). |
 | `native_umati` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_UMATI=1` | `unit/src/services/opcua/models/umati/test_umati` | umati / OPC UA for Machine Tools (OPC 40501-1) MachineTool model (services/machine_tool/umati). |
 | `native_upload` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_UPLOAD=1`, `BODY_BUF_SIZE=64`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1` | `env/server/test_upload` | Streaming file upload: POST body -> FS file via the parser streaming hook. |
 | `native_utf8` | default | `unit/src/shared/utf8/test_utf8` | UTF-8 well-formedness (shared/utf8). |
@@ -760,7 +761,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7318 test cases**, in **382** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7338 test cases**, in **383** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -13037,7 +13038,7 @@ A full directory of all **7318 test cases**, in **382** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dispatch (21 tests)</b></summary>
+<summary><b>test_dispatch (26 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_method_mismatch_returns_405</b></summary>
@@ -13186,6 +13187,47 @@ A full directory of all **7318 test cases**, in **382** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_rfc6455_an_upgrade_needs_a_key_of_16_octets</b></summary>
+
+    * **Assertions**:
+      * `Assert true (upgrade_answers("dGhlIHNhbXBsZSBub25jZQ==", "http://a", "101 Switching"))`
+      * `Assert true message (upgrade_answers(BAD[at], "http://a", " 400 "), BAD[at])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_upgrade_with_a_full_pool_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (taken)`
+      * `Assert true (refused)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_list_of_origins</b></summary>
+
+    * **Assertions**:
+      * `Assert true (upgrade_answers(KEY, "http://b", "101 Switching"))`
+      * `Assert true (upgrade_answers(KEY, "http://c", " 403 "))`
+      * `Assert true (upgrade_answers(KEY, "http://a http://b", " 403 "))`
+      * `Assert false (set_ws_origin(longest))`
+      * `Assert true (upgrade_answers(KEY, longest, " 403 "))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_version_answer_needs_an_open_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, tcp_captured_len())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connection_number_past_the_table</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)state, (int)http_pool[0].parse_state)`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_a_compression_offer_that_the_server_can_obey</b></summary>
 
     * **Assertions**:
@@ -13207,6 +13249,18 @@ A full directory of all **7318 test cases**, in **382** test suite directories. 
       * `Assert true message (answer_has("403 Forbidden"), NAMES[row])`
       * `Assert false message (handler_called, NAMES[row])`
       * `Assert true message (handler_called, NAMES[row])`
+      * `TEST_ASSERT_TRUE(`
+      * `Assert true (upgrade_answers("dGhlIHNhbXBsZSBub25jZQ==", "http://a", "101 Switching"))`
+      * `Assert true message (upgrade_answers(BAD[at], "http://a", " 400 "), BAD[at])`
+      * `Assert not null (taken)`
+      * `Assert true (refused)`
+      * `Assert true (upgrade_answers(KEY, "http://b", "101 Switching"))`
+      * `Assert true (upgrade_answers(KEY, "http://c", " 403 "))`
+      * `Assert true (upgrade_answers(KEY, "http://a http://b", " 403 "))`
+      * `Assert false (set_ws_origin(longest))`
+      * `Assert true (upgrade_answers(KEY, longest, " 403 "))`
+      * `Assert equal uint (0u, tcp_captured_len())`
+      * `Assert equal int ((int)state, (int)http_pool[0].parse_state)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -29295,7 +29349,7 @@ A full directory of all **7318 test cases**, in **382** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_https_e2e (17 tests)</b></summary>
+<summary><b>test_https_e2e (18 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_request_in_one_large_record_gets_its_answer</b> &mdash; <i>The connection stays, and a second request on it gets its answer too</i></summary>
@@ -29379,6 +29433,15 @@ A full directory of all **7318 test cases**, in **382** test suite directories. 
       * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, restart(EMBED_NULL));`
       * `Assert equal uint (1u, g_calls)`
       * `Assert true (reply_has("HTTP/1.1 200"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_reset_of_the_client_gives_the_entry_back</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tls_established(0))`
+      * `Assert false (protocore_tls_established(0))`
+      * `Assert equal uint (1u, g_calls)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -51141,7 +51204,7 @@ A full directory of all **7318 test cases**, in **382** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_presentation (70 tests)</b></summary>
+<summary><b>test_presentation (71 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_fn_reset_sets_parse_state_to_method</b></summary>
@@ -51155,6 +51218,15 @@ A full directory of all **7318 test cases**, in **382** test suite directories. 
 
     * **Assertions**:
       * `Assert equal (2, http_pool[2].slot_id)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_refused_request_takes_no_more_octets</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)REFUSED[at].state, (int)http_pool[0].parse_state)`
+      * `Assert equal int ((int)REFUSED[at].state, (int)http_pool[0].parse_state)`
+      * `Assert equal uint (left + 3u, ring_bytes(0))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -58006,7 +58078,7 @@ A full directory of all **7318 test cases**, in **382** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_response (12 tests)</b></summary>
+<summary><b>test_response (23 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_sink_gets_the_whole_answer</b></summary>
@@ -58139,6 +58211,44 @@ A full directory of all **7318 test cases**, in **382** test suite directories. 
       * `Assert equal int ((int)EMBED_SIZEOF(g_body), g_logged)`
       * `Assert not null (text)`
       * `Assert equal memory (g_body, text + 4u, 2000u)`
+      * `Assert equal memory ("HTTP/1.1 100 ", text, 13u)`
+      * `Assert equal uint (EMBED_SIZEOF("HTTP/1.1 100 Continue\r\n\r\n") - 1u, g_interim)`
+      * `Assert equal uint (0u, g_taken.heads)`
+      * `Assert true (protocore_resp_needs_http11(0))`
+      * `Assert equal int (HTTP_RESP_NEEDS_HTTP11, (int)g_taken.how)`
+      * `Assert equal int (PARSE_COMPLETE, (int)http_pool[0].parse_state)`
+      * `Assert true (protocore_resp_needs_http11(0))`
+      * `Assert equal int (PARSE_METHOD, (int)http_pool[0].parse_state)`
+      * `Assert equal int (HTTP_RESP_NEEDS_HTTP11, (int)g_taken.how)`
+      * `Assert equal uint (0u, g_taken.heads)`
+      * `Assert equal uint (1u, g_taken.heads)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_taken.body_len);`
+      * `TEST_ASSERT_EQUAL_size_t(50u, g_taken.body_len);`
+      * `Assert equal memory ("valuevalue", g_taken.body, 10u)`
+      * `Assert equal int (HTTP_RESP_WHOLE, (int)g_taken.how)`
+      * `Assert true (head_has("HTTP/1.1 500 "))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_taken.body_len);`
+      * `Assert true (head_has("HTTP/1.1 500 "))`
+      * `Assert true (head_has("HTTP/1.1 500 "))`
+      * `Assert equal uint (0u, g_made)`
+      * `Assert equal int (0, proto_append_resp_trailer(head, EMBED_SIZEOF(head), 16, 0, ""))`
+      * `Assert equal int (0, proto_append_resp_trailer(head, EMBED_SIZEOF(head), 0, 0, ""))`
+      * `Assert equal int (0, proto_append_resp_trailer(head, EMBED_SIZEOF(head), 15, 0, ""))`
+      * `Assert equal string ("", protocore_resp_cors_header())`
+      * `Assert equal string ("", protocore_resp_cache_control())`
+      * `Assert true (head_has("HTTP/1.1 200 "))`
+      * `Assert false (head_has("Access-Control"))`
+      * `Assert true (g_taken.last)`
+      * `Assert true (g_taken.last)`
+      * `Assert equal uint (2u, g_taken.ends)`
+      * `Assert equal int (HTTP_RESP_CUT, (int)g_taken.how)`
+      * `Assert equal int (HTTP_RESP_CUT, (int)g_taken.how)`
+      * `Assert equal uint (0u, g_made)`
+      * `Assert false (protocore_resp_holds_slot(0))`
+      * `Assert equal uint (before, tcp_captured_len())`
+      * `Assert equal int (HTTP_RESP_NEEDS_HTTP11, (int)g_taken.how)`
+      * `Assert equal uint (0u, g_taken.heads)`
+      * `Assert equal string ("HTTP/1.1 100 Continue\r\n\r\n", tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -58159,6 +58269,109 @@ A full directory of all **7318 test cases**, in **382** test suite directories. 
       * `Assert equal int ((int)EMBED_SIZEOF(g_body), g_logged)`
       * `Assert not null (text)`
       * `Assert equal memory (g_body, text + 4u, 2000u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_sink_with_an_interim_call_gets_the_head</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (EMBED_SIZEOF("HTTP/1.1 100 Continue\r\n\r\n") - 1u, g_interim)`
+      * `Assert equal uint (0u, g_taken.heads)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_http11_answer_ends_the_stream</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_needs_http11(0))`
+      * `Assert equal int (HTTP_RESP_NEEDS_HTTP11, (int)g_taken.how)`
+      * `Assert equal int (PARSE_COMPLETE, (int)http_pool[0].parse_state)`
+      * `Assert true (protocore_resp_needs_http11(0))`
+      * `Assert equal int (PARSE_METHOD, (int)http_pool[0].parse_state)`
+      * `Assert equal int (HTTP_RESP_NEEDS_HTTP11, (int)g_taken.how)`
+      * `Assert equal uint (0u, g_taken.heads)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_room_below_the_head_keeps_the_whole_body</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (1u, g_taken.heads)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_taken.body_len);`
+      * `TEST_ASSERT_EQUAL_size_t(50u, g_taken.body_len);`
+      * `Assert equal memory ("valuevalue", g_taken.body, 10u)`
+      * `Assert equal int (HTTP_RESP_WHOLE, (int)g_taken.how)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_template_that_grows_stays_in_its_cell</b></summary>
+
+    * **Assertions**:
+      * `Assert true (head_has("HTTP/1.1 500 "))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_taken.body_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_content_type_past_the_head_is_an_error</b></summary>
+
+    * **Assertions**:
+      * `Assert true (head_has("HTTP/1.1 500 "))`
+      * `Assert true (head_has("HTTP/1.1 500 "))`
+      * `Assert equal uint (0u, g_made)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_head_takes_no_more_fields</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, proto_append_resp_trailer(head, EMBED_SIZEOF(head), 16, 0, ""))`
+      * `Assert equal int (0, proto_append_resp_trailer(head, EMBED_SIZEOF(head), 0, 0, ""))`
+      * `Assert equal int (0, proto_append_resp_trailer(head, EMBED_SIZEOF(head), 15, 0, ""))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_field_of_the_application_past_its_buffer_is_not_sent</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string ("", protocore_resp_cors_header())`
+      * `Assert equal string ("", protocore_resp_cache_control())`
+      * `Assert true (head_has("HTTP/1.1 200 "))`
+      * `Assert false (head_has("Access-Control"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_chunked_answer_that_is_a_head_alone</b></summary>
+
+    * **Assertions**:
+      * `Assert true (g_taken.last)`
+      * `Assert true (g_taken.last)`
+      * `Assert equal uint (2u, g_taken.ends)`
+      * `Assert equal int (HTTP_RESP_CUT, (int)g_taken.how)`
+      * `Assert equal int (HTTP_RESP_CUT, (int)g_taken.how)`
+      * `Assert equal uint (0u, g_made)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connection_that_ends_before_the_last_chunk</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_resp_holds_slot(0))`
+      * `Assert equal uint (before, tcp_captured_len())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_event_stream_needs_http11</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (HTTP_RESP_NEEDS_HTTP11, (int)g_taken.how)`
+      * `Assert equal uint (0u, g_taken.heads)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_interim_head_of_http11</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string ("HTTP/1.1 100 Continue\r\n\r\n", tcp_captured())`
   </details>
 
 </details>
@@ -58415,6 +58628,32 @@ A full directory of all **7318 test cases**, in **382** test suite directories. 
       * `Assert true (w.overflow)`
       * `TEST_ASSERT_EQUAL_size_t(0, w.bytes_written);`
       * `TEST_ASSERT_EQUAL_HEX8(0x00, out[0]);`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_rng (2 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_answer_is_new</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_rng_octets(answers[0], EMBED_SIZEOF(answers[0])))`
+      * `Assert true (protocore_rng_octets(answers[1], EMBED_SIZEOF(answers[1])))`
+      * `Assert true (RngV.ok)`
+      * `Assert true (protocore_rng_octets(answers[2], EMBED_SIZEOF(answers[2])))`
+      * `Assert true (RngV.ok)`
+      * `Assert false (same(answers[one], answers[other], EMBED_SIZEOF(answers[0])))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_fill_with_no_place_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_rng_octets(EMBED_NULL, 16u))`
+      * `Assert false (protocore_rng_octets(&octet, 0u))`
+      * `TEST_ASSERT_EQUAL_HEX8(0x5Au, octet);`
   </details>
 
 </details>
