@@ -6,11 +6,17 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`6a57de0`](https://github.com/dstroy0/ProtoCore/commit/6a57de0935d013c51b70a20a4d25fb13fdecadb8))
 - update CHANGELOG.md [skip ci] ([`04b5dab`](https://github.com/dstroy0/ProtoCore/commit/04b5dab28f8e404e219681decdc708a94e46fcd9))
 
 ### Changes
 
+- The check of the Wi-Fi vectors compares the frames, and not the version in the first line. ([`facce56`](https://github.com/dstroy0/ProtoCore/commit/facce564df4e31cf7c3178f42975f25bcd8ee2d7))
 - The README gives the DOI, and a DHCP renewal changes the mask and the router. ([`006ceeb`](https://github.com/dstroy0/ProtoCore/commit/006ceeb11a477f04c75305de94387b1760dab42b))
+
+### Documentation
+
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`229a605`](https://github.com/dstroy0/ProtoCore/commit/229a6058d89bee05c3e6f7abea83c9f2c02cf09a))
 
 ## [2.0.6] - 2026-12-29
 
