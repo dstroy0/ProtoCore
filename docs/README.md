@@ -2372,7 +2372,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/HttpClient` | 811,724 | 85,528 |
 | `MQTT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/MqttClient` | 820,024 | 86,144 |
 | `WS_CLIENT+WS_CLIENT_BUF_SIZE+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/WebSocketClient` | 823,080 | 87,776 |
-| `IKEV2` | `L5-Session/IKEv2` | 824,904 | 81,736 |
+| `IKEV2` | `L5-Session/IKEv2` | 824,892 | 81,736 |
 | `ACCEPT_THROTTLE` | `L4-Transport/AcceptThrottle` | 825,736 | 77,096 |
 | `core/Basic` | `Foundation/Basic` | 825,768 | 77,096 |
 | `core/CORS` | `L7-Application/CORS` | 826,032 | 77,096 |
@@ -2444,7 +2444,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `DNS_RESOLVER` | `L7-Application/DnsResolver` | 839,936 | 77,544 |
 | `core/Sysadmin` | `Foundation/Sysadmin` | 840,004 | 76,992 |
 | `MDNS+UDP` | `L7-Application/mDNS` | 840,100 | 87,712 |
-| `SSH` | `L5-Session/SSHHostKey` | 841,820 | 203,104 |
+| `SSH` | `L5-Session/SSH` | 841,684 | 203,104 |
 | `SNMP+UDP` | `L7-Application/SNMP` | 843,020 | 98,432 |
 | `COAP+UDP` | `L7-Application/CoAP` | 843,108 | 89,400 |
 | `MDNS+UDP+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 844,448 | 88,936 |
