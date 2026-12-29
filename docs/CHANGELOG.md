@@ -2,6 +2,16 @@
 
 This file records each important change to ProtoCore.
 
+## [Unreleased]
+
+### CI / Build
+
+- update CHANGELOG.md [skip ci] ([`04b5dab`](https://github.com/dstroy0/ProtoCore/commit/04b5dab28f8e404e219681decdc708a94e46fcd9))
+
+### Changes
+
+- The README gives the DOI, and a DHCP renewal changes the mask and the router. ([`006ceeb`](https://github.com/dstroy0/ProtoCore/commit/006ceeb11a477f04c75305de94387b1760dab42b))
+
 ## [2.0.6] - 2026-12-29
 
 <details>
