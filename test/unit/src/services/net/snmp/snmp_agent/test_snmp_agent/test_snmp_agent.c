@@ -1109,6 +1109,12 @@ void test_getnext_picks_smallest_out_of_order()
 static const embed_u32 OID_C64[] = {1, 3, 6, 1, 4, 1, 49374, 4, 0};
 static const embed_u32 OID_AFTER_C64[] = {1, 3, 6, 1, 4, 1, 49374, 5, 0};
 
+static embed_bool failing_getter(SnmpValue *out)
+{
+    (void)out;
+    return EMBED_FALSE;
+}
+
 static embed_bool c64_getter(SnmpValue *out)
 {
     out->type = (embed_u8)SNMP_TAG_SNMP_COUNTER64;
@@ -1258,10 +1264,99 @@ void test_set_v1_error_variants()
     TEST_ASSERT_EQUAL_INT(1, rv.err_index);
 }
 
-static embed_bool failing_getter(SnmpValue *out)
+// RFC 3584 sec 4.2.2.1: behind a Counter64 comes an instance with no value. Thus the v1 Next gives noSuchName.
+void test_counter64_v1_getnext_to_an_instance_with_no_value()
 {
-    (void)out;
-    return EMBED_FALSE;
+    TEST_ASSERT_TRUE(snmp_add_dynamic(OID_C64, 9, (embed_u8)SNMP_TAG_SNMP_COUNTER64, c64_getter));
+    TEST_ASSERT_TRUE(snmp_add_dynamic(OID_AFTER_C64, 9, (embed_u8)SNMP_TAG_SNMP_COUNTER32, failing_getter));
+    const RespView rv = c64_request((int)SNMP_V1, (embed_u8)SNMP_TAG_SNMP_PDU_GETNEXT, OID_CTR);
+    TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_SUCH_NAME, rv.err_status);
+}
+
+// A community counts only when it has each octet of the stored one. The agent does not take one that is too long. Then
+// its first octets open nothing, and an empty community opens nothing.
+void test_a_community_that_is_not_the_stored_one()
+{
+    static const char *const WRONG[] = {"", "publi", "publix", "publicx"};
+    static char large[SNMP_COMMUNITY_MAX + 1u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = large, .val = (embed_u8)'c', .bytes = SNMP_COMMUNITY_MAX);
+    embed_u8 req[256], resp[256];
+    for (embed_word at = 0u; at < 2u * EMBED_SIZEOF(WRONG) / EMBED_SIZEOF(WRONG[0]); at++)
+    {
+        if (at == EMBED_SIZEOF(WRONG) / EMBED_SIZEOF(WRONG[0]))
+        {
+            snmp_init(large); // the second half runs against an agent with no community at all
+            TEST_ASSERT_FALSE(SnmpAgentV.ok);
+            snmp_set_rw_community(large);
+            TEST_ASSERT_FALSE(SnmpAgentV.ok);
+            large[SNMP_COMMUNITY_MAX - 1u] = '\0';
+            const embed_word cut = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, large,
+                                             (embed_u8)SNMP_TAG_SNMP_PDU_GET, 74, 0, 0, OID_SYSDESCR, 9, EMBED_NULL);
+            TEST_ASSERT_EQUAL_size_t(0u, snmp_process(req, cut, resp, EMBED_SIZEOF(resp)));
+        }
+        const char *const community = WRONG[at % (EMBED_SIZEOF(WRONG) / EMBED_SIZEOF(WRONG[0]))];
+        const embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, community,
+                                        (embed_u8)SNMP_TAG_SNMP_PDU_GET, 73, 0, 0, OID_SYSDESCR, 9, EMBED_NULL);
+        TEST_ASSERT_EQUAL_size_t(0u, snmp_process(req, rl, resp, EMBED_SIZEOF(resp)));
+    }
+    // The longest one that fits is a community.
+    snmp_init(large);
+    TEST_ASSERT_TRUE(SnmpAgentV.ok);
+    snmp_set_system(SYSDESCR_VAL, "admin", "esp32", "lab", 72);
+    const embed_word whole = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, large, (embed_u8)SNMP_TAG_SNMP_PDU_GET,
+                                       75, 0, 0, OID_SYSDESCR, 9, EMBED_NULL);
+    TEST_ASSERT_GREATER_THAN(0u, snmp_process(req, whole, resp, EMBED_SIZEOF(resp)));
+}
+
+static embed_bool number_getter(SnmpValue *out)
+{
+    TEST_ASSERT_NULL(out->str);
+    TEST_ASSERT_NULL(out->oid);
+    out->uval = 77u;
+    return EMBED_TRUE;
+}
+
+// The function writes only the number. The answer has the registered type, whatever the request before it had.
+void test_a_getter_with_no_type_gives_the_registered_type()
+{
+    static const embed_u32 OID_NUMBER[] = {1, 3, 6, 1, 4, 1, 49374, 8, 0};
+    static const embed_u8 TYPES[] = {(embed_u8)SNMP_TAG_SNMP_GAUGE32, (embed_u8)SNMP_TAG_SNMP_COUNTER32};
+    for (embed_word at = 0u; at < EMBED_SIZEOF(TYPES); at++)
+    {
+        setUp();
+        TEST_ASSERT_TRUE(snmp_add_dynamic(OID_NUMBER, 9, TYPES[at], number_getter));
+        (void)c64_request((int)SNMP_V2C, (embed_u8)SNMP_TAG_SNMP_PDU_GET, OID_SYSDESCR);
+        const RespView rv = c64_request((int)SNMP_V2C, (embed_u8)SNMP_TAG_SNMP_PDU_GET, OID_NUMBER);
+        TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ERROR, rv.err_status);
+        TEST_ASSERT_EQUAL_HEX8(TYPES[at], rv.val_tag);
+        TEST_ASSERT_EQUAL_UINT(77u, rv.uval);
+    }
+}
+
+// A dynamic object with a setter takes a write, and one with no setter does not (RFC 2578 sec 7.3).
+void test_a_dynamic_object_takes_a_write()
+{
+    static const embed_u32 OID_BOTH[] = {1, 3, 6, 1, 4, 1, 49374, 8, 0};
+    SnmpAgentV.object = (SnmpObjectArgs){.oid = OID_BOTH,
+                                         .oid_len = 9,
+                                         .type = (embed_u8)SNMP_TAG_BER_INTEGER,
+                                         .getter = number_getter,
+                                         .setter = rw_setter};
+    SnmpAgent.add_dynamic(protocore_snmp_agent_span());
+    TEST_ASSERT_TRUE(SnmpAgentV.ok);
+    const SnmpValue value = {.type = (embed_u8)SNMP_TAG_BER_INTEGER, .ival = 5};
+    embed_u8 req[256], resp[256];
+    for (unsigned at = 0u; at < 2u; at++)
+    {
+        const embed_word rl =
+            build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "private", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 72, 0, 0,
+                      at == 0u ? OID_BOTH : OID_CTR, 9, &value);
+        const embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
+        RespView rv;
+        TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
+        TEST_ASSERT_EQUAL_INT(at == 0u ? (int)SNMP_ERR_NO_ERROR : (int)SNMP_ERR_NOT_WRITABLE, rv.err_status);
+        TEST_ASSERT_EQUAL_INT(5, g_set_value);
+    }
 }
 
 void test_get_failing_getter_is_nosuchinstance()

@@ -337,3 +337,33 @@ void test_a_lost_connection_closes_the_file()
     TEST_ASSERT_EQUAL_UINT(2u, g_closes);
     TEST_ASSERT_EACH_EQUAL_UINT8('C', mock_mnt_wdata(), 100u);
 }
+
+// The whole body came, and the connection ended before the handler ran. The next upload closes the file of the old one.
+void test_an_upload_with_no_answer_leaves_its_file_to_the_next_one()
+{
+    static protocore_mnt_backend store;
+    static const char HEAD[] = "POST /upload HTTP/1.1\r\nContent-Length: 4\r\n\r\nAAAA";
+    store = *mock_mnt();
+    store.close = counted_close;
+    MntV.args.backend = &store;
+    Mnt.mount(mnt_work);
+    g_closes = 0u;
+    UploadService.begin(protocore_upload_service_span(), "/upload", "/dest.bin");
+    push_str(0u, HEAD);
+    HttpConnV.slot = 0u;
+    HttpConn.parse(protocore_http_conn_span());
+    HttpConn.reset(protocore_http_conn_span());
+    TEST_ASSERT_EQUAL_UINT(0u, g_closes);
+    sends(1u, HEAD, 0u, 0u);
+    TEST_ASSERT_TRUE(answered("HTTP/1.1 200 "));
+    TEST_ASSERT_EQUAL_UINT(2u, g_closes);
+}
+
+void test_an_upload_with_no_store_replies_500()
+{
+    MntV.args.backend = EMBED_NULL;
+    Mnt.mount(mnt_work);
+    UploadService.begin(protocore_upload_service_span(), "/upload", "/dest.bin");
+    sends(0u, "POST /upload HTTP/1.1\r\nContent-Length: 4\r\n\r\n", 4u, (embed_u8)'A');
+    TEST_ASSERT_TRUE(answered("HTTP/1.1 500 "));
+}

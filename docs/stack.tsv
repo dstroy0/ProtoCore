@@ -2275,7 +2275,7 @@ src/services/net/flow_export/flow_export.c:protocore_flow_export_v5_record	552	n
 src/services/net/flow_export/flow_export.c:protocore_flow_export_v9_begin	152	none
 src/services/net/http_client/http_client.c:protocore_http_client_build_request	888	none
 src/services/net/http_client/http_client.c:protocore_http_client_get	2784	(*available) 200; (*begin) 376; (*buf_release) 504; (*cache_clean) 1864; (*end) 232; (*ended) 120; (*failed) 120; (*link) 488; (*mac) 472; (*millis) 360; (*persistent_buf_alloc) 392; (*read) 88; (*rx_release) 736; (*send) 88; (*step) 104; (*temporary_buf_alloc) 472; (*tx_claim) 1720; (*tx_commit) 1864; pointer 712
-src/services/net/http_client/http_client.c:protocore_http_client_parse_response	1064	none
+src/services/net/http_client/http_client.c:protocore_http_client_parse_response	1080	none
 src/services/net/http_client/http_client.c:protocore_http_client_parse_target_uri	728	none
 src/services/net/http_client/http_client.c:protocore_http_client_post	2784	(*available) 200; (*begin) 376; (*buf_release) 504; (*cache_clean) 1864; (*end) 232; (*ended) 120; (*failed) 120; (*link) 488; (*mac) 472; (*millis) 360; (*persistent_buf_alloc) 392; (*read) 88; (*rx_release) 736; (*send) 88; (*step) 104; (*temporary_buf_alloc) 472; (*tx_claim) 1720; (*tx_commit) 1864; pointer 712
 src/services/net/http_client/http_client.c:protocore_http_client_span	56	(*persistent_buf_alloc) 48
@@ -2286,10 +2286,10 @@ src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_add_dynamic	3
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_add_integer	344	none
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_add_string	392	none
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_dispatch_pdu	616	(*getter) 232; (*persistent_buf_alloc) 432; (*setter) 224
-src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_init	280	none
+src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_init	504	none
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_listen	480	(*persistent_buf_alloc) 64; pointer 320
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_process	2312	(*getter) 872; (*persistent_buf_alloc) 1072; (*setter) 864
-src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_set_rw_community	280	none
+src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_set_rw_community	504	none
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_set_system	440	none
 src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_span	280	(*persistent_buf_alloc) 96
 src/services/net/snmp/snmp_ber/snmp_ber.c:protocore_snmp_ber_dec_init	8	none
@@ -2753,7 +2753,7 @@ src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_bu
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_build_unauthorized_response	440	none
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_request_parse	888	none
 src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c:protocore_ntrip_caster_add_mount	1560	(*buf_release) 192; (*persistent_buf_alloc) 240; (*temporary_buf_alloc) 192
-src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c:protocore_ntrip_caster_broadcast	2536	(*cache_clean) 1616; (*conn_end) 256; (*persistent_buf_alloc) 144; (*tx_claim) 1472; (*tx_commit) 1616; (*write) 208; pointer 320
+src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c:protocore_ntrip_caster_broadcast	2520	(*cache_clean) 1600; (*conn_end) 240; (*persistent_buf_alloc) 128; (*tx_claim) 1456; (*tx_commit) 1600; (*write) 192; pointer 304
 src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c:protocore_ntrip_caster_reset	8	none
 src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c:protocore_ntrip_caster_subscriber_count	488	none
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm3_build_1005	712	none

@@ -141,11 +141,11 @@ embed_u8 *protocore_snmp_agent_span(void)
     return s_own.span;
 }
 
-// community_match()'s non-empty test is a no-op only while the read-only community is never
-// empty. It is seeded from this macro and init() falls back to it. Thus an override that emptied it
-// would make an empty community match. That is a build error here and not a behavior change.
-_Static_assert(EMBED_SIZEOF(PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY) > 1,
-               "PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY must be a non-empty string literal");
+// init() falls back to this macro. An empty stored community matches nothing, and a default that is empty or too long
+// would close the agent with no word about it. Thus each of them is a build error.
+_Static_assert(EMBED_SIZEOF(PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY) > 1 &&
+                   EMBED_SIZEOF(PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY) <= SNMP_COMMUNITY_MAX,
+               "PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY must be a string literal that is not empty and that fits");
 
 // ---------------------------------------------------------------------------
 // OID ordering and lookup. Lexicographic order over subidentifiers is what
@@ -225,12 +225,10 @@ static embed_bool mib_object_exists(embed_u8 *work, const embed_u32 *oid, embed_
 
 static embed_bool fetch_value(const SnmpMibEntry *en, SnmpValue *out)
 {
-    if (en->getter)
-    {
-        return en->getter(out);
-    }
+    // The value of a dynamic object has its registered type and nothing else. Thus a getter that writes only the
+    // number gives a whole value.
     *out = en->val;
-    return EMBED_TRUE;
+    return en->getter ? en->getter(out) : EMBED_TRUE;
 }
 
 // ---------------------------------------------------------------------------
@@ -257,6 +255,19 @@ static SnmpMibEntry *mib_alloc(embed_u8 *work)
     return e;
 }
 
+// Stores a community. One that does not fit is not stored, because its first octets alone would then open the agent.
+static embed_bool community_store(char *stored, const char *community)
+{
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = community, .cap = SNMP_COMMUNITY_MAX);
+    if (length >= SNMP_COMMUNITY_MAX)
+    {
+        stored[0] = '\0';
+        return EMBED_FALSE;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stored, .src = community, .bytes = length + 1u);
+    return EMBED_TRUE;
+}
+
 void protocore_snmp_agent_init(embed_u8 *work)
 {
     SNMP_AGENT_CTX(work)->mib_count = 0;
@@ -267,9 +278,7 @@ void protocore_snmp_agent_init(embed_u8 *work)
     {
         ro = PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY;
     }
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = SNMP_AGENT_CTX(work)->ro, .src = ro,
-                     .cap = EMBED_SIZEOF(SNMP_AGENT_CTX(work)->ro));
-    SnmpAgentV.ok = EMBED_TRUE;
+    SnmpAgentV.ok = community_store(SNMP_AGENT_CTX(work)->ro, ro);
 }
 
 void protocore_snmp_agent_set_rw_community(embed_u8 *work)
@@ -282,10 +291,8 @@ void protocore_snmp_agent_set_rw_community(embed_u8 *work)
         SnmpAgentV.ok = EMBED_FALSE;
         return;
     }
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = SNMP_AGENT_CTX(work)->rw, .src = rw,
-                     .cap = EMBED_SIZEOF(SNMP_AGENT_CTX(work)->rw));
-    SNMP_AGENT_CTX(work)->rw_set = EMBED_TRUE;
-    SnmpAgentV.ok = EMBED_TRUE;
+    SNMP_AGENT_CTX(work)->rw_set = community_store(SNMP_AGENT_CTX(work)->rw, rw);
+    SnmpAgentV.ok = SNMP_AGENT_CTX(work)->rw_set;
 }
 
 void protocore_snmp_agent_add_string(embed_u8 *work)
@@ -328,6 +335,7 @@ void protocore_snmp_agent_add_dynamic(embed_u8 *work)
     }
     e->val.type = SnmpAgentV.object.type;
     e->getter = SnmpAgentV.object.getter;
+    e->setter = SnmpAgentV.object.setter;
     SnmpAgentV.ok = EMBED_TRUE;
 }
 
@@ -642,9 +650,8 @@ static embed_word encode_response(embed_u8 *work, long request_id, long err_stat
 static embed_word decode_varbinds(embed_u8 *work, BerDec *d, embed_word vbl_end)
 {
     embed_word nvb = 0;
-    // Every read inside the loop that could clear d->ok is answered by its own guard first. Thus the
-    // cursor is always ok on re-entry.
-    while (d->pos < vbl_end && d->ok)
+    // Each read that clears d->ok has its own guard, and that guard leaves the loop.
+    while (d->pos < vbl_end)
     {
         if (nvb >= SNMP_MAX_VARBINDS)
         {
@@ -670,7 +677,7 @@ static embed_word decode_varbinds(embed_u8 *work, BerDec *d, embed_word vbl_end)
         }
         nvb++;
     }
-    return d->ok ? nvb : (SNMP_MAX_VARBINDS + 1);
+    return nvb;
 }
 
 // Copy the request bindings into the response unchanged, which is what a v1 error report and every
@@ -758,12 +765,9 @@ static embed_word run_bulk(embed_u8 *work, embed_word nvb, long non_repeaters, l
     }
     embed_word nout = 0;
 
+    // Each of these bindings adds one row, and the request has at most SNMP_MAX_VARBINDS of them.
     for (long i = 0; i < non_rep; i++)
     {
-        if (nout >= SNMP_MAX_VARBINDS)
-        {
-            break;
-        }
         const SnmpMibEntry *en =
             mib_find_next(work, SNMP_AGENT_CTX(work)->in[i].oid, SNMP_AGENT_CTX(work)->in[i].oid_len);
         if (en)

@@ -8,6 +8,39 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## A bare CR in an answer starts a new field
+
+- **Status:** FIXED 2026-12-29. The review of a branch with no test found it.
+- **What happens:** a server sends a field with a CR and no LF in its value. The three readers of an answer then end the
+  value there, or take the text behind the CR as a field of its own. A proxy in front of
+  the server can read the same answer in another way.
+- **Root cause:** the HTTP client, the edge cache and the WebSocket client took a CR or an LF as the end of a line. RFC 9112 sec 2.2 permits only the two together, and
+  an LF alone.
+- **Fix:** `protocore_http_normalize` writes a space for each bare CR before a reader sees the section.
+  `native_http_client` and `native_ws_client_session` cover it.
+
+## An SNMP community that is too long is cut
+
+- **Status:** FIXED 2026-12-29. The review of a branch with no test found it.
+- **What happens:** the agent stores the first `SNMP_COMMUNITY_MAX - 1` bytes of a longer community. The shorter text then
+  opens the agent, and the right one does not.
+- **Root cause:** `SnmpAgent.init` and `SnmpAgent.set_rw_community` copied the text with a limit and did not look at its
+  length.
+- **Fix:** the agent refuses a community that does not fit, and `SnmpAgentV.ok` is false. No read or no write works then.
+  `native_snmp` covers it.
+- **Until your build has the fix:** use communities that are shorter than `SNMP_COMMUNITY_MAX`.
+
+## An SNMP object with a read function answers with old memory
+
+- **Status:** FIXED 2026-12-29. The fuzz run of the CI found it.
+- **What happens:** a read function of an application writes the number and not the type. The answer then has the type
+  and the pointers that an earlier call left on the stack. The agent can send that memory, or stop with a fault.
+- **Root cause:** `SnmpAgent` gave the function a value that it did not clear, and did not use the type of the
+  registration. `add_dynamic` also did not store the write function, thus each write to such an object failed.
+- **Fix:** the value has the registered type and no pointer before the call, and `add_dynamic` stores the write function.
+  `native_snmp` covers the two.
+- **Until your build has the fix:** set `out->type` in each read function.
+
 ## A client with no credentials writes into a firmware update that runs
 
 - **Status:** FIXED 2026-12-29. The review of a source with no test found it. Each release from v2.0.0 to this date has it,

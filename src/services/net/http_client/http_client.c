@@ -654,7 +654,7 @@ void protocore_http_client_parse_response(const embed_u8 *work)
     }
     const embed_u8 *const hdr_end = buf + section_end;
     const embed_word head_at = (embed_word)(head - buf); // explicit cast: the head is in the message
-    protocore_http_unfold(buf + head_at, section_end - head_at);
+    protocore_http_normalize(buf + head_at, section_end - head_at);
 
     const embed_word off = section_end + 4u;
     const embed_word avail = len - off;

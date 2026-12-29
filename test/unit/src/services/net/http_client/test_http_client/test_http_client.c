@@ -702,6 +702,23 @@ void test_a_folded_field_is_one_field(void)
     assert_body("x");
 }
 
+// RFC 9112 sec 2.2: "A recipient of such a bare CR MUST consider that element to be invalid or replace each bare CR
+// with SP before processing the element".
+void test_a_bare_cr_ends_no_line(void)
+{
+    // The field behind the CR is a part of the value in front of it.
+    parse("HTTP/1.1 200 OK\r\nA: b\rContent-Length: 1\r\n\r\nbody");
+    TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);
+    assert_body("body");
+    // A CR in a length makes the length no number, also in front of the CRLF.
+    parse("HTTP/1.1 200 OK\r\nContent-Length: 1\r2\r\n\r\nbody");
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
+    parse("HTTP/1.1 200 OK\r\nContent-Length: 2\r\r\nA: b\r\n\r\nbody");
+    assert_body("bo");
+    parse("HTTP/1.1 200 OK\r\nContent-Length: 2\r\r\n\r\nbody");
+    assert_body("bo");
+}
+
 // RFC 9112 sec 6.3: with values of Content-Length that are not the same, "the recipient MUST treat it as an
 // unrecoverable error". RFC 9112 sec 6.3: "If it is in a response message received by a user agent, the user agent MUST
 // close the connection to the server and discard the received response."

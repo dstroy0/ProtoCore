@@ -111,6 +111,8 @@ void test_an_update_with_the_right_credentials(void)
 // The rows have no header, another scheme, a part that is wrong at its end, and a part that is short. Then they have no
 // colon, two empty parts, and a password with an octet of zero behind the right one. No octet of them gets to the
 // image.
+//
+// RFC 9110 sec 15.5.2: "The server generating a 401 response MUST send a WWW-Authenticate header field".
 void test_each_wrong_credential_is_refused(void)
 {
     static const char *const HEADS[] = {
@@ -221,6 +223,23 @@ void test_a_lost_connection_drops_its_image(void)
     pass();
     TEST_ASSERT_FALSE(protocore_host_ota_open());
     TEST_ASSERT_FALSE(protocore_host_ota_ended());
+    updates(client());
+    TEST_ASSERT_TRUE(answered("HTTP/1.1 200 "));
+    TEST_ASSERT_EQUAL_UINT32(2u * HALF, protocore_host_ota_bytes());
+}
+
+// The whole image comes, and the connection ends in the same moment. No handler runs, and nobody ends the image. The
+// next update drops it.
+void test_a_client_that_leaves_behind_its_last_octet(void)
+{
+    const int lost = client();
+    says(lost, HEAD(RIGHT));
+    sends_half(lost);
+    TEST_ASSERT_EQUAL_UINT(HALF, host_peer_send(lost, g_image, HALF));
+    host_peer_reset(lost);
+    pass();
+    TEST_ASSERT_FALSE(protocore_host_ota_ended());
+    TEST_ASSERT_EQUAL_UINT32(0u, protocore_host_restart_count());
     updates(client());
     TEST_ASSERT_TRUE(answered("HTTP/1.1 200 "));
     TEST_ASSERT_EQUAL_UINT32(2u * HALF, protocore_host_ota_bytes());

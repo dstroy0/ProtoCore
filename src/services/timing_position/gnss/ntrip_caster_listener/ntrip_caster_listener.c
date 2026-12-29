@@ -110,11 +110,11 @@ static int mount_index(const char *name, int listener_id)
 }
 
 // Count published mounts on a listener and write the matching NtripMount descriptors into out (for the
-// source table). Returns the count (bounded by cap).
-static embed_word mounts_on_listener(embed_u8 listener_id, NtripMount *out, embed_word cap)
+// source table). Returns the count. @p out has the room for each mount.
+static embed_word mounts_on_listener(embed_u8 listener_id, NtripMount *out)
 {
     embed_word k = 0;
-    for (int i = 0; i < PROTOCORE_NTRIP_MAX_MOUNTS && k < cap; i++)
+    for (int i = 0; i < PROTOCORE_NTRIP_MAX_MOUNTS; i++)
     {
         if (s_ctx.mounts[i].active && s_ctx.mounts[i].listener_id == listener_id)
         {
@@ -173,7 +173,7 @@ static void serve_sourcetable(CasterRover *r, NtripVersion version)
     NtripMount list[PROTOCORE_NTRIP_MAX_MOUNTS];
     ConnPoolV.slot = r->conn_slot;
     ConnPool.listener_id(protocore_conn_pool_span());
-    embed_word nm = mounts_on_listener(ConnPoolV.u8, list, PROTOCORE_NTRIP_MAX_MOUNTS);
+    embed_word nm = mounts_on_listener(ConnPoolV.u8, list);
     char *const table =
         (char *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_NTRIP_TABLE_MAX, protocore_plain_owner());
     if (table == EMBED_NULL)

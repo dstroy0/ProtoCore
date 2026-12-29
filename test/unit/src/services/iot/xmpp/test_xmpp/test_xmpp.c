@@ -416,6 +416,9 @@ void test_the_white_space_around_an_attribute(void)
     read_stanza("<message/>", "to");
     Xmpp.attr(xmpp_work);
     TEST_ASSERT_FALSE(XmppV.ok);
+    read_stanza("<message bare to='a'>", "to"); // an attribute has a value
+    Xmpp.attr(xmpp_work);
+    TEST_ASSERT_FALSE(XmppV.ok);
 }
 
 // A stanza that ends early has no value and no name. Each cut of a whole one gives nothing, or the whole value.

@@ -75,7 +75,11 @@ typedef struct
     embed_word oid_len;   ///< how many
 } SnmpValue;
 
-/** @brief Read a dynamic object's value: fill @p out and return true, or false for noSuchInstance. */
+/**
+ * @brief Read a dynamic object's value: fill @p out and return true, or false for noSuchInstance.
+ *
+ * @p out arrives with the registered type and no value. The function can write another type.
+ */
 typedef embed_bool (*SnmpGetFn)(SnmpValue *out);
 /** @brief Write a read-write object (RFC 2578 sec 7.3): true on success, false to reject the value. */
 typedef embed_bool (*SnmpSetFn)(const SnmpValue *in);
@@ -83,7 +87,8 @@ typedef embed_bool (*SnmpSetFn)(const SnmpValue *in);
 /** @brief RFC 1157 sec 3.2.5: the communities a message is authenticated against. */
 typedef struct
 {
-    const char *ro; ///< the community that authorizes reads; EMBED_NULL keeps the built-in default
+    const char *ro; ///< the community that authorizes reads; EMBED_NULL keeps the built-in default. With one that
+                    ///< does not fit SNMP_COMMUNITY_MAX and its zero, ok is false and no read works
     const char *rw; ///< the community that authorizes a SetRequest-PDU; EMBED_NULL or empty refuses every write
 } SnmpCommunityArgs;
 

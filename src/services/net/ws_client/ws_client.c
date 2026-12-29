@@ -990,8 +990,8 @@ static void ws_handle_frame(embed_u8 *work, embed_u8 opcode, embed_bool fin, con
     }
 }
 
-// RFC 6455 sec 6.2: read what arrived and process each complete frame in it. A message sink can close the connection,
-// and the frames behind that message then go.
+// RFC 6455 sec 6.2: read what arrived and process each complete frame in it. A message sink can start another
+// connection, and the frames behind that message then go. When the sink only closes, they still arrive.
 //
 // RFC 6455 sec 6.2: "Incoming data MUST be parsed as WebSocket frames as defined in Section 5.2."
 static void ws_process_rx(embed_u8 *work)
@@ -1189,7 +1189,9 @@ void protocore_ws_client_connect(embed_u8 *work)
     embed_u8 resp[WSC_RESP_CAP];
     embed_word rlen = 0;
     embed_bool done = EMBED_FALSE;
-    while (!done && !WS_CLIENT_CTX(work)->closed && now_ms() - began < WSC_CONNECT_TIMEOUT_MS)
+    // An answer that fills the buffer with no end is no answer. Thus it ends the wait.
+    while (!done && rlen < EMBED_SIZEOF(resp) && !WS_CLIENT_CTX(work)->closed &&
+           now_ms() - began < WSC_CONNECT_TIMEOUT_MS)
     {
         ws_pump(work);
         while (ring_avail(work) > 0 && rlen < EMBED_SIZEOF(resp))
@@ -1213,7 +1215,7 @@ void protocore_ws_client_connect(embed_u8 *work)
     {
         WsClientV.buf.in = resp;
         WsClientV.buf.avail = rlen;
-        protocore_http_unfold(resp, rlen);
+        protocore_http_normalize(resp, rlen);
         protocore_ws_client_check_server_handshake(work);
     }
     if (!WsClientV.ok)

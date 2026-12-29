@@ -101,6 +101,7 @@ void test_a_request_in_parts_and_the_position_of_a_rover(void)
     const int connection = rover(CASTER_PORT, "GET /BA");
     TEST_ASSERT_EQUAL_UINT(0u, tcp_captured_len());
     TEST_ASSERT_EQUAL_INT(0, protocore_ntrip_caster_subscriber_count("BASE1"));
+    TEST_ASSERT_EQUAL_INT(0, protocore_ntrip_caster_broadcast("BASE1", (const embed_u8 *)"x", 1u));
     (void)host_peer_send(connection, REST, EMBED_SIZEOF(REST) - 1u);
     pass();
     TEST_ASSERT_TRUE(answered("ICY 200 OK"));
@@ -129,6 +130,7 @@ void test_the_source_table_of_a_listener(void)
     (void)rover(OTHER_PORT, "GET /BASE2 HTTP/1.0\r\n\r\n");
     TEST_ASSERT_TRUE(answered("ICY 200 OK"));
     TEST_ASSERT_EQUAL_INT(1, protocore_ntrip_caster_subscriber_count("BASE2"));
+    TEST_ASSERT_EQUAL_INT(0, protocore_ntrip_caster_subscriber_count("BASE1"));
     TEST_ASSERT_EQUAL_INT(0, protocore_ntrip_caster_broadcast("BASE1", (const embed_u8 *)"x", 1u));
 }
 
@@ -190,12 +192,24 @@ void test_the_table_of_the_rovers_is_full(void)
         connections[at] = rover(CASTER_PORT, "GET /BASE1 HTTP/1.0\r\n\r\n");
     }
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NTRIP_MAX_ROVERS, protocore_ntrip_caster_subscriber_count("BASE1"));
+    // The refused rover sends its request with its connection. The request has no rover, and nothing answers it.
     const int refused = host_peer_connect(CASTER_PORT);
+    TEST_ASSERT_GREATER_OR_EQUAL_INT(0, refused);
+    tcp_capture_reset();
+    (void)host_peer_send(refused, "GET /BASE1 HTTP/1.0\r\n\r\n", 23u);
     pass();
-    TEST_ASSERT_TRUE(refused < 0 || host_peer_fin_seen(refused));
+    pass();
+    TEST_ASSERT_FALSE(answered("ICY 200 OK"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NTRIP_MAX_ROVERS, protocore_ntrip_caster_subscriber_count("BASE1"));
+    // A refused connection that ends before it sends is no rover either.
+    host_peer_reset(host_peer_connect(CASTER_PORT));
+    pass();
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NTRIP_MAX_ROVERS, protocore_ntrip_caster_subscriber_count("BASE1"));
+    host_peer_close(connections[0]);
+    pass();
     host_peer_close(connections[1]);
     pass();
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NTRIP_MAX_ROVERS - 1, protocore_ntrip_caster_subscriber_count("BASE1"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NTRIP_MAX_ROVERS - 2, protocore_ntrip_caster_subscriber_count("BASE1"));
     (void)rover(CASTER_PORT, "GET /BASE1 HTTP/1.0\r\n\r\n");
     TEST_ASSERT_TRUE(answered("ICY 200 OK"));
 }

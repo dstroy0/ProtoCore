@@ -8,6 +8,7 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/application/dns/dial/dial.h"
 #include "network_drivers/presentation/codec/base64/base64.h"
 #include "network_drivers/transport/tcp/client/client.h"
 #include "services/net/ws_client/ws_client.h"
@@ -243,6 +244,17 @@ void test_a_subprotocol_that_the_client_offered(void)
 void test_a_folded_field_opens_the_connection(void)
 {
     g_fields = "\r\nUpgrade:\r\n websocket\r\nConnection: keep-alive,\r\n\tUpgrade\r\n\r\n";
+    TEST_ASSERT_TRUE(connects());
+}
+
+// RFC 9112 sec 2.2: "A recipient of such a bare CR MUST consider that element to be invalid or replace each bare CR
+// with SP before processing the element".
+void test_a_bare_cr_ends_no_field(void)
+{
+    g_fields = "\r\nA: b\rUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n";
+    TEST_ASSERT_FALSE(connects());
+    setUp();
+    g_fields = "\r\nA: b\r\n\rB: c\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n";
     TEST_ASSERT_TRUE(connects());
 }
 
@@ -684,4 +696,237 @@ void test_a_message_on_its_way_arrives_while_the_client_closes(void)
     TEST_ASSERT_FALSE(SERVER_SENDS(0x81, 0x02, 'h', 'i', 0x88, 0x00));
     TEST_ASSERT_EQUAL_UINT(1u, g_messages);
     TEST_ASSERT_EQUAL_MEMORY("hi", g_payload, 2u);
+}
+
+// The server sends octets with no end of the head. They fill the buffer of the answer, and the connect ends at once.
+static void server_talks(void)
+{
+    static embed_u8 noise[1200];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = noise, .val = (embed_u8)'x', .bytes = EMBED_SIZEOF(noise));
+    host_peer_pump();
+    const int conn = host_peer_conn_to(g_port);
+    if (conn >= 0 && in_capture("\r\n\r\n") != EMBED_NULL)
+    {
+        (void)host_peer_send(conn, noise, EMBED_SIZEOF(noise));
+        protocore_net_host_on_wait = EMBED_NULL;
+    }
+}
+
+void test_an_answer_with_no_end_does_not_wait_for_the_limit(void)
+{
+    const embed_u32 began = millis();
+    protocore_net_host_on_wait = server_talks;
+    WsClient.connect(work());
+    protocore_net_host_on_wait = EMBED_NULL;
+    TEST_ASSERT_FALSE(WsClientV.ok);
+    TEST_ASSERT_TRUE(millis() - began < 1000u);
+}
+
+static void no_room(void)
+{
+    host_peer_pump();
+    const int conn = host_peer_conn_to(g_port);
+    if (conn >= 0)
+    {
+        TEST_ASSERT_TRUE(host_peer_room(host_peer_stack_pcb(conn), 8u));
+    }
+}
+
+// The transport has no room for the request. The name does not resolve. No connection is free.
+void test_a_connect_that_cannot_go_on(void)
+{
+    protocore_net_host_on_wait = no_room;
+    WsClient.connect(work());
+    protocore_net_host_on_wait = EMBED_NULL;
+    TEST_ASSERT_FALSE(WsClientV.ok);
+    TEST_ASSERT_NULL(in_capture("GET "));
+
+    WsClientV.handshake.host = "server.test";
+    WsClient.connect(work());
+    TEST_ASSERT_FALSE(WsClientV.ok);
+    WsClientV.handshake.host = SERVER;
+
+    client_drop();
+    for (int taken = 0; taken < PROTOCORE_CLIENT_CONNS; taken++)
+    {
+        DialV.dial.host = SERVER;
+        DialV.dial.port = SERVER_PORT;
+        DialV.dial.timeout_ms = 1000u;
+        DialV.dial.secure = EMBED_FALSE;
+        Dial.open(protocore_tcp_client_span());
+        TEST_ASSERT_TRUE(DialV.i32 >= 0);
+    }
+    WsClient.connect(work());
+    TEST_ASSERT_FALSE(WsClientV.ok);
+}
+
+// A message with no sink, and a Pong that nobody asked for (RFC 6455 sec 5.5.3), do nothing. The connection stays.
+void test_a_message_with_no_sink_and_a_pong(void)
+{
+    WsClientV.msg.on_message = EMBED_NULL;
+    WsClient.on_message(work());
+    session_up();
+    TEST_ASSERT_TRUE(SERVER_SENDS(0x81u, 0x02u, 'h', 'i'));
+    TEST_ASSERT_TRUE(SERVER_SENDS(0x8Au, 0x00u));
+    TEST_ASSERT_EQUAL_UINT(0u, g_messages);
+    TEST_ASSERT_EQUAL_UINT(0u, tcp_captured_len());
+}
+
+// The head of a frame is there, and its payload comes later.
+void test_a_payload_behind_its_head(void)
+{
+    session_up();
+    TEST_ASSERT_TRUE(SERVER_SENDS(0x81u, 0x05u, 'h', 'e'));
+    TEST_ASSERT_EQUAL_UINT(0u, g_messages);
+    TEST_ASSERT_TRUE(SERVER_SENDS('l', 'l', 'o'));
+    TEST_ASSERT_EQUAL_UINT(1u, g_messages);
+    TEST_ASSERT_EQUAL_MEMORY("hello", g_payload, 5u);
+}
+
+// More frames than the ring of the client holds at one time, as a stream that fills the window in each turn. Each one
+// arrives.
+void test_more_frames_than_the_ring_holds(void)
+{
+    static embed_u8 stream[102u * (4u * PROTOCORE_WS_CLIENT_BUF_SIZE / 102u + 1u)];
+    const unsigned count = EMBED_SIZEOF(stream) / 102u;
+    for (unsigned at = 0u; at < count; at++)
+    {
+        stream[102u * at] = 0x82u;
+        stream[102u * at + 1u] = 100u;
+    }
+    session_up();
+    embed_word sent = 0u;
+    for (unsigned turn = 0u; turn < 64u && g_messages < count; turn++)
+    {
+        if (sent < EMBED_SIZEOF(stream))
+        {
+            sent += host_peer_send(g_conn, stream + sent, EMBED_SIZEOF(stream) - sent);
+        }
+        TEST_ASSERT_TRUE(steps());
+    }
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(stream), sent);
+    TEST_ASSERT_EQUAL_UINT(count, g_messages);
+}
+
+// A text with no pointer is an empty message. A text that does not fit the buffer of a frame does not go out. With no
+// room in the transport, a short text does not go out either.
+void test_a_message_that_does_not_go(void)
+{
+    static char large[PROTOCORE_WS_CLIENT_BUF_SIZE + 8u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = large, .val = (embed_u8)'t', .bytes = EMBED_SIZEOF(large) - 1u);
+    session_up();
+    WsClientV.msg.text = EMBED_NULL;
+    WsClient.send_text(work());
+    TEST_ASSERT_TRUE(WsClientV.ok);
+    client_sent(0x81u, EMBED_NULL, 0u);
+    tcp_capture_reset();
+    WsClientV.msg.text = large;
+    WsClient.send_text(work());
+    TEST_ASSERT_FALSE(WsClientV.ok);
+    TEST_ASSERT_TRUE(host_peer_room(host_peer_stack_pcb(g_conn), 4u));
+    WsClientV.msg.text = "hello";
+    WsClient.send_text(work());
+    TEST_ASSERT_FALSE(WsClientV.ok);
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_UINT(0u, tcp_captured_len());
+}
+
+// RFC 6455 sec 7.4: the codes at the ends of each range that a Close frame can carry, and the ones beside them.
+void test_the_ends_of_each_range_of_close_codes(void)
+{
+    static const embed_u16 GOOD[] = {1000u, 1003u, 1007u, 1014u, 3000u, 4999u};
+    static const embed_u16 BAD[] = {999u, 1004u, 1006u, 1015u, 2999u, 5000u};
+    for (embed_word at = 0u; at < EMBED_SIZEOF(GOOD) / EMBED_SIZEOF(GOOD[0]); at++)
+    {
+        for (unsigned bad = 0u; bad < 2u; bad++)
+        {
+            const embed_u16 code = bad == 0u ? GOOD[at] : BAD[at];
+            const embed_u8 body[2] = {(embed_u8)(code >> 8), (embed_u8)code}; // explicit casts: the two octets
+            setUp();
+            session_up();
+            (void)SERVER_SENDS(0x88u, 0x02u, body[0], body[1]);
+            if (bad == 0u)
+            {
+                client_sent(0x88u, body, 2u);
+            }
+            else
+            {
+                client_failed(1002u);
+            }
+        }
+    }
+}
+
+// The server takes the connection and ends it with no answer.
+static void server_ends(void)
+{
+    host_peer_pump();
+    const int conn = host_peer_conn_to(g_port);
+    if (conn >= 0 && in_capture("\r\n\r\n") != EMBED_NULL)
+    {
+        host_peer_close(conn);
+        protocore_net_host_on_wait = EMBED_NULL;
+    }
+}
+
+// A server that is silent, one that ends the connection with no answer, and a request that is longer than the buffer.
+void test_a_server_that_gives_nothing(void)
+{
+    static char path[2u * PROTOCORE_WS_CLIENT_BUF_SIZE];
+    const embed_u32 began = millis();
+    protocore_net_host_on_wait = server_ends;
+    WsClient.connect(work());
+    protocore_net_host_on_wait = EMBED_NULL;
+    TEST_ASSERT_FALSE(WsClientV.ok);
+    TEST_ASSERT_TRUE(millis() - began < 1000u);
+
+    host_peer_syn_answer(SERVER_PORT, HOST_PEER_SYN_DROP);
+    WsClient.connect(work());
+    TEST_ASSERT_FALSE(WsClientV.ok);
+    host_peer_syn_answer(SERVER_PORT, HOST_PEER_SYN_ACCEPT);
+
+    tcp_capture_reset();
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = path, .val = (embed_u8)'/', .bytes = EMBED_SIZEOF(path) - 1u);
+    WsClientV.handshake.resource_name = path;
+    TEST_ASSERT_FALSE(connects());
+    TEST_ASSERT_NULL(in_capture("GET "));
+}
+
+static void closes_in_the_sink(embed_u8 opcode, const embed_u8 *payload, embed_word length)
+{
+    on_message(opcode, payload, length);
+    WsClient.close(work());
+}
+
+// The sink asks for the close at the first message. The second one was on its way, and it still arrives.
+void test_a_sink_that_closes_the_connection(void)
+{
+    WsClientV.msg.on_message = closes_in_the_sink;
+    WsClient.on_message(work());
+    session_up();
+    (void)SERVER_SENDS(0x81u, 0x01u, 'a', 0x81u, 0x01u, 'b');
+    TEST_ASSERT_EQUAL_UINT(2u, g_messages);
+    TEST_ASSERT_EQUAL_HEX8('b', g_payload[0]);
+    WsClient.connected(work());
+    TEST_ASSERT_FALSE(WsClientV.ok);
+}
+
+static void connects_in_the_sink(embed_u8 opcode, const embed_u8 *payload, embed_word length)
+{
+    on_message(opcode, payload, length);
+    host_peer_syn_answer(SERVER_PORT, HOST_PEER_SYN_REFUSE);
+    WsClient.connect(work());
+    TEST_ASSERT_FALSE(WsClientV.ok);
+}
+
+// The sink starts another connection, and no server is there. The frame behind the message belongs to the old one, and
+// it does not arrive.
+void test_a_sink_that_starts_another_connection(void)
+{
+    WsClientV.msg.on_message = connects_in_the_sink;
+    WsClient.on_message(work());
+    session_up();
+    TEST_ASSERT_FALSE(SERVER_SENDS(0x81u, 0x01u, 'a', 0x81u, 0x01u, 'b'));
+    TEST_ASSERT_EQUAL_UINT(1u, g_messages);
+    TEST_ASSERT_EQUAL_HEX8('a', g_payload[0]);
 }

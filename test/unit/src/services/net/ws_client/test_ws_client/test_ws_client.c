@@ -15,6 +15,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
+#include "server/core/worker/worker.h" // the secure pool that a case fills
 #include "services/net/ws_client/ws_client.h"
 
 #include <unity.h>
@@ -622,4 +623,84 @@ void test_transport_reports_no_connection(void)
     TEST_ASSERT_FALSE(WsClientV.ok);
 
     WsClient.close(ws_client_work());
+}
+
+// The status line and the fields of an answer, one part wrong at a time (RFC 6455 sec 4.1).
+void test_each_part_of_the_answer_counts(void)
+{
+#define TAIL "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n"
+#define UPGRADE "Upgrade: websocket\r\n"
+    static const char EXPECTED[] = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=";
+    static const char *const GOOD[] = {
+        "HTTP/1.1 101 Switching Protocols\r\n" UPGRADE "Connection: Upgrade\r\n" TAIL,
+        "HTTP/1.1 101\r\n" UPGRADE "Connection: keep-alive\r\nno colon here\r\nConnection: x, upgrade\r\n" TAIL,
+        "HTTP/1.1 101 \r\nConn: x\r\nAnother: x\r\n" UPGRADE "Connection: Upgrade\r\nConnection: x\r\n" TAIL,
+    };
+    static const char *const BAD[] = {
+        "HTTP/1.1 1010 Other\r\n" UPGRADE "Connection: Upgrade\r\n" TAIL,
+        "HTTP/1.1 101 x\r\nConnection: Upgrade\r\n" TAIL,
+        "HTTP/1.1 101 x\r\nUpgrade: h2c\r\nConnection: Upgrade\r\n" TAIL,
+        "HTTP/1.1 101 x\r\n" UPGRADE UPGRADE "Connection: Upgrade\r\n" TAIL,
+        "HTTP/1.1 101 x\r\nUpgrade:\r\nConnection: Upgrade\r\n" TAIL,
+        "HTTP/1.1 101 x\r\n" UPGRADE TAIL,
+        "HTTP/1.1 101 x\r\n" UPGRADE "Connection: close\r\nConnection: x\r\n" TAIL,
+        "HTTP/1.1 101 x\r\n" UPGRADE "Connection: Upgrade",
+    };
+    for (embed_word at = 0u; at < EMBED_SIZEOF(GOOD) / EMBED_SIZEOF(GOOD[0]); at++)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(check_response(GOOD[at], EXPECTED), GOOD[at]);
+    }
+    for (embed_word at = 0u; at < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); at++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(check_response(BAD[at], EXPECTED), BAD[at]);
+    }
+    // An accept value that is empty at the two ends proves nothing.
+    TEST_ASSERT_FALSE(
+        check_response("HTTP/1.1 101 x\r\n" UPGRADE "Connection: Upgrade\r\nSec-WebSocket-Accept:\r\n\r\n", ""));
+#undef TAIL
+#undef UPGRADE
+}
+
+// RFC 6455 sec 4.1: the Host has the port only when it is not the default one of its scheme.
+void test_the_default_port_of_each_scheme(void)
+{
+    static const embed_u16 PORTS[4] = {80u, 443u, 443u, 80u};
+    static embed_u8 out[512];
+    for (unsigned at = 0u; at < 4u; at++)
+    {
+        WsClientV.handshake.secure = (embed_bool)(at == 1u || at == 3u);
+        WsClientV.handshake.port = PORTS[at];
+        const embed_word n =
+            build_handshake(out, EMBED_SIZEOF(out), "h.example", "/", "dGhlIHNhbXBsZSBub25jZQ==", EMBED_NULL);
+        TEST_ASSERT_TRUE(n > 0u);
+        TEST_ASSERT_EQUAL_INT(at < 2u, EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = (const char *)out, .cap = n,
+                                                  .other = "Host: h.example\r\n", .other_cap = MMGR_CARCER_MAX));
+    }
+    WsClientV.handshake.secure = EMBED_FALSE;
+    WsClientV.handshake.port = 0u;
+}
+
+// With no room for the hash there is no accept value, and an old one does not stay.
+void test_a_full_pool_gives_no_accept(void)
+{
+    char accept[PROTOCORE_WS_ACCEPT_CAP] = "old";
+    const MaxSecurityGuard *const guard = protocore_secure_guard();
+    void *const taken = guard->temporary_buf_alloc(guard->buf_available() - 64u, protocore_secure_owner());
+    TEST_ASSERT_NOT_NULL(taken);
+    (void)accept_for("dGhlIHNhbXBsZSBub25jZQ==", accept, EMBED_SIZEOF(accept));
+    guard->buf_release(taken, protocore_secure_owner());
+    TEST_ASSERT_EQUAL_STRING("", accept);
+}
+
+// An octet of the value zero ends the reader, and the fields behind it do not count.
+void test_a_zero_octet_in_the_answer(void)
+{
+    static const char ANSWER_ZERO[] = "HTTP/1.1 101 x\r\nUpgrade: websocket\r\nA: \0b\r\nConnection: Upgrade\r\n"
+                                      "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n";
+    static char accept[] = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=";
+    WsClientV.buf.in = (const embed_u8 *)ANSWER_ZERO;
+    WsClientV.buf.avail = EMBED_SIZEOF(ANSWER_ZERO) - 1u;
+    WsClientV.handshake.accept = accept;
+    WsClient.check_server_handshake(ws_client_work());
+    TEST_ASSERT_FALSE(WsClientV.ok);
 }

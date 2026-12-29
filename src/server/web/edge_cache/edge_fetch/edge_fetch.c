@@ -317,7 +317,7 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const embed_u8 *work, EdgeFetch *f, 
     const embed_bool closed = (embed_bool)(ended && f->got < EMBED_SIZEOF(f->buf));
 
     embed_word hl = 0;
-    protocore_http_unfold(f->buf, head_end(f->buf, f->got)); // a section that is not whole has the length zero
+    protocore_http_normalize(f->buf, head_end(f->buf, f->got)); // a section that is not whole has the length zero
     embed_bool edge_fetcher_ok = EdgeFetcher.edge_resp_complete(work, f->buf, f->got, closed, &hl);
     if (edge_fetcher_ok)
     {

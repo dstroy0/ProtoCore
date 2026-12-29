@@ -48,29 +48,38 @@ static inline embed_bool protocore_http_list_has(const char *value, embed_word l
 }
 
 /**
- * @brief Put spaces in the place of each obsolete line fold in the @p len octets of a header section at @p head.
+ * @brief Put spaces in the place of each line fold and each bare CR in the @p len octets of a header section at @p
+ * head.
  *
  * RFC 9112 sec 5.2: "A user agent that receives an obs-fold in a response message that is not within a "message/http"
  * container MUST replace each received obs-fold with one or more SP octets". A
  * fold is a CRLF with a space or a tab behind it. The section keeps its length.
+ *
+ * RFC 9112 sec 2.2: "A recipient of such a bare CR MUST consider that element to be invalid or replace each bare CR
+ * with SP before processing the element". A bare CR has no LF behind it. Thus it never ends a line of the section.
  */
-static inline void protocore_http_unfold(embed_u8 *head, embed_word len)
+static inline void protocore_http_normalize(embed_u8 *head, embed_word len)
 {
     embed_word at = 0u;
     while (at < len)
     {
-        const embed_u8 *const found = protocore_octet_find(head + at, len - at, '\n');
+        const embed_u8 *const found = protocore_octet_find(head + at, len - at, '\r');
         if (found == EMBED_NULL)
         {
             return;
         }
-        const embed_word lf = (embed_word)(found - head); // explicit cast: the octet is in the section
-        if (lf > 0u && lf + 1u < len && head[lf - 1u] == '\r' && (head[lf + 1u] == ' ' || head[lf + 1u] == '\t'))
+        const embed_word cr = (embed_word)(found - head); // explicit cast: the octet is in the section
+        const embed_bool ends = (embed_bool)(cr + 1u < len && head[cr + 1u] == '\n');
+        const embed_bool folds = (embed_bool)(ends && cr + 2u < len && (head[cr + 2u] == ' ' || head[cr + 2u] == '\t'));
+        if (!ends || folds)
         {
-            head[lf - 1u] = ' ';
-            head[lf] = ' ';
+            head[cr] = ' ';
         }
-        at = lf + 1u;
+        if (folds)
+        {
+            head[cr + 1u] = ' ';
+        }
+        at = cr + 1u;
     }
 }
 

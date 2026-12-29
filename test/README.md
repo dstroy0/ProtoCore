@@ -199,7 +199,7 @@ The native test matrix has **432 environments**, one for each feature. [`harness
 | `native_gateway` | `PROTOCORE_ENABLE_GATEWAY=1`, `PROTOCORE_GW_MAX_PORTS=4` | `unit/src/server/net/gateway/test_gateway` | Radio / wireless gateway bridge (server/net/gateway), v5 southbound-to-northbound. |
 | `native_gnss_nmea0183` | `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/nmea0183/test_nmea0183` | NMEA 0183 sentence codec (services/timing_position/nmea0183). |
 | `native_gnss_ntrip_caster` | `PROTOCORE_ENABLE_NTRIP_CASTER=1`, `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/gnss/ntrip_caster/test_ntrip_caster` | NTRIP caster protocol codec (services/timing_position/gnss/ntrip_caster). |
-| `native_gnss_ntrip_listener` | `PROTOCORE_ENABLE_NTRIP_CASTER=1`, `PROTOCORE_ENABLE_NMEA0183=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/services/timing_position/gnss/ntrip_caster_listener/test_ntrip_listener` | The listener of the NTRIP caster (services/timing_position/gnss/ntrip_caster_listener). |
+| `native_gnss_ntrip_listener` | `PROTOCORE_ENABLE_NTRIP_CASTER=1`, `PROTOCORE_NTRIP_MAX_ROVERS=2`, `PROTOCORE_ENABLE_NMEA0183=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/services/timing_position/gnss/ntrip_caster_listener/test_ntrip_listener` | The listener of the NTRIP caster (services/timing_position/gnss/ntrip_caster_listener). |
 | `native_gnss_rtcm3` | `PROTOCORE_ENABLE_NTRIP_CASTER=1`, `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/gnss/test_rtcm3` | RTCM 3 framing + station-reference codec (services/timing_position/gnss/rtcm3). |
 | `native_gnss_survey` | `PROTOCORE_ENABLE_NTRIP_CASTER=1`, `PROTOCORE_ENABLE_NMEA0183=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/timing_position/nmea0183/test_gnss_survey` | GNSS survey-in core (services/timing_position/gnss/gnss_survey). |
 | `native_gnss_survey_in` | `PROTOCORE_ENABLE_NTRIP_CASTER=1`, `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/nmea0183/test_gnss_survey` | GNSS survey-in core (services/timing_position/gnss/gnss_survey, suite beside the NMEA sentence codec it folds fixes from). |
@@ -764,7 +764,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7405 test cases**, in **386** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7428 test cases**, in **386** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -27850,7 +27850,7 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_http_client (33 tests)</b></summary>
+<summary><b>test_http_client (34 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_target_uri_split</b> &mdash; <i>an explicit port overrides the scheme default</i></summary>
@@ -28134,6 +28134,15 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
     * **Objective**: The line behind a fold is no field of its own, and a body can start with a space.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_bare_cr_ends_no_line</b> &mdash; <i>The field behind the CR is a part of the value in front of it.</i></summary>
+
+    * **Objective**: The field behind the CR is a part of the value in front of it.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);`
+      * `TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -46153,6 +46162,7 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
     * **Assertions**:
       * `Assert equal uint (0u, tcp_captured_len())`
       * `Assert equal int (0, protocore_ntrip_caster_subscriber_count("BASE1"))`
+      * `Assert equal int (0, protocore_ntrip_caster_broadcast("BASE1", (const embed_u8 *)"x", 1u))`
       * `Assert true (answered("ICY 200 OK"))`
       * `Assert equal int (1, protocore_ntrip_caster_subscriber_count("BASE1"))`
       * `Assert false (host_peer_fin_seen(connection))`
@@ -46173,6 +46183,7 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
       * `Assert equal int (0, protocore_ntrip_caster_subscriber_count("BASE2"))`
       * `Assert true (answered("ICY 200 OK"))`
       * `Assert equal int (1, protocore_ntrip_caster_subscriber_count("BASE2"))`
+      * `Assert equal int (0, protocore_ntrip_caster_subscriber_count("BASE1"))`
       * `Assert equal int (0, protocore_ntrip_caster_broadcast("BASE1", (const embed_u8 *)"x", 1u))`
   </details>
 
@@ -46208,12 +46219,16 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_the_table_of_the_rovers_is_full</b></summary>
+    <summary><b>test_the_table_of_the_rovers_is_full</b> &mdash; <i>The refused rover sends its request with its connection.</i></summary>
 
+    * **Objective**: The refused rover sends its request with its connection.
     * **Assertions**:
       * `Assert equal int (PROTOCORE_NTRIP_MAX_ROVERS, protocore_ntrip_caster_subscriber_count("BASE1"))`
-      * `Assert true (refused < 0 || host_peer_fin_seen(refused))`
-      * `Assert equal int (PROTOCORE_NTRIP_MAX_ROVERS - 1, protocore_ntrip_caster_subscriber_count("BASE1"))`
+      * `Assert greater or equal int (0, refused)`
+      * `Assert false (answered("ICY 200 OK"))`
+      * `Assert equal int (PROTOCORE_NTRIP_MAX_ROVERS, protocore_ntrip_caster_subscriber_count("BASE1"))`
+      * `Assert equal int (PROTOCORE_NTRIP_MAX_ROVERS, protocore_ntrip_caster_subscriber_count("BASE1"))`
+      * `Assert equal int (PROTOCORE_NTRIP_MAX_ROVERS - 2, protocore_ntrip_caster_subscriber_count("BASE1"))`
       * `Assert true (answered("ICY 200 OK"))`
   </details>
 
@@ -49232,7 +49247,7 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ota_service (10 tests)</b></summary>
+<summary><b>test_ota_service (11 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_an_update_with_the_right_credentials</b></summary>
@@ -49306,6 +49321,17 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
       * `Assert true message (protocore_host_ota_open(), "the end of another connection drops nothing")`
       * `Assert false (protocore_host_ota_open())`
       * `Assert false (protocore_host_ota_ended())`
+      * `Assert true (answered("HTTP/1.1 200 "))`
+      * `TEST_ASSERT_EQUAL_UINT32(2u * HALF, protocore_host_ota_bytes());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_that_leaves_behind_its_last_octet</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (HALF, host_peer_send(lost, g_image, HALF))`
+      * `Assert false (protocore_host_ota_ended())`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_host_restart_count());`
       * `Assert true (answered("HTTP/1.1 200 "))`
       * `TEST_ASSERT_EQUAL_UINT32(2u * HALF, protocore_host_ota_bytes());`
   </details>
@@ -65650,7 +65676,7 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_snmp_agent (47 tests)</b></summary>
+<summary><b>test_snmp_agent (51 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_get_string_v2c</b></summary>
@@ -66040,6 +66066,48 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
       * `Assert true (parse_resp(resp, n, &rv))`
       * `Assert equal int ((int)SNMP_ERR_NO_SUCH_NAME, rv.err_status)`
       * `Assert equal int (1, rv.err_index)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_counter64_v1_getnext_to_an_instance_with_no_value</b></summary>
+
+    * **Assertions**:
+      * `Assert true (snmp_add_dynamic(OID_C64, 9, (embed_u8)SNMP_TAG_SNMP_COUNTER64, c64_getter))`
+      * `Assert true (snmp_add_dynamic(OID_AFTER_C64, 9, (embed_u8)SNMP_TAG_SNMP_COUNTER32, failing_getter))`
+      * `Assert equal int ((int)SNMP_ERR_NO_SUCH_NAME, rv.err_status)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_community_that_is_not_the_stored_one</b> &mdash; <i>The longest one that fits is a community.</i></summary>
+
+    * **Objective**: The longest one that fits is a community.
+    * **Assertions**:
+      * `Assert false (SnmpAgentV.ok)`
+      * `Assert false (SnmpAgentV.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, snmp_process(req, cut, resp, EMBED_SIZEOF(resp)));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, snmp_process(req, rl, resp, EMBED_SIZEOF(resp)));`
+      * `Assert true (SnmpAgentV.ok)`
+      * `Assert greater than (0u, snmp_process(req, whole, resp, EMBED_SIZEOF(resp)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_getter_with_no_type_gives_the_registered_type</b></summary>
+
+    * **Assertions**:
+      * `Assert true (snmp_add_dynamic(OID_NUMBER, 9, TYPES[at], number_getter))`
+      * `Assert equal int ((int)SNMP_ERR_NO_ERROR, rv.err_status)`
+      * `TEST_ASSERT_EQUAL_HEX8(TYPES[at], rv.val_tag);`
+      * `Assert equal uint (77u, rv.uval)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_dynamic_object_takes_a_write</b></summary>
+
+    * **Assertions**:
+      * `Assert true (SnmpAgentV.ok)`
+      * `Assert true (parse_resp(resp, n, &rv))`
+      * `Assert equal int (at == 0u ? (int)SNMP_ERR_NO_ERROR : (int)SNMP_ERR_NOT_WRITABLE, rv.err_status)`
+      * `Assert equal int (5, g_set_value)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -79316,7 +79384,7 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_upload (10 tests)</b></summary>
+<summary><b>test_upload (12 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_upload_streams_body_to_file</b></summary>
@@ -79406,6 +79474,22 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
       * `Assert true (answered("HTTP/1.1 200 "))`
       * `Assert equal uint (2u, g_closes)`
       * `TEST_ASSERT_EACH_EQUAL_UINT8('C', mock_mnt_wdata(), 100u);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_upload_with_no_answer_leaves_its_file_to_the_next_one</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, g_closes)`
+      * `Assert true (answered("HTTP/1.1 200 "))`
+      * `Assert equal uint (2u, g_closes)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_upload_with_no_store_replies_500</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answered("HTTP/1.1 500 "))`
   </details>
 
 </details>
@@ -83987,7 +84071,7 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ws_client (22 tests)</b></summary>
+<summary><b>test_ws_client (26 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc6455_accept_for_the_published_key</b> &mdash; <i>28 base64 characters: SHA-1 is 20 octets and RFC 4648 sec 4 encodes 20 octets as 28, the last two of them padding.</i></summary>
@@ -84249,10 +84333,43 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
       * `Assert false (WsClientV.ok)`
   </details>
 
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_part_of_the_answer_counts</b> &mdash; <i>An accept value that is empty at the two ends proves nothing.</i></summary>
+
+    * **Objective**: An accept value that is empty at the two ends proves nothing.
+    * **Assertions**:
+      * `Assert true message (check_response(GOOD[at], EXPECTED), GOOD[at])`
+      * `Assert false message (check_response(BAD[at], EXPECTED), BAD[at])`
+      * `TEST_ASSERT_FALSE(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_default_port_of_each_scheme</b></summary>
+
+    * **Assertions**:
+      * `Assert true (n > 0u)`
+      * `Assert equal int (at < 2u, EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = (const char *)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_pool_gives_no_accept</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (taken)`
+      * `Assert equal string ("", accept)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_zero_octet_in_the_answer</b></summary>
+
+    * **Assertions**:
+      * `Assert false (WsClientV.ok)`
+  </details>
+
 </details>
 
 <details>
-<summary><b>test_ws_client_session (26 tests)</b></summary>
+<summary><b>test_ws_client_session (37 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_request_and_the_answer_open_the_connection</b></summary>
@@ -84285,6 +84402,14 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
     <summary><b>test_a_folded_field_opens_the_connection</b></summary>
 
     * **Assertions**:
+      * `Assert true (connects())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_bare_cr_ends_no_field</b></summary>
+
+    * **Assertions**:
+      * `Assert false (connects())`
       * `Assert true (connects())`
   </details>
 
@@ -84496,6 +84621,100 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
       * `Assert false (SERVER_SENDS(0x81, 0x02, 'h', 'i', 0x88, 0x00))`
       * `Assert equal uint (1u, g_messages)`
       * `Assert equal memory ("hi", g_payload, 2u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_answer_with_no_end_does_not_wait_for_the_limit</b></summary>
+
+    * **Assertions**:
+      * `Assert false (WsClientV.ok)`
+      * `Assert true (millis() - began < 1000u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connect_that_cannot_go_on</b></summary>
+
+    * **Assertions**:
+      * `Assert false (WsClientV.ok)`
+      * `Assert null (in_capture("GET "))`
+      * `Assert false (WsClientV.ok)`
+      * `Assert true (DialV.i32 >= 0)`
+      * `Assert false (WsClientV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_with_no_sink_and_a_pong</b></summary>
+
+    * **Assertions**:
+      * `Assert true (SERVER_SENDS(0x81u, 0x02u, 'h', 'i'))`
+      * `Assert true (SERVER_SENDS(0x8Au, 0x00u))`
+      * `Assert equal uint (0u, g_messages)`
+      * `Assert equal uint (0u, tcp_captured_len())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_payload_behind_its_head</b></summary>
+
+    * **Assertions**:
+      * `Assert true (SERVER_SENDS(0x81u, 0x05u, 'h', 'e'))`
+      * `Assert equal uint (0u, g_messages)`
+      * `Assert true (SERVER_SENDS('l', 'l', 'o'))`
+      * `Assert equal uint (1u, g_messages)`
+      * `Assert equal memory ("hello", g_payload, 5u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_more_frames_than_the_ring_holds</b></summary>
+
+    * **Assertions**:
+      * `Assert true (steps())`
+      * `Assert equal uint (EMBED_SIZEOF(stream), sent)`
+      * `Assert equal uint (count, g_messages)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_that_does_not_go</b></summary>
+
+    * **Assertions**:
+      * `Assert true (WsClientV.ok)`
+      * `Assert false (WsClientV.ok)`
+      * `Assert true (host_peer_room(host_peer_stack_pcb(g_conn), 4u))`
+      * `Assert false (WsClientV.ok)`
+      * `Assert equal uint (0u, tcp_captured_len())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_ends_of_each_range_of_close_codes</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_that_gives_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert false (WsClientV.ok)`
+      * `Assert true (millis() - began < 1000u)`
+      * `Assert false (WsClientV.ok)`
+      * `Assert false (connects())`
+      * `Assert null (in_capture("GET "))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_sink_that_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (2u, g_messages)`
+      * `TEST_ASSERT_EQUAL_HEX8('b', g_payload[0]);`
+      * `Assert false (WsClientV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_sink_that_starts_another_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false (SERVER_SENDS(0x81u, 0x01u, 'a', 0x81u, 0x01u, 'b'))`
+      * `Assert equal uint (1u, g_messages)`
+      * `TEST_ASSERT_EQUAL_HEX8('a', g_payload[0]);`
   </details>
 
 </details>
@@ -85336,6 +85555,7 @@ A full directory of all **7405 test cases**, in **386** test suite directories. 
     * **Assertions**:
       * `Assert true (XmppV.ok)`
       * `Assert equal string ("chat", g_buf)`
+      * `Assert false (XmppV.ok)`
       * `Assert false (XmppV.ok)`
   </details>
 
