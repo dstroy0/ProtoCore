@@ -15522,9 +15522,9 @@ A full directory of all **7606 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_pto_retransmit_and_recovery</b> &mdash; <i>RFC 9147 sec 4.2 computes the per-record nonce from the sequence number.</i></summary>
+    <summary><b>test_pto_retransmit_and_recovery</b> &mdash; <i>RFC 9147 sec 4.2 makes the nonce of a record from its sequence number.</i></summary>
 
-    * **Objective**: RFC 9147 sec 4.2 computes the per-record nonce from the sequence number.
+    * **Objective**: RFC 9147 sec 4.2 makes the nonce of a record from its sequence number.
     * **Assertions**:
       * `Assert true (fl > 0)`
       * `Assert equal int ((int)PROTOCORE_DTLS_PTO_INITIAL_MS, DtlsServerV.n)`
