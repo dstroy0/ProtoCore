@@ -4428,6 +4428,21 @@ void test_pn_ack_removes_only_what_it_has()
     TEST_ASSERT_EQUAL_UINT(0u, g_acked.count);
 }
 
+// RFC 9002 sec 6.1.2: the timer runs for the packet that is the first to be too old, at any place in the table.
+void test_pn_the_timer_is_for_the_oldest_packet()
+{
+    static const embed_u32 AT_MS[2][2] = {{0u, 50u}, {50u, 0u}};
+    for (embed_word i = 0u; i < 2u; i++)
+    {
+        space_begin();
+        sends(0u, stream(0u), AT_MS[i][0]);
+        sends(1u, stream(1u), AT_MS[i][1]);
+        sends(2u, stream(2u), 55u);
+        const QuicAckFrame ack = {.largest = 2u};
+        TEST_ASSERT_EQUAL_UINT32(40u, takes(&ack, 60u));
+    }
+}
+
 // Sec 19.3.1: the next range ends at smallest - gap - 2.
 void test_pn_ack_ranges()
 {
@@ -4813,6 +4828,10 @@ void test_rfc9002_s7_6_persistent_congestion()
     lost.out[2].at_ms = 8000u;
     g_qc.route.known_ms = 1001u; // "a prior RTT sample existed when these two packets were sent"
     TEST_ASSERT_FALSE(route_is_dead(&g_qc, &lost, &acked, EMBED_FALSE, 0u));
+    g_qc.route.known_ms = 0u;
+    g_qc.route.known = EMBED_FALSE; // no sample exists at all
+    TEST_ASSERT_FALSE(route_is_dead(&g_qc, &lost, &acked, EMBED_FALSE, 0u));
+    g_qc.route.known = EMBED_TRUE;
     lost.count = 0u;
     TEST_ASSERT_FALSE(route_is_dead(&g_qc, &lost, &acked, EMBED_FALSE, 0u));
 
@@ -5366,4 +5385,116 @@ void test_rfc9001_s5_4_2_a_packet_too_short_for_the_sample_is_dropped()
     TEST_ASSERT_FALSE(g_qc.close_queued);
     recv_app(10u, PING_FRAME, 1u);
     TEST_ASSERT_TRUE(g_qc.space[QUIC_ENC_APP].ack_eliciting_rx);
+}
+
+// RFC 9114 sec 6.2.1: a client that ends a control stream of the server gets the error of the application. An engine
+// with no callback for it goes on.
+void test_a_stop_of_a_control_stream_with_no_callback()
+{
+    embed_u8 fr[32];
+    open_app();
+    g_qc.cb.on_stream_closed = EMBED_NULL;
+    embed_word at = QuicVarint.encode(quic_varint_work, fr, EMBED_SIZEOF(fr), QUIC_FT_STOP_SENDING);
+    at += QuicVarint.encode(quic_varint_work, fr + at, EMBED_SIZEOF(fr) - at, 3u);
+    at += QuicVarint.encode(quic_varint_work, fr + at, EMBED_SIZEOF(fr) - at, 0u);
+    (void)queue_stream(3u, "s", 1u, EMBED_FALSE);
+    recv_app(0u, fr, at);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+    TEST_ASSERT_EQUAL_UINT(0u, g_closed_count);
+}
+
+// RFC 9000 sec 13.3: an ACK of an empty end of a stream, and one of a RESET_STREAM with no data before it. Each one
+// leaves no copy to send. An ACK for an entry that now has a new stream changes nothing.
+void test_an_ack_of_a_stream_with_no_data()
+{
+    open_app();
+    while (send_app() > 0u)
+    {
+    }
+    recv_stream(0u, 0u, 0u, "GE", 2u, EMBED_TRUE);
+    (void)queue_stream(0u, "", 0u, EMBED_TRUE);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    recv_ack(1u, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0u);
+    TEST_ASSERT_EQUAL_UINT64(0u, g_closed_id);
+
+    embed_u8 fr[32];
+    recv_stream(2u, 4u, 0u, "GE", 2u, EMBED_FALSE);
+    recv_app(3u, fr, QuicFrame.build_reset_stream(quic_frame_work, fr, EMBED_SIZEOF(fr), 4u, 0x10cu, 7u));
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    recv_ack(4u, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0u);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+
+    static const QuicPnTaken OF_ALL = {.has = {.streams = 0xFFFFFFFFu}};
+    (void)queue_stream(3u, "s", 1u, EMBED_FALSE); // it has data, and no packet has it yet
+    drop_copies(&g_qc, QUIC_ENC_APP, &OF_ALL);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+}
+
+// RFC 9000 sec 7.2: "if subsequent Initial packets include a different Source Connection ID, they MUST be discarded".
+// The ID can have another length.
+void test_rfc9000_s7_2_a_source_id_of_another_length()
+{
+    static const embed_u8 OTHER[3] = {1u, 2u, 3u};
+    static embed_u8 dg[1500];
+    static const embed_u8 PING_ONLY[1] = {0x01u};
+    fill();
+    QuicInitialSecrets init;
+    embed_u8 ch[1024];
+    embed_word ch_len = 0u;
+    feed_client_initial(&g_qc, EMBED_NULL, &init, ch, &ch_len);
+    const embed_i64 before = g_qc.space[QUIC_ENC_INITIAL].rx.largest;
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.recv_args.datagram = dg;
+    QuicConnV.recv_args.len = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), OTHER,
+                                         EMBED_SIZEOF(OTHER), 5u, &init.client, PING_ONLY, 1u);
+    QuicConn.recv(g_qc_ctx);
+    TEST_ASSERT_EQUAL_INT64(before, g_qc.space[QUIC_ENC_INITIAL].rx.largest);
+}
+
+// RFC 9000 sec 12.2: the packets of one datagram have one Destination Connection ID. The compare reads a packet that
+// ends in its ID, one with an ID of another length, and one with other octets.
+void test_rfc9000_s12_2_the_ids_of_one_datagram()
+{
+    embed_u8 first[32] = {0xC0u, 0u, 0u, 0u, 1u, 4u, 9u, 8u, 7u, 6u};
+    embed_u8 next[32] = {0xE0u, 0u, 0u, 0u, 1u, 4u, 9u, 8u, 7u, 6u};
+    TEST_ASSERT_TRUE(same_id(&g_qc, first, first, 32u));
+    TEST_ASSERT_TRUE(same_id(&g_qc, first, next, 32u));
+    TEST_ASSERT_FALSE(same_id(&g_qc, first, next, 10u));
+    next[5] = 3u;
+    TEST_ASSERT_FALSE(same_id(&g_qc, first, next, 32u));
+    next[5] = 4u;
+    next[9] ^= 1u;
+    TEST_ASSERT_FALSE(same_id(&g_qc, first, next, 32u));
+    const embed_u8 before = g_qc.scid_len;
+    embed_u8 brief[32] = {0x40u, 9u, 8u, 7u, 6u};
+    g_qc.scid_len = 4u;
+    TEST_ASSERT_TRUE(same_id(&g_qc, first, brief, 32u));
+    g_qc.scid_len = 5u;
+    TEST_ASSERT_FALSE(same_id(&g_qc, first, brief, 32u));
+    g_qc.scid_len = before;
+}
+
+// RFC 9002 sec 6.2.1: no Probe Timeout runs for the 1-RTT packets before the end of the handshake.
+void test_rfc9002_s6_2_1_no_probe_for_early_answers()
+{
+    open_app();
+    (void)queue_stream(3u, "s", 1u, EMBED_FALSE);
+    while (send_app() > 0u)
+    {
+    }
+    TEST_ASSERT_TRUE(space_outstanding(&g_qc.space[QUIC_ENC_APP]));
+    g_qc.established = EMBED_FALSE;
+    g_qc.space[QUIC_ENC_INITIAL].sent_ms = 0u;
+    g_qc.now_ms += 60000u;
+    const embed_u8 count = g_qc.pto_count;
+    recovery_timeout(&g_qc);
+    TEST_ASSERT_EQUAL_UINT8(count, g_qc.pto_count);
+    const QuicPnContent early = {.control = 1u};
+    const QuicPnSent hello = {.pn = 0u, .has = early, .at_ms = 0u, .size = 100u};
+    pn_sent(&g_qc.space[QUIC_ENC_HANDSHAKE].tx, &hello);
+    g_qc.space[QUIC_ENC_HANDSHAKE].discarded = EMBED_FALSE;
+    g_qc.space[QUIC_ENC_HANDSHAKE].sent_ms = 0u;
+    recovery_timeout(&g_qc);
+    TEST_ASSERT_TRUE(g_qc.space[QUIC_ENC_HANDSHAKE].probe);
+    TEST_ASSERT_FALSE(g_qc.space[QUIC_ENC_APP].probe);
 }

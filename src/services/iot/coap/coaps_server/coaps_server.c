@@ -306,13 +306,15 @@ static CoapsSlot *slot_by_cid(embed_u8 *work, const embed_u8 *cid, embed_word av
 static CoapsSlot *alloc_slot(embed_u8 *work, embed_u32 now)
 {
     CoapsSlot *found = EMBED_NULL;
+    embed_u32 oldest = 0u;
     for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
     {
         CoapsSlot *const s = &COAPS_SERVER_CTX(work)->pool[i];
-        const embed_bool can_go = (embed_bool)(!s->used || is_starting(s));
-        const embed_bool better =
-            (embed_bool)(found == EMBED_NULL || (found->used && (!s->used || now - s->last_ms > now - found->last_ms)));
-        found = can_go && better ? s : found;
+        // The age counts from 1. A free entry is older than each other one, and an entry that is up has no age.
+        const embed_u32 waits = is_starting(s) ? now - s->last_ms + 1u : 0u;
+        const embed_u32 age = s->used ? waits : 0xFFFFFFFFu;
+        found = age > oldest ? s : found;
+        oldest = age > oldest ? age : oldest;
     }
     if (found != EMBED_NULL)
     {
@@ -418,10 +420,7 @@ static CoapsSlot *greet_peer(embed_u8 *work, const CoapsIngest *ig, embed_u32 no
     switch (DtlsServerV.hello)
     {
     case DTLS_HELLO_ANSWERED:
-        if (DtlsServerV.n > 0)
-        {
-            server_send(work, ig->ip, ig->port, out, (embed_word)DtlsServerV.n); // explicit cast: n is above 0
-        }
+        server_send(work, ig->ip, ig->port, out, (embed_word)DtlsServerV.n); // explicit cast: n is above 0
         return EMBED_NULL;
     case DTLS_HELLO_PART:
         return starting != EMBED_NULL ? starting : open_conn(work, ig->ip, ig->port, now);

@@ -42,8 +42,22 @@ static const embed_u8 ALERT_LEVEL_FATAL = 2;
 #define DTLS_EPOCH_APP 3u
 #define DTLS_EPOCH_MAX 0xFFFFFFFFFFFFull
 
-// The copy of a flight that has smaller records, when no copy before it got an answer (sec 4.4)
-#define DTLS_COPY_SMALLER 3u
+// The copy of a flight that has smaller records, when no copy before it got an answer (sec 4.4).
+// A default that is not larger than the floor has no such copy.
+#define DTLS_COPY_SMALLER (PROTOCORE_DTLS_PMTU_DEFAULT > PROTOCORE_DTLS_PMTU_FLOOR ? 3u : 0u)
+
+// The bytes of a message in one record, on a path with datagrams of that size
+#define DTLS_FRAGMENT_ROOM(pmtu_) ((pmtu_) - PROTOCORE_DTLS_REC_OVERHEAD_MAX - PROTOCORE_DTLS_HS_HDR_LEN)
+EMBED_STATIC_ASSERT(DTLS_COPY_SMALLER == 0u ||
+                        PROTOCORE_DTLS_FLIGHT_CAP / DTLS_FRAGMENT_ROOM(PROTOCORE_DTLS_PMTU_FLOOR) +
+                                PROTOCORE_DTLS_FLIGHT_CAP / DTLS_FRAGMENT_ROOM(PROTOCORE_DTLS_PMTU_DEFAULT) + 5u <=
+                            PROTOCORE_DTLS_FLIGHT_MSGS,
+                    "the table has room for the smaller records of each flight");
+
+// Each message of the server flight but the Certificate has this bound. Thus the bodies of a flight always have room.
+#define DTLS_SMALL_MSG_CAP 128u
+EMBED_STATIC_ASSERT(PROTOCORE_DTLS_FLIGHT_CAP >= PROTOCORE_DTLS_CONN_MSG_CAP + 4u * DTLS_SMALL_MSG_CAP,
+                    "PROTOCORE_DTLS_FLIGHT_CAP must cover each message of the server flight");
 
 // What greet works out of: the cookie, the ClientHello with its TLS header, and the message that answers it
 typedef struct
@@ -163,10 +177,10 @@ static embed_word fragment_room(embed_word pmtu)
     return pmtu > around ? pmtu - around : 0u;
 }
 
-// The fragments of @p len bytes with @p room bytes in each. An empty message has one fragment too.
+// The fragments of @p len bytes with @p room bytes in each.
 static embed_word fragment_count(embed_word len, embed_word room)
 {
-    return len == 0u ? 1u : (len + room - 1u) / room;
+    return (len + room - 1u) / room;
 }
 
 // Put one TLS handshake message (4-byte TLS header and body) behind the flight. The message_seq comes from the counter.
@@ -175,22 +189,19 @@ static embed_word fragment_count(embed_word len, embed_word room)
 static embed_bool flight_add(DtlsConn *c, embed_u8 epoch, const embed_u8 *tls_msg, embed_word tls_len)
 {
     // A builder gives the length zero when its message does not fit, for example a long certificate. This test is for
-    // each builder.
+    // each builder. No message of a flight has an empty body.
     const embed_word room = fragment_room(c->pmtu);
-    if (tls_len < 4u || room == 0u)
+    if (tls_len <= 4u || room == 0u)
     {
         return EMBED_FALSE;
     }
     const embed_word body = tls_len - 4u;
     const embed_word count = fragment_count(body, room);
-    if (c->flight_len + body > PROTOCORE_DTLS_FLIGHT_CAP || c->flight_count + count > PROTOCORE_DTLS_FLIGHT_MSGS)
+    if (c->flight_count + count > PROTOCORE_DTLS_FLIGHT_MSGS)
     {
         return EMBED_FALSE;
     }
-    if (body != 0u)
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = c->flight_buf + c->flight_len, .src = tls_msg + 4, .bytes = body);
-    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = c->flight_buf + c->flight_len, .src = tls_msg + 4, .bytes = body);
     for (embed_word piece = 0u; piece < count; piece++)
     {
         const embed_word skip = piece * room;
@@ -206,7 +217,7 @@ static embed_bool flight_add(DtlsConn *c, embed_u8 epoch, const embed_u8 *tls_ms
             .acked = EMBED_FALSE,
         };
     }
-    c->flight_len = (embed_u16)(c->flight_len + body); // explicit cast: the test above bounds the sum
+    c->flight_len = (embed_u16)(c->flight_len + body); // explicit cast: DTLS_SMALL_MSG_CAP bounds the sum
     c->tx_msg_seq++;
     return EMBED_TRUE;
 }
@@ -226,6 +237,17 @@ static DtlsFlightSent *flight_entry(DtlsConn *c, embed_u64 epoch, embed_u64 seq)
                        : &c->flight_log2[seq % PROTOCORE_DTLS_FLIGHT_LOG2];
 }
 
+// Protect one record of epoch 2, with the next number of that epoch. The result is its length, or 0 with no room.
+static embed_word ep2_put(const embed_u8 *work, DtlsConn *c, embed_u8 type, const embed_u8 *body, embed_word len,
+                          embed_u8 *out, embed_word out_cap)
+{
+    const embed_word rec =
+        DtlsRecord.protect(work, &c->ep2_srv, c->tx_seq_ep2, type, body, len, out, out_cap,
+                           c->cid_negotiated ? c->peer_cid : EMBED_NULL, c->cid_negotiated ? c->peer_cid_len : 0);
+    c->tx_seq_ep2 += rec != 0u ? 1u : 0u;
+    return rec;
+}
+
 // Write the next records of the send into one datagram, each with a NEW record number. RFC 9147 §5.8: a number used
 // again repeats an AEAD nonce, and the replay window of the peer drops it. The result is the length of the datagram,
 // and 0 when the send is at its end or when no record fits.
@@ -239,22 +261,19 @@ static embed_word flight_put(const embed_u8 *work, DtlsConn *c, embed_u8 *out, e
         {
             const embed_word frag =
                 DtlsHandshake.frag_build(work, part->msg_type, part->msg_seq, part->whole, part->offset,
-                                         c->flight_buf + part->at, part->len, c->msgbuf, PROTOCORE_DTLS_CONN_MSG_CAP);
+                                         c->flight_buf + part->at, part->len, c->msgbuf, EMBED_SIZEOF(c->msgbuf));
             const embed_u64 seq = part->epoch == 0u ? c->tx_seq_ep0 : c->tx_seq_ep2;
             const embed_word rec =
                 part->epoch == 0u
                     ? DtlsRecord.plaintext_build(work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, seq, c->msgbuf, frag, out + used,
                                                  out_cap - used)
-                    : DtlsRecord.protect(work, &c->ep2_srv, seq, PROTOCORE_DTLS_CT_HANDSHAKE, c->msgbuf, frag,
-                                         out + used, out_cap - used, c->cid_negotiated ? c->peer_cid : EMBED_NULL,
-                                         c->cid_negotiated ? c->peer_cid_len : 0);
+                    : ep2_put(work, c, PROTOCORE_DTLS_CT_HANDSHAKE, c->msgbuf, frag, out + used, out_cap - used);
             if (rec == 0u)
             {
                 break; // the datagram has no room. The next one takes this record
             }
             *flight_entry(c, part->epoch, seq) = (DtlsFlightSent){.first = c->flight_next, .count = 1u};
             c->tx_seq_ep0 += part->epoch == 0u ? 1u : 0u;
-            c->tx_seq_ep2 += part->epoch == 0u ? 0u : 1u;
             c->flight_burst++;
             used += rec;
         }
@@ -301,10 +320,6 @@ static void flight_cut(DtlsConn *c)
     for (embed_u8 at = 0u; at < c->flight_count; at++)
     {
         to += fragment_count(c->flight_parts[at].len, room);
-    }
-    if (c->pmtu <= PROTOCORE_DTLS_PMTU_FLOOR || to > PROTOCORE_DTLS_FLIGHT_MSGS)
-    {
-        return;
     }
     c->pmtu = PROTOCORE_DTLS_PMTU_FLOOR;
     const embed_u8 count = (embed_u8)to; // explicit cast: PROTOCORE_DTLS_FLIGHT_MSGS bounds it
@@ -362,10 +377,8 @@ static void flight_answered(DtlsConn *c)
     if (c->awaiting_reply && c->retransmits == 0u)
     {
         const embed_u32 measured = Clock.ms - c->flight_sent_ms + 1u; // the clock can be 1 ms behind the event
-        const embed_u32 timer = measured + (measured + 1u) / 2u;
-        c->pto_ms = measured > PROTOCORE_DTLS_PTO_MAX_MS || timer > PROTOCORE_DTLS_PTO_MAX_MS
-                        ? PROTOCORE_DTLS_PTO_MAX_MS
-                        : timer;
+        c->pto_ms = measured > PROTOCORE_DTLS_PTO_MAX_MS / 3u * 2u ? PROTOCORE_DTLS_PTO_MAX_MS
+                                                                   : measured + (measured + 1u) / 2u;
     }
     c->awaiting_reply = EMBED_FALSE;
 }
@@ -570,7 +583,7 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
 
     // ServerHello (epoch 0, plaintext).
     Tls13MsgV.build_server_hello_args.out = c->msgbuf;
-    Tls13MsgV.build_server_hello_args.cap = PROTOCORE_DTLS_CONN_MSG_CAP;
+    Tls13MsgV.build_server_hello_args.cap = DTLS_SMALL_MSG_CAP;
     Tls13MsgV.build_server_hello_args.random = c->cfg.server_random;
     // RFC 9147 sec 5: "DTLS servers MUST NOT echo the "legacy_session_id" value from the client"
     Tls13MsgV.build_server_hello_args.session_id = EMBED_NULL;
@@ -608,7 +621,7 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     mmgr_buf_zero(ecdhe, EMBED_SIZEOF(ecdhe)); // every epoch-2 and epoch-3 key derives from these 32 bytes
     DtlsRecord.keys_derive(work, &c->ep2_srv, DTLS_CIPHER_AES_128_GCM_SHA256, 2, c->ks.s + TLS13_KS_SERVER_HS);
     DtlsRecord.keys_derive(work, &c->ep2_cli, DTLS_CIPHER_AES_128_GCM_SHA256, 2, c->ks.s + TLS13_KS_CLIENT_HS);
-    c->ep2_ready = (embed_bool)(c->ep2_srv.ready && c->ep2_cli.ready);
+    c->ep2_ready = (embed_bool)(c->ep2_srv.ready & c->ep2_cli.ready);
 
     // Raw Public Key negotiation (RFC 7250). If the client offered server_certificate_type = RawPublicKey, answer with
     // that type in EncryptedExtensions. Then send our Ed25519 SubjectPublicKeyInfo as the Certificate, in place of the
@@ -627,7 +640,7 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
 
     // EncryptedExtensions.
     Tls13MsgV.build_encrypted_extensions_empty_args.out = c->msgbuf;
-    Tls13MsgV.build_encrypted_extensions_empty_args.cap = PROTOCORE_DTLS_CONN_MSG_CAP;
+    Tls13MsgV.build_encrypted_extensions_empty_args.cap = DTLS_SMALL_MSG_CAP;
     Tls13MsgV.build_encrypted_extensions_empty_args.rpk_server_cert = rpk;
     Tls13MsgV.build_encrypted_extensions_empty_args.alpn = EMBED_NULL;
     Tls13Msg.build_encrypted_extensions_empty(work);
@@ -668,7 +681,7 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     snapshot(c, c->transcript, hash);
     Tls13MsgV.build_cert_verify_args.sign_work = c->sign_work;
     Tls13MsgV.build_cert_verify_args.out = c->msgbuf;
-    Tls13MsgV.build_cert_verify_args.cap = PROTOCORE_DTLS_CONN_MSG_CAP;
+    Tls13MsgV.build_cert_verify_args.cap = DTLS_SMALL_MSG_CAP;
     Tls13MsgV.build_cert_verify_args.transcript_hash = hash;
     Tls13MsgV.build_cert_verify_args.hash_len = c->ks.len;
     Tls13MsgV.build_cert_verify_args.seed = c->cfg.ed25519_seed;
@@ -689,7 +702,7 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     Tls13KsV.finished_args.out = verify;
     Tls13Ks.finished_mac(work);
     Tls13MsgV.build_finished_args.out = c->msgbuf;
-    Tls13MsgV.build_finished_args.cap = PROTOCORE_DTLS_CONN_MSG_CAP;
+    Tls13MsgV.build_finished_args.cap = DTLS_SMALL_MSG_CAP;
     Tls13MsgV.build_finished_args.verify_data = verify;
     Tls13MsgV.build_finished_args.verify_len = c->ks.len;
     Tls13Msg.build_finished(work);
@@ -710,7 +723,7 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     c->read_epoch = DTLS_EPOCH_APP;
     DtlsRecord.keys_derive(work, &c->app_read[DTLS_EPOCH_APP & 1u].keys, DTLS_CIPHER_AES_128_GCM_SHA256, DTLS_EPOCH_APP,
                            c->ks.s + TLS13_KS_CLIENT_AP);
-    c->app_ready = (embed_bool)(c->ep2_ready && c->app_write.ready && c->app_read[DTLS_EPOCH_APP & 1u].keys.ready);
+    c->app_ready = (embed_bool)(c->ep2_ready & c->app_write.ready & c->app_read[DTLS_EPOCH_APP & 1u].keys.ready);
     if (!c->app_ready)
     {
         return fail(c, ALERT_INTERNAL_ERROR); // the pool had no room for a derivation
@@ -842,7 +855,7 @@ static void process_ack(const embed_u8 *work, DtlsConn *c, const embed_u8 *body,
         flight_ack(c, &number);
     }
     const embed_word open = flight_open(c);
-    const embed_bool empty = (embed_bool)(len == 2u && body[0] == 0u && body[1] == 0u);
+    const embed_bool empty = (embed_bool)(len == 2u && (body[0] | body[1]) == 0u);
     if (open == 0u)
     {
         flight_answered(c);
@@ -853,6 +866,20 @@ static void process_ack(const embed_u8 *work, DtlsConn *c, const embed_u8 *body,
     }
 }
 
+// If the record @p pt starts with a fragment of a ClientHello. Its message_seq is 0 or 1 (RFC 9147 sec 5.2).
+static embed_bool hello_head(const embed_u8 *work, const DtlsPlaintext *pt, DtlsHsHeader *head)
+{
+    return (embed_bool)(pt->content_type == PROTOCORE_DTLS_CT_HANDSHAKE && pt->epoch == 0u &&
+                        DtlsHandshake.header_parse(work, pt->fragment, pt->frag_len, head) != 0u &&
+                        head->msg_type == TLS_HS_CLIENT_HELLO && head->msg_seq <= 1u);
+}
+
+// If that fragment is a whole message, and one that the server has room for.
+static embed_bool hello_whole(const DtlsHsHeader *head)
+{
+    return (embed_bool)(head->frag_length == head->length && head->length <= PROTOCORE_DTLS_CONN_REASM_CAP);
+}
+
 // Read a second copy of the ClientHello that started this handshake. RFC 9147 sec 5.8.1: a flight that arrives again
 // starts a new send of the answer, when the client acknowledged no part of that answer. The cookie proves who sent the
 // copy.
@@ -861,9 +888,7 @@ static void hello_copy(const embed_u8 *work, DtlsConn *c, const DtlsPlaintext *p
     const DtlsServerGreetArgs peer = {
         .cookie_key = c->cfg.cookie_key, .peer_addr = c->peer_addr, .peer_addr_len = c->peer_addr_len};
     DtlsHsHeader hh;
-    if (DtlsHandshake.header_parse(work, pt->fragment, pt->frag_len, &hh) == 0u || hh.msg_type != TLS_HS_CLIENT_HELLO ||
-        hh.msg_seq != 1u || hh.frag_length != hh.length || hh.length > PROTOCORE_DTLS_CONN_REASM_CAP ||
-        flight_open(c) != c->flight_count)
+    if (!hello_head(work, pt, &hh) || hh.msg_seq != 1u || !hello_whole(&hh) || flight_open(c) != c->flight_count)
     {
         return;
     }
@@ -968,8 +993,9 @@ static DtlsRecStep process_plaintext_record(const embed_u8 *work, DtlsConn *c, c
         hello_copy(work, c, &pt);
     }
     if (c->state == DTLS_CONN_STATE_WAIT_FINISHED && pt.content_type == PROTOCORE_DTLS_CT_ACK && c->awaiting_reply &&
-        c->retransmits == 0u && flight_again(c))
+        c->retransmits == 0u)
     {
+        (void)flight_again(c); // it is the second copy
         flight_send(c, 0u);
     }
     return DTLS_REC_STEP_NEXT;
@@ -1237,7 +1263,7 @@ static void post_ack_take(const embed_u8 *work, DtlsConn *c, const embed_u8 *bod
             if (number.epoch == c->app_write.epoch && number.seq == c->post_seq[copy])
             {
                 found = EMBED_TRUE;
-                c->probe_acked = (embed_bool)(c->probe_acked || ((c->probe_copies >> copy) & 1u) != 0u);
+                c->probe_acked = (embed_bool)(c->probe_acked | (((c->probe_copies >> copy) & 1u) != 0u));
             }
         }
     }
@@ -1367,14 +1393,11 @@ void protocore_dtls_server_greet(const embed_u8 *work)
     DtlsServerV.n = 0;
     DtlsPlaintext pt;
     DtlsHsHeader hh;
-    if (DtlsRecord.plaintext_parse(work, peer.dgram, peer.len, &pt) == 0u ||
-        pt.content_type != PROTOCORE_DTLS_CT_HANDSHAKE || pt.epoch != 0u ||
-        DtlsHandshake.header_parse(work, pt.fragment, pt.frag_len, &hh) == 0u || hh.msg_type != TLS_HS_CLIENT_HELLO ||
-        hh.msg_seq > 1u)
+    if (DtlsRecord.plaintext_parse(work, peer.dgram, peer.len, &pt) == 0u || !hello_head(work, &pt, &hh))
     {
         return;
     }
-    if (hh.frag_length != hh.length || hh.length > PROTOCORE_DTLS_CONN_REASM_CAP)
+    if (!hello_whole(&hh))
     {
         DtlsServerV.hello = DTLS_HELLO_PART;
         return;
@@ -1610,9 +1633,7 @@ static embed_word alert_put(const embed_u8 *work, DtlsConn *c, embed_u8 *out, em
     }
     if (c->tx_seq_ep2 != 0u)
     {
-        return DtlsRecord.protect(work, &c->ep2_srv, c->tx_seq_ep2++, PROTOCORE_DTLS_CT_ALERT, c->msgbuf, 2u, out,
-                                  out_cap, c->cid_negotiated ? c->peer_cid : EMBED_NULL,
-                                  c->cid_negotiated ? c->peer_cid_len : 0);
+        return ep2_put(work, c, PROTOCORE_DTLS_CT_ALERT, c->msgbuf, 2u, out, out_cap);
     }
     return DtlsRecord.plaintext_build(work, PROTOCORE_DTLS_CT_ALERT, 0, c->tx_seq_ep0++, c->msgbuf, 2u, out, out_cap);
 }

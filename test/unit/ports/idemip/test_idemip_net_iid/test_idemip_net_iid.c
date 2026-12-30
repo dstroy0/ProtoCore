@@ -281,6 +281,35 @@ void test_a_key_that_the_store_loses_goes_to_it_again(void)
     TEST_ASSERT_EQUAL_INT32((long)IDEMIP_IID_SECRET_BYTES, key_read(key));
 }
 
+static embed_word g_store_room;
+
+static int full_write(int handle, const void *data, embed_word len)
+{
+    const embed_word part = len < g_store_room ? len : g_store_room;
+    g_store_room -= part;
+    return part != 0u ? MntRam.backend(suite_mnt_work)->write(handle, data, part) : 0;
+}
+
+// RFC 7217 sec 5: a full store takes a part of the key. That part is no key. The next pass writes the key again, until
+// the store has all of it.
+void test_a_key_that_does_not_fit_the_store_goes_to_it_again(void)
+{
+    static protocore_mnt_backend store;
+    embed_u8 key[IDEMIP_IID_SECRET_BYTES];
+    MntRam.format(suite_mnt_work);
+    store = *MntRam.backend(suite_mnt_work);
+    store.write = full_write;
+    g_store_room = 5u;
+    MntV.args.backend = &store;
+    Mnt.mount(suite_mnt_work);
+    host_peer_begin();
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
+    TEST_ASSERT_NOT_EQUAL((long)IDEMIP_IID_SECRET_BYTES, key_read(key));
+    g_store_room = 1000u;
+    host_peer_advance(1000u);
+    TEST_ASSERT_EQUAL_INT32((long)IDEMIP_IID_SECRET_BYTES, key_read(key));
+}
+
 // RFC 7217 sec 5: a store that a later mount brings can have a key of its own. That key stays, and a start after that
 // forms the addresses from it.
 void test_a_later_mount_with_a_key_keeps_that_key(void)

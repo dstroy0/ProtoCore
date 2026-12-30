@@ -604,6 +604,7 @@ void test_serve_static_inm_non_matching_forms()
         "bare-token",
         "\"unterminated",
         "\"f-3e9\"",
+        "\"f-3e8-1\"", // the same length, and another version
         // The comma and the tag behind it are text of the first tag
         "\042a, \042f-3e8-0\042",
     };

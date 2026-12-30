@@ -2224,7 +2224,7 @@ static embed_bool path_speaks(const QuicConnCtx *qc, embed_u8 at)
     embed_bool speaks = qc->path[at].ask;
     for (embed_u8 i = 0u; i < qc->answers; i++)
     {
-        speaks = (embed_bool)(speaks || qc->answer[i].path == at);
+        speaks = (embed_bool)(speaks | (qc->answer[i].path == at));
     }
     return speaks;
 }
@@ -2300,7 +2300,7 @@ static embed_word build_frames(const embed_u8 *work, QuicConnCtx *qc, int level,
     // During the close, the only frame that we send is the transport CONNECTION_CLOSE (RFC 9000 sec 10.2.3). It does
     // not elicit an ACK (@p has stays zero). Thus no PTO arms for it. QuicConnNs::send calls this for a single level
     // when a close waits in the queue. Thus it goes out exactly one time.
-    if (qc->close_queued && !qc->close_sent)
+    if (qc->close_queued)
     {
         // Sec 10.2.3: the variant of the application goes in 1-RTT packets alone. At the other levels, the error is
         // APPLICATION_ERROR. Thus nothing of the application is in a packet that others can read.
@@ -2602,7 +2602,7 @@ static embed_word quic_conn_build(const embed_u8 *work, QuicConnCtx *qc, embed_u
     // Sec 10.2.3: before the end of the handshake, the server does not know which keys the client has. Thus the close
     // is in one packet of each level. After it, the close goes in a 1-RTT packet alone. An endpoint in a close sends no
     // other frame.
-    if (qc->close_queued && !qc->close_sent)
+    if (qc->close_queued)
     {
         embed_word closing = 0u;
         for (int level = qc->established ? QUIC_ENC_APP : QUIC_ENC_INITIAL; level <= QUIC_ENC_APP; level++)
@@ -2718,7 +2718,7 @@ static void recovery_timeout(QuicConnCtx *qc)
         {
             find_losses(qc, level, &NONE, s->acked_any, s->acked_ms);
         }
-        waits = (embed_bool)(waits || s->loss_armed);
+        waits = (embed_bool)(waits | s->loss_armed);
         // Sec 6.2.1: no Probe Timeout for the 1-RTT packets before the end of the handshake
         ends = (embed_bool)(ends || (space_outstanding(s) && (level != QUIC_ENC_APP || qc->established) &&
                                      qc->now_ms - s->sent_ms >= pto_period(qc, level)));

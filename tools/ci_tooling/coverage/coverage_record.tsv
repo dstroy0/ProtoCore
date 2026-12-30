@@ -70,6 +70,7 @@ src/ports/esp/esp_crypto_reset.h	0	1	1
 src/ports/esp/esp_dump_hash.c	none	none	none
 src/ports/esp/esp_file.c	none	none	none
 src/ports/esp/esp_file_names.c	none	none	none
+src/ports/esp/esp_flash_fs.c	none	none	none
 src/ports/esp/esp_format.c	none	none	none
 src/ports/esp/esp_format_words/esp_format_words.c	0	1	1
 src/ports/esp/esp_nvs.c	none	none	none

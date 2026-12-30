@@ -229,6 +229,15 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
     - Sec 4: a record with the connection ID of another connection ends the datagram.
     - Keys that the pool had no room for protect nothing and open nothing.
 
+## A DTLS handshake with a large certificate does not end
+
+- **Status:** FIXED 2026-12-30. A read of the DTLS code found it. No report from a device names it, and no release has it.
+- **What happens:** a Certificate message with 1013 bytes or more in its body went out as a record with no message in it.
+  The client waits for the message, and the handshake ends with no connection.
+- **Root cause:** the buffer for one fragment has room for the bytes and for the header of the fragment. The code gave
+  the size with no room for the header.
+- **Fix:** the code gives the whole size. `native_dtls_conn` sends each certificate size from 990 to 1011 bytes.
+
 ## The DTLS server answers an address that it did not check
 
 - **Status:** FIXED 2026-12-30. A read of the DTLS code found it. No report from a device names it.

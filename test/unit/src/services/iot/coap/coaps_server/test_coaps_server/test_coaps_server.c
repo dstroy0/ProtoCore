@@ -1452,6 +1452,115 @@ static void test_a_bad_hello_in_fragments_gets_its_alert(void)
     TEST_ASSERT_EQUAL_UINT8(50u, dg.buf[14]); // decode_error
 }
 
+// RFC 9147 sec 5.8.1: the second ClientHello arrives two times. The connection of the first copy sends its flight
+// again, and no new one starts.
+static void test_a_second_copy_of_the_hello(void)
+{
+    embed_u8 client_pub[32];
+    embed_u8 ch[256];
+    OutDg first;
+    OutDg second;
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
+    embed_word len = build_client_hello(ch, client_pub, EMBED_NULL, 0);
+    len = hello_with_cookie("10.0.0.5", 40001, ch, len, tw_tr);
+    send_hello("10.0.0.5", 40001, ch, len, 1u);
+    pump();
+    TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &first));
+    send_hello("10.0.0.5", 40001, ch, len, 1u);
+    pump();
+    TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &second));
+    TEST_ASSERT_EQUAL_size_t(first.len, second.len);
+    TEST_ASSERT_EQUAL_UINT8(1, g_conns());
+}
+
+// A client sends one fragment, and then a whole ClientHello with its cookie. The entry of the fragment takes it.
+static void test_a_whole_hello_after_a_fragment(void)
+{
+    DtlsRecordKeys w, r;
+    embed_u8 client_pub[32];
+    embed_u8 ch[256];
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
+    const embed_word len = build_client_hello(ch, client_pub, EMBED_NULL, 0);
+    send_fragment("10.0.0.5", 40001, ch, len, 0u, 0u, 60u);
+    pump();
+    TEST_ASSERT_EQUAL_UINT8(1, g_conns());
+    client_handshake("10.0.0.5", 40001, &w, &r, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL);
+    TEST_ASSERT_EQUAL_UINT8(1, g_conns());
+}
+
+// A replay in fragments: the cookie is good, and it is older than the one of the association. The association stays.
+static void test_a_replay_in_fragments(void)
+{
+    DtlsRecordKeys w, r;
+    embed_u8 client_pub[32];
+    embed_u8 ch[256];
+    embed_u8 rec[128];
+    OutDg dg;
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
+    embed_word len = build_client_hello(ch, client_pub, EMBED_NULL, 0);
+    len = hello_with_cookie("10.0.0.5", 40001, ch, len, tw_tr);
+    g_ms += 1000u;
+    client_handshake("10.0.0.5", 40001, &w, &r, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL);
+    send_fragment("10.0.0.5", 40001, ch, len, 1u, 0u, 100u);
+    pump();
+    TEST_ASSERT_EQUAL_UINT8(2, g_conns());
+    send_fragment("10.0.0.5", 40001, ch, len, 1u, 100u, (embed_u32)(len - 104u)); // explicit cast: below 256
+    pump();
+    TEST_ASSERT_EQUAL_UINT8(1, g_conns());
+    TEST_ASSERT_FALSE(take_out_for("10.0.0.5", 40001, &dg));
+    const embed_word n = client_get_temp(&w, 0, rec, EMBED_SIZEOF(rec), EMBED_NULL, 0);
+    TEST_ASSERT_TRUE(ingest_dgram(rec, n, "10.0.0.5", 40001));
+    pump();
+    TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &dg));
+    assert_coap_205(&r, &dg, EMBED_NULL, 0);
+}
+
+static void h_stop(const CoapRequest *req, CoapResponse *resp)
+{
+    h_temp(req, resp);
+    CoapsServer.stop(protocore_coaps_server_span());
+}
+
+// The handler of a resource stops the server. The answer has no connection to go to, and the poll ends in order.
+static void test_a_handler_that_stops_the_server(void)
+{
+    DtlsRecordKeys w, r;
+    embed_u8 rec[128];
+    OutDg dg;
+    Coap.reset(protocore_coap_span());
+    CoapV.resource.path = "/temp";
+    CoapV.resource.methods = COAP_ALLOW_GET;
+    CoapV.resource.handler = h_stop;
+    Coap.add_resource(protocore_coap_span());
+    client_handshake("10.0.0.5", 40001, &w, &r, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL);
+    const embed_word n = client_get_temp(&w, 0, rec, EMBED_SIZEOF(rec), EMBED_NULL, 0);
+    TEST_ASSERT_TRUE(ingest_dgram(rec, n, "10.0.0.5", 40001));
+    pump();
+    TEST_ASSERT_FALSE(take_out_for("10.0.0.5", 40001, &dg));
+    TEST_ASSERT_EQUAL_UINT8(0, g_conns());
+}
+
+// A client asks from a second address and never acknowledges the message that goes there. The copies have an end, the
+// peer does not move, and the connection ends after PROTOCORE_DTLS_GIVE_UP_MS, although its requests are good.
+static void test_a_client_that_acknowledges_nothing(void)
+{
+    OutDg dg;
+    embed_word tests = 0u;
+    cid_client_up("10.0.0.5", 40001);
+    for (embed_word turn = 0u; turn < PROTOCORE_DTLS_MAX_RETRANSMITS + 5u; turn++)
+    {
+        out_reset();
+        cid_client_asks("10.9.9.9", 55555);
+        tests += take_out_for("10.9.9.9", 55555, &dg) ? 1u : 0u;
+    }
+    TEST_ASSERT_EQUAL_size_t(PROTOCORE_DTLS_MAX_RETRANSMITS + 1u, tests);
+    TEST_ASSERT_EQUAL_UINT8(1, g_conns());
+    g_ms += PROTOCORE_DTLS_PTO_MAX_MS / 2u;
+    out_reset();
+    pump();
+    TEST_ASSERT_EQUAL_UINT8(0, g_conns());
+}
+
 // Fragments from false addresses take no entry away from a client with a cookie.
 static void test_fragments_do_not_fill_the_pool(void)
 {
@@ -1462,6 +1571,7 @@ static void test_fragments_do_not_fill_the_pool(void)
     const embed_word len = build_client_hello(ch, client_pub, EMBED_NULL, 0);
     for (embed_u16 peer = 0u; peer < PROTOCORE_COAPS_MAX_CONNS + 2u; peer++)
     {
+        g_ms += 10u; // the oldest entry goes first
         send_fragment("10.66.0.1", (embed_u16)(2000u + peer), ch, len, 0u, 0u, 60u);
         pump();
     }
@@ -1510,5 +1620,10 @@ int main(void)
     RUN_TEST(test_a_client_hello_in_fragments);
     RUN_TEST(test_a_bad_hello_in_fragments_gets_its_alert);
     RUN_TEST(test_fragments_do_not_fill_the_pool);
+    RUN_TEST(test_a_second_copy_of_the_hello);
+    RUN_TEST(test_a_whole_hello_after_a_fragment);
+    RUN_TEST(test_a_replay_in_fragments);
+    RUN_TEST(test_a_handler_that_stops_the_server);
+    RUN_TEST(test_a_client_that_acknowledges_nothing);
     return UNITY_END();
 }

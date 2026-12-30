@@ -435,6 +435,24 @@ void test_put_stream_write_fails_507()
     TEST_ASSERT_TRUE(protocore_resp_status(507));
 }
 
+static embed_bool close_loses(int handle)
+{
+    (void)flash_mock()->close(handle);
+    return EMBED_FALSE;
+}
+
+// A store can take each octet of the body and lose them at the close. The client then gets no 201.
+void test_put_stream_close_fails_507()
+{
+    static protocore_mnt_backend store;
+    store = *flash_mock();
+    store.close = close_loses;
+    dav("/two", &store, "/dav");
+    rearm();
+    feed_put(0, "/two/lost.txt", (const embed_u8 *)"abc", 3u);
+    TEST_ASSERT_TRUE(protocore_resp_status(507));
+}
+
 void test_put_stream_open_fails_409()
 {
     flash_mock_hold_handles();

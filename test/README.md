@@ -764,7 +764,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7606 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7627 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7663,7 +7663,7 @@ A full directory of all **7606 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_coaps (10 tests)</b></summary>
+<summary><b>test_coaps (12 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_coap_over_dtls</b></summary>
@@ -7759,6 +7759,24 @@ A full directory of all **7606 test cases**, in **388** test suite directories. 
     * **Assertions**:
       * `Assert true (aes.key(aes_work, key, EMBED_SIZEOF(key)))`
       * `Assert equal memory (expect_ct, ct, 16)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_call_that_is_not_whole</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, CoapsV.i32)`
+      * `TEST_ASSERT_EQUAL_size_t(1u, CoapsV.dgram.taken);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_room_for_the_next_answer</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(len, CoapsV.dgram.taken);`
+      * `Assert true ((embed_word)CoapsV.i32 > one)`
+      * `Assert equal int (0, CoapsV.i32)`
+      * `TEST_ASSERT_EQUAL_size_t(first, CoapsV.dgram.taken);`
   </details>
 
 </details>
@@ -15462,7 +15480,7 @@ A full directory of all **7606 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dtls_conn (70 tests)</b></summary>
+<summary><b>test_dtls_conn (81 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_full_handshake</b></summary>
@@ -16322,6 +16340,119 @@ A full directory of all **7606 test cases**, in **388** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_ALERT, out[0]);`
       * `TEST_ASSERT_EQUAL_UINT8(2u, out[13]);`
       * `TEST_ASSERT_EQUAL_UINT8(47u, out[14]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_largest_certificate_goes_out_whole</b></summary>
+
+    * **Assertions**:
+      * `Assert true (message_to_new_server(&g_dtls, &cfg, hello, len, 1u, out, EMBED_SIZEOF(out)) > 0)`
+      * `TEST_ASSERT_EQUAL_size_t(5u, g_seen_count);`
+      * `TEST_ASSERT_EQUAL_UINT32(size + 9u, g_seen[2].head.length);`
+      * `TEST_ASSERT_EQUAL_UINT32(size + 9u, g_seen[2].head.frag_length);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_ack_of_other_records</b></summary>
+
+    * **Assertions**:
+      * `Assert true (message_to_new_server(&g_dtls, &cfg, hello, len, 9u, out, EMBED_SIZEOF(out)) == 0)`
+      * `TEST_ASSERT_EQUAL_size_t(5u, g_seen_count);`
+      * `TEST_ASSERT_EQUAL_UINT64(1000u, g_seen[0].seq);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_seen_count);`
+      * `Assert false (g_dtls.flight_parts[at].acked)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connection_id_that_nobody_agreed_on</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_seen_count);`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_WAIT_FINISHED, g_dtls.state);`
+      * `Assert false (g_is_data)`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_DONE, g_dtls.state);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_late_answer_sets_the_largest_timer</b></summary>
+
+    * **Assertions**:
+      * `Assert true (run_to_finished(&g_dtls, &cfg, &st))`
+      * `Assert true (feed_client_finished(&g_dtls, &st, 0, out, EMBED_SIZEOF(out)) > 0)`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_DTLS_PTO_MAX_MS, g_dtls.pto_ms);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_cookie_with_another_payload</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, hello, len, 1u, out, EMBED_SIZEOF(out)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_copies_of_a_flight_have_an_end</b></summary>
+
+    * **Assertions**:
+      * `Assert true (message_to_new_server(&g_dtls, &cfg, hello, len, 1u, out, EMBED_SIZEOF(out)) > 0)`
+      * `TEST_ASSERT_EQUAL_size_t(5u, g_seen_count);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_seen_count);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_seen_count);`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_record_that_is_no_copy_of_the_hello</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_seen_count);`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_WAIT_FINISHED, g_dtls.state);`
+      * `TEST_ASSERT_EQUAL_UINT8(CASES[i].gate, DtlsServerV.hello);`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_HELLO_NONE, DtlsServerV.hello);`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_HELLO_NONE, DtlsServerV.hello);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_ack_with_no_keys_after_the_flight</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_seen_count);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_key_update_with_no_room_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);`
+      * `TEST_ASSERT_EQUAL_UINT8(80u, g_dtls.alert);`
+      * `Assert true (server_message(server_acks(0u, 3u, 0u), HS_KEY_UPDATE, QUIET, 1u, &seq) > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);`
+      * `TEST_ASSERT_EQUAL_UINT8(80u, g_dtls.alert);`
+      * `Assert true (g_out_len > 0u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_alert_with_a_connection_id</b></summary>
+
+    * **Assertions**:
+      * `Assert true (message_to_new_server(&g_dtls, &cfg, hello, len, 1u, out, EMBED_SIZEOF(out)) > 0)`
+      * `Assert equal int (-1, DtlsServerV.n)`
+      * `Assert true (DtlsServerV.n > 0)`
+      * `Assert true (DtlsRecord.unprotect(dtls_record_work, &read, 4u, out, (embed_word)`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_ALERT, info.content_type);`
+      * `TEST_ASSERT_EQUAL_UINT8(10u, plain[1]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_message_that_tests_an_address</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, DtlsServerV.n)`
+      * `Assert equal int (0, DtlsServerV.n)`
+      * `Assert equal int (0, DtlsServerV.n)`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, g_dtls.probe_copies);`
+      * `Assert true (DtlsServerV.n > 0)`
+      * `TEST_ASSERT_EQUAL_UINT32(((1u << PROTOCORE_DTLS_MAX_RETRANSMITS) - 1u) << 1u, g_dtls.probe_copies);`
+      * `Assert equal int (0, DtlsServerV.n)`
   </details>
 
 </details>
@@ -31642,7 +31773,7 @@ A full directory of all **7606 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_iid (14 tests)</b></summary>
+<summary><b>test_idemip_net_iid (15 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_link_local_identifier_is_not_the_eui64</b></summary>
@@ -31721,6 +31852,15 @@ A full directory of all **7606 test cases**, in **388** test suite directories. 
     * **Assertions**:
       * `Assert true (host_peer_ipv6_up(EMBED_NULL))`
       * `Assert false (MntRam.backend(suite_mnt_work)->exists("/" PROTOCORE_NET_IID_KEY_FILE))`
+      * `TEST_ASSERT_EQUAL_INT32((long)IDEMIP_IID_SECRET_BYTES, key_read(key));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_key_that_does_not_fit_the_store_goes_to_it_again</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(EMBED_NULL))`
+      * `Assert not equal ((long)IDEMIP_IID_SECRET_BYTES, key_read(key))`
       * `TEST_ASSERT_EQUAL_INT32((long)IDEMIP_IID_SECRET_BYTES, key_read(key));`
   </details>
 
@@ -55442,7 +55582,7 @@ A full directory of all **7606 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_quic_conn (151 tests)</b></summary>
+<summary><b>test_quic_conn (157 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_full_handshake_and_stream</b> &mdash; <i>The client has the first 1-RTT packet, which has the HANDSHAKE_DONE frame.</i></summary>
@@ -56800,6 +56940,13 @@ A full directory of all **7606 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_pn_the_timer_is_for_the_oldest_packet</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(40u, takes(&ack, 60u));`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_pn_ack_ranges</b> &mdash; <i>8 and 7, then 4, then 2 and 1.</i></summary>
 
     * **Objective**: 8 and 7, then 4, then 2 and 1.
@@ -56970,6 +57117,7 @@ A full directory of all **7606 test cases**, in **388** test suite directories. 
       * `Assert true (route_is_dead(&g_qc, &lost, &acked, EMBED_TRUE, 0u))`
       * `Assert false (route_is_dead(&g_qc, &lost, &acked, EMBED_TRUE, 0u))`
       * `Assert false (route_is_dead(&g_qc, &lost, &acked, EMBED_TRUE, 2000u))`
+      * `Assert false (route_is_dead(&g_qc, &lost, &acked, EMBED_FALSE, 0u))`
       * `Assert false (route_is_dead(&g_qc, &lost, &acked, EMBED_FALSE, 0u))`
       * `Assert false (route_is_dead(&g_qc, &lost, &acked, EMBED_FALSE, 0u))`
       * `Assert false (route_is_dead(&g_qc, &lost, &acked, EMBED_FALSE, 0u))`
@@ -57148,6 +57296,55 @@ A full directory of all **7606 test cases**, in **388** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT64(1u, g_qc.open_failed);`
       * `Assert false (g_qc.close_queued)`
       * `Assert true (g_qc.space[QUIC_ENC_APP].ack_eliciting_rx)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_stop_of_a_control_stream_with_no_callback</b></summary>
+
+    * **Assertions**:
+      * `Assert false (g_qc.close_queued)`
+      * `Assert equal uint (0u, g_closed_count)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_ack_of_a_stream_with_no_data</b></summary>
+
+    * **Assertions**:
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT64(0u, g_closed_id);`
+      * `Assert true (send_app() > 0u)`
+      * `Assert false (g_qc.close_queued)`
+      * `Assert false (g_qc.close_queued)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9000_s7_2_a_source_id_of_another_length</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT64(before, g_qc.space[QUIC_ENC_INITIAL].rx.largest);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9000_s12_2_the_ids_of_one_datagram</b></summary>
+
+    * **Assertions**:
+      * `Assert true (same_id(&g_qc, first, first, 32u))`
+      * `Assert true (same_id(&g_qc, first, next, 32u))`
+      * `Assert false (same_id(&g_qc, first, next, 10u))`
+      * `Assert false (same_id(&g_qc, first, next, 32u))`
+      * `Assert false (same_id(&g_qc, first, next, 32u))`
+      * `Assert true (same_id(&g_qc, first, brief, 32u))`
+      * `Assert false (same_id(&g_qc, first, brief, 32u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9002_s6_2_1_no_probe_for_early_answers</b></summary>
+
+    * **Assertions**:
+      * `Assert true (space_outstanding(&g_qc.space[QUIC_ENC_APP]))`
+      * `TEST_ASSERT_EQUAL_UINT8(count, g_qc.pto_count);`
+      * `Assert true (g_qc.space[QUIC_ENC_HANDSHAKE].probe)`
+      * `Assert false (g_qc.space[QUIC_ENC_APP].probe)`
   </details>
 
 </details>
@@ -83865,7 +84062,7 @@ A full directory of all **7606 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_webdav_handler (68 tests)</b></summary>
+<summary><b>test_webdav_handler (69 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_copy_collection_recursive</b></summary>
@@ -84049,6 +84246,13 @@ A full directory of all **7606 test cases**, in **388** test suite directories. 
 
   <details style="margin-left: 20px;">
     <summary><b>test_put_stream_write_fails_507</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(507))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_put_stream_close_fails_507</b></summary>
 
     * **Assertions**:
       * `Assert true (protocore_resp_status(507))`

@@ -663,3 +663,55 @@ void test_aes256_key_expand_kat(void)
     aes.encrypt(aes_work, pt, ct, 1u);
     TEST_ASSERT_EQUAL_MEMORY(expect_ct, ct, 16);
 }
+
+// A call with no connection, no datagram or no room for the answer does nothing.
+void test_a_call_that_is_not_whole(void)
+{
+    static const embed_u8 DATA[1] = {0x2Fu};
+    embed_u8 out[16];
+    for (embed_word i = 0u; i < 3u; i++)
+    {
+        CoapsV.conn = i == 0u ? EMBED_NULL : &g_dtls;
+        CoapsV.dgram.data = i == 1u ? EMBED_NULL : DATA;
+        CoapsV.dgram.len = 1u;
+        CoapsV.dgram.out = i == 2u ? EMBED_NULL : out;
+        CoapsV.dgram.out_cap = EMBED_SIZEOF(out);
+        CoapsV.i32 = 7;
+        Coaps.process(coaps_work);
+        TEST_ASSERT_EQUAL_INT(0, CoapsV.i32);
+        TEST_ASSERT_EQUAL_size_t(1u, CoapsV.dgram.taken);
+    }
+}
+
+// An outbound datagram with room for one more answer takes it. With no room, the call stops in front of the next
+// request, also when it wrote nothing.
+void test_the_room_for_the_next_answer(void)
+{
+    static const embed_u8 GET[] = {0x40, 0x01, 0x12, 0x34, 0xB4, 't', 'e', 'm', 'p'};
+    static const embed_u8 NO_NUMBERS[2] = {0u, 0u};
+    static embed_u8 out[4096];
+    DtlsRecordKeys cli_app_write, cli_app_read;
+    embed_u8 dgram[256] = {0};
+    handshake(&g_dtls, &cli_app_write, &cli_app_read);
+    embed_word len =
+        record_add(&cli_app_write, 0, PROTOCORE_DTLS_CT_APPLICATION_DATA, GET, EMBED_SIZEOF(GET), dgram, 0u);
+    len = record_add(&cli_app_write, 1, PROTOCORE_DTLS_CT_APPLICATION_DATA, GET, EMBED_SIZEOF(GET), dgram, len);
+    CoapsV.conn = &g_dtls;
+    CoapsV.dgram.data = dgram;
+    CoapsV.dgram.len = len;
+    CoapsV.dgram.out = out;
+    CoapsV.dgram.out_cap = EMBED_SIZEOF(out);
+    Coaps.process(coaps_work);
+    TEST_ASSERT_EQUAL_size_t(len, CoapsV.dgram.taken);
+    const embed_word one = ct_record_len(out, (embed_word)CoapsV.i32);
+    TEST_ASSERT_TRUE((embed_word)CoapsV.i32 > one);
+
+    len = record_add(&cli_app_write, 2, PROTOCORE_DTLS_CT_ACK, NO_NUMBERS, EMBED_SIZEOF(NO_NUMBERS), dgram, 0u);
+    const embed_word first = len;
+    len = record_add(&cli_app_write, 3, PROTOCORE_DTLS_CT_APPLICATION_DATA, GET, EMBED_SIZEOF(GET), dgram, len);
+    CoapsV.dgram.len = len;
+    CoapsV.dgram.out_cap = 64u;
+    Coaps.process(coaps_work);
+    TEST_ASSERT_EQUAL_INT(0, CoapsV.i32);
+    TEST_ASSERT_EQUAL_size_t(first, CoapsV.dgram.taken);
+}
