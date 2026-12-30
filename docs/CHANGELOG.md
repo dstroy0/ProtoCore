@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`cde8f65`](https://github.com/dstroy0/ProtoCore/commit/cde8f65ed44efb69fc343c742ece755518b92871))
 - update CHANGELOG.md [skip ci] ([`9a119d6`](https://github.com/dstroy0/ProtoCore/commit/9a119d68187385568448968e70076255ce332f40))
 - update test report + coverage [skip ci] ([`8edea15`](https://github.com/dstroy0/ProtoCore/commit/8edea151619044cba2773af7525b543ddce7e3ab))
 - update CHANGELOG.md [skip ci] ([`df98efd`](https://github.com/dstroy0/ProtoCore/commit/df98efd0bc0884af87274294c99e4211e9f92d37))
@@ -20,6 +21,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The QUIC server measures its path as RFC 9002 tells, and the ETag of a file is steady where the storage has no version. ([`86ecdf9`](https://github.com/dstroy0/ProtoCore/commit/86ecdf9093274a289c4b34d94fcadb78752a0053))
 - The table of the test environments has only the environments of the tree. ([`b30c198`](https://github.com/dstroy0/ProtoCore/commit/b30c198f2f3ec1e46205c1eae6c4e6527ebd4262))
 - The QUIC server follows a client that moves and closes as RFC 9000 tells, and the flash filesystem writes in pages. ([`8322128`](https://github.com/dstroy0/ProtoCore/commit/832212885c1d64b06984551d6f2bd08319eb3219))
 - The library has its own flash filesystem in the place of LittleFS, and a server tells when a file did not reach the store. ([`969be45`](https://github.com/dstroy0/ProtoCore/commit/969be450df8102210a3afab310338d90e102724b))
@@ -35,6 +37,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`284a377`](https://github.com/dstroy0/ProtoCore/commit/284a377f17740c19f363019e38bcda4c25b91b83))
 - update the ESP32 build footprint table [skip ci] ([`993dbbc`](https://github.com/dstroy0/ProtoCore/commit/993dbbc01a99f51caa98b2bbe9c90b69a2c1cf9c))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`b975f6e`](https://github.com/dstroy0/ProtoCore/commit/b975f6e3de7aa0f978d75f19ffcf65281d06d308))
 - update the ESP32 build footprint table [skip ci] ([`45bf226`](https://github.com/dstroy0/ProtoCore/commit/45bf226a70ee6f219510274cc93218ca5753b19b))
