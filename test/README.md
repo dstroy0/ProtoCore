@@ -92,7 +92,7 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_ads` | `PROTOCORE_ENABLE_ADS=1` | `unit/src/services/fieldbus/ads/test_ads` | Beckhoff ADS / AMS codec (services/fieldbus/ads). |
 | `native_ads1115` | `PROTOCORE_ENABLE_ADS1115=1` | `unit/src/server/peripherals/ads1115/test_ads1115` | ADS1115 16-bit ADC codec and its I2C binding (server/peripherals/ads1115). |
 | `native_amqp` | `PROTOCORE_ENABLE_AMQP=1` | `unit/src/services/iot/amqp/test_amqp` | AMQP 0-9-1 frame codec (services/iot/amqp): the protocol header, the frame + method builders, the heartbeat, and the frame/method parsers (type/channel/size/payload/0xCE). |
-| `native_application` | `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/misc/test_application` | test_application against the native_stack_http stack. |
+| `native_application` | `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_FLASH_FS=1` | `env/misc/test_application` | test_application against the native_stack_http stack. |
 | `native_atc` | `PROTOCORE_ENABLE_ATC=1` | `unit/src/services/machine_tool/atc/test_atc` | ATC field-I/O interop snapshot (services/machine_tool/atc). |
 | `native_audit_log` | `PROTOCORE_ENABLE_AUDIT_LOG=1` | `unit/src/server/security/audit_log/test_audit_log` | Tamper-evident hash-chained audit log (server/security/audit_log). |
 | `native_auth` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/http/test_auth` | test_auth against the native_stack_http stack. |
@@ -185,11 +185,12 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_fdc2214` | `PROTOCORE_ENABLE_FDC2214=1` | `unit/src/server/peripherals/fdc2214/test_fdc2214` | FDC2114/2214 capacitance-to-digital field sensor (server/peripherals/fdc2214): the 28-bit data combine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence bui... |
 | `native_file_serving` | `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_ENABLE_RANGE=1` | `unit/src/network_drivers/application/file_serving/test_file_serving` | test_file_serving against the native_stack_http stack. |
 | `native_fins` | `PROTOCORE_ENABLE_FINS=1` | `unit/src/services/fieldbus/fins/test_fins` | Omron FINS frame codec (services/fieldbus/fins). |
+| `native_flash_fs` | `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_FLASH_FS=1`, `PROTOCORE_FLASH_FS_FILES=16u`, `PROTOCORE_FLASH_FS_LOG_SECTORS=1u`, `PROTOCORE_FLASH_FS_SECTORS=96u`, `PROTOCORE_FLASH_FS_NAME_MAX=48u` | `unit/src/server/storage/flash_fs/test_flash_fs` | The filesystem for NOR flash (server/storage/flash_fs) on a model of such a flash. |
 | `native_flow_export` | `PROTOCORE_ENABLE_FLOW_EXPORT=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/net/flow_export/test_flow_export` | Flow-record export codec (services/net/flow_export): NetFlow v5 fixed header/record builders + the NetFlow v9 / IPFIX template-then-data cursor (length/count patches, v9 4-octet padding). |
-| `native_focas` | `PROTOCORE_ENABLE_FOCAS=1` | `unit/src/services/machine_tool/focas/test_focas` | FANUC FOCAS Ethernet codec (services/machine_tool/focas). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_focas` | `PROTOCORE_ENABLE_FOCAS=1` | `unit/src/services/machine_tool/focas/test_focas` | FANUC FOCAS Ethernet codec (services/machine_tool/focas). |
 | `native_form_params` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_form_params` | test_form_params against the native_stack_http stack. |
 | `native_forward` | `PROTOCORE_ENABLE_FORWARD=1`, `PROTOCORE_PHY_MAX_IFACES=4`, `PROTOCORE_FWD_MAX_RULES=4`, `PROTOCORE_FWD_MAX_ACL=4`, `PROTOCORE_FWD_MAX_ROUTES=4`, `PROTOCORE_FWD_INSPECT=1` | `unit/src/network_drivers/network/forward/test_forward` | Interface forwarding plane (network_drivers/network/forward), v5 bridge / router. |
 | `native_forwarded_trust` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_FORWARDED_TRUST=1` | `unit/src/server/security/forwarded_trust/test_forwarded_trust` | Trusted-reverse-proxy forwarded-client resolver (server/security/forwarded_trust). |
@@ -275,7 +276,6 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_ld2410` | `PROTOCORE_ENABLE_LD2410=1` | `unit/src/server/peripherals/ld2410/test_ld2410` | LD2410 mmWave radar codec (server/peripherals/ld2410). |
 | `native_ld2410_nobus` | `PROTOCORE_ENABLE_LD2410=1`, `PROTOCORE_HAS_BUS=0` | `unit/src/server/peripherals/ld2410/test_ld2410` | The LD2410 codec with PROTOCORE_HAS_BUS at 0: the same suite as native_ld2410 against the no-bus arm of ld2410.c. |
 | `native_ldc1614` | `PROTOCORE_ENABLE_LDC1614=1` | `unit/src/server/peripherals/ldc1614/test_ldc1614` | LDC1614 inductance-to-digital field sensor (server/peripherals/ldc1614): the 28-bit data combine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence builder. |
-| `native_lfs_mock` | `PROTOCORE_ENABLE_MNT=1` | `env/storage/test_lfs_mock` | The littlefs-backed protocore_mnt_backend used by the host tests that need a real tree (test/core_setup/hal/host/lfs_mock.h). |
 | `native_link_manager` | `PROTOCORE_ENABLE_LINK_MANAGER=1` | `unit/src/server/signaling/test_link_manager` | Multi-interface egress selection (`server/signaling/link_manager`). |
 | `native_log_frames` | `PROTOCORE_ENABLE_LOGBUF=1`, `PROTOCORE_LOG_LEVEL=PROTOCORE_LOG_LEVEL_INFO` | `unit/src/shared/log/test_log` | Abstract log macros (shared/log) whose disabled levels the preprocessor discards: built at PROTOCORE_LOG_LEVEL_INFO so DEBUG is below the floor. |
 | `native_logbuf` | `PROTOCORE_ENABLE_LOGBUF=1` | `unit/src/server/core/test_logbuf` | Log ring with rotation + severity trap (server/logbuf): pure, fully host-tested. |
@@ -375,7 +375,7 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_radio_wisun` | `PROTOCORE_ENABLE_WISUN=1` | `unit/src/services/radio/wisun/test_wisun` | Wi-SUN FAN border-router connector (services/radio/wisun). |
 | `native_radio_zigbee` | `PROTOCORE_ENABLE_ZIGBEE=1`, `PROTOCORE_ZIGBEE_MAX_DATA=32` | `unit/src/services/radio/zigbee/test_zigbee` | Zigbee EZSP / ASH data-link framing codec (services/radio/zigbee). |
 | `native_radio_zwave` | `PROTOCORE_ENABLE_ZWAVE=1`, `PROTOCORE_ZWAVE_MAX_DATA=16` | `unit/src/services/radio/zwave/test_zwave` | Z-Wave Serial API frame codec (services/radio/zwave). |
-| `native_range` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_RANGE=1`, `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_KEEPALIVE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1` | `env/server/test_range` | HTTP Range requests / 206 Partial Content (RFC 7233). |
+| `native_range` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_RANGE=1`, `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_KEEPALIVE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_FLASH_FS=1` | `env/server/test_range` | HTTP Range requests / 206 Partial Content (RFC 7233). |
 | `native_rawl2` | `PROTOCORE_ENABLE_RAWL2=1` | `unit/src/services/fieldbus/rawl2/test_rawl2` | Raw Layer-2 Ethernet frame codec (services/fieldbus/rawl2). |
 | `native_rcwl0516` | `PROTOCORE_ENABLE_RCWL0516=1` | `unit/src/server/peripherals/rcwl0516/test_rcwl0516` | RCWL-0516 Doppler presence sensor + the shared one-GPIO presence facade (server/peripherals/rcwl0516). |
 | `native_redis_resp` | `PROTOCORE_ENABLE_REDIS=1` | `unit/src/services/iot/redis_resp/test_redis_resp` | RESP codec (services/iot/redis_resp), Redis serialization protocol specification. |
@@ -515,7 +515,7 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_wave_wsmp` | `PROTOCORE_ENABLE_WAVE=1` | `unit/src/services/transportation/wave/test_wave` | IEEE 1609 WAVE codec (services/transportation/wave). |
 | `native_wearlevel` | `PROTOCORE_ENABLE_WEARLEVEL=1` | `unit/src/server/storage/test_wearlevel` | Flash wear-level block selector (server/storage/wearlevel): least-worn pick (ties -> lowest index), saturating mark, and the wear-imbalance spread metric. |
 | `native_web_terminal` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/web/web_terminal/test_web_terminal` | test_web_terminal against the native_stack_http stack. |
-| `native_webdav_handler` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEB_TERMINAL=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_WEB_ASSETS=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `BODY_BUF_SIZE=2048`, `MAX_VAL_LEN=64`, `RX_BUF_SIZE=8192`, `PROTOCORE_WEBDAV_MAX_ENTRIES=4` | `unit/src/server/io/webdav_handler/test_webdav_handler` | WebDAV request handler over a directory-capable FS mock (recursive COPY/MOVE/DELETE) |
+| `native_webdav_handler` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEB_TERMINAL=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_WEB_ASSETS=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `BODY_BUF_SIZE=2048`, `MAX_VAL_LEN=64`, `RX_BUF_SIZE=8192`, `PROTOCORE_WEBDAV_MAX_ENTRIES=4`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_FLASH_FS=1`, `PROTOCORE_MNT_MAX_OPEN=8` | `unit/src/server/io/webdav_handler/test_webdav_handler` | WebDAV request handler over the flash filesystem on a flash in RAM (recursive COPY/MOVE/DELETE) |
 | `native_webdav_wire` | `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1` | `unit/src/network_drivers/application/webdav/test_webdav` | WebDAV wire core (network_drivers/application/webdav, RFC 4918). |
 | `native_webhook_json` | `PROTOCORE_ENABLE_WEBHOOK=1` | `unit/src/services/net/webhook/test_webhook` | Outbound webhook builders (services/net/webhook/webhook.c). |
 | `native_websocket` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/network_drivers/presentation/http/websocket/test_websocket` | test_websocket against the native_stack_l46 stack. |
@@ -764,7 +764,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7515 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7580 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -2264,7 +2264,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_serve_static_file_and_mime</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text("/www/style.css", css))`
+      * `Assert true (flash_mock_write_text("/www/style.css", css))`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
@@ -2274,7 +2274,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_serve_static_wildcard_and_route_full</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text("/www/app.js", js))`
+      * `Assert true (flash_mock_write_text("/www/app.js", js))`
       * `TEST_ASSERT_NOT_NULL(`
   </details>
 
@@ -2290,7 +2290,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_serve_static_index_fallback</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text("/www/index.html", html))`
+      * `Assert true (flash_mock_write_text("/www/index.html", html))`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
@@ -2300,7 +2300,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_serve_static_gzip_when_accepted</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_file("/www/app.js.gz", gzbody, EMBED_SIZEOF(gzbody) - 1))`
+      * `Assert true (flash_mock_write_file("/www/app.js.gz", gzbody, EMBED_SIZEOF(gzbody) - 1))`
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL(`
@@ -2310,8 +2310,8 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_serve_static_no_gzip_when_not_accepted</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text("/www/app.js", js))`
-      * `Assert true (lfsm_write_text("/www/app.js.gz", "GZIPPED"))`
+      * `Assert true (flash_mock_write_text("/www/app.js", js))`
+      * `Assert true (flash_mock_write_text("/www/app.js.gz", "GZIPPED"))`
       * `TEST_ASSERT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
   </details>
@@ -2320,7 +2320,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_serve_static_traversal_not_leaked</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text("/secret", "topsecret"))`
+      * `Assert true (flash_mock_write_text("/secret", "topsecret"))`
       * `TEST_ASSERT_NULL(`
   </details>
 
@@ -2328,7 +2328,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_serve_static_missing_is_404</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text("/www/exists.txt", "hi"))`
+      * `Assert true (flash_mock_write_text("/www/exists.txt", "hi"))`
       * `TEST_ASSERT_NOT_NULL(`
   </details>
 
@@ -2336,7 +2336,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_serve_static_etag_conditional_get</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text_at("/www/page.html", "<html>hi</html>", 1000))`
+      * `Assert true (flash_mock_write_text_at("/www/page.html", "<html>hi</html>", 1000))`
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert not null (etp)`
       * `TEST_ASSERT_NOT_NULL(`
@@ -2348,7 +2348,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_serve_static_inm_star_list_weak</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text_at("/www/page.html", "<html>hi</html>", 1000))`
+      * `Assert true (flash_mock_write_text_at("/www/page.html", "<html>hi</html>", 1000))`
       * `Assert not null (etp)`
       * `Assert not null (((char *)(embed_address)`
       * `Assert not null (((char *)(embed_address)`
@@ -2361,7 +2361,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_serve_static_last_modified_conditional_get</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text_at("/www/page.html", "<html>hi</html>", 1000))`
+      * `Assert true (flash_mock_write_text_at("/www/page.html", "<html>hi</html>", 1000))`
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL(`
@@ -2377,7 +2377,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_serve_static_ims_field_comparisons</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text_at("/www/page.html", "<html>hi</html>", 1000))`
+      * `Assert true (flash_mock_write_text_at("/www/page.html", "<html>hi</html>", 1000))`
       * `TEST_ASSERT_NOT_NULL((`
       * `TEST_ASSERT_NULL((`
       * `TEST_ASSERT_NOT_NULL(`
@@ -2388,7 +2388,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_serve_static_no_timestamp</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text("/www/page.html", "<html>hi</html>"))`
+      * `Assert true (flash_mock_write_text("/www/page.html", "<html>hi</html>"))`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
@@ -2399,7 +2399,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_serve_static_if_modified_since_malformed</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text_at("/www/page.html", "<html>hi</html>", 1000))`
+      * `Assert true (flash_mock_write_text_at("/www/page.html", "<html>hi</html>", 1000))`
       * `TEST_ASSERT_NOT_NULL((`
       * `TEST_ASSERT_NOT_NULL((`
   </details>
@@ -2408,7 +2408,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_serve_static_cache_control</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text("/www/style.css", css))`
+      * `Assert true (flash_mock_write_text("/www/style.css", css))`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NULL(`
@@ -2545,7 +2545,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_cache_control_null_clears_header</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text("/www/c.txt", body))`
+      * `Assert true (flash_mock_write_text("/www/c.txt", body))`
       * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
@@ -2638,7 +2638,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_static_mount_rejects_non_get_methods</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text("/www/a.txt", body))`
+      * `Assert true (flash_mock_write_text("/www/a.txt", body))`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
   </details>
@@ -19667,7 +19667,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_exc_decoder (19 tests)</b></summary>
+<summary><b>test_exc_decoder (20 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_espressif_published_panic</b></summary>
@@ -19872,6 +19872,15 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     * **Assertions**:
       * `Assert false (save(&g_file_sys, "/crash.bin"))`
       * `Assert equal int (2, g_file_writes)`
+      * `Assert equal int (1, g_file_closed)`
+      * `Assert equal int (1, g_file_removed)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_close_that_fails_removes_the_file</b></summary>
+
+    * **Assertions**:
+      * `Assert false (save(&g_file_sys, "/crash.bin"))`
       * `Assert equal int (1, g_file_closed)`
       * `Assert equal int (1, g_file_removed)`
   </details>
@@ -21145,6 +21154,602 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_flash_fs (39 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_file_comes_back_after_a_restart</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/index.html", PROTOCORE_MNT_WRITE, 1u, 10u))`
+      * `Assert true (put("/large.bin", PROTOCORE_MNT_WRITE, 2u, 2u * SECTOR + 77u))`
+      * `Assert true (put("/empty", PROTOCORE_MNT_WRITE, 0u, 0u))`
+      * `Assert true (FlashFsV.ok)`
+      * `Assert equal int (0, fs->size("/empty"))`
+      * `Assert equal int (-1, fs->size("/absent"))`
+      * `Assert false (fs->exists("/absent"))`
+      * `Assert true (fs->exists("/"))`
+      * `Assert true (fs->stat("/large.bin", &stat))`
+      * `Assert false (stat.is_dir)`
+      * `TEST_ASSERT_EQUAL_UINT32(2u * SECTOR + 77u, stat.size);`
+      * `TEST_ASSERT_EQUAL_UINT32(1000u, stat.mtime);`
+      * `Assert false (fs->stat("/large.bin", EMBED_NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_append_goes_to_the_end_and_erases_little</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/log", PROTOCORE_MNT_WRITE, 0u, 0u))`
+      * `Assert true (fs->seek(h, 0u))`
+      * `Assert equal int (50, fs->write(h, text_out, 50u))`
+      * `Assert equal int (3000, fs->size("/log"))`
+      * `Assert equal int (50, fs->read(h, text_in, 50u))`
+      * `Assert true (protocore_octets_eq(text_in, text_out, 50u))`
+      * `Assert equal int (0, fs->read(h, text_in, 50u))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, FlashFsV.usage.used); // each append went into the one sector of the file`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, FlashFsV.usage.files);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_append_after_one_that_lost_the_power</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/log", PROTOCORE_MNT_WRITE, 1u, 40u))`
+      * `Assert false (put("/log", PROTOCORE_MNT_APPEND, 2u, 40u))`
+      * `Assert true (put("/log", PROTOCORE_MNT_APPEND, 3u, 40u))`
+      * `Assert equal int (80, fs->size("/log"))`
+      * `Assert true (fs->seek(h, 40u))`
+      * `Assert equal int (40, fs->read(h, text_in, 80u))`
+      * `Assert true (protocore_octets_eq(text_in, text_out, 40u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_write_in_the_middle_keeps_the_rest</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 3u, 2u * SECTOR + 100u))`
+      * `Assert true (fs->seek(h, SECTOR - 4u))`
+      * `Assert equal int (8, fs->write(h, "abcdefgh", 8u))`
+      * `Assert true (fs->seek(h, SECTOR - 4u))`
+      * `Assert equal int (8, fs->read(h, text_in, 8u))`
+      * `Assert true (protocore_octets_eq(text_in, "abcdefgh", 8u))`
+      * `Assert true (fs->seek(reader, SECTOR - 4u))`
+      * `Assert equal int (8, fs->read(reader, text_in, 8u))`
+      * `Assert true (protocore_octets_eq(text_in, text_out + SECTOR - 4u, 8u))`
+      * `Assert true (fs->sync(h))`
+      * `Assert true (fs->seek(reader, SECTOR - 4u))`
+      * `Assert equal int (8, fs->read(reader, text_in, 8u))`
+      * `Assert true (protocore_octets_eq(text_in, "abcdefgh", 8u))`
+      * `Assert true (fs->sync(reader))`
+      * `Assert equal int (2u * SECTOR + 100u, fs->read(again, text_in, EMBED_SIZEOF(text_in)))`
+      * `Assert true (protocore_octets_eq(text_in, text_out, 2u * SECTOR + 100u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_gap_reads_as_zero</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/gap", PROTOCORE_MNT_WRITE, 4u, 10u))`
+      * `Assert true (fs->seek(h, SECTOR + 200u))`
+      * `Assert equal int (0, fs->write(h, "x", 0u))`
+      * `Assert equal int (1, fs->write(h, "x", 1u))`
+      * `Assert equal int (SECTOR + 201u, fs->read(r, text_in, EMBED_SIZEOF(text_in)))`
+      * `TEST_ASSERT_EQUAL_UINT32(`
+      * `TEST_ASSERT_EQUAL_UINT8('x', text_in[SECTOR + 200u]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_shorter_version_gives_its_sectors_back</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 5u, 3u * SECTOR))`
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 6u, 20u))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, FlashFsV.usage.used);`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, FlashFsV.usage.used);`
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 0u, 0u))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, FlashFsV.usage.used);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_directories</b></summary>
+
+    * **Assertions**:
+      * `Assert true (fs->mkdir("/www"))`
+      * `Assert false (fs->mkdir("/www"))`
+      * `Assert false (fs->mkdir("/"))`
+      * `Assert false (fs->mkdir("/none/sub"))`
+      * `Assert true (fs->mkdir("/www/img/"))`
+      * `Assert true (put("/www/img/a.png", PROTOCORE_MNT_WRITE, 7u, 30u))`
+      * `Assert true (put("/top", PROTOCORE_MNT_WRITE, 8u, 30u))`
+      * `Assert false (fs->mkdir("/top/sub"))`
+      * `TEST_ASSERT_EQUAL_UINT32(2u, entries("/", name_out));`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, entries("/www", name_out));`
+      * `Assert equal string ("img", name_out)`
+      * `Assert equal int (-1, fs->opendir("/top"))`
+      * `Assert equal int (-1, fs->opendir("/absent"))`
+      * `Assert equal int (-1, fs->opendir("/top/sub"))`
+      * `Assert equal int (-1, fs->open("/www", PROTOCORE_MNT_READ))`
+      * `Assert equal int (-1, fs->open("/", PROTOCORE_MNT_WRITE))`
+      * `Assert equal int (-1, fs->size("/www"))`
+      * `Assert false (fs->rmdir("/www/img"))`
+      * `Assert false (fs->remove("/www/img"))`
+      * `Assert false (fs->rmdir("/top"))`
+      * `Assert false (fs->rmdir("/"))`
+      * `Assert false (fs->rmdir("/absent"))`
+      * `Assert true (fs->remove("/www/img/a.png"))`
+      * `Assert false (fs->remove("/www/img/a.png"))`
+      * `Assert false (fs->remove("/none/a.png"))`
+      * `Assert false (fs->rmdir("/www/img"))`
+      * `Assert true (fs->rmdir("/www/img"))`
+      * `Assert true (fs->rmdir("/www"))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, entries("/", name_out));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_name_that_does_not_fit_the_buffer_ends_the_list</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/name", PROTOCORE_MNT_WRITE, 1u, 1u))`
+      * `Assert false (fs->readdir(h, EMBED_NULL, name_out, 8u))`
+      * `Assert false (fs->readdir(h, &stat, EMBED_NULL, 8u))`
+      * `Assert false (fs->readdir(h, &stat, name_out, 4u))`
+      * `Assert false (fs->readdir(h, &stat, name_out, 8u))`
+      * `Assert false (fs->readdir(file, &stat, name_out, 8u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rename</b></summary>
+
+    * **Assertions**:
+      * `Assert true (fs->mkdir("/a"))`
+      * `Assert true (fs->mkdir("/a/b"))`
+      * `Assert true (fs->mkdir("/empty"))`
+      * `Assert true (put("/a/b/f", PROTOCORE_MNT_WRITE, 9u, 40u))`
+      * `Assert true (put("/new", PROTOCORE_MNT_WRITE, 10u, SECTOR + 1u))`
+      * `Assert true (put("/old", PROTOCORE_MNT_WRITE, 11u, 2u * SECTOR))`
+      * `Assert true (fs->rename("/new", "/moved"))`
+      * `Assert true (fs->rename("/moved", "/new"))`
+      * `Assert true (fs->rename("/new", "/new"))`
+      * `Assert true (fs->rename("/new", "/old"))`
+      * `Assert false (fs->exists("/new"))`
+      * `Assert false (fs->rename("/absent", "/x"))`
+      * `Assert false (fs->rename("/old", "/none/x"))`
+      * `Assert false (fs->rename("/old", "/"))`
+      * `Assert false (fs->rename("/old", "/empty"))`
+      * `Assert false (fs->rename("/a", "/old"))`
+      * `Assert false (fs->rename("/a", "/a/b/c"))`
+      * `Assert false (fs->rename("/empty", "/a"))`
+      * `Assert true (fs->rename("/a", "/empty"))`
+      * `Assert true (put("/open", PROTOCORE_MNT_WRITE, 12u, 5u))`
+      * `Assert false (fs->rename("/old", "/open"))`
+      * `Assert false (fs->remove("/open"))`
+      * `Assert false (fs->exists("/a"))`
+      * `TEST_ASSERT_EQUAL_UINT32(4u, FlashFsV.usage.used);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_limits_of_the_tables</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put(path, PROTOCORE_MNT_WRITE, 1u, 1u))`
+      * `Assert false (put(path, PROTOCORE_MNT_WRITE, 1u, 1u))`
+      * `Assert false (fs->exists(path))`
+      * `Assert false (fs->exists(EMBED_NULL))`
+      * `Assert true (put(name, PROTOCORE_MNT_WRITE, made, 1u))`
+      * `Assert false (fs->mkdir("/more"))`
+      * `Assert equal int (-1, fs->open("/more", PROTOCORE_MNT_APPEND))`
+      * `Assert true (fs->remove(name))`
+      * `Assert true (put("/more", PROTOCORE_MNT_APPEND, 3u, 3u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_limits_of_the_handles</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 1u, 9u))`
+      * `Assert true (h[i] >= 0)`
+      * `Assert equal int (-1, fs->open("/other", PROTOCORE_MNT_WRITE))`
+      * `Assert false (fs->exists("/other"))`
+      * `Assert equal int (-1, fs->opendir("/"))`
+      * `Assert equal int (-1, fs->write(h[0], "x", 1u))`
+      * `Assert equal int (-1, fs->read(h[0], EMBED_NULL, 1u))`
+      * `Assert false (fs->seek(h[0], (embed_u64)SECTORS * SECTOR + 1u))`
+      * `Assert equal int (-1, fs->read(h[0], text_in, 1u))`
+      * `Assert equal int (-1, fs->write(h[0], text_in, 1u))`
+      * `Assert false (fs->sync(h[0]))`
+      * `Assert false (fs->seek(h[0], 0u))`
+      * `Assert true (writer >= 0)`
+      * `Assert equal int (-1, fs->open("/f", PROTOCORE_MNT_WRITE))`
+      * `Assert equal int (-1, fs->open("/f", PROTOCORE_MNT_RDWR))`
+      * `Assert equal int (-1, fs->write(writer, EMBED_NULL, 1u))`
+      * `Assert equal int (-1, fs->open("/absent", PROTOCORE_MNT_READ))`
+      * `Assert equal int (-1, fs->open("/absent", PROTOCORE_MNT_RDWR))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_two_writers_share_the_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (4, fs->write(a, "aaaa", 4u))`
+      * `Assert equal int (4, fs->write(b, "bbbb", 4u))`
+      * `Assert equal int (80, fs->read(r, text_in, 200u))`
+      * `TEST_ASSERT_EQUAL_UINT32(80u, EMBED_CALL(memor.run, MemoriaCfg, .src = text_in, .bytes = 80u, .val = 'a'));`
+      * `Assert equal int (80, fs->read(s, text_in, 200u))`
+      * `TEST_ASSERT_EQUAL_UINT32(80u, EMBED_CALL(memor.run, MemoriaCfg, .src = text_in, .bytes = 80u, .val = 'b'));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_flash_keeps_the_files</b> &mdash; <i>A write that no flash has room for, and a gap that has none.</i></summary>
+
+    * **Objective**: A write that no flash has room for, and a gap that has none.
+    * **Assertions**:
+      * `Assert true (put("/keep", PROTOCORE_MNT_WRITE, 1u, SECTOR))`
+      * `Assert true (written < SECTORS)`
+      * `Assert true (written > SECTORS / 2u)`
+      * `Assert false (fs->sync(h))`
+      * `Assert equal int (0, fs->size("/fill"))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, FlashFsV.usage.used);`
+      * `Assert true (put("/after", PROTOCORE_MNT_WRITE, 3u, 2u * SECTOR))`
+      * `Assert true (fs->seek(big, (embed_u64)SECTORS * SECTOR))`
+      * `Assert equal int (-1, fs->write(big, "x", 1u))`
+      * `Assert true (fs->seek(big, 0u))`
+      * `Assert equal int (-1, fs->write(big, text_out, SECTORS * SECTOR))`
+      * `Assert true (fs->seek(big, (embed_u64)FlashFsV.usage.sectors * SECTOR - 1u))`
+      * `Assert equal int (-1, fs->write(big, "x", 1u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_log_goes_from_bank_to_bank</b> &mdash; <i>The erases go round the data area.</i></summary>
+
+    * **Objective**: The erases go round the data area.
+    * **Assertions**:
+      * `Assert true (fs->mkdir("/d"))`
+      * `Assert true (put("/d/static", PROTOCORE_MNT_WRITE, 77u, SECTOR + 5u))`
+      * `Assert true (put("/d/changes", PROTOCORE_MNT_WRITE, i, 100u))`
+      * `Assert true (FlashFsV.usage.commits > 3u)`
+      * `Assert true message (high < 500u / 10u, "one sector has too many erases")`
+      * `Assert true message (high - low < 20u, "the erases do not spread")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_bad_sector_goes_out_of_use</b> &mdash; <i>A bad sector of the log: the state goes to the other bank.</i></summary>
+
+    * **Objective**: A bad sector of the log: the state goes to the other bank.
+    * **Assertions**:
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, i, 300u))`
+      * `Assert true (put("/g", PROTOCORE_MNT_WRITE, 5u, 10u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_record_that_the_flash_refuses</b> &mdash; <i>The bank in use takes no more records, and the other one does.</i></summary>
+
+    * **Objective**: The bank in use takes no more records, and the other one does.
+    * **Assertions**:
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 1u, 10u))`
+      * `Assert false (fs->mkdir("/d"))`
+      * `Assert true (fs->mkdir("/d"))`
+      * `Assert true (put("/g", PROTOCORE_MNT_WRITE, 2u, 10u))`
+      * `Assert true (fs->remove("/g"))`
+      * `Assert true (fs->exists("/d"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_flash_that_takes_nothing_more</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 1u, 10u))`
+      * `Assert true (fs->mkdir("/d"))`
+      * `Assert equal int (1, fs->write(h, "x", 1u))`
+      * `Assert false (fs->sync(h))`
+      * `Assert false (fs->mkdir("/e"))`
+      * `Assert false (fs->rmdir("/d"))`
+      * `Assert equal int (-1, fs->open("/f", PROTOCORE_MNT_READ))`
+      * `Assert true (fs->exists("/d"))`
+      * `Assert false (put("/g", PROTOCORE_MNT_WRITE, 1u, 10u))`
+      * `Assert false (FlashFsV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_flash_that_programs_sixteen_octets</b></summary>
+
+    * **Assertions**:
+      * `Assert true (FlashFsV.ok)`
+      * `Assert true (put("/log", PROTOCORE_MNT_APPEND, 1u, 16u + i % 2u))`
+      * `Assert equal int (20 * 33, fs->size("/log"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_what_a_mount_refuses</b></summary>
+
+    * **Assertions**:
+      * `Assert false (FlashFsV.ok)`
+      * `Assert true (FlashFsV.blank)`
+      * `Assert null (FlashFsV.backend)`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, flash.operations);`
+      * `Assert false (FlashFsV.ok)`
+      * `Assert false (FlashFsV.blank)`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, flash.operations);`
+      * `Assert false (FlashFsV.ok)`
+      * `Assert false (FlashFsV.ok)`
+      * `Assert false (FlashFsV.ok)`
+      * `Assert false (FlashFsV.ok)`
+      * `Assert false (FlashFsV.ok)`
+      * `Assert false (FlashFsV.ok)`
+      * `Assert false (FlashFsV.ok)`
+      * `Assert false (FlashFsV.ok)`
+      * `Assert false (FlashFsV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_unmount_gives_each_open_file_to_the_flash</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (40, fs->write(h, text_out, 40u))`
+      * `Assert true (FlashFsV.ok)`
+      * `Assert null (FlashFsV.backend)`
+      * `Assert false (fs->exists("/f"))`
+      * `Assert equal int (-1, fs->read(h, text_in, 1u))`
+      * `Assert true (fs->stat("/f", &stat))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, stat.mtime); // no clock, and thus no date`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_unmount_that_loses_a_file</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (1, fs->write(lost, "x", 1u))`
+      * `Assert true (same >= 0)`
+      * `Assert false (FlashFsV.ok)`
+      * `Assert equal int (0, fs->size("/lost"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_no_two_versions_are_the_same</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, i, 40u))`
+      * `Assert true (fs->stat("/f", &stat))`
+      * `Assert true (stat.version > before)`
+      * `Assert true (fs->rename("/f", "/g"))`
+      * `Assert true (fs->stat("/g", &stat))`
+      * `TEST_ASSERT_EQUAL_UINT32(before, stat.version); // the content is the same`
+      * `Assert true (fs->remove("/g"))`
+      * `Assert true (FlashFsV.usage.commits > 2u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_two_names_with_the_same_hash</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/agdg", PROTOCORE_MNT_WRITE, 1u, 11u))`
+      * `Assert false (fs->exists("/baaa"))`
+      * `Assert true (put("/baaa", PROTOCORE_MNT_WRITE, 2u, 22u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_file_in_many_pieces</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SECTOR, fs->write(a, text_out, SECTOR))`
+      * `Assert equal int (SECTOR, fs->write(b, text_out, SECTOR))`
+      * `Assert true (fs->sync(b))`
+      * `Assert false (fs->sync(a))`
+      * `Assert equal int (0, fs->size("/a"))`
+      * `Assert equal int (SECTOR, fs->read(h, text_in, SECTOR))`
+      * `Assert true (protocore_octets_eq(text_in, text_out, SECTOR))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_changes_in_two_places_of_a_file</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 1u, 3u * SECTOR))`
+      * `Assert equal int (3, fs->write(h, "one", 3u))`
+      * `Assert equal int (3, fs->write(h, "two", 3u))`
+      * `Assert true (fs->seek(h, 2u * SECTOR))`
+      * `Assert equal int (5, fs->write(h, "three", 5u))`
+      * `Assert true (fs->seek(h, 0u))`
+      * `Assert equal int (4, fs->write(h, "four", 4u))`
+      * `Assert equal int (3u * SECTOR, fs->read(r, text_in, EMBED_SIZEOF(text_in)))`
+      * `Assert true (protocore_octets_eq(text_in, text_out, 3u * SECTOR))`
+      * `TEST_ASSERT_EQUAL_UINT32(3u, FlashFsV.usage.used);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_four_bad_sectors_end_a_write</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 1u, 10u))`
+      * `Assert false (put("/f", PROTOCORE_MNT_WRITE, 2u, 10u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_sector_that_fails_in_the_middle</b> &mdash; <i>The octets that follow the end go into the same sector first, and that sector has the file of the log.</i></summary>
+
+    * **Objective**: The octets that follow the end go into the same sector first, and that sector has the file of the log.
+    * **Assertions**:
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 1u, 700u))`
+      * `Assert equal int (2000, fs->write(h, text_out, 2000u))`
+      * `Assert true (fs->close(h))`
+      * `Assert equal int (2700, fs->read(r, text_in, 3000u))`
+      * `Assert true (protocore_octets_eq(text_in + 700, text_out, 2000u))`
+      * `Assert true (protocore_octets_eq(text_in, text_out, 700u))`
+      * `Assert true (put("/g", PROTOCORE_MNT_WRITE, 3u, SECTOR))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_writer_that_lost_an_octet</b> &mdash; <i>The octets of one writer are in the page, and another writer sends them out.</i></summary>
+
+    * **Objective**: The octets of one writer are in the page, and another writer sends them out.
+    * **Assertions**:
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 1u, 300u))`
+      * `Assert true (other >= 0)`
+      * `Assert equal int (-1, fs->write(h, text_out, 600u))`
+      * `Assert equal int (-1, fs->write(h, text_out, 1u))`
+      * `Assert true (fs->seek(h, 0u))`
+      * `Assert equal int (-1, fs->read(h, text_in, 1u))`
+      * `Assert false (fs->sync(h))`
+      * `Assert false (fs->close(h))`
+      * `Assert equal int (5, fs->write(late, text_out, 5u))`
+      * `Assert equal int (5, fs->write(other, text_out, 5u))`
+      * `Assert equal int (5, fs->write(late, text_out, 5u))`
+      * `Assert false (fs->close(other))`
+      * `Assert true (fs->close(late))`
+      * `Assert equal int (10, fs->size("/f"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_page_that_no_sector_takes</b> &mdash; <i>The rest of a sector does not go out when the writer goes to the next one.</i></summary>
+
+    * **Objective**: The rest of a sector does not go out when the writer goes to the next one.
+    * **Assertions**:
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 1u, 2u * SECTOR))`
+      * `Assert equal int (300, fs->write(h, text_out, 300u))`
+      * `Assert equal int (-1, fs->write(h, text_out, 300u))`
+      * `Assert false (fs->close(h))`
+      * `Assert equal int (5, fs->write(next, text_out, 5u))`
+      * `Assert true (fs->seek(next, SECTOR))`
+      * `Assert equal int (-1, fs->write(next, text_out, 5u))`
+      * `Assert false (fs->close(next))`
+      * `Assert equal int (0, fs->size("/g"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_read_that_fails_while_a_sector_moves</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 1u, 40u))`
+      * `Assert equal int (300, fs->write(h, text_out, 300u))`
+      * `Assert true (flash.bad < SECTORS)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_writer_goes_back_in_a_sector</b></summary>
+
+    * **Assertions**:
+      * `Assert true (fs->seek(h, at))`
+      * `Assert equal int (count, fs->write(h, text_out, count))`
+      * `Assert true (fs->close(h))`
+      * `Assert true (size > 3000)`
+      * `Assert true (protocore_octets_eq(text_in, want, (embed_word)size))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, FlashFsV.usage.used);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_log_that_is_full</b></summary>
+
+    * **Assertions**:
+      * `Assert true (fs->mkdir("/d"))`
+      * `Assert true (fs->rmdir("/d"))`
+      * `Assert true (fs->mkdir("/d"))`
+      * `Assert true (flash.cell[SECTOR - 16u] != 0xFFu)`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, FlashFsV.usage.commits);`
+      * `Assert true (fs->exists("/d"))`
+      * `Assert false (fs->mkdir("/e"))`
+      * `Assert true (fs->exists("/d"))`
+      * `Assert false (fs->mkdir("/e"))`
+      * `Assert false (fs->rmdir("/d"))`
+      * `Assert equal int (-1, h)`
+      * `Assert true (fs->mkdir("/e"))`
+      * `TEST_ASSERT_EQUAL_UINT32(2u, FlashFsV.usage.commits);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_format_that_loses_the_power</b></summary>
+
+    * **Assertions**:
+      * `Assert false (FlashFsV.ok)`
+      * `Assert null (FlashFsV.backend)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_records_with_wrong_fields</b> &mdash; <i>The record is good, and thus each refusal below has one cause.</i></summary>
+
+    * **Objective**: The record is good, and thus each refusal below has one cause.
+    * **Assertions**:
+      * `TEST_ASSERT_TRUE(`
+      * `Assert true (fs->exists("/zz"))`
+      * `Assert true (mounts_with((Record){.bytes = 32u, .type = 2u, .node = 1u, .parent = 5u, .body = NAME_BODY(2u)}))`
+      * `TEST_ASSERT_FALSE(`
+      * `TEST_ASSERT_FALSE(`
+      * `TEST_ASSERT_FALSE(`
+      * `Assert false (mounts_with((Record){.bytes = 16u, .type = 4u, .node = 16u}))`
+      * `Assert false (mounts_with((Record){.bytes = 16u, .type = 9u, .node = 0u}))`
+      * `Assert false (mounts_with((Record){.bytes = 32u, .type = 3u, .node = 7u, .size = 0u}))`
+      * `Assert false (mounts_with((Record){.bytes = 32u, .type = 3u, .node = 0u, .parent = 60000u}))`
+      * `Assert false (mounts_with((Record){.bytes = 32u, .type = 3u, .node = 0u, .parent = 2u}))`
+      * `TEST_ASSERT_FALSE(mounts_with(`
+      * `TEST_ASSERT_FALSE(mounts_with(`
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 1u, 10u))`
+      * `Assert true (FlashFsV.ok)`
+      * `TEST_ASSERT_EQUAL_UINT32(2u, FlashFsV.usage.commits);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_file_without_one_of_its_sectors</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_TRUE(`
+      * `Assert true (FlashFsV.ok)`
+      * `Assert equal int (SECTOR, fs->read(h, text_in, EMBED_SIZEOF(text_in)))`
+      * `Assert equal int (-1, fs->read(h, text_in, 1u))`
+      * `Assert true (fs->seek(h, 0u))`
+      * `Assert equal int (1, fs->write(h, "x", 1u))`
+      * `Assert true (fs->seek(h, SECTOR + 4u))`
+      * `Assert equal int (-1, fs->write(h, "x", 1u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_heads_of_a_bank_with_wrong_fields</b></summary>
+
+    * **Assertions**:
+      * `Assert false (FlashFsV.ok)`
+      * `Assert false (FlashFsV.blank)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_read_that_fails_in_a_mount</b></summary>
+
+    * **Assertions**:
+      * `Assert true (fs->mkdir("/d"))`
+      * `Assert true (put("/d/a", PROTOCORE_MNT_WRITE, 1u, SECTOR + 9u))`
+      * `Assert true (put("/b", PROTOCORE_MNT_WRITE, 2u, 9u))`
+      * `Assert true (put("/b", PROTOCORE_MNT_APPEND, 3u, 9u))`
+      * `Assert false message (FlashFsV.ok, "a mount without all of its log")`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(before, flash_sum(), "the mount changed the log");`
+      * `Assert true (FlashFsV.ok)`
+      * `Assert equal int (18, fs->size("/b"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_read_that_fails_in_a_call</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/keep", PROTOCORE_MNT_WRITE, 1u, 30u))`
+      * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 2u, 2u * SECTOR))`
+      * `Assert true (FlashFsV.ok)`
+      * `Assert true (fs->exists("/f") != fs->exists("/d/f"))`
+      * `Assert true (names_in_root() <= 3u)`
+      * `Assert true (reads > 20u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_power_goes_off_at_each_operation</b> &mdash; <i>The power goes off one more time, while the mount makes the log good.</i></summary>
+
+    * **Objective**: The power goes off one more time, while the mount makes the log good.
+    * **Assertions**:
+      * `Assert true message (FlashFsV.usage.commits > 1u, "the log must change its bank in this test")`
+      * `Assert true (operations > 300u)`
+      * `Assert true (flash.dead)`
+      * `Assert true message (FlashFsV.ok, "the filesystem does not mount after a loss of power")`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(NO_CUT, cut, "this cut gave a state that no change made");`
+      * `Assert true (put("/after", PROTOCORE_MNT_WRITE, cut, 200u))`
+      * `Assert false (flash.wrong)`
   </details>
 
 </details>
@@ -25579,7 +26184,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_h3_conn (42 tests)</b></summary>
+<summary><b>test_h3_conn (43 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_request_dispatch_and_response</b></summary>
@@ -25722,12 +26327,13 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_h3_error_before_app_keys_falls_back_to_transport</b></summary>
+    <summary><b>test_h3_error_before_app_keys_closes_the_connection</b> &mdash; <i>The connection gives the code of the application in a 1-RTT packet alone (RFC 9000 sec 10.2.3).</i></summary>
 
+    * **Objective**: The connection gives the code of the application in a 1-RTT packet alone (RFC 9000 sec 10.2.3).
     * **Assertions**:
       * `Assert true (g_qc.close_queued)`
-      * `Assert false (g_qc.close_is_app)`
-      * `TEST_ASSERT_EQUAL_UINT64(QUIC_ERR_APPLICATION, g_qc.close_error);`
+      * `Assert true (g_qc.close_is_app)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_FRAME_UNEXPECTED, g_qc.close_error);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -25868,6 +26474,14 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     * **Assertions**:
       * `Assert false (g_qc.close_queued)`
       * `Assert equal (i < 3u, g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_CLOSED_CRITICAL_STREAM, g_qc.close_error);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_end_of_a_control_stream_of_the_server_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (g_qc.close_queued)`
       * `TEST_ASSERT_EQUAL_UINT64(H3_CLOSED_CRITICAL_STREAM, g_qc.close_error);`
   </details>
 
@@ -30854,7 +31468,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_iid (13 tests)</b></summary>
+<summary><b>test_idemip_net_iid (14 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_link_local_identifier_is_not_the_eui64</b></summary>
@@ -30925,6 +31539,15 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
       * `TEST_ASSERT_EQUAL_INT32((long)IDEMIP_IID_SECRET_BYTES, key_read(key));`
       * `Assert true (host_peer_ipv6_up(&global_again))`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(global.bytes, global_again.bytes, IDEMIP_IP6_ADDR_LEN);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_key_that_the_store_loses_goes_to_it_again</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(EMBED_NULL))`
+      * `Assert false (MntRam.backend(suite_mnt_work)->exists("/" PROTOCORE_NET_IID_KEY_FILE))`
+      * `TEST_ASSERT_EQUAL_INT32((long)IDEMIP_IID_SECRET_BYTES, key_read(key));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -37632,171 +38255,6 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_lfs_mock (15 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_format_mounts_an_empty_volume</b></summary>
-
-    * **Assertions**:
-      * `Assert false (b->exists("/nothing.txt"))`
-      * `Assert greater or equal int (0, d)`
-      * `Assert false (b->readdir(d, &st, name, EMBED_SIZEOF(name)))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_write_then_read_round_trips</b></summary>
-
-    * **Assertions**:
-      * `Assert greater or equal int (0, h)`
-      * `TEST_ASSERT_EQUAL_INT(`
-      * `Assert true (b->exists("/a.txt"))`
-      * `Assert equal int ((long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX)`
-      * `Assert greater or equal int (0, h)`
-      * `Assert equal int ((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX)`
-      * `Assert equal string (body, back)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_seek_reads_from_the_offset</b></summary>
-
-    * **Assertions**:
-      * `Assert true (lfsm_write_text("/s.txt", "0123456789"))`
-      * `Assert true (b->seek(h, 4))`
-      * `Assert equal int (6, b->read(h, back, EMBED_SIZEOF(back)))`
-      * `Assert equal string ("456789", back)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_directory_lists_its_children_only</b></summary>
-
-    * **Assertions**:
-      * `Assert true (b->mkdir("/d"))`
-      * `Assert true (lfsm_write_text("/d/one.txt", "1"))`
-      * `Assert true (lfsm_write_text("/d/two.txt", "22"))`
-      * `Assert true (b->mkdir("/d/sub"))`
-      * `Assert greater or equal int (0, d)`
-      * `Assert not equal (0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = (".")`
-      * `Assert not equal (0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("..")`
-      * `Assert equal int (2, files)`
-      * `Assert equal int (1, dirs)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_stat_tells_a_directory_from_a_file</b></summary>
-
-    * **Assertions**:
-      * `Assert true (b->mkdir("/dir"))`
-      * `Assert true (lfsm_write_text("/f.txt", "abc"))`
-      * `Assert true (b->stat("/dir", &st))`
-      * `Assert true (st.is_dir)`
-      * `TEST_ASSERT_EQUAL_UINT64(0, st.size);`
-      * `Assert true (b->stat("/f.txt", &st))`
-      * `Assert false (st.is_dir)`
-      * `TEST_ASSERT_EQUAL_UINT64(3, st.size);`
-      * `Assert false (b->stat("/absent", &st))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rename_and_remove</b></summary>
-
-    * **Assertions**:
-      * `Assert true (lfsm_write_text("/from.txt", "x"))`
-      * `Assert true (b->rename("/from.txt", "/to.txt"))`
-      * `Assert false (b->exists("/from.txt"))`
-      * `Assert true (b->exists("/to.txt"))`
-      * `Assert true (b->remove("/to.txt"))`
-      * `Assert false (b->exists("/to.txt"))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_append_adds_to_the_end</b></summary>
-
-    * **Assertions**:
-      * `Assert true (lfsm_write_text("/ap.txt", "one"))`
-      * `Assert greater or equal int (0, h)`
-      * `Assert equal int (3, b->write(h, "two", 3))`
-      * `Assert equal int (6, b->size("/ap.txt"))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_open_missing_for_read_fails</b></summary>
-
-    * **Assertions**:
-      * `Assert equal int (-1, b->open("/nope.txt", PROTOCORE_MNT_READ))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_full_volume_refuses_rather_than_pretending</b></summary>
-
-    * **Assertions**:
-      * `Assert greater or equal int (0, h)`
-      * `Assert less than int (0, rc)`
-      * `Assert less than int (LFSM_BLOCK_SIZE * LFSM_BLOCK_COUNT * 2, total)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_fill_volume_leaves_nothing_creatable</b></summary>
-
-    * **Assertions**:
-      * `Assert equal int (-1, b->open("/after_fill.txt", PROTOCORE_MNT_WRITE))`
-      * `Assert false (b->mkdir("/after_fill_dir"))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_fill_leaving_room_still_creates_but_cannot_write</b></summary>
-
-    * **Assertions**:
-      * `Assert greater or equal int (0, h)`
-      * `Assert less than int (8 * (int)EMBED_SIZEOF(big), total)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_read_one_file_while_writing_another</b></summary>
-
-    * **Assertions**:
-      * `Assert true (lfsm_write_text("/src.txt", "source-bytes"))`
-      * `Assert greater or equal int (0, r)`
-      * `Assert greater or equal int (0, w)`
-      * `Assert equal int (n, b->write(w, buf, (embed_word)n))`
-      * `Assert equal int (12, b->size("/dst.txt"))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_two_writers_at_once</b></summary>
-
-    * **Assertions**:
-      * `Assert greater or equal int (0, a)`
-      * `Assert greater or equal int (0, c)`
-      * `Assert equal int (4, b->write(a, "aaaa", 4))`
-      * `Assert equal int (4, b->write(c, "bbbb", 4))`
-      * `Assert equal int (160, b->size("/a.bin"))`
-      * `Assert equal int (160, b->size("/b.bin"))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_store_still_answers_after_a_full_fill</b></summary>
-
-    * **Assertions**:
-      * `Assert true (lfsm_write_text("/keep.txt", "kept"))`
-      * `Assert greater or equal int (0, h)`
-      * `Assert equal int (4, b->read(h, buf, EMBED_SIZEOF(buf)))`
-      * `Assert true (b->exists("/keep.txt"))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_medium_error_refuses_a_write_and_leaves_the_store_usable</b></summary>
-
-    * **Assertions**:
-      * `Assert true (lfsm_write_text("/before.txt", "ok"))`
-      * `Assert true (h < 0 || rc < 7)`
-      * `Assert true (b->exists("/before.txt"))`
-      * `Assert true (lfsm_write_text("/after.txt", "still-here"))`
-      * `Assert equal int (10, b->size("/after.txt"))`
-  </details>
-
-</details>
-
-<details>
 <summary><b>test_link_manager (8 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -40283,7 +40741,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_mnt (53 tests)</b></summary>
+<summary><b>test_mnt (54 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_bound_root_is_a_directory_of_the_store</b></summary>
@@ -40716,6 +41174,17 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
       * `Assert true (b->exists("/a"))`
       * `Assert true (b->exists(LONG))`
       * `Assert false (b->exists("/abcdefghij"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_close_that_fails_is_a_write_that_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Fs.ok)`
+      * `Assert false (Fs.ok)`
+      * `Assert true (Fs.io.handle >= 0)`
+      * `Assert false (Fs.ok)`
+      * `Assert false (MntRam.backend(mnt_work)->close(9))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -54799,7 +55268,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_quic_conn (109 tests)</b></summary>
+<summary><b>test_quic_conn (139 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_full_handshake_and_stream</b></summary>
@@ -54973,6 +55442,58 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
       * `Assert false (QuicConnV.ok)`
       * `Assert false (QuicConnV.ok)`
       * `Assert false (QuicConnV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_recv_lengths_past_a_word</b> &mdash; <i>The first six are in the Length field, behind an empty token.</i></summary>
+
+    * **Objective**: The first six are in the Length field, behind an empty token.
+    * **Assertions**:
+      * `Assert false (QuicConnV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s14_1_an_initial_in_a_small_datagram_has_no_effect</b></summary>
+
+    * **Assertions**:
+      * `Assert true (dl < 200u)`
+      * `Assert false (QuicConnV.closed)`
+      * `Assert true (QuicConnV.closed)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s14_1_the_first_flight_has_whole_datagrams</b></summary>
+
+    * **Assertions**:
+      * `Assert true (came >= 1200u)`
+      * `Assert true (first_flight(cap) <= 3u * came)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s8_1_the_flight_stops_at_three_times_the_octets</b></summary>
+
+    * **Assertions**:
+      * `Assert true (sent > 0u)`
+      * `Assert true (sent <= 300u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s19_16_a_retired_id_closes_the_connection</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s19_15_a_new_id_from_a_client_with_an_empty_one</b></summary>
+
+    * **Assertions**:
+      * `Assert false (g_qc.close_queued)`
+      * `Assert true (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(QUIC_ERR_PROTOCOL_VIOLATION, g_qc.close_error);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s4_5_a_final_size_past_the_limit_of_the_stream</b></summary>
+
   </details>
 
   <details style="margin-left: 20px;">
@@ -55274,19 +55795,21 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_quic_conn_server_control_streams</b> &mdash; <i>The client must not end a control stream (RFC 9114 sec 6.2.1), and the server does not end it either.</i></summary>
+    <summary><b>test_quic_conn_server_control_streams</b> &mdash; <i>The entries are free when the client has the data, and it can then open more requests.</i></summary>
 
-    * **Objective**: The client must not end a control stream (RFC 9114 sec 6.2.1), and the server does not end it either.
+    * **Objective**: The entries are free when the client has the data, and it can then open more requests.
     * **Assertions**:
       * `Assert equal uint (1, queue_stream(id, "\x02", 1, EMBED_FALSE))`
       * `Assert true (send_app() > 0)`
-      * `Assert false (entry_of(3)->tx_reset)`
       * `Assert null (entry_of(3))`
       * `Assert null (entry_of(7))`
       * `Assert null (entry_of(11))`
       * `Assert equal uint (0, g_closed_count)`
       * `TEST_ASSERT_EQUAL_UINT64(before + 3u, g_qc.bidi.limit);`
       * `Assert false (g_qc.close_queued)`
+      * `Assert equal uint (1, g_closed_count)`
+      * `TEST_ASSERT_EQUAL_UINT64(7, g_closed_id);`
+      * `Assert equal uint (1, g_closed_count)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -55308,6 +55831,296 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
       * `Assert true (sent_frame(QUIC_FT_PATH_RESPONSE, &f))`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(ask + 1, f.path.data, 8);`
       * `Assert equal uint (0, send_app())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s9_3_the_connection_follows_its_client</b> &mdash; <i>The client goes back, and that address has no need of a second test.</i></summary>
+
+    * **Objective**: The client goes back, and that address has no need of a second test.
+    * **Assertions**:
+      * `Assert greater or equal uint (1200u, send_app())`
+      * `TEST_ASSERT_EQUAL_UINT16(HOME.port, QuicConnV.peer->port);`
+      * `Assert true (sent_frame(QUIC_FT_PATH_CHALLENGE, &f))`
+      * `Assert false (sent_frame(QUIC_FT_ACK, &f))`
+      * `Assert greater or equal uint (1200u, questions(&g_away, there))`
+      * `Assert false (protocore_octets_eq(here, there, 8u))`
+      * `Assert false (g_qc.path[1].proven)`
+      * `Assert true (g_qc.path[1].proven)`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_good);`
+      * `Assert false (g_qc.path[1].test)`
+      * `Assert true (g_qc.path[0].test)`
+      * `Assert true (send_app() > 0u)`
+      * `Assert equal string (g_away.ip, QuicConnV.peer->ip)`
+      * `Assert true (sent_frame(QUIC_FT_STREAM, &f))`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_qc.path_now);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_qc.path_good);`
+      * `Assert true (g_qc.path[1].test)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s8_2_1_a_small_question_brings_a_large_one</b></summary>
+
+    * **Assertions**:
+      * `Assert true (questions(&g_away, asked) > 0u)`
+      * `Assert true (g_qc.path[1].went <= 3u * came)`
+      * `Assert true (g_qc.path[1].proven)`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_qc.path_good);`
+      * `Assert greater or equal uint (1200u, questions(&g_away, asked))`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_good);`
+      * `Assert false (g_qc.path[1].test)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s9_3_2_a_false_address_does_not_keep_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (questions(&g_away, first) > 0u)`
+      * `Assert equal uint (0u, questions(&g_away, second))`
+      * `Assert equal uint (0u, questions(&g_away, second))`
+      * `Assert greater or equal uint (1200u, questions(&g_away, second))`
+      * `Assert false (protocore_octets_eq(first, second, 8u))`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_now);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_qc.path_now);`
+      * `Assert false (g_qc.path[1].proven)`
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT16(HOME.port, QuicConnV.peer->port);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s8_2_3_the_answer_to_each_question_counts</b></summary>
+
+    * **Assertions**:
+      * `Assert true (questions(&g_away, first) > 0u)`
+      * `Assert true (questions(&g_away, second) > 0u)`
+      * `Assert false (g_qc.path[1].proven)`
+      * `Assert true (g_qc.path[1].proven)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s8_2_2_a_probe_gets_its_answer_and_no_more</b> &mdash; <i>Sec 8.1: the answer to a small datagram stays below three times its octets.</i></summary>
+
+    * **Objective**: Sec 8.1: the answer to a small datagram stays below three times its octets.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_qc.path_now);`
+      * `Assert greater or equal uint (1200u, send_app())`
+      * `TEST_ASSERT_EQUAL_UINT16(g_away.port, QuicConnV.peer->port);`
+      * `Assert true (sent_frame(QUIC_FT_PATH_RESPONSE, &f))`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(ASK + 1, f.path.data, 8);`
+      * `Assert false (sent_frame(QUIC_FT_ACK, &f))`
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT16(HOME.port, QuicConnV.peer->port);`
+      * `Assert true (sent_frame(QUIC_FT_ACK, &f))`
+      * `Assert true (small > 0u && small < 200u)`
+      * `TEST_ASSERT_EQUAL_UINT16(g_away.port, QuicConnV.peer->port);`
+      * `Assert greater or equal uint (1200u, send_app())`
+      * `Assert true (sent_frame(QUIC_FT_PATH_RESPONSE, &f))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s9_3_a_late_packet_does_not_move_the_connection</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_qc.path_now);`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_now);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s9_no_path_before_its_time</b></summary>
+
+    * **Assertions**:
+      * `Assert false (QuicConnV.ok)`
+      * `TEST_ASSERT_EQUAL_UINT64(came, g_qc.path[0].came);`
+      * `Assert false (g_qc.path[1].used)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_two_probes_on_two_paths</b></summary>
+
+    * **Assertions**:
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT16(g_away.port, QuicConnV.peer->port);`
+      * `Assert true (sent_frame(QUIC_FT_PATH_RESPONSE, &f))`
+      * `TEST_ASSERT_EQUAL_UINT8(2u, f.path.data[0]);`
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT16(HOME.port, QuicConnV.peer->port);`
+      * `Assert true (sent_frame(QUIC_FT_PATH_RESPONSE, &f))`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, f.path.data[0]);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_qc.answers);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_that_goes_there_and_back</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_now);`
+      * `Assert true (g_qc.path[0].test && g_qc.path[1].test)`
+      * `Assert true (send_app() > 0u)`
+      * `Assert true (sent_frame(QUIC_FT_PATH_CHALLENGE, &f))`
+      * `Assert true (questions(&g_away, there) > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_good);`
+      * `Assert false (g_qc.path[0].test)`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_good);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_with_an_empty_id</b></summary>
+
+    * **Assertions**:
+      * `Assert true (g_qc.established)`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_qc.dcid_len);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_qc.ids[0].len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_new_address_takes_the_entry_of_an_old_one</b> &mdash; <i>More questions than the engine keeps have no answer.</i></summary>
+
+    * **Objective**: More questions than the engine keeps have no answer.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_now);`
+      * `TEST_ASSERT_EQUAL_UINT8(2u, g_qc.answers);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_qc.answer[0].path);`
+      * `TEST_ASSERT_EQUAL_UINT8(2u, g_qc.answer[1].path);`
+      * `Assert equal string (g_away.ip, g_qc.path[2].peer.ip)`
+      * `Assert true (g_qc.path[0].used && g_qc.path[1].used)`
+      * `TEST_ASSERT_EQUAL_UINT8(QUIC_PATH_ANSWERS, g_qc.answers);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_question_needs_the_generator</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, questions(&g_away, asked))`
+      * `Assert true (g_qc.path[1].ask)`
+      * `Assert greater or equal uint (1200u, questions(&g_away, asked))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_entries_need_an_address</b></summary>
+
+    * **Assertions**:
+      * `Assert false (QuicConnV.ok)`
+      * `Assert false (QuicConnV.ok)`
+      * `Assert false (QuicConnV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s5_1_2_the_client_takes_its_id_back</b> &mdash; <i>An ACK of a packet that went out three packets later shows the loss of the frame.</i></summary>
+
+    * **Objective**: An ACK of a packet that went out three packets later shows the loss of the frame.
+    * **Assertions**:
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT8(255u, retired());`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(CLIENT_SCID, g_qc.dcid, 4u);`
+      * `Assert false (g_qc.close_queued)`
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, retired());`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(SECOND, QuicConnV.send_args.out + 1, 4u); // the packet goes to the new ID`
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT8(255u, retired());`
+      * `Assert true (send_app() > 0u)`
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, retired());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s19_15_an_id_that_comes_too_late</b></summary>
+
+    * **Assertions**:
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, retired());`
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, retired());`
+      * `TEST_ASSERT_EQUAL_UINT8(3u, g_qc.dcid[0]);`
+      * `Assert false (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT8(3u, g_qc.dcid[0]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s5_1_1_too_many_ids</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s5_1_2_too_many_frames_with_no_ack</b></summary>
+
+    * **Assertions**:
+      * `Assert false (g_qc.close_queued)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s10_2_2_nothing_goes_out_after_the_close_of_the_client</b></summary>
+
+    * **Assertions**:
+      * `Assert true (g_qc.draining)`
+      * `Assert equal uint (0u, send_app())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s10_2_1_the_close_answers_a_late_packet</b> &mdash; <i>Sec 10.2.2: after the close of the client, nothing goes out.</i></summary>
+
+    * **Objective**: Sec 10.2.2: after the close of the client, nothing goes out.
+    * **Assertions**:
+      * `Assert true (send_app() > 0u)`
+      * `Assert equal int (QUIC_ERR_INTERNAL, closes_with(QUIC_FT_CONNECTION_CLOSE))`
+      * `Assert equal uint (0u, send_app())`
+      * `Assert equal (ANSWER[pn], send_app() > 0u)`
+      * `Assert equal int (ANSWER[pn] ? QUIC_ERR_INTERNAL : -1, closes_with(QUIC_FT_CONNECTION_CLOSE))`
+      * `Assert true (g_qc.draining)`
+      * `Assert equal uint (0u, send_app())`
+      * `Assert false (QuicConnV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s10_2_3_the_close_at_each_level</b></summary>
+
+    * **Assertions**:
+      * `Assert not equal (PROTOCORE_WORD_MAX, len)`
+      * `TEST_ASSERT_EQUAL_UINT8(TYPE[i], type);`
+      * `Assert true (QuicFrame.parse(quic_frame_work, plain, len, &f) > 0u)`
+      * `TEST_ASSERT_EQUAL_HEX64(QUIC_FT_CONNECTION_CLOSE, f.type);`
+      * `TEST_ASSERT_EQUAL_HEX64(app != 0u ? QUIC_ERR_APPLICATION : QUIC_ERR_INTERNAL, f.close.error_code);`
+      * `Assert true (off < n)`
+      * `Assert not equal (PROTOCORE_WORD_MAX, len)`
+      * `Assert true (QuicFrame.parse(quic_frame_work, plain, len, &f) > 0u)`
+      * `TEST_ASSERT_EQUAL_HEX64(app != 0u ? QUIC_FT_CONNECTION_CLOSE_APP : QUIC_FT_CONNECTION_CLOSE, f.type);`
+      * `TEST_ASSERT_EQUAL_HEX64(app != 0u ? 0x77u : QUIC_ERR_INTERNAL, f.close.error_code);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s10_1_the_idle_time_of_both_ends</b></summary>
+
+    * **Assertions**:
+      * `Assert false (QuicConnV.idle)`
+      * `Assert false (QuicConnV.idle)`
+      * `Assert false (QuicConnV.idle)`
+      * `Assert true (QuicConnV.idle)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s10_1_the_first_packet_starts_the_idle_time_again</b></summary>
+
+    * **Assertions**:
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT32(100u, g_qc.idle_ms);`
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT32(100u, g_qc.idle_ms);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s12_2_one_connection_id_in_a_datagram</b> &mdash; <i>The second packet: the same ID, the ID of the server, or a first packet from another source.</i></summary>
+
+    * **Objective**: The second packet: the same ID, the ID of the server, or a first packet from another source.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT64(LARGEST[i], g_qc.space[QUIC_ENC_INITIAL].rx.largest);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s18_2_the_datagram_size_of_the_client</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (EMBED_SIZEOF(big), queue_stream(0, big, EMBED_SIZEOF(big), EMBED_FALSE))`
+      * `Assert true (send_app() <= 1200u)`
+      * `Assert true (send_app() > 0u)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -55411,22 +56224,6 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
       * `Assert false (g_qc.closed)`
       * `Assert true (QuicConnV.n > 0)`
       * `Assert true (g_qc.close_sent)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_quic_conn_close_level_out_of_range</b></summary>
-
-    * **Assertions**:
-      * `Assert true (QuicConnV.n > 0)`
-      * `Assert true (QuicConnV.closed)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_quic_conn_highest_sealed_level_fallback</b></summary>
-
-    * **Assertions**:
-      * `Assert true (g_qc.close_queued)`
-      * `TEST_ASSERT_EQUAL_UINT8(QUIC_ENC_INITIAL, g_qc.close_level);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -55742,6 +56539,19 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_rfc9001_s4_1_3_no_data_after_the_client_hello</b></summary>
+
+    * **Assertions**:
+      * `Assert false (g_qc.close_queued)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9001_s4_1_3_data_behind_the_client_hello</b> &mdash; <i>The session ID comes behind the header (4), the version (2) and the random (32).</i></summary>
+
+    * **Objective**: The session ID comes behind the header (4), the version (2) and the random (32).
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_quic_conn_crypto_in_a_1rtt_packet</b></summary>
 
     * **Assertions**:
@@ -55938,14 +56748,6 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
       * `Assert true (sent_frame(QUIC_FT_CONNECTION_CLOSE_APP, &f))`
       * `TEST_ASSERT_EQUAL_UINT64(0x0102, f.close.error_code);`
       * `Assert false (QuicConnV.ok)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_quic_conn_close_of_the_application_before_the_keys</b></summary>
-
-    * **Assertions**:
-      * `Assert true (QuicConnV.ok)`
-      * `Assert false (g_qc.close_is_app)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -56350,6 +57152,10 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     * **Assertions**:
       * `Assert equal uint (24u, quic_frame_n)`
       * `TEST_ASSERT_EQUAL_HEX64(QUIC_FT_NEW_CONNECTION_ID, f.type);`
+      * `TEST_ASSERT_EQUAL_UINT64(1u, f.new_id.sequence);`
+      * `TEST_ASSERT_EQUAL_UINT64(0u, f.new_id.retire);`
+      * `TEST_ASSERT_EQUAL_UINT8(4u, f.new_id.id_len);`
+      * `Assert equal ptr (buf + 4, f.new_id.id)`
       * `Assert equal uint (9u, quic_frame_n)`
       * `TEST_ASSERT_EQUAL_HEX64(QUIC_FT_PATH_CHALLENGE, f.type);`
       * `Assert equal uint (9u, quic_frame_n)`
@@ -56430,6 +57236,10 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
       * `Assert equal uint (9u, QuicFrame.parse(quic_frame_work, PATH, 9, &f))`
       * `Assert equal ptr (PATH + 1, f.path.data)`
       * `Assert equal uint (0u, QuicFrame.parse(quic_frame_work, PATH, 8, &f))`
+      * `Assert equal uint (9u, QuicFrame.build_path_challenge(quic_frame_work, g_out, EMBED_SIZEOF(g_out), ASK + 1))`
+      * `Assert equal memory (ASK, g_out, 9)`
+      * `Assert equal uint (3u, QuicFrame.build_retire_id(quic_frame_work, g_out, EMBED_SIZEOF(g_out), 0x41u))`
+      * `Assert equal memory (RETIRE, g_out, 3)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -56622,7 +57432,9 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
       * `Assert equal uint (0u, quic_packet_n)`
       * `Assert equal uint (0u, quic_packet_n)`
       * `Assert false (quic_packet_ok)`
-      * `Assert equal uint (0u, quic_packet_n)`
+      * `Assert equal uint (28u, quic_packet_n)`
+      * `TEST_ASSERT_EQUAL_UINT8(21u, g_out[5]);`
+      * `Assert equal memory (big, g_out + 6, 21)`
       * `Assert equal uint (0u, quic_packet_n)`
   </details>
 
@@ -56640,15 +57452,17 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_quic_server (12 tests)</b></summary>
+<summary><b>test_quic_server (16 tests)</b></summary>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_quic_server_http3_get</b></summary>
+    <summary><b>test_quic_server_http3_get</b> &mdash; <i>RFC 9000 sec 9.3: the client has another port now, and its answer goes there.</i></summary>
 
+    * **Objective**: RFC 9000 sec 9.3: the client has another port now, and its answer goes there.
     * **Assertions**:
       * `Assert true (QuicServer.ok)`
       * `TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);`
       * `Assert greater than (0, g_out_n)`
+      * `Assert true (at_new_port > 0u)`
       * `Assert equal string ("GET", g_method)`
       * `Assert equal string ("/hello", g_path)`
       * `Assert true (response_ok(&ap_s))`
@@ -56754,11 +57568,73 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_quic_server_close_reaped_before_idle</b></summary>
+    <summary><b>test_s14_1_a_small_datagram_opens_no_connection</b></summary>
 
+    * **Assertions**:
+      * `Assert true (make_min_initial(dg, EMBED_SIZEOF(dg), ODCID, EMBED_SIZEOF(ODCID)) < 200u)`
+      * `TEST_ASSERT_EQUAL_UINT8(0, QuicServer.u8);`
+      * `Assert equal int (0, (int)protocore_net_host_udp_sent())`
+      * `TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_1_another_version_gets_a_version_negotiation</b> &mdash; <i>Sec 17.2.1: the version is 0, the two IDs change places, and the versions follow.</i></summary>
+
+    * **Objective**: Sec 17.2.1: the version is 0, the two IDs change places, and the versions follow.
+    * **Assertions**:
+      * `Assert equal int (0, (int)protocore_net_host_udp_sent())`
+      * `Assert equal int (1, (int)protocore_net_host_udp_sent())`
+      * `TEST_ASSERT_EQUAL_UINT8(0, QuicServer.u8);`
+      * `Assert true (g_out_len[0] > 4u)`
+      * `Assert true (QuicPacket.parse_long_header(quic_packet_work, g_out[0], g_out_len[0], &answer_head))`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, answer_head.version);`
+      * `TEST_ASSERT_EQUAL_UINT8(EMBED_SIZEOF(CLIENT_SCID), answer_head.dcid_len);`
+      * `Assert equal memory (CLIENT_SCID, answer_head.dcid, EMBED_SIZEOF(CLIENT_SCID))`
+      * `Assert equal memory (ODCID, answer_head.scid, EMBED_SIZEOF(ODCID))`
+      * `Assert equal memory (ONE, g_out[0] + g_out_len[0] - 4u, 4u)`
+      * `Assert equal int (0, (int)protocore_net_host_udp_sent())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s17_2_1_another_version_with_the_longest_ids</b> &mdash; <i>A 1-RTT packet of no connection, and a packet of version 1 that opens none, get no such answer.</i></summary>
+
+    * **Objective**: A 1-RTT packet of no connection, and a packet of version 1 that opens none, get no such answer.
+    * **Assertions**:
+      * `Assert equal int (1, (int)protocore_net_host_udp_sent())`
+      * `Assert equal uint (521u, g_out_len[0])`
+      * `TEST_ASSERT_EQUAL_UINT8(255u, g_out[0][5]);`
+      * `Assert equal memory (dg + 262, g_out[0] + 6, 255u)`
+      * `TEST_ASSERT_EQUAL_UINT8(255u, g_out[0][261]);`
+      * `Assert equal memory (dg + 6, g_out[0] + 262, 255u)`
+      * `Assert equal int (0, (int)protocore_net_host_udp_sent())`
+      * `Assert equal int (0, (int)protocore_net_host_udp_sent())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_closed_connection_gives_its_entry_to_a_new_client</b> &mdash; <i>RFC 9000 sec 5.2.2: "it SHOULD send an Initial packet containing a CONNECTION_CLOSE frame with error code CONNECTION_REFUSED".</i></summary>
+
+    * **Objective**: RFC 9000 sec 5.2.2: "it SHOULD send an Initial packet containing a CONNECTION_CLOSE frame with error code CONNECTION_REFUSED".
+    * **Assertions**:
+      * `Assert null (protocore_quic_server_h3(PROTOCORE_QUIC_MAX_CONNS + 1u))`
+      * `Assert equal int (1, g_out_n)`
+      * `Assert not equal (PROTOCORE_WORD_MAX, opened)`
+      * `TEST_ASSERT_EQUAL_UINT8(QUIC_LP_INITIAL, type);`
+      * `Assert equal uint (opened, QuicFrame.parse(quic_frame_work, plain, opened, &close))`
+      * `TEST_ASSERT_EQUAL_HEX64(QUIC_FT_CONNECTION_CLOSE, close.type);`
+      * `TEST_ASSERT_EQUAL_HEX64(PROTOCORE_QUIC_ERR_REFUSED, close.close.error_code);`
+      * `Assert equal int (0, g_out_n)`
+      * `Assert not null (protocore_quic_server_h3(PROTOCORE_QUIC_MAX_CONNS + 1u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_server_close_reaped_before_idle</b> &mdash; <i>Sec 10.2: the entry stays for three Probe Timeouts.</i></summary>
+
+    * **Objective**: Sec 10.2: the entry stays for three Probe Timeouts.
     * **Assertions**:
       * `Assert true (QuicServer.ok)`
       * `TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);`
+      * `TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);`
+      * `Assert equal int (0, (int)protocore_net_host_udp_sent())`
       * `TEST_ASSERT_EQUAL_UINT8(0, QuicServer.u8);`
   </details>
 
@@ -57005,8 +57881,8 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
 
     * **Assertions**:
       * `Assert equal int (QTLS_FAILED, g_qt.state)`
-      * `Assert true (g_qt.params_refused)`
-      * `Assert false (g_qt.params_refused)`
+      * `TEST_ASSERT_EQUAL_HEX8(PROTOCORE_QUIC_ERR_PARAMETER, g_qt.transport_error);`
+      * `TEST_ASSERT_EQUAL_HEX8(0u, g_qt.transport_error);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -57652,7 +58528,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
 
     * **Objective**: A body of more octets than the room that the send storage has.
     * **Assertions**:
-      * `Assert true (lfsm_write_text("/data.bin", large))`
+      * `Assert true (flash_mock_write_text("/data.bin", large))`
       * `Assert true (host_peer_room(conn_pool[0].pcb, RESP_HDR_BUF_SIZE + 100u))`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
@@ -57695,7 +58571,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     <summary><b>test_range_suffix_on_empty_file</b></summary>
 
     * **Assertions**:
-      * `Assert true (lfsm_write_text("/data.bin", ""))`
+      * `Assert true (flash_mock_write_text("/data.bin", ""))`
       * `TEST_ASSERT_NULL(`
       * `TEST_ASSERT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
@@ -63263,7 +64139,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_sftp_server (25 tests)</b></summary>
+<summary><b>test_sftp_server (26 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_s4_init_gives_the_lower_version</b> &mdash; <i>An INIT with no version has no answer.</i></summary>
@@ -63429,6 +64305,16 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
       * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
       * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, status_of());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_3_a_close_that_fails_gives_failure</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE,`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
   </details>
 
   <details style="margin-left: 20px;">
@@ -69786,7 +70672,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ssh_scp (26 tests)</b></summary>
+<summary><b>test_ssh_scp (27 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_span_carves_the_context</b> &mdash; <i>A borrow arrives zeroed and root 0 is a valid root.</i></summary>
@@ -69952,6 +70838,14 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
     * **Assertions**:
       * `Assert equal memory ("\x02no such file\n", g_answer.data, 14u)`
       * `Assert equal memory ("\x02read error\n", g_answer.data, 12u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_close_that_fails_is_an_upload_that_fails</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(2u + EMBED_SIZEOF("\x02write error\n") - 1u, g_answer.data_len);`
+      * `Assert equal memory ("\x02write error\n", g_answer.data + 2, EMBED_SIZEOF("\x02write error\n") - 1u)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -80292,7 +81186,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_upload (12 tests)</b></summary>
+<summary><b>test_upload (13 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_upload_streams_body_to_file</b></summary>
@@ -80382,6 +81276,13 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
       * `Assert true (answered("HTTP/1.1 200 "))`
       * `Assert equal uint (2u, g_closes)`
       * `TEST_ASSERT_EACH_EQUAL_UINT8('C', mock_mnt_wdata(), 100u);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_close_that_fails_is_an_upload_that_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answered("HTTP/1.1 500 "))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -83298,7 +84199,7 @@ A full directory of all **7515 test cases**, in **388** test suite directories. 
 
     * **Assertions**:
       * `Assert true (protocore_resp_status(507))`
-      * `TEST_ASSERT_LESS_OR_EQUAL_UINT64((embed_u64)(LFSM_BLOCK_SIZE * LFSM_BLOCK_COUNT), hst.size);`
+      * `TEST_ASSERT_LESS_OR_EQUAL_UINT64((embed_u64)(PROTOCORE_FLASH_FS_SECTOR * FLASH_MOCK_SECTORS), hst.size);`
       * `TEST_ASSERT_LESS_THAN_UINT64((embed_u64)EMBED_SIZEOF(big), hst.size);`
   </details>
 
