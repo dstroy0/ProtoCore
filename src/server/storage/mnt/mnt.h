@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -71,6 +71,12 @@ typedef struct
     embed_bool is_dir;
     embed_u64 size;  ///< 0 for a directory
     embed_u32 mtime; ///< unix epoch seconds, 0 if the backend keeps no timestamp
+    /**
+     * @brief A number that changes with each change of the content, or 0 where the backend has none.
+     *
+     * The ETag of a file has it. Two versions can have one size, and a device with no clock gives them one time also.
+     */
+    embed_u32 version;
 } protocore_mnt_stat;
 
 /**
@@ -85,10 +91,16 @@ typedef struct
  */
 typedef struct protocore_mnt_backend
 {
-    int (*open)(const char *path, int mode);                       ///< -> handle (>=0) or -1.
-    int (*read)(int handle, void *buf, embed_word n);              ///< bytes read, or -1.
-    int (*write)(int handle, const void *buf, embed_word n);       ///< bytes written, or -1.
-    void (*close)(int handle);                                     ///< release a file OR directory handle.
+    int (*open)(const char *path, int mode);                 ///< -> handle (>=0) or -1.
+    int (*read)(int handle, void *buf, embed_word n);        ///< bytes read, or -1.
+    int (*write)(int handle, const void *buf, embed_word n); ///< bytes written, or -1.
+    /**
+     * @brief Release a file or a directory handle, always.
+     * @return EMBED_FALSE where a part of what the caller wrote is not in the store. A store can keep written octets in
+     *         RAM. Thus a write that gave its whole count can fail here, and a server must not tell that the file is
+     * good.
+     */
+    embed_bool (*close)(int handle);
     embed_bool (*seek)(int handle, embed_u64 off);                 ///< absolute seek; false if unsupported.
     long (*size)(const char *path);                                ///< file size, or -1 if absent.
     embed_bool (*exists)(const char *path);                        ///< true if the path exists.

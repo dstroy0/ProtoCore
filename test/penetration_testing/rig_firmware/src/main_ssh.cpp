@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Slim SSH server rig (builds main_ssh.cpp only): an Ed25519 host key set directly from an embedded
@@ -18,10 +18,9 @@
 #include "network_drivers/presentation/ssh/auth/auth.h"
 #include "network_drivers/presentation/ssh/connection/connection.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
-#include "ports/esp/esp_mnt_fs.h" // protocore_mnt_fs: the mount over an Arduino fs::FS
+#include "ports/esp/esp_flash_fs.h" // the store of SFTP and SCP, on the internal flash
 #include "protocore.h"
 #include "server/storage/filesystem/filesystem.h"
-#include <LittleFS.h> // the store of SFTP and SCP, on the internal flash
 extern "C"
 {
 #include "ports/esp/esp_wifi_link.h" // the radio alone for the scan, and the join of the station
@@ -124,13 +123,13 @@ void setup()
     const embed_i32 rc = proto_begin(EMBED_NULL);
     Serial.printf("SSH BEGIN=%ld  (port 22, admin/s3cret)\n", (long)rc);
 
-    // SFTP and SCP serve LittleFS on the internal flash, formatted on the first run. The forward takes every target:
+    // SFTP and SCP serve the internal flash, and the first run makes the filesystem. The forward takes every target:
     // the rig is for interop, on a bench LAN.
-    if (!LittleFS.begin(true))
+    MntV.args.backend = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE);
+    if (MntV.args.backend == EMBED_NULL)
     {
-        Serial.println("LittleFS did not mount");
+        Serial.println("the flash did not mount");
     }
-    MntV.args.backend = protocore_mnt_fs(&LittleFS);
     Mnt.mount(mnt_work);
     SshSftp.begin(protocore_ssh_sftp_span());
     SshScp.begin(protocore_ssh_scp_span());

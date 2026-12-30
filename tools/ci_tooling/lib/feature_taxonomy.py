@@ -1,4 +1,4 @@
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Shared feature taxonomy: the one curated grouping of features by OSI layer and
 functional category, plus the FEATURES.md parser.
@@ -47,6 +47,7 @@ LAYER_MEMBERS = {
         "DMA Peripheral Ingest",
         "Exception Decoder",
         "Failsafe Watchdog",
+        "Flash Filesystem",
         "GPIO Map",
         "Guardrails",
         "Hardware Health",

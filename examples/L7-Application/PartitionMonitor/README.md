@@ -4,7 +4,7 @@
 
 ## What this example teaches
 
-The flash of the ESP32 has a partition table (factory app, OTA, NVS, LittleFS, ...).
+The flash of the ESP32 has a partition table (factory app, OTA, NVS, files, ...).
 `protocore_partition_monitor_begin()` serves that table as JSON at `/partitions`. It gives the label, the
 kind, the type and `subtype`, the flash offset and the size of each entry. It also gives the app slot that
 runs now. It is a diagnostics endpoint with one call, it is useful with an OTA dashboard, and it needs no

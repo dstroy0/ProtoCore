@@ -27,6 +27,7 @@ digraph flag_deps {
   EDGE_MESH [label="EDGE_MESH", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#edge-mesh", target="_blank", tooltip="PROTOCORE_ENABLE_EDGE_MESH - needs EDGE_CACHE"];
   EUROMAP77 [label="EUROMAP77", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#euromap77", target="_blank", tooltip="PROTOCORE_ENABLE_EUROMAP77 - needs OPCUA"];
   FILE_SERVING [label="FILE_SERVING", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#file-serving", target="_blank", tooltip="PROTOCORE_ENABLE_FILE_SERVING - enables 1"];
+  FLASH_FS [label="FLASH_FS", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#flash-fs", target="_blank", tooltip="PROTOCORE_ENABLE_FLASH_FS - needs MNT"];
   FLOW_EXPORT [label="FLOW_EXPORT", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#flow-export", target="_blank", tooltip="PROTOCORE_ENABLE_FLOW_EXPORT - needs UDP"];
   FORWARDED_TRUST [label="FORWARDED_TRUST", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#forwarded-trust", target="_blank", tooltip="PROTOCORE_ENABLE_FORWARDED_TRUST - needs AUTH_LOCKOUT"];
   FTP [label="FTP", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#ftp", target="_blank", tooltip="PROTOCORE_ENABLE_FTP - enables 1"];
@@ -40,6 +41,7 @@ digraph flag_deps {
   JWT [label="JWT", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#jwt", target="_blank", tooltip="PROTOCORE_ENABLE_JWT - needs JSON"];
   MDNS [label="MDNS", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#mdns", target="_blank", tooltip="PROTOCORE_ENABLE_MDNS - needs UDP - enables 1"];
   MDNS_ADAPTIVE [label="MDNS_ADAPTIVE", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#mdns-adaptive", target="_blank", tooltip="PROTOCORE_ENABLE_MDNS_ADAPTIVE - needs MDNS"];
+  MNT [label="MNT", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#mnt", target="_blank", tooltip="PROTOCORE_ENABLE_MNT - enables 1"];
   MQTT [label="MQTT", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#mqtt", target="_blank", tooltip="PROTOCORE_ENABLE_MQTT - needs TCP_CLIENT"];
   NMEA0183 [label="NMEA0183", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#nmea0183", target="_blank", tooltip="PROTOCORE_ENABLE_NMEA0183 - enables 1"];
   NMEA2000 [label="NMEA2000", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#nmea2000", target="_blank", tooltip="PROTOCORE_ENABLE_NMEA2000 - needs J1939"];
@@ -104,6 +106,7 @@ digraph flag_deps {
   JSON -> OAUTH2;
   JSON -> WAMP;
   MDNS -> MDNS_ADAPTIVE;
+  MNT -> FLASH_FS;
   NMEA0183 -> NTRIP_CASTER;
   OPCUA -> EUROMAP77;
   OPCUA -> OPCUA_CLIENT;

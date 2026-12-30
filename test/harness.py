@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """
 harness.py - the single entry point for the native test matrix.
@@ -1755,12 +1755,8 @@ def cmd_readme_gen(a):
 # ---------------------------------------------------------------------------
 
 
-# The host build's third-party libraries. platformio.ini declared them per native env. The envs are
-# CMake's now. Thus the list lives here and one install under .pio/libdeps/host serves every env.
-HOST_LIBS = (
-    "throwtheswitch/Unity",
-    "anurag3301/littlefs@^2.11.6",
-)
+# The third-party libraries of the host build. One install under .pio/libdeps/host serves each env.
+HOST_LIBS = ("throwtheswitch/Unity",)
 HOST_LIBDEPS = os.path.join(ROOT, ".pio", "libdeps", "host")
 
 
@@ -1807,65 +1803,6 @@ def inherited(envs, name, key, seen=None):
     if base.startswith("env:"):
         out = inherited(envs, base[len("env:") :], key, seen)
     return out + list(e.get(key, []))
-
-
-def lib_packages(envname):
-    """A lib_dep's include dir and sources, which `pio` passes and a direct compile does not.
-
-    The step treats Unity on its own, because every env links it. All else under the libdeps of an env is a package that
-    the env asks for. The tree has only littlefs, and the host mount mock reaches it. The include dir costs nothing to
-    add, and thus the step always adds it. The sources compile only when the suite reaches the package. The reason is
-    that pio installs a package for each env, and the suite of that env can ignore it.
-
-    The step reads .pio/libdeps/host (`harness.py libs`) first. An older checkout can have a directory for each env. The
-    step reads it only where the shared directory is not there.
-    """
-    base = HOST_LIBDEPS if os.path.isdir(HOST_LIBDEPS) else os.path.join(ROOT, ".pio", "libdeps", envname)
-    if not os.path.isdir(base):
-        return [], []
-    incs, pkgs = [], []
-    for d in sorted(os.listdir(base)):
-        if d == "Unity":
-            continue
-        inc = os.path.join(base, d, "include")
-        src = os.path.join(base, d, "src")
-        if not os.path.isdir(inc) or not os.path.isdir(src):
-            continue
-        incs.append(inc)
-        heads = [h for h in os.listdir(inc) if h.endswith(".h")]
-        srcs = [os.path.join(src, f) for f in sorted(os.listdir(src)) if f.endswith(".c")]
-        pkgs.append((heads, srcs))
-    return incs, pkgs
-
-
-def _reached_headers(sdir):
-    """Header names a suite includes, one level on from the host mocks it names.
-
-    A suite reaches littlefs through test/core_setup/hal/host/lfs_mock.h, and does not name lfs.h. Thus the step also
-    reads the includes of the headers that the suite names.
-    """
-    names = set()
-    text = []
-    try:
-        for f in os.listdir(sdir):
-            if f.endswith((".c", ".h")):
-                text.append(open(os.path.join(sdir, f), encoding="utf-8", errors="replace").read())
-    except OSError:
-        return names
-    hal = os.path.join(ROOT, "test", "core_setup", "hal", "host")
-    seen = set()
-    i = 0
-    while i < len(text):  # appended headers are scanned too, which is what "one level on" means
-        t = text[i]
-        i += 1
-        for m in re.findall(r'#\s*include\s*[<"]([^">]+)[">]', t):
-            base = os.path.basename(m)
-            names.add(base)
-            cand = os.path.join(hal, base)
-            if base not in seen and os.path.isfile(cand):
-                seen.add(base)
-                text.append(open(cand, encoding="utf-8", errors="replace").read())
-    return names
 
 
 COV_BUILD = ".pio_cov"  # per-env .gcno/.gcda from the instrumented build
@@ -1984,9 +1921,6 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False, run
         return 1, "Unity sources not found under .pio/libdeps - run `python test/harness.py libs` once"
     incs, defs = _flag_split(e["flags"])
     incs.append("-I" + os.path.relpath(usrc, ROOT).replace("\\", "/"))
-    lib_incs, lib_pkgs = lib_packages(name)
-    for d in lib_incs:
-        incs.append("-I" + os.path.relpath(d, ROOT).replace("\\", "/"))
     tus = _resolve_src(e["src"])
     tus += [source for source in mmgr_sources() if source not in tus]
     tus += [source for source in idemip_sources() if source not in tus]
@@ -2003,11 +1937,6 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False, run
             continue
         cases = [f for f in sorted(os.listdir(sd)) if f.endswith(".c") and f != GENERATED_RUNNER]
         srcs = list(tus) + [os.path.relpath(os.path.join(sd, f), ROOT).replace("\\", "/") for f in cases]
-        # A lib_dep that the suite reaches must compile in, because pio links it and a direct build does not.
-        reached = _reached_headers(sd)
-        for heads, lib_srcs in lib_pkgs:
-            if reached & set(heads):
-                srcs += [os.path.relpath(s, ROOT).replace("\\", "/") for s in lib_srcs]
         # The generator of Unity registers a suite with no main() of its own, as the PlatformIO hook does.
         if runners is not None:
             gen = runners.get(sd)
@@ -3048,7 +2977,7 @@ def build_parser():
 
     p = sub.add_parser(
         "libs",
-        help="install the host build's libraries (Unity, littlefs) into .pio/libdeps/host",
+        help="install the host build's libraries (Unity) into .pio/libdeps/host",
     )
     p.set_defaults(fn=cmd_libs)
 

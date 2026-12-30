@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -1391,10 +1391,11 @@ static int second_read(int handle, void *buf, embed_word n)
     // Explicit cast keeps a count under the size of the text
     return (int)part;
 }
-static void second_close(int handle)
+static embed_bool second_close(int handle)
 {
     TEST_ASSERT_EQUAL_INT(5, handle);
     s_second_closed++;
+    return EMBED_TRUE;
 }
 
 // A mount and a serve_file() name their store. The file comes from that store, and not from the mounted one.

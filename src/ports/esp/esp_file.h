@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,7 +15,7 @@
 /**
  * @brief The file streams that can be open at one time, with the three streams of the console.
  *
- * The default holds the ten files that a LittleFS mount of the Arduino core permits, and the three streams.
+ * The default holds the ten files that a mount of the Arduino core permits, and the three streams.
  */
 #define PROTOCORE_ESP_OPEN_FILES 13
 #endif

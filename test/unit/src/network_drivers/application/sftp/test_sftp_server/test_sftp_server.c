@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The SFTP server (sftp/ssh_sftp/ssh_sftp.c) on a real SSH channel. The peer of the host link opens a TCP connection.
@@ -733,6 +733,34 @@ void test_s7_a_file_that_the_store_cannot_open_gives_failure(void)
     TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());
     request_open("/none", PROTOCORE_SSH_FXF_READ);
     TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, status_of());
+}
+
+static embed_bool s_close_fails;
+static embed_bool faulty_close(int handle)
+{
+    (void)MntRam.backend(s_mount_work)->close(handle);
+    return (embed_bool)!s_close_fails;
+}
+
+// Sec 6.3: the answer to a close tells of the file. A store can lose the last octets at the close, and that answer is
+// then no SSH_FX_OK. An open that makes the file closes it one time, and that close counts too.
+void test_s6_3_a_close_that_fails_gives_failure(void)
+{
+    static protocore_mnt_backend store;
+    store = *MntRam.backend(s_mount_work);
+    store.close = faulty_close;
+    MntV.args.backend = &store;
+    Mnt.mount(s_mount_work);
+    s_close_fails = EMBED_FALSE;
+    const embed_u32 handle = open_file("/f", PROTOCORE_SSH_FXF_WRITE | PROTOCORE_SSH_FXF_CREAT);
+    request_write(handle, 0u, "abcd", 4u);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, status_of());
+    s_close_fails = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE,
+                             handle_status(PROTOCORE_SSH_FXP_CLOSE, handle)); // a second close
+    request_open("/g", PROTOCORE_SSH_FXF_WRITE | PROTOCORE_SSH_FXF_CREAT);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());
 }
 
 // Sec 6.5, sec 6.6 and sec 6.7: the client makes, lists, renames and removes a directory and a file.

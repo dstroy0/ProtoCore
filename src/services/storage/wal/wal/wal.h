@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -22,9 +22,9 @@
  * image with a corrupted or truncated tail and it recovers to the last good record.
  *
  * The durable store layer - A/B superblock, checkpoint, and mount/recover over a block-device seam - is
- * built on this codec in wal_store.h; wal_fs.h binds that seam to a real fs::FS file (SD /
- * LittleFS). The whole path is hardware-verified on an SD card over SPI (checkpoint recovery, torn-tail drop,
- * byte-level payload persistence, and survival across a chip reset all pass).
+ * built on this codec in wal_store.h; wal_fs.h binds that seam to a file of the mounted store. The whole path is
+ * hardware-verified on an SD card over SPI (checkpoint recovery, torn-tail drop, byte-level payload persistence, and
+ * survival across a chip reset all pass).
  */
 
 #ifndef PROTOCORE_WAL_H

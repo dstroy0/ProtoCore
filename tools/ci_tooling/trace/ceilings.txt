@@ -279,6 +279,13 @@ src/server/signaling/trace_capture/trace_capture.c:protocore_trace_capture_trigg
 src/server/storage/config_io/config_io.c:protocore_config_io_import:1 len each turn takes one octet or more of the input
 src/server/storage/config_io/config_io.c:protocore_config_io_import:2 len each turn takes one octet or more of the input
 src/server/storage/config_io/config_io.c:protocore_config_io_import:3 len each turn takes one octet or more of the input
+src/server/storage/flash_fs/flash_fs.c:flash_is_blank:1 ((end-at)/FS_CHUNK+1) each turn takes a whole part, and the last turn takes the rest
+src/server/storage/flash_fs/flash_fs.c:fs_read:1 (n/FS_SECTOR+2) each turn goes to the end of a sector, and the first and the last one can be short
+src/server/storage/flash_fs/flash_fs.c:fs_write:1 (wanted/EMBED_SIZEOF(ZEROS)+1) each turn takes a whole part, and the last turn takes the rest
+src/server/storage/flash_fs/flash_fs.c:handle_write:1 (count/FS_SECTOR+2) each turn goes to the end of a sector, and the first and the last one can be short
+src/server/storage/flash_fs/flash_fs.c:log_replay:1 (s_flash_fs.bank_sectors*FS_SECTOR/FS_UNIT) each turn takes a head of that size or more
+src/server/storage/flash_fs/flash_fs.c:path_find:1 len each turn takes one octet or more of the input
+src/server/storage/flash_fs/flash_fs.c:record_put:1 (count/FS_CHUNK+2) each turn fills a step, and the first and the last one can be short
 src/server/web/dashboard/dashboard.c:protocore_dashboard_layout_json:1 PROTOCORE_DASHBOARD_MAX_WIDGETS the count is of the rows of that table
 src/server/web/dashboard/dashboard.c:protocore_dashboard_set:1 PROTOCORE_DASHBOARD_MAX_WIDGETS the count is of the rows of that table
 src/server/web/dashboard/dashboard.c:protocore_dashboard_values_json:1 PROTOCORE_DASHBOARD_MAX_WIDGETS the count is of the rows of that table
@@ -729,6 +736,20 @@ src/server/signaling/trace_capture/trace_capture.c:protocore_trace_capture_feed_
 src/server/storage/config_io/config_io.c:field_type config
 src/server/storage/config_io/config_io.c:protocore_config_io_export config
 src/server/storage/config_io/config_io.c:protocore_config_io_import packet
+src/server/storage/flash_fs/flash_fs.c:bank_erase rows
+src/server/storage/flash_fs/flash_fs.c:crc_fold caller
+src/server/storage/flash_fs/flash_fs.c:flash_program caller
+src/server/storage/flash_fs/flash_fs.c:fs_open rows
+src/server/storage/flash_fs/flash_fs.c:fs_write caller
+src/server/storage/flash_fs/flash_fs.c:path_find packet
+src/server/storage/flash_fs/flash_fs.c:protocore_flash_fs_usage rows
+src/server/storage/flash_fs/flash_fs.c:record_check packet
+src/server/storage/flash_fs/flash_fs.c:replay_data packet
+src/server/storage/flash_fs/flash_fs.c:runs_walk packet
+src/server/storage/flash_fs/flash_fs.c:sector_find rows
+src/server/storage/flash_fs/flash_fs.c:sector_take rows
+src/server/storage/flash_fs/flash_fs.c:sectors_free rows
+src/server/storage/flash_fs/flash_fs.c:sectors_settle rows
 src/server/storage/partition_monitor/partition_monitor.c:protocore_partition_monitor_collect config
 src/server/storage/partition_monitor/partition_monitor.c:protocore_partition_monitor_json config
 src/server/storage/wearlevel/wearlevel.c:protocore_wearlevel_imbalance caller

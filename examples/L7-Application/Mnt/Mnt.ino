@@ -6,7 +6,7 @@
  * @brief Mounted storage over a real filesystem (PROTOCORE_ENABLE_MNT).
  *
  * The same protocore_fs_* API drives a RAM pool in tests and a real filesystem on the
- * device. Here it is mounted on LittleFS. Thus writes persist across reboots:
+ * device. Here the mount is the flash of the board. Thus each write stays after a reboot:
  *
  *   GET /save?name=greeting&data=hello   -> stores /greeting on flash
  *   GET /load?name=greeting              -> returns its contents
@@ -25,26 +25,29 @@
  * medium.
  *
  * NOTE: enable it for the whole build. In platformio.ini:
- *     build_flags = -DPROTOCORE_ENABLE_MNT=1
+ *     build_flags = -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1
  * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_MNT 1
+#define PROTOCORE_ENABLE_FLASH_FS 1
 
 #include "protocore.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "ports/esp/esp_mnt_fs.h"
+#include "ports/esp/esp_flash_fs.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/storage/filesystem/filesystem.h"
 #include "server/storage/mnt/mnt.h"
-#include <LittleFS.h>
 
 static embed_u8 mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
+
+// The files are on the data partition with the name "spiffs", which each partition table of the Arduino core has.
+static const protocore_mnt_backend *store = EMBED_NULL;
 
 // The root Fs.begin binds, at file scope because the handlers below are captureless lambdas.
 static int s_root = -1;
@@ -63,8 +66,8 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    LittleFS.begin(true); // format on first use
-    MntV.args.backend = protocore_mnt_fs(&LittleFS);
+    store = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE); // a partition with no filesystem gets a new one
+    MntV.args.backend = store;
     Mnt.mount(mnt_work);
     Fs.mount = "/"; // every name below is resolved against this root
     Fs.begin(protocore_filesystem_span());

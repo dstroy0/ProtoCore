@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // In-memory protocore_mnt_backend for the host tests.
@@ -262,12 +262,13 @@ static inline void mock_mnt_write_fill(embed_word n)
     g_mock_mnt.wlen = (n < EMBED_SIZEOF(g_mock_mnt.wbuf)) ? n : EMBED_SIZEOF(g_mock_mnt.wbuf);
 }
 
-static inline void mock_mnt_close(int handle)
+static inline embed_bool mock_mnt_close(int handle)
 {
     if (handle >= 0 && handle < MOCK_MNT_HANDLES)
     {
         g_mock_mnt.h[handle].open = EMBED_FALSE;
     }
+    return EMBED_TRUE;
 }
 
 static inline embed_bool mock_mnt_seek(int handle, embed_u64 off)

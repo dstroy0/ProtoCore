@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -291,10 +291,11 @@ static embed_bool answered(const char *text)
 }
 
 static unsigned g_closes;
-static void counted_close(int handle)
+static embed_bool counted_close(int handle)
 {
     g_closes++;
     mock_mnt_close(handle);
+    return EMBED_TRUE;
 }
 
 // One request owns the file. Another client that uploads at the same time gets a 503, and the file has no octet of it.
@@ -336,6 +337,25 @@ void test_a_lost_connection_closes_the_file()
     TEST_ASSERT_TRUE(answered("HTTP/1.1 200 "));
     TEST_ASSERT_EQUAL_UINT(2u, g_closes);
     TEST_ASSERT_EACH_EQUAL_UINT8('C', mock_mnt_wdata(), 100u);
+}
+
+static embed_bool failed_close(int handle)
+{
+    (void)mock_mnt_close(handle);
+    return EMBED_FALSE;
+}
+
+// A store can take each octet and lose the last ones at the close. The client then gets an error, and no 200.
+void test_a_close_that_fails_is_an_upload_that_fails()
+{
+    static protocore_mnt_backend store;
+    store = *mock_mnt();
+    store.close = failed_close;
+    MntV.args.backend = &store;
+    Mnt.mount(mnt_work);
+    UploadService.begin(protocore_upload_service_span(), "/upload", "/dest.bin");
+    sends(0u, "POST /upload HTTP/1.1\r\nContent-Length: 100\r\n\r\n", 100u, (embed_u8)'A');
+    TEST_ASSERT_TRUE(answered("HTTP/1.1 500 "));
 }
 
 // The whole body came, and the connection ended before the handler ran. The next upload closes the file of the old one.

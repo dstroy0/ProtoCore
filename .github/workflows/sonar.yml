@@ -43,7 +43,7 @@ jobs:
         with:
           python-version: "3.14"
 
-      # PlatformIO only fetches the host build's libraries here (Unity, littlefs); the envs are
+      # PlatformIO only fetches the host build's libraries here (Unity); the envs are
       # CMake targets and the compile database comes from the CMake configure.
       - name: Install PlatformIO and the host libraries
         if: ${{ env.SONAR_TOKEN != '' }}

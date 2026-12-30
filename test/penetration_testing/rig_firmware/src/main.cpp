@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -66,11 +66,11 @@
 #include "services/net/syslog/syslog.h"              // RFC 5424 syslog client (UDP): the syslog client probe.
 #include "services/net/ws_client/ws_client.h" // Outbound WebSocket client codec: the WAMP transport of the probe.
 
+#include "ports/esp/esp_flash_fs.h"               // The store of the WebDAV share (internal flash, no SD card).
 #include "server/clock/time_source/time_source.h" // The protocore_time_now registry, the NTP wall clock.
 #include "services/security/jwt/jwt.h"            // JWT HS256 bearer-auth verify: the /jwt/verify route.
 #include "shared/hex/hex.h"                       // `protocore_hex_encode`/decode (ETag / digest).
 #include <Arduino.h>
-#include <LittleFS.h>   // The store of the WebDAV share (internal flash, no SD card).
 #include <esp_random.h> // esp_random() - WAMP WebSocket client key + per-frame mask
 
 #ifndef WIFI_SSID
@@ -3042,6 +3042,17 @@ static embed_u32 rig_time_source(void)
     return RIG_BASE_EPOCH + (embed_u32)(millis() / 1000u);
 }
 
+// Write a text file to the flash of the rig.
+static void rig_file(const protocore_mnt_backend *flash, const char *path, const char *text)
+{
+    const int file = flash->open(path, PROTOCORE_MNT_WRITE);
+    if (file >= 0)
+    {
+        flash->write(file, text, strlen(text));
+        flash->close(file);
+    }
+}
+
 void setup()
 {
     Serial.begin(115200);
@@ -3057,30 +3068,21 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("RIG_IP=%u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    // WebDAV share (RFC 4918) backed by LittleFS on internal flash - a live attack + interop surface.
+    // WebDAV share (RFC 4918) on the internal flash - a live attack + interop surface.
     // Seed a small tree so PROPFIND has children and COPY/MOVE/DELETE have something to act on.
-    if (LittleFS.begin(true)) // format on first run
+    const protocore_mnt_backend *const flash = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE);
+    if (flash != EMBED_NULL)
     {
-        LittleFS.mkdir("/dav");
-        LittleFS.mkdir("/dav/logs");
-        File f = LittleFS.open("/dav/hello.txt", "w");
-        if (f)
-        {
-            f.print("hello from the pc-s3 rig\n");
-            f.close();
-        }
-        File g = LittleFS.open("/dav/logs/sensor.csv", "w");
-        if (g)
-        {
-            g.print("t,temp,rh\n0,21.4,48\n1,21.5,47\n");
-            g.close();
-        }
-        server.dav("/dav", LittleFS, "/dav");
+        flash->mkdir("/dav");
+        flash->mkdir("/dav/logs");
+        rig_file(flash, "/dav/hello.txt", "hello from the pc-s3 rig\n");
+        rig_file(flash, "/dav/logs/sensor.csv", "t,temp,rh\n0,21.4,48\n1,21.5,47\n");
+        dav("/dav", flash, "/dav");
         Serial.println("DAV=/dav");
     }
     else
     {
-        Serial.println("DAV=littlefs-mount-failed");
+        Serial.println("DAV=mount-failed");
     }
 
     // CoAP server (RFC 7252) on UDP/5683, beside HTTP. It is callback-driven, with no work on each loop.

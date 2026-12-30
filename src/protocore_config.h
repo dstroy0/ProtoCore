@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_CONFIG_H
@@ -855,6 +855,10 @@
 
 #ifndef PROTOCORE_ENABLE_MNT
 #define PROTOCORE_ENABLE_MNT 0
+#endif
+
+#ifndef PROTOCORE_ENABLE_FLASH_FS
+#define PROTOCORE_ENABLE_FLASH_FS 0
 #endif
 
 #ifndef PROTOCORE_ENABLE_GRAPHQL

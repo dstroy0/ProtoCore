@@ -1099,8 +1099,8 @@ console goes with it. ESP-IDF also writes a core dump to flash, which stays. Thu
 address. `protocore_exc_coredump_summary` fills the _same_ `ExcInfo`. Thus a crash from flash shows in
 the same panel as a live capture.
 
-`protocore_exc_coredump_save(fs, path)` sends the image as a stream out of flash to SD/LittleFS, in parts
-of `PROTOCORE_EXC_COREDUMP_CHUNK`, with no heap, for each dump size. `protocore_exc_coredump_erase`
+`protocore_exc_coredump_save(fs, path)` copies the image to a file of a store, an SD card for example. It goes in
+parts of `PROTOCORE_EXC_COREDUMP_CHUNK`, with no heap, for each dump size. `protocore_exc_coredump_erase`
 does an erase of the partition when the copy is safe.
 
 The copy out of the device **works on each transport**. `protocore_exc_coredump_read(offset, buf, len)`
@@ -1234,7 +1234,7 @@ writes it, and reads the channel over I2C. It is a pure codec, and a host test c
 
 `PROTOCORE_ENABLE_FILE_SERVING`
 
-The server serves static files through Arduino FS (LittleFS, SPIFFS, SD).
+The server serves static files from the mount: the flash filesystem, an SD card or the RAM backend.
 
 - `serve_static()` gives `<path>.gz` to a client whose `Accept-Encoding` takes gzip, when that file exists.
   A weight of 0 refuses it. Each answer has `Vary: Accept-Encoding`.
@@ -1261,6 +1261,20 @@ MRES/SRES end code of the response.
 It goes to an Omron PLC over the UDP transport of this library (`Udp.client->sendto`). A check against
 the FINS specification verifies the header layout. It is pure, and a host test covers it. See
 `src/services/fieldbus/fins/fins.h`.
+
+## Flash Filesystem
+
+`PROTOCORE_ENABLE_FLASH_FS`
+
+A filesystem for the flash of the device, as a mount backend (`server/storage/flash_fs`). It has files, directories,
+rename, and writes at each place of a file. A loss of power leaves each file as its last `sync` or `close` left it.
+
+The names and the sizes are in a log with two copies, and each record has a CRC-32. Changed data goes into a free sector,
+and the old sector stays until the log has the new one. The search for a free sector goes round the flash, and thus the
+wear spreads over it.
+
+It uses no heap. The device is three calls: read, program and erase. On an ESP32, `protocore_esp_flash_fs_begin()` mounts
+a data partition. It needs MNT. Default off.
 
 ## Flow Export
 
@@ -2573,7 +2587,7 @@ deterministic and the same as on the host. It is for temporary files and for tes
 transfer servers run under a native test.
 
 The other backend of this library is the Arduino FS backend (the board layer, `src/ports/esp`).
-It holds a real `fs::FS` (LittleFS / SD / SPIFFS) for persistence, and it needs no flag here. Mount one at
+It holds an Arduino `fs::FS` of an SD card, and it needs no flag here. Mount one at
 the start. For the RAM disk, that is
 `MntRam.backend(w); MntV.args.backend = MntRamV.backend; Mnt.mount(w);`. If there is no mount, the API
 fails closed. The pool sizes are in `protocore_config.h` (PROTOCORE_MNT_RAM_FILES, \_RAM_FILE_SIZE,
@@ -4577,8 +4591,8 @@ byte. Those vectors use `windowBits` 15 and `Z_PARTIAL_FLUSH` on each packet
 
 The SFTP v3 server subsystem over SSH (`draft-ietf-secsh-filexfer-02`). It needs SSH and `Mnt`. Default off.
 A `subsystem "sftp"` request of a client opens an SFTP session. The device serves files from the mounted
-file system: `protocore_mnt_mount` + `protocore_fs_begin(root)`, with the RAM backend, or SD / LittleFS /
-SPIFFS through `protocore_mnt_fs`. `protocore_ssh_sftp_begin()` starts it.
+file system: `protocore_mnt_mount` + `protocore_fs_begin(root)`, with the RAM backend, the
+flash filesystem, or an SD card through `protocore_mnt_fs`. `protocore_ssh_sftp_begin()` starts it.
 
 It is the path of the standards to put files on the device securely, for example NC or G-code programs. It
 goes over the single authenticated SSH port. The channel layer finds the subsystem request, puts a tag on
@@ -5174,7 +5188,7 @@ It is a good fit to send device metrics to Telegraf, InfluxDB or a log sink. The
 
 A file upload as a stream: a POST of a body directly to a file on the file system. Default off. When set,
 `src/network_drivers/application/upload_service/upload_service.h` registers a POST route. That route streams the request body directly into
-an Arduino FS file (LittleFS / SPIFFS / SD). Thus the upload never has to fit in RAM. It uses the same
+a file of the mounted store. Thus the upload never has to fit in RAM. It uses the same
 stream hook of the parser as OTA.
 
 When you turn on upload (or OTA / WebDAV), RX_BUF_SIZE goes up to the stream minimum of 8192 by itself.
@@ -5485,7 +5499,7 @@ record after the last checkpoint.
 
 On top of that codec, `protocore_wal_store` adds a durable log that you can mount, over a block device
 interface. That interface (`WalDev`) has a function pointer for each of three operations, and thus it binds to each `fs::FS`: an SD
-card or LittleFS.
+card or the flash filesystem.
 
 The store adds the records one after the other. `protocore_wal_store_checkpoint` does the commit of them together. It
 changes an A/B superblock, and that is the single durable pointer move. At mount, the store selects the

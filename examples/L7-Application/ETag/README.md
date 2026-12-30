@@ -1,6 +1,6 @@
 # ETag - conditional GET for static files
 
-**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_ETAG` (with the file server), `PROTOCORE_ENABLE_FILE_SERVING`, `PROTOCORE_ENABLE_MNT`
+**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_ETAG` (with the file server), `PROTOCORE_ENABLE_FILE_SERVING`, `PROTOCORE_ENABLE_MNT`, `PROTOCORE_ENABLE_FLASH_FS`
 
 ## What this example teaches
 
@@ -13,7 +13,7 @@ flag adds the ETag and the answer to a conditional request:
 
 ```cpp
 FileServingV.serve_static_args.url_prefix = "/"; // ETag + If-None-Match handled automatically
-FileServingV.serve_static_args.file_sys = protocore_mnt_fs(&LittleFS);
+FileServingV.serve_static_args.file_sys = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE);
 FileServingV.serve_static_args.fs_root = "/www";
 FileServing.serve_static(protocore_file_serving_span());
 ```
@@ -23,13 +23,13 @@ The first request returns `200` with `ETag: "..."`. A later request that sends b
 [FileServing](../FileServing)). The cache header lets the browser not send the request at all until the
 end of its life. Then the ETag makes the next validation fast.
 
-Put a file at `data/www/index.html` and upload the LittleFS image before running.
+The first run writes the file `/www/index.html` to the flash of the board.
 
 ## Build and run
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_ETAG=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DMAX_CONNS=2" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_ETAG=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/ETag/ETag.ino
 ```
 
@@ -57,10 +57,10 @@ The complete sketch ([`ETag.ino`](ETag.ino)), the same as the file:
  * NOTE: this feature is compiled into the library only when PROTOCORE_ENABLE_ETAG
  * is set for the whole build (a .ino #define does not reach the separately
  * compiled library). In platformio.ini:
- *     build_flags = -DPROTOCORE_ENABLE_ETAG=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1
+ *     build_flags = -DPROTOCORE_ENABLE_ETAG=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1
  * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  *
- * Put a file at `data/www/index.html`, upload the LittleFS image, then:
+ * The first run writes the file /www/index.html. Then:
  *   curl -i http://<ip>/            # 200 + ETag: "..."
  *   curl -i -H 'If-None-Match: "<etag>"' http://<ip>/   # 304 Not Modified
  */
@@ -68,24 +68,46 @@ The complete sketch ([`ETag.ino`](ETag.ino)), the same as the file:
 #define PROTOCORE_ENABLE_ETAG 1
 #define PROTOCORE_ENABLE_FILE_SERVING 1
 #define PROTOCORE_ENABLE_MNT 1
+#define PROTOCORE_ENABLE_FLASH_FS 1
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/application/file_serving/file_serving.h"
-#include "ports/esp/esp_mnt_fs.h"
-#include <LittleFS.h>
+#include "ports/esp/esp_flash_fs.h"
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
+
+// The files are on the data partition with the name "spiffs", which each partition table of the Arduino core has.
+static const protocore_mnt_backend *store = EMBED_NULL;
+
+// Write one page on the first run, and the server has something to serve.
+static void make_first_page()
+{
+    static const char PAGE[] = "<!doctype html><title>ProtoCore</title><h1>Hello from the flash</h1>";
+    if (store == EMBED_NULL || store->exists("/www/index.html"))
+    {
+        return;
+    }
+    store->mkdir("/www");
+    const int file = store->open("/www/index.html", PROTOCORE_MNT_WRITE);
+    if (file >= 0)
+    {
+        store->write(file, PAGE, EMBED_SIZEOF(PAGE) - 1u);
+        store->close(file);
+    }
+}
 
 
 void setup()
 {
     Serial.begin(115200);
-    if (!LittleFS.begin(true))
+    store = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE); // a partition with no filesystem gets a new one
+    if (store == EMBED_NULL)
     {
-        Serial.println("LittleFS mount failed (upload a filesystem image)");
+        Serial.println("no data partition with the name spiffs");
     }
+    make_first_page();
 
     PhysicalV.wifi.ssid = SSID;
     PhysicalV.wifi.password = PASSWORD;
@@ -100,7 +122,7 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     FileServingV.serve_static_args.url_prefix = "/"; // ETag + If-None-Match handled automatically
-    FileServingV.serve_static_args.file_sys = protocore_mnt_fs(&LittleFS);
+    FileServingV.serve_static_args.file_sys = store;
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
     begin_http(80, EMBED_NULL);

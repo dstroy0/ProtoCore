@@ -9,7 +9,7 @@ of hardware telemetry gives its data. It also does a clean remote reboot. It is 
 small web UI from flash, with no filesystem."
 
 **Serve a page from flash (`PROGMEM`).** The whole dashboard is one `R"rawhtml(...)"` raw string literal
-in flash. One call serves it, with no LittleFS and no chunked transfer:
+in flash. One call serves it, with no filesystem and no chunked transfer:
 
 ```cpp
 static const char ADMIN_HTML[] PROGMEM = R"rawhtml( <!DOCTYPE html> ... )rawhtml";

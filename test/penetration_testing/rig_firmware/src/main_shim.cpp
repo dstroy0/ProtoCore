@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -13,7 +13,7 @@
  */
 
 #include <Arduino.h>
-#include <LittleFS.h>
+#include <FFat.h>
 
 #include "esp_wifi.h"
 #include "protocore.h"
@@ -110,7 +110,7 @@ static void log_list_case()
 
 static void file_cases()
 {
-    const char *const path = "/littlefs/shim.txt";
+    const char *const path = "/ffat/shim.txt";
     char text[64];
 
     remove(path);
@@ -167,12 +167,12 @@ static void file_cases()
     check("a refusal past the last stream", count >= 1 && count < 16);
     check("a stream after the refusal", (file = fopen(path, "r")) != EMBED_NULL && fclose(file) == 0);
 
-    File sketch_file = LittleFS.open("/shim.txt", "r");
+    File sketch_file = FFat.open("/shim.txt", "r");
     check("File of the core",
           sketch_file && sketch_file.size() == 28 && sketch_file.readStringUntil('\n') == "first 9876543210");
     sketch_file.close();
     check("rename and remove",
-          rename(path, "/littlefs/other.txt") == 0 && remove("/littlefs/other.txt") == 0 && stat(path, &facts) != 0);
+          rename(path, "/ffat/other.txt") == 0 && remove("/ffat/other.txt") == 0 && stat(path, &facts) != 0);
 }
 
 static void scan_and_time_cases()
@@ -251,7 +251,7 @@ void setup()
 {
     Serial.begin(115200);
     delay(2000);
-    check("mount", LittleFS.begin(true));
+    check("mount", FFat.begin(true));
 }
 
 void loop()

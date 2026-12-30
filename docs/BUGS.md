@@ -8,6 +8,38 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## A server tells that a file is good when its last bytes are lost
+
+- **Status:** FIXED 2026-12-29. The change to our own filesystem found it. No report from a device names it.
+- **What happens:** a store can keep the last bytes of a file in RAM until the close. When the flash does not take them, the
+  close fails. WebDAV, the upload service, SCP and SFTP then sent the answer of a good upload.
+- **Root cause:** the `close` of the mount gave no result. Thus no server could know.
+- **Fix:** the `close` gives EMBED_FALSE when a byte is not in the store, and each server tells the client. The tests of
+  each server have a store whose close fails.
+
+## Two versions of a file can have the same ETag
+
+- **Status:** FIXED 2026-12-29. The change to our own filesystem found it. No report from a device names it.
+- **What happens:** the ETag of a file had its size and its time. On a device with no clock, each file has the time 0. A new
+  version with the same size got the same ETag, and a browser went on with the old one.
+- **Root cause:** RFC 9110 sec 8.8.1 has a strong validator for each version, and the mount had no such number.
+- **Fix:** the mount gives a version, which changes with each change of the content. The flash filesystem has it after a
+  restart. The ETag has it as its third part.
+
+## A WebDAV client sees only a part of a directory
+
+- **Status:** OPEN. The tests on our own filesystem found it on 2026-12-29. No report from a device names it.
+- **What happens:** the answer to a PROPFIND goes into a buffer of `PROTOCORE_WEBDAV_BUF_SIZE` bytes, which is 2048. With
+  the time of each file, this has room for three files. The list ends there, and nothing tells the client.
+- **The rule:** RFC 4918 sec 9.1 has a `response` element for each member of the collection.
+
+## A build with only HTTP/3 does not compile
+
+- **Status:** FIXED 2026-12-29. The check of each feature alone in the CI found it.
+- **Root cause:** the two sets of keys made the state of a QUIC connection larger, and `PROTOCORE_QUIC_CONN_CTX_BORROW` had
+  no room for it in this build.
+- **Fix:** the borrow has 96 bytes more. The borrow of the WebDAV handler follows the size of its buffer now.
+
 ## Five examples do not link for the classic ESP32
 
 - **Status:** FIXED 2026-12-29. The ESP32 build of the CI found it, and a build here gave the same result.

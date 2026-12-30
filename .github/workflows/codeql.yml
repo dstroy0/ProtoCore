@@ -48,7 +48,7 @@ jobs:
         with:
           python-version: "3.14"
 
-      # PlatformIO only fetches the host build's libraries (Unity, littlefs) into .pio/libdeps/host.
+      # PlatformIO only fetches the host build's libraries (Unity) into .pio/libdeps/host.
       # The envs themselves are CMake targets.
       - name: Install PlatformIO and the host libraries
         run: |

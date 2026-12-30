@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -263,6 +263,24 @@ static embed_bool inm_matches(const char *inm, const char *etag)
     return EMBED_FALSE;
 }
 
+// Write the entity-tag of a file into @p etag: its size, its time and its version. RFC 9110 sec 8.8.3.3: the coded form
+// of a file has a tag of its own.
+static void etag_write(const protocore_mnt_stat *st, embed_bool coded, char *etag)
+{
+    embed_word at =
+        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = 0u, .text = "\"");
+    for (embed_u32 part = 0u; part < 3u; part++)
+    {
+        const embed_u64 value = part == 0u ? st->size : (part == 1u ? st->mtime : st->version);
+        at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at,
+                        .text = part == 0u ? "" : "-");
+        at = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at, .val = value,
+                        .min = 1);
+    }
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at,
+                    .text = coded ? "-gz\"" : "\"");
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at);
+}
 #endif // PROTOCORE_ENABLE_ETAG
 
 #if PROTOCORE_ENABLE_RANGE
@@ -434,18 +452,8 @@ static void file_answer(embed_u8 *work, FileTexts *texts)
     const char *const connection = protocore_resp_conn_hdr(slot_id, &keep);
 
 #if PROTOCORE_ENABLE_ETAG
-    // RFC 9110 sec 8.8.3.3: the coded form of a file has a tag of its own
     char *const etag = texts->etag;
-    embed_word at = 0u;
-    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at, .text = "\"");
-    at = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at, .val = st.size,
-                    .min = 1);
-    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at, .text = "-");
-    at = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at, .val = st.mtime,
-                    .min = 1);
-    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at,
-                    .text = head.content_encoding != EMBED_NULL ? "-gz\"" : "\"");
-    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at);
+    etag_write(&st, (embed_bool)(head.content_encoding != EMBED_NULL), etag);
     head.etag = etag;
 
     FileServingV.http_rfc1123_args.epoch = st.mtime;

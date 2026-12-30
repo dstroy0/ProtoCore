@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The SCP server (network_drivers/application/scp/ssh_scp/ssh_scp.c). test_scp has the cases of the rcp records. This
@@ -704,6 +704,27 @@ void test_a_fault_of_the_store_ends_a_download(void)
     protocore_scp_on_poll(0u);
     expect_end(1u);
     TEST_ASSERT_EQUAL_MEMORY("\x02read error\n", g_answer.data, 12u);
+}
+
+static embed_bool close_fails(int handle)
+{
+    (void)MntRam.backend(suite_mnt_work)->close(handle);
+    return EMBED_FALSE;
+}
+
+// A store can take each octet and lose the last ones at the close. The client then gets an error for the file.
+void test_a_close_that_fails_is_an_upload_that_fails(void)
+{
+    server_starts();
+    g_faulty = *MntRam.backend(suite_mnt_work);
+    g_faulty.close = close_fails;
+    store_mount(&g_faulty);
+    const embed_u32 channel = channel_opens(WIDE_WINDOW);
+    runs(channel, "scp -t /f");
+    sends(channel, "C0644 1 f\nb\0", 12u);
+    answer_read();
+    TEST_ASSERT_EQUAL_size_t(2u + EMBED_SIZEOF("\x02write error\n") - 1u, g_answer.data_len);
+    TEST_ASSERT_EQUAL_MEMORY("\x02write error\n", g_answer.data + 2, EMBED_SIZEOF("\x02write error\n") - 1u);
 }
 
 // A second command on the channel of a transfer starts again.

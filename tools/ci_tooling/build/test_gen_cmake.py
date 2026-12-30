@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Tests for gen_cmake, which writes test/CMakeLists.txt from test/test_matrix.json.
@@ -56,21 +56,15 @@ def put(root, path, text=""):
 
 
 def tree(name):
-    """A fake repo root: library sources, two suites, a host mock, and a libdeps folder with one package."""
+    """A fake repo root: library sources and two suites."""
     root = os.path.join(WORK, name)
     shutil.rmtree(root, ignore_errors=True)
     put(root, "src/lib/one.c")
     put(root, "src/lib/two.c")
     put(root, "src/lib/note.h")
     put(root, "top.c")
-    put(root, "test/unit/a/test_a.c", '#include "lfs_mock.h"\n#include <stdio.h>\n')
-    put(root, "test/unit/b/test_b.c", '#include "lfs_mock.h"\n')
-    put(root, "test/core_setup/hal/host/lfs_mock.h", "#include <lfs.h>\n#include <lfs_mock.h>\n")
-    put(root, ".pio/libdeps/host/Unity/src/unity.c")
-    put(root, ".pio/libdeps/host/littlefs/include/lfs.h")
-    put(root, ".pio/libdeps/host/littlefs/src/lfs.c")
-    put(root, ".pio/libdeps/host/littlefs/src/lfs.txt")
-    put(root, ".pio/libdeps/host/headers_only/include/h.h")
+    put(root, "test/unit/a/test_a.c")
+    put(root, "test/unit/b/test_b.c")
     return root
 
 
@@ -132,23 +126,6 @@ class TheTree(unittest.TestCase):
             )
         self.assertEqual(["src/lib/one.c", "src/lib/two.c", "top.c"], found)
         self.assertEqual(["x/*.c"], missing)
-
-    def test_reached_headers_reads_the_host_mocks_once(self):
-        with patched(gc, ROOT=self.root):
-            self.assertEqual({"lfs_mock.h", "lfs.h", "stdio.h"}, gc.reached_headers("unit/a"))
-            self.assertEqual(set(), gc.reached_headers("unit/absent"))
-
-    def test_lib_packages_takes_each_package_with_both_folders(self):
-        with patched(gc, ROOT=self.root):
-            incs, pkgs = gc.lib_packages("native_a")
-        self.assertEqual([".pio/libdeps/host/littlefs/include"], incs)
-        self.assertEqual([(["lfs.h"], [".pio/libdeps/host/littlefs/src/lfs.c"])], pkgs)
-        shutil.rmtree(os.path.join(self.root, ".pio", "libdeps", "host"))
-        put(self.root, ".pio/libdeps/native_a/pkg/include/p.h")
-        put(self.root, ".pio/libdeps/native_a/pkg/src/p.c")
-        with patched(gc, ROOT=self.root):
-            self.assertEqual([".pio/libdeps/native_a/pkg/include"], gc.lib_packages("native_a")[0])
-            self.assertEqual(([], []), gc.lib_packages("native_b"))
 
     def test_the_owed_includes_go_on_their_own_file(self):
         owed = os.path.join(self.root, "test", "yanked_includes.json")
@@ -219,13 +196,8 @@ class TheRender(unittest.TestCase):
         self.assertIn("native_two: src filter matches nothing: +<lib/none.c>", warn)
         self.assertIn("native_lost: the matrix runs unit/lost and no CMakeLists declares it", warn)
         self.assertIn("# Two suites.\nprotocore_env(native_two__a\n  SUITE unit/a\n", text)
-        self.assertIn('    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/src/lfs.c"\n', text)
         self.assertIn('  DEFINES\n    "BASE"\n', text)
-        self.assertIn(
-            'protocore_env(native_plain\n  SUITE unit/b\n  SOURCES\n    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/src/'
-            'lfs.c"\n  LIBS\n',
-            text,
-        )
+        self.assertIn("protocore_env(native_plain\n  SUITE unit/b\n  SOURCES\n  LIBS\n", text)
         self.assertNotIn("esp32_only", text)
 
     def test_a_runner_that_does_not_come_drops_its_target(self):

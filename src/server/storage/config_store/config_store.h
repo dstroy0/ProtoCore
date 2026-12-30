@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -9,7 +9,7 @@
  * configuration, feature toggles - that routes them into the ESP32's native
  * Non-Volatile Storage (NVS) partition as binary entries, and not a JSON
  * text file on the filesystem. NVS is wear-levelled and independent of the
- * LittleFS/SPIFFS partition. Thus configuration survives a filesystem corruption
+ * partition of the files. Thus configuration survives a filesystem corruption
  * and credentials live in the storage area meant for them.
  *
  * Three value types: null-terminated strings, `embed_u32`, and raw blobs - each

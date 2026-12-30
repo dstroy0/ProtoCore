@@ -1,6 +1,6 @@
 # Mnt - mounted storage over a real filesystem
 
-**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_MNT`
+**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_MNT`, `PROTOCORE_ENABLE_FLASH_FS`
 
 ## What this example teaches
 
@@ -9,14 +9,14 @@ _what is behind the filesystem_ - a RAM pool in host tests, real flash on the de
 The **access layer** (`protocore_fs_*`) is how you use it, and it owns the mount root and the resolved
 path. Each feature uses the access layer, and the application selects the medium.
 
-Here the mount is on LittleFS, and thus each write stays after a reboot. A mount of the RAM backend in its
+Here the mount is on the flash, and thus each write stays after a reboot. A mount of the RAM backend in its
 place changes nothing in the endpoints.
 
 **Mount a backend once, set the root once:**
 
 ```cpp
-LittleFS.begin(true);
-protocore_mnt_mount(protocore_mnt_fs(&LittleFS)); // real flash...
+MntV.args.backend = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE); // the flash...
+Mnt.mount(work);
 // protocore_mnt_mount(protocore_mnt_ram());      // ...or pure RAM - endpoints identical
 protocore_fs_begin("/");                   // what every name below is resolved against
 ```
@@ -55,7 +55,7 @@ correct, and one buffer, and not one of each for each caller.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_MNT=1 -DMAX_CONNS=2" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/Mnt/Mnt.ino
 ```
 
@@ -80,7 +80,7 @@ The complete sketch ([`Mnt.ino`](Mnt.ino)), the same as the file:
  * @brief Mounted storage over a real filesystem (PROTOCORE_ENABLE_MNT).
  *
  * The same protocore_fs_* API drives a RAM pool in tests and a real filesystem on the
- * device. Here it is mounted on LittleFS. Thus writes persist across reboots:
+ * device. Here the mount is the flash of the board. Thus each write stays after a reboot:
  *
  *   GET /save?name=greeting&data=hello   -> stores /greeting on flash
  *   GET /load?name=greeting              -> returns its contents
@@ -99,26 +99,29 @@ The complete sketch ([`Mnt.ino`](Mnt.ino)), the same as the file:
  * medium.
  *
  * NOTE: enable it for the whole build. In platformio.ini:
- *     build_flags = -DPROTOCORE_ENABLE_MNT=1
+ *     build_flags = -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1
  * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_MNT 1
+#define PROTOCORE_ENABLE_FLASH_FS 1
 
 #include "protocore.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "ports/esp/esp_mnt_fs.h"
+#include "ports/esp/esp_flash_fs.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/storage/filesystem/filesystem.h"
 #include "server/storage/mnt/mnt.h"
-#include <LittleFS.h>
 
 static embed_u8 mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
+
+// The files are on the data partition with the name "spiffs", which each partition table of the Arduino core has.
+static const protocore_mnt_backend *store = EMBED_NULL;
 
 // The root Fs.begin binds, at file scope because the handlers below are captureless lambdas.
 static int s_root = -1;
@@ -137,8 +140,8 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    LittleFS.begin(true); // format on first use
-    MntV.args.backend = protocore_mnt_fs(&LittleFS);
+    store = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE); // a partition with no filesystem gets a new one
+    MntV.args.backend = store;
     Mnt.mount(mnt_work);
     Fs.mount = "/"; // every name below is resolved against this root
     Fs.begin(protocore_filesystem_span());

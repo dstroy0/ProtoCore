@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the panic decoder (server/core/exc_decoder.h).
@@ -318,10 +318,12 @@ static int file_write(int handle, const void *buf, embed_word n)
     return (int)n;
 }
 
-static void file_close(int handle)
+static int g_file_fail_close;
+static embed_bool file_close(int handle)
 {
     TEST_ASSERT_EQUAL_INT(3, handle);
     g_file_closed++;
+    return (embed_bool)(g_file_fail_close == 0);
 }
 
 static embed_bool file_remove(const char *path)
@@ -355,6 +357,7 @@ static void store_crash(void)
     g_file_open_fails = 0;
     g_file_closed = 0;
     g_file_removed = 0;
+    g_file_fail_close = 0;
 }
 
 // Saves the image to "/crash.bin" through g_file_sys. Gives the outcome.
@@ -459,6 +462,16 @@ void test_a_short_write_removes_the_file(void)
     g_file_fail_write = 2;
     TEST_ASSERT_FALSE(save(&g_file_sys, "/crash.bin"));
     TEST_ASSERT_EQUAL_INT(2, g_file_writes);
+    TEST_ASSERT_EQUAL_INT(1, g_file_closed);
+    TEST_ASSERT_EQUAL_INT(1, g_file_removed);
+}
+
+// The close can lose the last octets. The file goes then also.
+void test_a_close_that_fails_removes_the_file(void)
+{
+    store_crash();
+    g_file_fail_close = 1;
+    TEST_ASSERT_FALSE(save(&g_file_sys, "/crash.bin"));
     TEST_ASSERT_EQUAL_INT(1, g_file_closed);
     TEST_ASSERT_EQUAL_INT(1, g_file_removed);
 }

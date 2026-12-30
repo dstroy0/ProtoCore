@@ -7,7 +7,7 @@ It is the standard and safe path to push files to the device, for example NC / G
 programs. A shell can run on the same port at the same time.
 
 It is the SSH server example ([SSH](../SSH/)) with **four more steps**. Mount a filesystem behind the mount
-backend (`Mnt.mount()` with `protocore_mnt_fs(&LittleFS)`). Set the root once (`Fs.mount = "/"`, then
+backend (`Mnt.mount()` with the backend of `protocore_esp_flash_fs_begin()`). Set the root once (`Fs.mount = "/"`, then
 `Fs.begin()`). Then start the two servers (`SshSftp.begin()` and `SshScp.begin()`). The SFTP subsystem and
 the SCP exec attach to the current SSH channel layer.
 
@@ -27,8 +27,8 @@ a property of the mount. Thus two servers over the same storage cannot disagree 
 
 ## What you will need
 
-- An ESP32 board with a filesystem. This sketch mounts **LittleFS**, and formats it on the first boot. An
-  **SD card** also works: open it with `SD.begin(...)`, and give `SD` in place of `LittleFS`.
+- An ESP32 board with a filesystem. This sketch mounts the **flash filesystem**, and makes it on the first boot. An
+  **SD card** also works: open it with `SD.begin(...)`, and mount `protocore_mnt_fs(&SD)`.
 - An SSH **host key** in NVS (see `docs/SSH.md`, "Host key provisioning"). The sketch reads it with
   `SshRsa.load_pubkey()`.
 
@@ -82,7 +82,7 @@ build:
 pio ci examples/L5-Session/SSHSftp \
   --board esp32-s3-devkitc1-n8r8 \
   --lib "." \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_SSH_SCP=1 -DPROTOCORE_ENABLE_MNT=1 -DMAX_CONNS=2"
+  --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_SSH_SCP=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DMAX_CONNS=2"
 ```
 
 (The Arduino IDE reads the flags from `build_opt.h` beside the sketch automatically.)

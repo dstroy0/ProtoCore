@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -24,6 +24,7 @@ typedef struct
     embed_bool is_dir;
     char name[PROTOCORE_MNT_NAME_MAX];
     embed_word len;
+    embed_u32 version; ///< of the content, for protocore_mnt_stat
     embed_u8 data[PROTOCORE_MNT_RAM_FILE_SIZE];
 } RamFile;
 
@@ -43,6 +44,7 @@ typedef struct
     // Which pool entries hold a file, one bit each. Thus the whole pool's answer fits in a register
     // and a free entry is one bit scan.
     embed_u32 used;
+    embed_u32 version; ///< the last version that a file took
     RamFile rf[PROTOCORE_MNT_RAM_FILES];
     RamHandle rh[PROTOCORE_MNT_MAX_OPEN];
     // The new name of an entry that a directory rename moves. The rename builds it here, and then copies it.
@@ -81,7 +83,7 @@ static embed_word ram_parent_len(const char *name)
 }
 
 // True when the directory of @p name exists. The root always exists. Any other directory is an entry with the flag.
-// A filesystem makes a file or a directory only in a directory that exists, as LittleFS and POSIX do.
+// A filesystem makes a file or a directory only in a directory that exists, as POSIX does.
 static embed_bool ram_parent_exists(const char *name)
 {
     const embed_word plen = ram_parent_len(name);
@@ -128,6 +130,7 @@ static int ram_create(const char *name, embed_bool is_dir)
                .cap = EMBED_SIZEOF(s_mnt.rf[i].name));
     s_mnt.rf[i].name[PROTOCORE_MNT_NAME_MAX - 1] = '\0';
     s_mnt.rf[i].len = 0;
+    s_mnt.rf[i].version = 0u;
     return i;
 }
 
@@ -183,6 +186,13 @@ static embed_bool ram_child_of(const char *name, const char *prefix, const char 
     return EMBED_TRUE;
 }
 
+// The content of @p f changed.
+static void ram_changed(RamFile *f)
+{
+    s_mnt.version++;
+    f->version = s_mnt.version;
+}
+
 static int ram_open(const char *path, int mode)
 {
     if (path == EMBED_NULL)
@@ -215,6 +225,7 @@ static int ram_open(const char *path, int mode)
         if (m == PROTOCORE_MNT_WRITE)
         {
             s_mnt.rf[f].len = 0;
+            ram_changed(&s_mnt.rf[f]);
         }
     }
     int h = ram_alloc_handle();
@@ -265,19 +276,22 @@ static int ram_write(int h, const void *buf, embed_word n)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = f->data + s_mnt.rh[h].pos, .src = buf, .bytes = k);
     s_mnt.rh[h].pos += k;
-    if (k > 0u && s_mnt.rh[h].pos > f->len)
+    if (k > 0u)
     {
-        f->len = s_mnt.rh[h].pos;
+        ram_changed(f);
+        f->len = s_mnt.rh[h].pos > f->len ? s_mnt.rh[h].pos : f->len;
     }
     return (int)(k);
 }
 
-static void ram_close(int h)
+static embed_bool ram_close(int h)
 {
-    if (h >= 0 && h < PROTOCORE_MNT_MAX_OPEN)
+    if (!ram_handle_ok(h))
     {
-        s_mnt.rh[h].open = EMBED_FALSE;
+        return EMBED_FALSE;
     }
+    s_mnt.rh[h].open = EMBED_FALSE;
+    return EMBED_TRUE; // a write puts its octets into the pool at once
 }
 
 static embed_bool ram_seek(int h, embed_u64 off)
@@ -423,6 +437,7 @@ static void ram_fill_stat(const RamFile *f, protocore_mnt_stat *out)
     out->is_dir = f->is_dir;
     out->size = f->is_dir ? 0 : (embed_u64)(f->len);
     out->mtime = 0;
+    out->version = f->version;
 }
 
 static embed_bool ram_stat(const char *path, protocore_mnt_stat *out)
@@ -436,6 +451,7 @@ static embed_bool ram_stat(const char *path, protocore_mnt_stat *out)
         out->is_dir = EMBED_TRUE;
         out->size = 0;
         out->mtime = 0;
+        out->version = 0u;
         return EMBED_TRUE;
     }
     int f = ram_find(path);

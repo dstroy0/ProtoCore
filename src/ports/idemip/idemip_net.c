@@ -1859,7 +1859,7 @@ static embed_bool net6_iid_key_load(embed_u8 *key)
         // Explicit cast widens a count above zero
         total += (taken > 0) ? (embed_word)taken : 0u;
     }
-    store->close(file);
+    (void)store->close(file);
     return (embed_bool)(total == IDEMIP_IID_SECRET_BYTES);
 }
 
@@ -1886,8 +1886,7 @@ static embed_bool net6_iid_key_store(const embed_u8 *key)
         // Explicit cast widens a count above zero
         total += (taken > 0) ? (embed_word)taken : 0u;
     }
-    store->close(file);
-    return (embed_bool)(total == IDEMIP_IID_SECRET_BYTES);
+    return (embed_bool)(store->close(file) && total == IDEMIP_IID_SECRET_BYTES);
 }
 
 // RFC 7217 sec 5 and RFC 8981 sec 3.3.2: Iid takes its two secret keys, one time for each start of the stack. The

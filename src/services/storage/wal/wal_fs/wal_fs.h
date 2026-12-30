@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -23,7 +23,7 @@
  * @endcode
  *
  * The backing file is preallocated to a fixed size so every store offset lands inside it and seek+write
- * overwrites in place, and not depending on past-EOF behavior that differs between FAT and littlefs.
+ * overwrites in place, and not depending on past-EOF behavior that differs from one filesystem to another.
  * The ::protocore_wal_fs_ctx must outlive any ::WalDev bound to it.
  *
  * A backend with no `sync` is refused at open. The WAL's checkpoint is an ordering guarantee built on that
@@ -116,8 +116,7 @@ EMBED_INLINE embed_bool protocore_wal_fs_prealloc(const protocore_mnt_backend *f
     {
         ok = fs->sync(h);
     }
-    fs->close(h);
-    return ok;
+    return (embed_bool)(fs->close(h) && ok);
 }
 
 /**
@@ -158,7 +157,7 @@ EMBED_INLINE void protocore_wal_fs_close(protocore_wal_fs_ctx *c)
 {
     if (c && c->fs)
     {
-        c->fs->close(c->handle);
+        (void)c->fs->close(c->handle); // each record that counts had its sync
         c->fs = EMBED_NULL;
         c->handle = -1;
     }

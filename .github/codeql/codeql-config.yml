@@ -4,7 +4,7 @@ name: "ProtoCore CodeQL config"
 # (e.g. the Unity test framework) into .pio/libdeps; those are not our code, so
 # their findings are noise (they recurred as cpp/irregular-enum-init alerts).
 # .pio sits at the repo root, so the pattern has to be anchored there: a leading "**/" matches
-# path segments BEFORE .pio, of which there are none, and the littlefs alerts came through anyway.
+# path segments BEFORE .pio, of which there are none, and the alerts of that folder come through.
 paths-ignore:
   - ".pio/**"
   - "**/.pio/**"

@@ -117,7 +117,7 @@ jobs:
       # The matrix_outputs guard renders test/CMakeLists.txt. The render names the sources and the include directories
       # of the host packages in `.pio/libdeps/host`. Thus this job gets them as Test & Analyze does, and renders the
       # same file.
-      - name: Install PlatformIO and the host libraries (Unity, littlefs)
+      - name: Install PlatformIO and the host libraries (Unity)
         run: |
           python3 -m pip install --quiet --upgrade platformio
           python3 test/harness.py libs

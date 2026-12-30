@@ -51,10 +51,10 @@ src/network_drivers/application/dns/dns_wire/dns_wire.c:protocore_dns_wire_eq	8	
 src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_file_send_pump	3776	(*cache_clean) 2856; (*close) 1104; (*conn_end) 1480; (*log_cb) 1184; (*persistent_buf_alloc) 1368; (*read) 1104; (*room) 1152; (*seek) 1104; (*tx_claim) 2712; (*tx_commit) 2856; (*write) 1432; pointer 1544
 src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_holds_slot	8	none
 src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_http_rfc1123	608	none
-src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_serve_file	5936	(*begin) 800; (*buf_available) 3280; (*buf_release) 3296; (*cache_clean) 5016; (*close) 1872; (*conn_end) 3640; (*fn) 3488; (*log_cb) 3344; (*open) 768; (*persistent_buf_alloc) 3528; (*read) 1872; (*room) 3296; (*seek) 1872; (*stat) 768; (*temporary_buf_alloc) 80; (*tx_claim) 4872; (*tx_commit) 5016; (*write) 3592; pointer 3704
-src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_serve_file_internal	5888	(*begin) 752; (*buf_available) 3232; (*buf_release) 3248; (*cache_clean) 4968; (*close) 1824; (*conn_end) 3592; (*fn) 3440; (*log_cb) 3296; (*open) 720; (*persistent_buf_alloc) 3480; (*read) 1824; (*room) 3248; (*seek) 1824; (*stat) 720; (*temporary_buf_alloc) 32; (*tx_claim) 4824; (*tx_commit) 4968; (*write) 3544; pointer 3656
+src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_serve_file	5728	(*begin) 592; (*buf_available) 3072; (*buf_release) 3088; (*cache_clean) 4808; (*close) 1664; (*conn_end) 3432; (*fn) 3280; (*log_cb) 3136; (*open) 560; (*persistent_buf_alloc) 3320; (*read) 1664; (*room) 3088; (*seek) 1664; (*stat) 560; (*temporary_buf_alloc) 560; (*tx_claim) 4664; (*tx_commit) 4808; (*write) 3384; pointer 3496
+src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_serve_file_internal	5680	(*begin) 544; (*buf_available) 3024; (*buf_release) 3040; (*cache_clean) 4760; (*close) 1616; (*conn_end) 3384; (*fn) 3232; (*log_cb) 3088; (*open) 512; (*persistent_buf_alloc) 3272; (*read) 1616; (*room) 3040; (*seek) 1616; (*stat) 512; (*temporary_buf_alloc) 512; (*tx_claim) 4616; (*tx_commit) 4760; (*write) 3336; pointer 3448
 src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_serve_static	1000	(*persistent_buf_alloc) 304
-src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_serve_static_request	7040	(*begin) 1904; (*buf_available) 4384; (*buf_release) 4400; (*cache_clean) 6120; (*close) 2976; (*conn_end) 4744; (*exists) 1152; (*fn) 4592; (*log_cb) 4448; (*open) 1872; (*persistent_buf_alloc) 4632; (*read) 2976; (*room) 4400; (*seek) 2976; (*stat) 1872; (*temporary_buf_alloc) 1184; (*tx_claim) 5976; (*tx_commit) 6120; (*write) 4696; pointer 4808
+src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_serve_static_request	6832	(*begin) 1696; (*buf_available) 4176; (*buf_release) 4192; (*cache_clean) 5912; (*close) 2768; (*conn_end) 4536; (*exists) 1152; (*fn) 4384; (*log_cb) 4240; (*open) 1664; (*persistent_buf_alloc) 4424; (*read) 2768; (*room) 4192; (*seek) 2768; (*stat) 1664; (*temporary_buf_alloc) 1664; (*tx_claim) 5768; (*tx_commit) 5912; (*write) 4488; pointer 4600
 src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_span	56	(*persistent_buf_alloc) 48
 src/network_drivers/application/http_range/http_range.c:protocore_http_range_http_parse_byte_range	840	none
 src/network_drivers/application/mdns_adaptive/mdns_adaptive.c:protocore_mdns_adaptive_announces	8	none
@@ -393,7 +393,7 @@ src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_stream_send	568	none
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_stream_stop	392	none
 src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c:protocore_quic_crypto_derive_initial_secrets	1792	none
-src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c:protocore_quic_crypto_header_unprotect	472	none
+src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c:protocore_quic_crypto_header_unprotect	456	none
 src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c:protocore_quic_crypto_keys_from_secret	1616	none
 src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c:protocore_quic_crypto_keys_next	1744	none
 src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c:protocore_quic_crypto_packet_protect	1096	none
@@ -1181,6 +1181,10 @@ src/server/io/response/response.c:set_cache_control	504	none
 src/server/io/response/response.c:set_cookie	664	none
 src/server/io/response/response.c:set_cors	504	none
 src/server/io/response/response.c:stats	5152	(*buf_available) 2496; (*buf_release) 2512; (*cache_clean) 4232; (*conn_end) 2856; (*fn) 2704; (*log_cb) 2560; (*persistent_buf_alloc) 2744; (*room) 2512; (*tx_claim) 4088; (*tx_commit) 4232; (*write) 2808; pointer 2920
+src/server/io/webdav_handler/webdav_handler.c:dav	1000	(*begin) 288; (*persistent_buf_alloc) 336
+src/server/io/webdav_handler/webdav_handler.c:protocore_dav_reset	16	none
+src/server/io/webdav_handler/webdav_handler.c:protocore_dav_try_serve_dav	6944	(*begin) 1808; (*buf_available) 4288; (*buf_release) 4304; (*cache_clean) 6024; (*close) 2880; (*conn_end) 4648; (*copy) 1264; (*exists) 1264; (*fn) 4496; (*log_cb) 4352; (*mkdir) 1264; (*open) 1776; (*opendir) 1264; (*persistent_buf_alloc) 4536; (*read) 2880; (*readdir) 1264; (*remove) 1264; (*rename) 1264; (*room) 4304; (*seed) 1424; (*seek) 2880; (*stat) 1776; (*temporary_buf_alloc) 1776; (*tx_claim) 5880; (*tx_commit) 6024; (*write) 4600; (*write_file) 1264; pointer 4712
+src/server/io/webdav_handler/webdav_handler.c:protocore_webdav_handler_span	56	(*persistent_buf_alloc) 48
 src/server/io/websocket_sse/websocket_sse.c:protocore_sse_broadcast	2616	(*cache_clean) 1696; (*conn_end) 320; (*persistent_buf_alloc) 208; (*tx_claim) 1552; (*tx_commit) 1696; (*write) 272; pointer 384
 src/server/io/websocket_sse/websocket_sse.c:protocore_sse_do_upgrade	2520	(*cache_clean) 1600; (*conn_end) 224; (*handler) 64; (*persistent_buf_alloc) 112; (*tx_claim) 1456; (*tx_commit) 1600; (*write) 176; pointer 288
 src/server/io/websocket_sse/websocket_sse.c:protocore_sse_send	2520	(*cache_clean) 1600; (*conn_end) 224; (*persistent_buf_alloc) 112; (*tx_claim) 1456; (*tx_commit) 1600; (*write) 176; pointer 288
@@ -1473,6 +1477,10 @@ src/server/storage/config_store/config_store.c:protocore_config_store_span	56	(*
 src/server/storage/filesystem/filesystem.c:protocore_filesystem_span	56	(*persistent_buf_alloc) 48
 src/server/storage/filesystem/filesystem.c:protocore_fs_join	344	(*fn) 272
 src/server/storage/filesystem/filesystem.c:protocore_fs_resolve	808	(*fn) 320
+src/server/storage/flash_fs/flash_fs.c:protocore_flash_fs_format	792	(*erase) 56; (*program) 272; (*read) 288
+src/server/storage/flash_fs/flash_fs.c:protocore_flash_fs_mount	1160	(*erase) 312; (*program) 640; (*read) 656
+src/server/storage/flash_fs/flash_fs.c:protocore_flash_fs_unmount	1096	(*erase) 248; (*program) 576; (*read) 592; (*unix_time) 96
+src/server/storage/flash_fs/flash_fs.c:protocore_flash_fs_usage	8	none
 src/server/storage/hotswap/hotswap.c:protocore_hotswap_begin	24	(*millis) 16
 src/server/storage/hotswap/hotswap.c:protocore_hotswap_core_due	8	none
 src/server/storage/hotswap/hotswap.c:protocore_hotswap_core_init	8	none

@@ -3,9 +3,9 @@
 
 /**
  * @file WebDav.ino
- * @brief WebDAV file share (RFC 4918) backed by LittleFS.
+ * @brief WebDAV file share (RFC 4918) on the flash of the board.
  *
- * Mounts the LittleFS subtree "/dav" as a WebDAV share at the URL "/dav". A
+ * Mounts the directory "/dav" of the flash as a WebDAV share at the URL "/dav". A
  * client can browse and edit the files over standard WebDAV methods:
  *     curl -X PROPFIND  -H "Depth: 1" http://<ip>/dav/
  *     curl -T file.txt  http://<ip>/dav/file.txt          # PUT
@@ -24,21 +24,24 @@
  *
  * NOTE: optional services are gated by a compile flag the *library* sources must
  * also see; for PlatformIO enable it for the whole build, e.g.:
- *     build_flags = -DPROTOCORE_ENABLE_WEBDAV=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1
+ *     build_flags = -DPROTOCORE_ENABLE_WEBDAV=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1
  * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_WEBDAV 1
 #define PROTOCORE_ENABLE_FILE_SERVING 1
 #define PROTOCORE_ENABLE_MNT 1
+#define PROTOCORE_ENABLE_FLASH_FS 1
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
-#include "ports/esp/esp_mnt_fs.h" // protocore_mnt_fs: the LittleFS backend that dav() takes
-#include <LittleFS.h>
+#include "ports/esp/esp_flash_fs.h"
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
+
+// The files are on the data partition with the name "spiffs", which each partition table of the Arduino core has.
+static const protocore_mnt_backend *store = EMBED_NULL;
 
 
 void setup()
@@ -57,21 +60,23 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    if (!LittleFS.begin(true)) // format on first run
+    store = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE); // a partition with no filesystem gets a new one
+    if (store == EMBED_NULL)
     {
-        Serial.println("LittleFS mount failed");
+        Serial.println("no data partition with the name spiffs");
         return;
     }
-    LittleFS.mkdir("/dav");
-    // Seed one file so a fresh share is not empty.
-    File f = LittleFS.open("/dav/hello.txt", "w");
-    if (f)
+    store->mkdir("/dav");
+    // Write one file, and a new share is not empty.
+    static const char HELLO[] = "hello from ProtoCore\n";
+    const int file = store->open("/dav/hello.txt", PROTOCORE_MNT_WRITE);
+    if (file >= 0)
     {
-        f.print("hello from ProtoCore\n");
-        f.close();
+        store->write(file, HELLO, EMBED_SIZEOF(HELLO) - 1u);
+        store->close(file);
     }
 
-    dav("/dav", protocore_mnt_fs(&LittleFS), "/dav");
+    dav("/dav", store, "/dav");
     begin_http(80, EMBED_NULL);
     Serial.println("WebDAV share at http://<ip>/dav");
 }

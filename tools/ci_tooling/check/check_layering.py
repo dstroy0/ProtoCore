@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The `check_layering` guard: fail if a file includes a header from a higher layer.
 
@@ -84,6 +84,9 @@ ORPHAN_ALLOW = {
     ),
     "network_drivers/datalink/rsn/rsn.h": (
         "the Wi-Fi link of an ESP die calls it (src/ports/esp/esp_wifi_start.c), and this guard reads no port"
+    ),
+    "server/storage/flash_fs/flash_fs.h": (
+        "the ESP port mounts it (src/ports/esp/esp_flash_fs.c), and this guard reads no port"
     ),
     "server/storage/mnt_ram/mnt_ram.h": (
         "a mnt backend the application registers itself (mnt.h); nothing in src/ mounts one by design"

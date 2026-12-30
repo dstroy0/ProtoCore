@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -872,6 +872,7 @@ static void serve_dav_request(embed_u8 *work, embed_u8 slot_id, HttpReq *req, co
             {
                 Fs.io.handle = d->fh;
                 Fs.close(protocore_filesystem_span());
+                d->error = (embed_bool)(d->error || !Fs.ok);
                 d->active = EMBED_FALSE; // closed here: the abort hook must not double-close
             }
             else

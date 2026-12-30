@@ -23,7 +23,7 @@ and you can trace each bug that it finds to an exact build.
 | `GET /probe` `/current` `/sample`          | MTConnect agent (ANSI/MTC1.4): devices + streams XML; sample from/count |
 | `POST /redis/parse`                        | RESP reply-parser fuzz surface (runs resp_parse on the POST body)       |
 | `GET /redis/probe?host=&port=`             | device-as-Redis-client (connect out + PING/SET/GET) for interop         |
-| `/dav` (WebDAV, RFC 4918)                  | LittleFS-backed share (OPTIONS/PROPFIND/PUT/COPY/...)                   |
+| `/dav` (WebDAV, RFC 4918)                  | Share of the flash filesystem (OPTIONS/PROPFIND/PUT/COPY/...)           |
 | CoAP UDP/5683 (RFC 7252)                   | `/info` `/hello` `/echo` + `.well-known/core`; Observe + Block-wise     |
 | SNMP UDP/161 (v1/v2c, RFC 1157/3416)       | MIB-II system group + a private free-heap Gauge32; Get/GetNext/GetBulk  |
 | OPC UA TCP/4840 (IEC 62541)                | handshake + SecureChannel + Session + Read/Write/Browse (ns=1 objects)  |
@@ -32,7 +32,7 @@ and you can trace each bug that it finds to an exact build.
 The features that the build turns on (see `platformio.ini`):
 
 - DIAG, STATS, METRICS, AUTH (+lockout), FILE_SERVING, RANGE, ETAG, ACCEPT_THROTTLE, CSRF.
-- WEBDAV (LittleFS `/dav` share), COAP (+OBSERVE +BLOCK on UDP/5683), SNMP (v1/v2c agent on UDP/161).
+- WEBDAV (`/dav` share of the flash), COAP (+OBSERVE +BLOCK on UDP/5683), SNMP (v1/v2c agent on UDP/161).
 - OPCUA (Binary server on TCP/4840), MODBUS (TCP slave on :502).
 - MQTT (3.1.1 client codec, only for `/bench`, with no broker connection).
 - MTCONNECT (ANSI/MTC1.4 agent: `/probe` `/current` `/sample`).

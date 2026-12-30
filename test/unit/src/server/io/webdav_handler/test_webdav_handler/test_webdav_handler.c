@@ -1,7 +1,7 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
-#include "lfs_mock.h"
+#include "flash_mock.h"
 #include "network_drivers/presentation/http/http.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "numeros_scribo/numeros_scribo.h"
@@ -57,25 +57,25 @@ static void clock_to(embed_u32 ms)
 
 static void tree_put(const char *path, const char *content)
 {
-    TEST_ASSERT_TRUE(lfsm_write_text(path, content));
+    TEST_ASSERT_TRUE(flash_mock_write_text(path, content));
 }
 static void tree_mkdir(const char *path)
 {
-    TEST_ASSERT_TRUE(lfsm_mkdir(path));
+    TEST_ASSERT_TRUE(flash_mock_mkdir(path));
 }
 static embed_bool tree_has(const char *path)
 {
-    return lfsm()->exists(path);
+    return flash_mock()->exists(path);
 }
 static embed_bool tree_is_dir(const char *path)
 {
     protocore_mnt_stat st;
-    return lfsm()->stat(path, &st) && st.is_dir;
+    return flash_mock()->stat(path, &st) && st.is_dir;
 }
 static embed_bool tree_content_eq(const char *path, const char *exp)
 {
     protocore_mnt_stat st;
-    if (!lfsm()->stat(path, &st) || st.is_dir ||
+    if (!flash_mock()->stat(path, &st) || st.is_dir ||
         st.size != EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (exp), .cap = MMGR_CARCER_MAX))
     {
         return EMBED_FALSE;
@@ -85,13 +85,13 @@ static embed_bool tree_content_eq(const char *path, const char *exp)
     {
         return EMBED_FALSE;
     }
-    int h = lfsm()->open(path, PROTOCORE_MNT_READ);
+    int h = flash_mock()->open(path, PROTOCORE_MNT_READ);
     if (h < 0)
     {
         return EMBED_FALSE;
     }
-    int n = lfsm()->read(h, buf, EMBED_SIZEOF(buf));
-    lfsm()->close(h);
+    int n = flash_mock()->read(h, buf, EMBED_SIZEOF(buf));
+    flash_mock()->close(h);
     return (n == (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (exp), .cap = MMGR_CARCER_MAX) &&
             ((int)protocore_octets_eq(buf, exp, (embed_word)n)))
                ? EMBED_TRUE
@@ -138,12 +138,12 @@ void setUp()
     Ws.init(protocore_ws_span());
     Sse.init(protocore_sse_span());
     tcp_capture_reset();
-    lfsm_format();
-    davfs = lfsm();
+    flash_mock_format();
+    davfs = flash_mock();
     MntV.args.backend = davfs;
     Mnt.mount(mnt_work);
 
-    lfsm_mkdir("/dav");
+    flash_mock_mkdir("/dav");
     dav("/dav", davfs, "/dav");
 }
 
@@ -428,7 +428,7 @@ void test_put_empty_buffered()
 
 void test_put_stream_write_fails_507()
 {
-    lfsm_fail_prog_after(3);
+    flash_mock_fail_after(3); // the name goes in, and the data does not
     static embed_u8 big[2100];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('A'), .bytes = (EMBED_SIZEOF(big)));
     feed_put(0, "/dav/big.txt", big, EMBED_SIZEOF(big));
@@ -437,11 +437,11 @@ void test_put_stream_write_fails_507()
 
 void test_put_stream_open_fails_409()
 {
-    lfsm_hold_all_handles();
+    flash_mock_hold_handles();
     const char *body = "abc";
     feed_put(0, "/dav/overflow.txt", (const embed_u8 *)body,
              EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX));
-    lfsm_release_handles();
+    flash_mock_release_handles();
     TEST_ASSERT_TRUE(protocore_resp_status(409));
 }
 
@@ -1089,10 +1089,10 @@ void test_a_list_ends_at_its_limits()
 void test_a_collection_that_does_not_open_gets_a_503()
 {
     populate_src();
-    lfsm_hold_all_handles();
+    flash_mock_hold_handles();
     ask((const char *const[]){"PROPFIND /dav/src HTTP/1.1\r\nHost: x\r\nDepth: 1\r\n\r\n", EMBED_NULL});
     TEST_ASSERT_TRUE(protocore_resp_status(503));
-    lfsm_release_handles();
+    flash_mock_release_handles();
     ask((const char *const[]){"PROPFIND /dav/src HTTP/1.1\r\nHost: x\r\nDepth: 1\r\n\r\n", EMBED_NULL});
     TEST_ASSERT_TRUE(protocore_resp_status(207));
 }
@@ -1130,7 +1130,7 @@ static unsigned s_second_opens;
 static int second_open(const char *path, int mode)
 {
     s_second_opens++;
-    return lfsm()->open(path, mode);
+    return flash_mock()->open(path, mode);
 }
 
 // A mount names its store. A PUT and a GET use that store. A lock is on a resource of one store, and the same path in
@@ -1138,7 +1138,7 @@ static int second_open(const char *path, int mode)
 void test_a_mount_uses_the_store_that_it_names()
 {
     static const embed_u8 BODY[] = "abc";
-    s_second = *lfsm();
+    s_second = *flash_mock();
     s_second.open = second_open;
     s_second_opens = 0u;
     dav("/two", &s_second, "/dav");
@@ -1226,7 +1226,7 @@ void test_webdav_copy_fs_table_full()
 {
     tree_put("/dav/f.txt", "data");
     tree_mkdir("/dav/d");
-    lfsm_fail_prog_always();
+    flash_mock_fail_after(0);
     feed_and_handle(0, "COPY /dav/f.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav/fc\r\n\r\n");
     TEST_ASSERT_TRUE(protocore_resp_status(409));
 
@@ -1256,7 +1256,7 @@ void test_webdav_get_put_dest_edges()
     TEST_ASSERT_TRUE(tree_has("/dav/g.txt"));
 
     rearm();
-    lfsm_fail_prog_after(1);
+    flash_mock_fail_after(0);
     feed_and_handle(0, "PUT /dav/newfile.txt HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n");
     TEST_ASSERT_TRUE(protocore_resp_status(409));
 }
@@ -1290,18 +1290,18 @@ void test_webdav_recursive_open_failure()
 {
 
     tree_put("/dav/locked.txt", "data");
-    lfsm_fail_prog_always();
+    flash_mock_fail_after(0);
     feed_and_handle(0, "DELETE /dav/locked.txt HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(protocore_resp_status(403));
-    lfsm_no_prog_failure();
+    flash_mock_no_failure();
     TEST_ASSERT_TRUE(tree_has("/dav/locked.txt"));
 
     rearm();
     populate_src();
-    lfsm_fail_prog_always();
+    flash_mock_fail_after(0);
     feed_and_handle(0, "COPY /dav/src HTTP/1.1\r\nHost: x\r\nDestination: /dav/cdst\r\n\r\n");
     TEST_ASSERT_TRUE(protocore_resp_status(409));
-    lfsm_no_prog_failure();
+    flash_mock_no_failure();
 }
 
 void test_webdav_source_path_too_long_414()
@@ -1419,7 +1419,7 @@ void test_webdav_method_dispatch_edges()
     TEST_ASSERT_TRUE(tree_content_eq("/dav/src/a.txt", "alpha"));
 
     rearm();
-    lfsm_fail_prog_after(1);
+    flash_mock_fail_after(0);
     feed_and_handle(0, "MKCOL /dav/newcol HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(protocore_resp_status(409));
 }
@@ -1511,7 +1511,7 @@ void test_webdav_route_scan_skips_non_dav_routes()
 
 void test_webdav_stream_put_abort_without_open()
 {
-    lfsm_fail_prog_always();
+    flash_mock_fail_after(0);
     push_str(0, "PUT /dav/never.txt HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\nabcd");
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
@@ -1519,7 +1519,7 @@ void test_webdav_stream_put_abort_without_open()
     HttpConnV.slot = 0;
     HttpConn.reset(protocore_http_conn_span());
     TEST_ASSERT_FALSE(tree_has("/dav/never.txt"));
-    lfsm_no_prog_failure();
+    flash_mock_no_failure();
 }
 
 void test_webdav_status_on_dead_connection()
@@ -1608,15 +1608,15 @@ void test_put_stream_error_latches_for_later_chunks()
 
     static embed_u8 big[2600];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('A'), .bytes = (EMBED_SIZEOF(big)));
-    lfsm_fail_prog_after(6);
+    flash_mock_fail_after(3);
     feed_put(0, "/dav/huge.txt", big, EMBED_SIZEOF(big));
-    lfsm_no_prog_failure();
+    flash_mock_no_failure();
     TEST_ASSERT_TRUE(protocore_resp_status(507));
 
     protocore_mnt_stat hst;
-    if (lfsm()->stat("/dav/huge.txt", &hst))
+    if (flash_mock()->stat("/dav/huge.txt", &hst))
     {
-        TEST_ASSERT_LESS_OR_EQUAL_UINT64((embed_u64)(LFSM_BLOCK_SIZE * LFSM_BLOCK_COUNT), hst.size);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT64((embed_u64)(PROTOCORE_FLASH_FS_SECTOR * FLASH_MOCK_SECTORS), hst.size);
         TEST_ASSERT_LESS_THAN_UINT64((embed_u64)EMBED_SIZEOF(big), hst.size);
     }
 }

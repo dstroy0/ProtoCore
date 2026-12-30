@@ -1,6 +1,6 @@
 # Range - HTTP Range / 206 Partial Content
 
-**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_RANGE`, `PROTOCORE_ENABLE_FILE_SERVING`, `PROTOCORE_ENABLE_MNT`
+**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_RANGE`, `PROTOCORE_ENABLE_FILE_SERVING`, `PROTOCORE_ENABLE_MNT`, `PROTOCORE_ENABLE_FLASH_FS`
 
 ## What this example teaches
 
@@ -18,7 +18,7 @@ Range support:
 ```cpp
 on_http("/data.bin", HTTP_GET, [](embed_u8 id, HttpReq *) {
     FileServingV.serve_file_args.slot_id = id; // serve_file obeys Range
-    FileServingV.serve_file_args.file_sys = protocore_mnt_fs(&LittleFS);
+    FileServingV.serve_file_args.file_sys = store;
     FileServingV.serve_file_args.fs_path = "/data.bin";
     FileServingV.serve_file_args.content_type = "application/octet-stream";
     FileServing.serve_file(protocore_file_serving_span());
@@ -33,7 +33,7 @@ verify the range math with `curl -r`. Both the `bytes=0-9` form (the first ten) 
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_RANGE=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DMAX_CONNS=2" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DPROTOCORE_ENABLE_RANGE=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/Range/Range.ino
 ```
 
@@ -64,7 +64,7 @@ The complete sketch ([`Range.ino`](Range.ino)), the same as the file:
  * With it, a download can continue after a stop, and a player can move in audio
  * and video. The browser asks for byte ranges as the user moves the position.
  *
- * This sketch creates a known file on LittleFS at boot, then serves it. Flash,
+ * This sketch creates a known file on the flash at boot, then serves it. Flash,
  * open Serial @ 115200 for the IP, then:
  *   curl -s -D - -o /dev/null http://<ip>/data.bin           # 200, Accept-Ranges: bytes
  *   curl -s -r 0-9    http://<ip>/data.bin | xxd | head      # 206, first 10 bytes
@@ -74,7 +74,7 @@ The complete sketch ([`Range.ino`](Range.ino)), the same as the file:
  * NOTE: optional features are gated by a compile flag the *library* sources must
  * also see. The `#define` below documents intent, but for PlatformIO enable it
  * for the whole build, e.g. in platformio.ini:
- *     build_flags = -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_RANGE=1 -DPROTOCORE_ENABLE_FILE_SERVING=1
+ *     build_flags = -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DPROTOCORE_ENABLE_RANGE=1 -DPROTOCORE_ENABLE_FILE_SERVING=1
  * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.) A define in the
  * sketch alone does not reach the separately compiled library .cpp.
  */
@@ -82,26 +82,29 @@ The complete sketch ([`Range.ino`](Range.ino)), the same as the file:
 #define PROTOCORE_ENABLE_RANGE 1
 #define PROTOCORE_ENABLE_FILE_SERVING 1
 #define PROTOCORE_ENABLE_MNT 1
+#define PROTOCORE_ENABLE_FLASH_FS 1
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/application/file_serving/file_serving.h"
-#include "ports/esp/esp_mnt_fs.h"
-#include <LittleFS.h>
+#include "ports/esp/esp_flash_fs.h"
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
+
+// The files are on the data partition with the name "spiffs", which each partition table of the Arduino core has.
+static const protocore_mnt_backend *store = EMBED_NULL;
 
 
 // Create a known 1 KiB file (repeating 0..255 pattern) so range math is easy to verify.
 static void make_demo_file()
 {
-    if (LittleFS.exists("/data.bin"))
+    if (store == EMBED_NULL || store->exists("/data.bin"))
     {
         return;
     }
-    File f = LittleFS.open("/data.bin", "w");
-    if (!f)
+    const int file = store->open("/data.bin", PROTOCORE_MNT_WRITE);
+    if (file < 0)
     {
         return;
     }
@@ -112,18 +115,19 @@ static void make_demo_file()
     }
     for (int k = 0; k < 4; k++) // 4 * 256 = 1024 bytes
     {
-        f.write(buf, EMBED_SIZEOF(buf));
+        store->write(file, buf, EMBED_SIZEOF(buf));
     }
-    f.close();
+    store->close(file);
 }
 
 void setup()
 {
     Serial.begin(115200);
 
-    if (!LittleFS.begin(true)) // format on first use
+    store = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE); // a partition with no filesystem gets a new one
+    if (store == EMBED_NULL)
     {
-        Serial.println("LittleFS mount failed");
+        Serial.println("no data partition with the name spiffs");
     }
     make_demo_file();
 
@@ -142,7 +146,7 @@ void setup()
     // FileServing.serve_file honors Range automatically when PROTOCORE_ENABLE_RANGE is set.
     on_http("/data.bin", HTTP_GET, [](embed_u8 id, HttpReq *) {
         FileServingV.serve_file_args.slot_id = id;
-        FileServingV.serve_file_args.file_sys = protocore_mnt_fs(&LittleFS);
+        FileServingV.serve_file_args.file_sys = store;
         FileServingV.serve_file_args.fs_path = "/data.bin";
         FileServingV.serve_file_args.content_type = "application/octet-stream";
         FileServing.serve_file(protocore_file_serving_span());

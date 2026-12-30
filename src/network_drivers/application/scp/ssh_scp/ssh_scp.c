@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -135,12 +135,14 @@ static SshChannel *channel_of(embed_u8 slot, embed_u32 channel)
     return SshConnectionV.found;
 }
 
+// Close the file of the transfer, when it is open. A close that fails is an error of the transfer, as a write is.
 static void close_file(ScpConn *c)
 {
     if (c->fh >= 0)
     {
         Fs.io.handle = c->fh;
         Fs.close(protocore_filesystem_span());
+        c->err = (embed_bool)(c->err || !Fs.ok);
         c->fh = -1;
     }
 }

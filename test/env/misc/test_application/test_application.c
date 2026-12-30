@@ -1,9 +1,9 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "lfs_mock.h"
+#include "flash_mock.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
@@ -816,13 +816,13 @@ void test_mime_type_detection(void)
 
 void test_serve_static_file_and_mime(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
     static const char css[] = "body{color:red}";
-    TEST_ASSERT_TRUE(lfsm_write_text("/www/style.css", css));
+    TEST_ASSERT_TRUE(flash_mock_write_text("/www/style.css", css));
     FileServingV.serve_static_args.url_prefix = "/";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
     arm_slot(0, "GET /style.css HTTP/1.1\r\nHost: x\r\n\r\n");
@@ -844,13 +844,13 @@ void test_serve_static_file_and_mime(void)
 
 void test_serve_static_cache_control(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
     static const char css[] = "body{color:red}";
-    TEST_ASSERT_TRUE(lfsm_write_text("/www/style.css", css));
+    TEST_ASSERT_TRUE(flash_mock_write_text("/www/style.css", css));
     FileServingV.serve_static_args.url_prefix = "/";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
 
@@ -882,13 +882,13 @@ void test_serve_static_cache_control(void)
 
 void test_serve_static_index_fallback(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
     static const char html[] = "<h1>home</h1>";
-    TEST_ASSERT_TRUE(lfsm_write_text("/www/index.html", html));
+    TEST_ASSERT_TRUE(flash_mock_write_text("/www/index.html", html));
     FileServingV.serve_static_args.url_prefix = "/";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
     arm_slot(0, "GET / HTTP/1.1\r\nHost: x\r\n\r\n");
@@ -910,14 +910,14 @@ void test_serve_static_index_fallback(void)
 
 void test_serve_static_gzip_when_accepted(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
     static const char gzbody[] = "\x1f\x8b"
                                  "FAKEGZIP";
-    TEST_ASSERT_TRUE(lfsm_write_file("/www/app.js.gz", gzbody, EMBED_SIZEOF(gzbody) - 1));
+    TEST_ASSERT_TRUE(flash_mock_write_file("/www/app.js.gz", gzbody, EMBED_SIZEOF(gzbody) - 1));
     FileServingV.serve_static_args.url_prefix = "/";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
     arm_slot(0, "GET /app.js HTTP/1.1\r\nHost: x\r\nAccept-Encoding: gzip, deflate\r\n\r\n");
@@ -939,13 +939,13 @@ void test_serve_static_gzip_when_accepted(void)
 
 void test_serve_static_wildcard_and_route_full(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
     static const char js[] = "x=1;";
-    TEST_ASSERT_TRUE(lfsm_write_text("/www/app.js", js));
+    TEST_ASSERT_TRUE(flash_mock_write_text("/www/app.js", js));
     FileServingV.serve_static_args.url_prefix = "/assets*";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
     arm_slot(0, "GET /assets/app.js HTTP/1.1\r\nHost: x\r\n\r\n");
@@ -961,7 +961,7 @@ void test_serve_static_wildcard_and_route_full(void)
     for (int i = 0; i < MAX_ROUTES + 3; i++)
     {
         FileServingV.serve_static_args.url_prefix = "/s";
-        FileServingV.serve_static_args.file_sys = lfsm();
+        FileServingV.serve_static_args.file_sys = flash_mock();
         FileServingV.serve_static_args.fs_root = "/www";
         FileServing.serve_static(protocore_file_serving_span());
     }
@@ -1003,14 +1003,14 @@ void test_response_header_cookie_guards(void)
 
 void test_serve_static_no_gzip_when_not_accepted(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
     static const char js[] = "console.log(1)";
-    TEST_ASSERT_TRUE(lfsm_write_text("/www/app.js", js));
-    TEST_ASSERT_TRUE(lfsm_write_text("/www/app.js.gz", "GZIPPED"));
+    TEST_ASSERT_TRUE(flash_mock_write_text("/www/app.js", js));
+    TEST_ASSERT_TRUE(flash_mock_write_text("/www/app.js.gz", "GZIPPED"));
     FileServingV.serve_static_args.url_prefix = "/";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
     arm_slot(0, "GET /app.js HTTP/1.1\r\nHost: x\r\n\r\n");
@@ -1029,12 +1029,12 @@ void test_serve_static_no_gzip_when_not_accepted(void)
 
 void test_serve_static_traversal_not_leaked(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
-    TEST_ASSERT_TRUE(lfsm_write_text("/secret", "topsecret"));
+    TEST_ASSERT_TRUE(flash_mock_write_text("/secret", "topsecret"));
     FileServingV.serve_static_args.url_prefix = "/";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
     arm_slot(0, "GET /../secret HTTP/1.1\r\nHost: x\r\n\r\n");
@@ -1050,12 +1050,12 @@ void test_serve_static_traversal_not_leaked(void)
 
 void test_serve_static_missing_is_404(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
-    TEST_ASSERT_TRUE(lfsm_write_text("/www/exists.txt", "hi"));
+    TEST_ASSERT_TRUE(flash_mock_write_text("/www/exists.txt", "hi"));
     FileServingV.serve_static_args.url_prefix = "/";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
     arm_slot(0, "GET /nope.txt HTTP/1.1\r\nHost: x\r\n\r\n");
@@ -1071,12 +1071,12 @@ void test_serve_static_missing_is_404(void)
 
 void test_serve_static_etag_conditional_get(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
-    TEST_ASSERT_TRUE(lfsm_write_text_at("/www/page.html", "<html>hi</html>", 1000));
+    TEST_ASSERT_TRUE(flash_mock_write_text_at("/www/page.html", "<html>hi</html>", 1000));
     FileServingV.serve_static_args.url_prefix = "/";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
 
@@ -1133,12 +1133,12 @@ void test_serve_static_etag_conditional_get(void)
 
 void test_serve_static_inm_star_list_weak(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
-    TEST_ASSERT_TRUE(lfsm_write_text_at("/www/page.html", "<html>hi</html>", 1000));
+    TEST_ASSERT_TRUE(flash_mock_write_text_at("/www/page.html", "<html>hi</html>", 1000));
     FileServingV.serve_static_args.url_prefix = "/";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
 
@@ -1233,12 +1233,12 @@ void test_serve_static_inm_star_list_weak(void)
 
 void test_serve_static_last_modified_conditional_get(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
-    TEST_ASSERT_TRUE(lfsm_write_text_at("/www/page.html", "<html>hi</html>", 1000));
+    TEST_ASSERT_TRUE(flash_mock_write_text_at("/www/page.html", "<html>hi</html>", 1000));
     FileServingV.serve_static_args.url_prefix = "/";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
     const char *LM = "Thu, 01 Jan 1970 00:16:40 GMT";
@@ -1334,12 +1334,12 @@ void test_serve_static_last_modified_conditional_get(void)
 
 void test_serve_static_ims_field_comparisons(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
-    TEST_ASSERT_TRUE(lfsm_write_text_at("/www/page.html", "<html>hi</html>", 1000));
+    TEST_ASSERT_TRUE(flash_mock_write_text_at("/www/page.html", "<html>hi</html>", 1000));
     FileServingV.serve_static_args.url_prefix = "/";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
     const char *ims[] = {
@@ -1392,12 +1392,12 @@ void test_serve_static_ims_field_comparisons(void)
 
 void test_serve_static_no_timestamp(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
-    TEST_ASSERT_TRUE(lfsm_write_text("/www/page.html", "<html>hi</html>"));
+    TEST_ASSERT_TRUE(flash_mock_write_text("/www/page.html", "<html>hi</html>"));
     FileServingV.serve_static_args.url_prefix = "/";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
 
@@ -1430,12 +1430,12 @@ void test_serve_static_no_timestamp(void)
 
 void test_serve_static_if_modified_since_malformed(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
-    TEST_ASSERT_TRUE(lfsm_write_text_at("/www/page.html", "<html>hi</html>", 1000));
+    TEST_ASSERT_TRUE(flash_mock_write_text_at("/www/page.html", "<html>hi</html>", 1000));
     FileServingV.serve_static_args.url_prefix = "/";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
     const char *bad[] = {
@@ -2147,13 +2147,13 @@ void test_response_trailer_cors_block_and_null_disable(void)
 
 void test_cache_control_null_clears_header(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
     static const char body[] = "x";
-    TEST_ASSERT_TRUE(lfsm_write_text("/www/c.txt", body));
+    TEST_ASSERT_TRUE(flash_mock_write_text("/www/c.txt", body));
     FileServingV.serve_static_args.url_prefix = "/";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
 
@@ -2170,8 +2170,8 @@ void test_cache_control_null_clears_header(void)
                                                         .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Cache-Control"),
                                                         .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
 }
 
@@ -2393,13 +2393,13 @@ void test_the_transfer_codings_of_a_request(void)
 
 void test_static_mount_rejects_non_get_methods(void)
 {
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
     static const char body[] = "hi";
-    TEST_ASSERT_TRUE(lfsm_write_text("/www/a.txt", body));
+    TEST_ASSERT_TRUE(flash_mock_write_text("/www/a.txt", body));
     FileServingV.serve_static_args.url_prefix = "/";
-    FileServingV.serve_static_args.file_sys = lfsm();
+    FileServingV.serve_static_args.file_sys = flash_mock();
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
     arm_slot(0, "POST /a.txt HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n");
@@ -2414,8 +2414,8 @@ void test_static_mount_rejects_non_get_methods(void)
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
                                            .other = ("Allow: GET, HEAD\r\n"), .other_cap = MMGR_CARCER_MAX)));
     tcp_capture_disable();
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    MntV.args.backend = flash_mock();
     Mnt.mount(mnt_work);
 }
 

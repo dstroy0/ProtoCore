@@ -742,11 +742,11 @@
 // (PROTOCORE_FILESYSTEM_PATH_MAX). It has one streaming-PUT destination for each connection, and the server-global lock
 // table (PROTOCORE_DAV_LOCK_MAX entries of path + token).
 //
-// It comes from the persistent end. Thus a lock lasts longer than the request that took it. A literal and not a
-// formula, because the lock terms are in webdav.h, and that header includes this file. Proved against
+// It comes from the persistent end. Thus a lock lasts longer than the request that took it. The part for the locks is a
+// literal, because the lock terms are in webdav.h, and that header includes this file. Proved against
 // EMBED_SIZEOF(DavCtx) by a static_assert in webdav_handler.c.
 #ifndef PROTOCORE_WEBDAV_BORROW
-#define PROTOCORE_WEBDAV_BORROW 4352
+#define PROTOCORE_WEBDAV_BORROW (2304u + PROTOCORE_WEBDAV_BUF_SIZE)
 #endif
 
 // The state of the provisioning service holds the softAP address that the captive-portal DNS answers with. The
@@ -849,7 +849,7 @@
 // The key share of ML-KEM-768 makes the context larger by 2288 bytes.
 #ifndef PROTOCORE_QUIC_CONN_CTX_BORROW
 #define PROTOCORE_QUIC_CONN_CTX_BORROW                                                                                 \
-    (13600u + (PROTOCORE_ENABLE_PQC_KEX ? 2304u : 0u) + (embed_word)PROTOCORE_QUIC_MAX_STREAMS * 88u +                 \
+    (13696u + (PROTOCORE_ENABLE_PQC_KEX ? 2304u : 0u) + (embed_word)PROTOCORE_QUIC_MAX_STREAMS * 88u +                 \
      3u * (embed_word)PROTOCORE_QUIC_INFLIGHT * 16u)
 #endif
 
@@ -1673,6 +1673,9 @@ EMBED_STATIC_ASSERT((unsigned)PROTO_UDP < PROTO_MAX_HANDLERS,
 #endif
 #if PROTOCORE_ENABLE_SNMP_V3 && !PROTOCORE_ENABLE_SNMP
 #error "ProtoCore: PROTOCORE_ENABLE_SNMP_V3 requires PROTOCORE_ENABLE_SNMP"
+#endif
+#if PROTOCORE_ENABLE_FLASH_FS && !PROTOCORE_ENABLE_MNT
+#error "ProtoCore: PROTOCORE_ENABLE_FLASH_FS requires PROTOCORE_ENABLE_MNT"
 #endif
 #if PROTOCORE_ENABLE_FTP_SESSION && !PROTOCORE_ENABLE_FTP
 #error "ProtoCore: PROTOCORE_ENABLE_FTP_SESSION requires PROTOCORE_ENABLE_FTP"

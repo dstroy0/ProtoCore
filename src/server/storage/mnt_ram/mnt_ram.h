@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_MNT_RAM_H
@@ -21,7 +21,7 @@ EMBED_BEGIN_DECLS
  * paths. Thus "what is in this directory" is a prefix scan of names that are already there. A tree
  * adds nodes, links, and a second lifetime, to answer a question that the flat table already answers.
  *
- * The table keeps the rules of a filesystem, as LittleFS and POSIX do. A file or a directory needs a directory above
+ * The table keeps the rules of a filesystem, as POSIX does. A file or a directory needs a directory above
  * it that exists, and the root always exists. A rename of a directory moves each entry below it. A rename replaces only
  * an entry of its own kind, and a directory only while it is empty.
  *

@@ -1,4 +1,4 @@
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # The ESP port: the answers header, the AES, SHA and RSA accelerators, the I2C and SPI buses, the
@@ -26,6 +26,7 @@ if(ESP_PLATFORM)
       esp_dump_hash.c
       esp_file.c
       esp_file_names.c
+      esp_flash_fs.c
       esp_format.c
       esp_nvs.c
       esp_platform.c

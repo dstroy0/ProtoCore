@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for machine.py that need no compiler. The proof with real compilers is `machine prove` and `prove-behavior`.
 
@@ -182,7 +182,7 @@ class TheBehavior(Machine):
         self.assertEqual(["p: the two builds differ\n    b\n    c"], self.builds(done(0, "a\nb\n"), done(0, "a\nc\n")))
 
     def test_the_line_number_of_the_log_of_a_dependency_does_not_count(self):
-        log = "/x/.pio/libdeps/host/littlefs/src/lfs.c:%d:error: No more free space 0xbb\n"
+        log = "/x/.pio/libdeps/host/Unity/src/unity.c:%d:error: the line moves\n"
         self.assertEqual([], self.builds(done(0, log % 702), done(0, log % 704)))
         self.assertEqual(1, len(self.builds(done(0, "src/a.c:702:x\n"), done(0, "src/a.c:704:x\n"))))
 

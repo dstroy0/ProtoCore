@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -84,13 +84,13 @@ embed_u8 *protocore_upload_service_span(void)
     return s_own.span;
 }
 
-// End the upload that owns the file: close the file, when it is open.
+// End the upload that owns the file: close the file, when it is open. A close that fails is an error of the upload.
 static void upload_file_close(embed_u8 *work)
 {
     UploadCtx *const c = UPLOAD_SERVICE_CTX(work);
     if (c->mnt != EMBED_NULL)
     {
-        c->mnt->close(c->handle);
+        c->error = (embed_bool)(!c->mnt->close(c->handle) || c->error);
         c->mnt = EMBED_NULL;
     }
     c->writer = EMBED_NULL;

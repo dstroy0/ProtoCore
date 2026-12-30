@@ -18,7 +18,7 @@ thus they never drift.
 
 <!-- prettier-ignore-start -->
 
-**264 features**, each one a `PROTOCORE_ENABLE_*` flag of the build that is off until you ask for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templates and chunked responses are always on, and they are not flags.
+**265 features**, each one a `PROTOCORE_ENABLE_*` flag of the build that is off until you ask for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templates and chunked responses are always on, and they are not flags.
 
 <a href="https://dstroy0.github.io/ProtoCore/features.html" title="Browse every feature">
   <img alt="Feature map: the OSI stack and the feature groups on each layer" src="diagrams/features_map.svg" width="100%">
@@ -26,7 +26,7 @@ thus they never drift.
 
 | Layer | Features | For example |
 | --- | --- | --- |
-| **Foundation** | 17 | Config IO, Config Store, Device ID, DMA Peripheral Ingest, … |
+| **Foundation** | 18 | Config IO, Config Store, Device ID, DMA Peripheral Ingest, … |
 | **Physical & Data Link (L1-L2)** | 32 | ADS1115, BLE GATT, Bus Capture, CC1101, … |
 | **Network (L3)** | 7 | Dns Resolver, DNS Wire Codec, Happy Eyeballs, IPv6, … |
 | **Transport (L4)** | 8 | Accept Throttle, IP Allowlist, Keep-Alive, Per IP Throttle, … |
@@ -992,6 +992,8 @@ src/
 │   │   ├── esp_file.c
 │   │   ├── esp_file.h
 │   │   ├── esp_file_names.c
+│   │   ├── esp_flash_fs.c
+│   │   ├── esp_flash_fs.h
 │   │   ├── esp_format.c
 │   │   ├── esp_mnt_fs.cpp
 │   │   ├── esp_mnt_fs.h
@@ -1325,6 +1327,10 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── filesystem.c
 │   │   │   └── filesystem.h
+│   │   ├── flash_fs/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── flash_fs.c
+│   │   │   └── flash_fs.h
 │   │   ├── hotswap/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── hotswap.c
@@ -2651,6 +2657,7 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_FDC2214` | `0` |  |
 | `PROTOCORE_ENABLE_FILE_SERVING` | `0` |  |
 | `PROTOCORE_ENABLE_FINS` | `0` |  |
+| `PROTOCORE_ENABLE_FLASH_FS` | `0` |  |
 | `PROTOCORE_ENABLE_FLOW_EXPORT` | `0` |  |
 | `PROTOCORE_ENABLE_FOCAS` | `0` |  |
 | `PROTOCORE_ENABLE_FORWARD` | `0` |  |

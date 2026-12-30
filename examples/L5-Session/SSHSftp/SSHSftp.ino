@@ -5,7 +5,7 @@
  * @file SSHSftp.ino
  * @brief SFTP (and SCP) file server over SSH (PROTOCORE_ENABLE_SSH_SFTP / _SCP).
  *
- * The board serves files from a LittleFS partition over the one authenticated SSH port: a client's
+ * The board serves the files on its flash over the one authenticated SSH port: a client's
  * `sftp` (or `scp`) session reads/writes/lists files under a mount root. This is the standards-track
  * southbound path for dropping files (e.g. NC / G-code programs) onto the device securely.
  *
@@ -20,7 +20,7 @@
  *   scp -P 22 admin@<ip>:/f out
  *
  * NOTE (PlatformIO): the SFTP server is compiled into the *library*. Thus the flags must reach the whole
- * build: -DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_MNT=1 (+ _SCP for scp).
+ * build: -DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 (+ _SCP for scp).
  * In the Arduino IDE they are set for you in build_opt.h.
  */
 
@@ -28,6 +28,7 @@
 #define PROTOCORE_ENABLE_SSH_SFTP 1
 #define PROTOCORE_ENABLE_SSH_SCP 1
 #define PROTOCORE_ENABLE_MNT 1
+#define PROTOCORE_ENABLE_FLASH_FS 1
 
 #include "protocore.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -35,16 +36,18 @@
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/presentation/ssh/auth/auth.h"
 #include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h"
-#include "ports/esp/esp_mnt_fs.h"
+#include "ports/esp/esp_flash_fs.h"
 #include "server/storage/filesystem/filesystem.h"
 #include "network_drivers/application/scp/ssh_scp/ssh_scp.h"
 #include "network_drivers/application/sftp/ssh_sftp/ssh_sftp.h"
-#include <LittleFS.h>
 
 static embed_u8 mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
+
+// The files are on the data partition with the name "spiffs", which each partition table of the Arduino core has.
+static const protocore_mnt_backend *store = EMBED_NULL;
 
 
 static bool ssh_password_auth(const char *user, const char *pass)
@@ -68,10 +71,11 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    // Mount the filesystem SFTP serves (format on first boot). Any fs::FS works (SD, LittleFS, SPIFFS).
-    if (!LittleFS.begin(true))
+    // The filesystem that SFTP serves. For an SD card, use protocore_mnt_fs(&SD) of ports/esp/esp_mnt_fs.h.
+    store = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE); // a partition with no filesystem gets a new one
+    if (store == EMBED_NULL)
     {
-        Serial.println("LittleFS mount failed");
+        Serial.println("no data partition with the name spiffs");
         return;
     }
 
@@ -91,13 +95,13 @@ void setup()
         return;
     }
 
-    // Serve SFTP + SCP from the whole LittleFS volume. A "subsystem sftp" request opens an SFTP session;
+    // Serve SFTP + SCP from the whole filesystem. A "subsystem sftp" request opens an SFTP session;
     // `scp localfile admin@<ip>:/path` drops a file onto the volume.
     //
     // The mount and the root are set once, for the device, not once per protocol: both servers reach
     // storage through the filesystem accessor. Thus they cannot disagree about where the volume begins.
     // Narrow the exposure by mounting a subdirectory here (e.g. Fs.mount = "/gcode").
-    MntV.args.backend = protocore_mnt_fs(&LittleFS);
+    MntV.args.backend = store;
     Mnt.mount(mnt_work);
     Fs.mount = "/";
     Fs.begin(protocore_filesystem_span());

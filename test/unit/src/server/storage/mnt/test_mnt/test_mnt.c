@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -854,9 +854,10 @@ static int stall_write(int handle, const void *buf, embed_word n)
     (void)n;
     return 0;
 }
-static void stall_close(int handle)
+static embed_bool stall_close(int handle)
 {
     (void)handle;
+    return EMBED_TRUE;
 }
 static long stall_size(const char *path)
 {
@@ -1357,7 +1358,7 @@ static embed_bool make_file(const protocore_mnt_backend *b, const char *path)
     return EMBED_TRUE;
 }
 
-// A filesystem makes a file or a directory only inside a directory that exists, as LittleFS and POSIX do. The root
+// A filesystem makes a file or a directory only inside a directory that exists, as POSIX does. The root
 // always exists.
 void test_a_file_or_a_directory_needs_its_parent()
 {
@@ -1482,6 +1483,12 @@ static int faulty_opendir(const char *path)
     return faults() ? -1 : s_ram->opendir(path);
 }
 
+static embed_bool faulty_close(int handle)
+{
+    (void)s_ram->close(handle);
+    return EMBED_FALSE;
+}
+
 static protocore_mnt_backend s_faulty;
 
 // Mounts the store that fails at its call @p at, from now on.
@@ -1511,6 +1518,33 @@ static void mount_ram(void)
 static void name_path(const char *path)
 {
     Fs.path = (FsPathArgs){.root = s_root, .dir = path, .name = ""};
+}
+
+// A store can take each octet and lose the last ones at the close. Each entry that writes a file tells of it.
+void test_a_close_that_fails_is_a_write_that_fails()
+{
+    mount_faulty(0u);
+    s_faulty.close = faulty_close;
+    name_path("/lost");
+    Fs.io.wbuf = "ab";
+    Fs.io.n = 2u;
+    Fs.write_file(protocore_filesystem_span());
+    TEST_ASSERT_FALSE(Fs.ok);
+
+    name_path("/lost");
+    Fs.dest = (FsDestArgs){.dir = "/copy", .name = ""};
+    Fs.copy(protocore_filesystem_span());
+    TEST_ASSERT_FALSE(Fs.ok);
+
+    name_path("/lost");
+    Fs.io.mode = PROTOCORE_MNT_APPEND;
+    Fs.open(protocore_filesystem_span());
+    Fs.io.handle = Fs.i32;
+    TEST_ASSERT_TRUE(Fs.io.handle >= 0);
+    Fs.close(protocore_filesystem_span());
+    TEST_ASSERT_FALSE(Fs.ok);
+    TEST_ASSERT_FALSE(MntRam.backend(mnt_work)->close(9)); // no such handle
+    mount_ram();
 }
 
 static embed_bool present(const char *path)
@@ -1659,9 +1693,10 @@ static embed_bool endless_readdir(int handle, protocore_mnt_stat *out, char *nam
     return EMBED_TRUE;
 }
 
-static void endless_close(int handle)
+static embed_bool endless_close(int handle)
 {
     (void)handle;
+    return EMBED_TRUE;
 }
 
 static const protocore_mnt_backend ENDLESS = {.close = endless_close,
@@ -1810,9 +1845,10 @@ static embed_bool second_readdir(int handle, protocore_mnt_stat *out, char *name
 {
     return MntRam.backend(mnt_work)->readdir(second_file(handle), out, name, name_cap);
 }
-static void second_close(int handle)
+static embed_bool second_close(int handle)
 {
     MntRam.backend(mnt_work)->close(second_file(handle));
+    return EMBED_TRUE;
 }
 
 // Bind "/" in the second store. The result is the root.
@@ -1903,9 +1939,10 @@ static int far_open(const char *path, int mode)
     (void)mode;
     return 0x10000;
 }
-static void far_close(int handle)
+static embed_bool far_close(int handle)
 {
     s_far_closed = handle;
+    return EMBED_TRUE;
 }
 
 // A handle of this file has room for 16 bits of the store handle. A larger one closes again, and the open fails.

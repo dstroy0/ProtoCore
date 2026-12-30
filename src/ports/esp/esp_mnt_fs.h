@@ -1,9 +1,9 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file esp_mnt_fs.h
- * @brief Mount backend over an Arduino `fs::FS` (LittleFS / SD / SPIFFS).
+ * @brief Mount backend over an Arduino `fs::FS`, for an SD card.
  *
  * This is the only file in the library that names a vendor filesystem type, and it is in the board
  * layer for that reason: the core describes storage as a vtable of plain C function pointers
@@ -11,7 +11,7 @@
  * backend once at startup and everything above it - SFTP, SCP, WebDAV, file serving - reaches it
  * through the filesystem accessor without knowing the medium.
  *
- * Example: `protocore_mnt_mount(protocore_mnt_fs(&LittleFS));`
+ * Example: `protocore_mnt_mount(protocore_mnt_fs(&SD));`
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026

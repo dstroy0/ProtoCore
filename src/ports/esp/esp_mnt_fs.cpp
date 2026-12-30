@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -61,6 +61,7 @@ static void fill_stat(fs::File &f, protocore_mnt_stat *out)
     out->is_dir = f.isDirectory();
     out->size = out->is_dir ? 0 : (embed_u64)(f.size());
     out->mtime = (embed_u32)(f.getLastWrite());
+    out->version = 0u; // the framework has none
 }
 
 static int fs_open(const char *path, int mode)
@@ -112,14 +113,21 @@ static int fs_write(int h, const void *buf, embed_word n)
     return (int)(s_mnt_fs.file[h].write((const embed_u8 *)(buf), n));
 }
 
-static void fs_close(int h)
+static embed_bool fs_close(int h)
 {
-    if (slot_ok(h))
+    if (!slot_ok(h))
     {
-        s_mnt_fs.file[h].close();
-        s_mnt_fs.file[h] = fs::File();
-        s_mnt_fs.used[h] = EMBED_FALSE;
+        return EMBED_FALSE;
     }
+    if (!s_mnt_fs.file[h].isDirectory())
+    {
+        s_mnt_fs.file[h].flush();
+    }
+    const embed_bool good = s_mnt_fs.file[h].getWriteError() == 0;
+    s_mnt_fs.file[h].close();
+    s_mnt_fs.file[h] = fs::File();
+    s_mnt_fs.used[h] = EMBED_FALSE;
+    return good;
 }
 
 static embed_bool fs_seek(int h, embed_u64 off)

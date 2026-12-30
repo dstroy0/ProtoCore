@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -136,20 +136,21 @@ static embed_bool handle_open(const SftpSession *s, int h)
 {
     return h >= 0 && h < PROTOCORE_SFTP_MAX_HANDLES && (s->open_mask & (1u << h)) != 0;
 }
-// Closes the handle @p h, which is open.
-static void free_handle(SftpSession *s, int h)
+// Closes the handle @p h, which is open. FALSE: a part of what the client wrote is not in the store.
+static embed_bool free_handle(SftpSession *s, int h)
 {
     Fs.io.handle = s->handles[h].fh; // the bit says that fh is real. Thus it needs no second marker
     Fs.close(protocore_filesystem_span());
     s->open_mask &= ~(1u << h);
     s->handles[h].has_pending = EMBED_FALSE;
+    return Fs.ok;
 }
 static void free_all_handles(SftpSession *s)
 {
     // Walks the set bits, and not the table. Thus a session with one file open closes one file.
     while (s->open_mask != 0)
     {
-        free_handle(s, __builtin_ctz(s->open_mask));
+        (void)free_handle(s, __builtin_ctz(s->open_mask));
     }
 }
 static int alloc_handle(const SftpSession *s)
@@ -461,6 +462,10 @@ static int open_by_flags(embed_u8 *work, const char *req, embed_u32 pflags, embe
         }
         Fs.io.handle = made;
         Fs.close(protocore_filesystem_span());
+        if (!Fs.ok)
+        {
+            return -1;
+        }
     }
     return open_in_mode(work, req, mode);
 }
@@ -572,8 +577,10 @@ static void handle_packet(embed_u8 *work, SftpSession *s, const embed_u8 *buf, e
             send_status(work, s, id, PROTOCORE_SSH_FX_FAILURE, "bad handle");
             return;
         }
-        free_handle(s, hi);
-        send_status(work, s, id, PROTOCORE_SSH_FX_OK, "");
+        // The client reads the end of its upload from this status.
+        const embed_bool stored = free_handle(s, hi);
+        send_status(work, s, id, stored ? PROTOCORE_SSH_FX_OK : PROTOCORE_SSH_FX_FAILURE,
+                    stored ? "" : "the store did not take the file");
         return;
     }
     case PROTOCORE_SSH_FXP_READ: {

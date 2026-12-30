@@ -8,7 +8,7 @@
  *
  * One SSH port (TCP/22) carries two file services. A client's `sftp` session opens the SFTP version 3 subsystem
  * (draft-ietf-secsh-filexfer-02), and `scp` runs as an exec channel. Both reach the files through the filesystem
- * accessor, over a RAM mount. The sketch has a LittleFS partition at that place.
+ * accessor, over a RAM mount. The sketch has the flash of the board at that place.
  *
  * The program attaches the TAP device that its first argument names (pctap0 when there is none) and gives interface 0
  * the address 10.77.0.2/24. At each start it draws a new ssh-ed25519 host key (RFC 8709) from the generator of the

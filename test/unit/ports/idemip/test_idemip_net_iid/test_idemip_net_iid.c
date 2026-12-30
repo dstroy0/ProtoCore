@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the interface identifiers of the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
@@ -251,6 +251,34 @@ void test_a_later_mount_gets_the_key_of_the_boot(void)
     protocore_net_ip global_again;
     TEST_ASSERT_TRUE(host_peer_ipv6_up(&global_again));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(global.bytes, global_again.bytes, IDEMIP_IP6_ADDR_LEN);
+}
+
+static embed_bool lost_close(int handle)
+{
+    const protocore_mnt_backend *const ram = MntRam.backend(suite_mnt_work);
+    (void)ram->close(handle);
+    (void)ram->remove("/" PROTOCORE_NET_IID_KEY_FILE);
+    return EMBED_FALSE;
+}
+
+// RFC 7217 sec 5: a store can take each octet of the key and lose them at the close. The next pass then writes the key
+// again, until the store has it.
+void test_a_key_that_the_store_loses_goes_to_it_again(void)
+{
+    static protocore_mnt_backend store;
+    MntRam.format(suite_mnt_work); // no key is there, and thus the first close ends a write
+    store = *MntRam.backend(suite_mnt_work);
+    store.close = lost_close;
+    MntV.args.backend = &store;
+    Mnt.mount(suite_mnt_work);
+    host_peer_begin();
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
+    host_peer_advance(1000u);
+    TEST_ASSERT_FALSE(MntRam.backend(suite_mnt_work)->exists("/" PROTOCORE_NET_IID_KEY_FILE));
+    store.close = MntRam.backend(suite_mnt_work)->close;
+    host_peer_advance(1000u);
+    embed_u8 key[IDEMIP_IID_SECRET_BYTES];
+    TEST_ASSERT_EQUAL_INT32((long)IDEMIP_IID_SECRET_BYTES, key_read(key));
 }
 
 // RFC 7217 sec 5: a store that a later mount brings can have a key of its own. That key stays, and a start after that

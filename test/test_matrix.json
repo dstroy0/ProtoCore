@@ -104,10 +104,13 @@
       "flags": [
         "-DPROTOCORE_ENABLE_FILE_SERVING=1",
         "-DPROTOCORE_ENABLE_WEBSOCKET=1",
-        "-DPROTOCORE_ENABLE_SSE=1"
+        "-DPROTOCORE_ENABLE_SSE=1",
+        "-DPROTOCORE_ENABLE_MNT=1",
+        "-DPROTOCORE_ENABLE_FLASH_FS=1"
       ],
       "src": [
-        "+<server/io/http_clock/http_clock.c>"
+        "+<server/io/http_clock/http_clock.c>",
+        "+<server/storage/flash_fs/flash_fs.c>"
       ]
     },
     "native_atc": {
@@ -3139,21 +3142,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    "native_lfs_mock": {
-      "desc": "The littlefs-backed protocore_mnt_backend used by the host tests that need a real tree\n(test/core_setup/hal/host/lfs_mock.h). The suite covers round-trip, seek, directory listing, stat, rename/remove,\nappend, and a full volume refusing rather than pretending. Real littlefs on a RAM\nblock device, so the host answers the way the device does.",
-      "flags": [
-        "-DPROTOCORE_ENABLE_MNT=1"
-      ],
-      "src": [
-        "-<*>",
-        "+<server/storage/mnt/mnt.c>",
-        "+<server/storage/mnt_ram/mnt_ram.c>"
-      ],
-      "tests": [
-        "env/storage/test_lfs_mock"
-      ]
-    },
-    "native_link_manager": {
+        "native_link_manager": {
       "desc": "Multi-interface egress selection (`server/signaling/link_manager`). The suite covers a table of interfaces (kind +\npriority + up/down) with deterministic best-link-up selection, graceful escalation to a higher-priority\ninterface, failover when it drops, and real-transition change detection. Pure host tests.",
       "flags": ["-DPROTOCORE_ENABLE_LINK_MANAGER=1"],
       "src": [
@@ -3397,7 +3386,26 @@
         "unit/src/server/storage/mnt/test_mnt"
       ]
     },
-    "native_modbus": {
+    
+    "native_flash_fs": {
+      "desc": "The filesystem for NOR flash (server/storage/flash_fs) on a model of such a flash. The power goes off at each program and each erase, and each time the files are those before the change or after it.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_MNT=1",
+        "-DPROTOCORE_ENABLE_FLASH_FS=1",
+        "-DPROTOCORE_FLASH_FS_FILES=16u",
+        "-DPROTOCORE_FLASH_FS_LOG_SECTORS=1u",
+        "-DPROTOCORE_FLASH_FS_SECTORS=96u",
+        "-DPROTOCORE_FLASH_FS_NAME_MAX=48u"
+      ],
+      "src": [
+        "+<server/storage/flash_fs/flash_fs.c>"
+      ],
+      "tests": [
+        "unit/src/server/storage/flash_fs/test_flash_fs"
+      ]
+    },
+    
+        "native_modbus": {
       "desc": "Modbus TCP slave core + RTU framing (services/fieldbus/modbus). The suite covers the four-table data model, the MBAP header validation and echo, and the PDU dispatch for function codes 01 02 03 04 05 06 0F 10 16 17 with their exception responses. Every request/response pair is the worked example printed in Modbus Application Protocol V1.1b3 sec. 6.1-6.12, 6.16, 6.17 and sec. 7; the MBAP rules are Modbus Messaging on TCP/IP V1.0b sec. 3.1.3. The RTU arm covers CRC-16 validation, unit addressing and the silent broadcast. A response that does not fit the buffer of the caller changes no state. The TCP receive path runs over a connection of the host peer: two requests in one segment, a request split over three segments, and a header that is not Modbus TCP. Data model widened to 256 entries so the spec's own addresses are in range.",
       "flags": [
         "-DPROTOCORE_ENABLE_MODBUS=1",
@@ -4959,7 +4967,7 @@
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
     "native_range": {
-      "desc": "HTTP Range requests / 206 Partial Content (RFC 7233). The suite covers full server built with\nPROTOCORE_ENABLE_RANGE=1, serving a real littlefs volume through the mount seam and\nreading the responses back off the tcp_write capture.",
+      "desc": "HTTP Range requests / 206 Partial Content (RFC 7233). The suite covers full server built with\nPROTOCORE_ENABLE_RANGE=1, serving a file through the mount seam and\nreading the responses back off the tcp_write capture.",
       "flags": [
         "-DPROTOCORE_ENFORCE_HOST_HEADER=0",
         "-DPROTOCORE_ENABLE_RANGE=1",
@@ -4971,7 +4979,9 @@
         "-DPROTOCORE_ENABLE_MULTIPART=1",
         "-DPROTOCORE_ENABLE_HTTP_ROUTE=1",
         "-DPROTOCORE_ENABLE_DNS=1",
-        "-DPROTOCORE_ENABLE_TCP=1"
+        "-DPROTOCORE_ENABLE_TCP=1",
+        "-DPROTOCORE_ENABLE_MNT=1",
+        "-DPROTOCORE_ENABLE_FLASH_FS=1"
       ],
       "src": [
         "+<shared/ip/ip.c>",
@@ -5022,7 +5032,8 @@
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
         "+<src/server/storage/filesystem/filesystem.c>",
-        "+<src/server/storage/mnt/mnt.c>"
+        "+<src/server/storage/mnt/mnt.c>",
+        "+<server/storage/flash_fs/flash_fs.c>"
       ],
       "tests": [
         "env/server/test_range"
@@ -9166,7 +9177,7 @@
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
     "native_webdav_handler": {
-      "desc": "WebDAV request handler over a directory-capable FS mock (recursive COPY/MOVE/DELETE)",
+      "desc": "WebDAV request handler over the flash filesystem on a flash in RAM (recursive COPY/MOVE/DELETE)",
       "flags": [
         "-DPROTOCORE_ENFORCE_HOST_HEADER=0",
         "-DPROTOCORE_ENABLE_WEBDAV=1",
@@ -9184,7 +9195,10 @@
         "-DBODY_BUF_SIZE=2048",
         "-DMAX_VAL_LEN=64",
         "-DRX_BUF_SIZE=8192",
-        "-DPROTOCORE_WEBDAV_MAX_ENTRIES=4"
+        "-DPROTOCORE_WEBDAV_MAX_ENTRIES=4",
+        "-DPROTOCORE_ENABLE_MNT=1",
+        "-DPROTOCORE_ENABLE_FLASH_FS=1",
+        "-DPROTOCORE_MNT_MAX_OPEN=8"
       ],
       "src": [
         "+<shared/ip/ip.c>",
@@ -9239,7 +9253,8 @@
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
         "+<src/server/storage/filesystem/filesystem.c>",
-        "+<src/server/storage/mnt/mnt.c>"
+        "+<src/server/storage/mnt/mnt.c>",
+        "+<server/storage/flash_fs/flash_fs.c>"
       ],
       "tests": [
         "unit/src/server/io/webdav_handler/test_webdav_handler"

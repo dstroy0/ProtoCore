@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Write test/CMakeLists.txt from test/test_matrix.json.
 
@@ -144,69 +144,6 @@ def resolve_src(globs):
     return out, missing
 
 
-def reached_headers(test):
-    """Header names one suite includes, one level on from the host mocks it names.
-
-    A suite reaches littlefs through test/core_setup/hal/host/lfs_mock.h, and does not name lfs.h. Thus the step also
-    reads the includes of the headers that the suite names. This is the rule of _reached_headers in test/harness.py.
-    Thus both build paths pull in the same packages.
-    """
-    sd = os.path.join(ROOT, "test", *test.split("/"))
-    names, text = set(), []
-    try:
-        for f in os.listdir(sd):
-            if f.endswith((".c", ".h")):
-                with open(os.path.join(sd, f), encoding="utf-8", errors="replace") as fh:
-                    text.append(fh.read())
-    except OSError:
-        return names
-    hal = os.path.join(ROOT, "test", "core_setup", "hal", "host")
-    seen, i = set(), 0
-    while i < len(text):
-        t = text[i]
-        i += 1
-        for inc in re.findall(r'#\s*include\s*[<"]([^">]+)[">]', t):
-            base = os.path.basename(inc)
-            names.add(base)
-            cand = os.path.join(hal, base)
-            if base not in seen and os.path.isfile(cand):
-                seen.add(base)
-                with open(cand, encoding="utf-8", errors="replace") as fh:
-                    text.append(fh.read())
-    return names
-
-
-def lib_packages(envname):
-    """A lib_dep's include dir and sources, which pio passes and a plain CMake build does not.
-
-    The step treats Unity on its own, because every env links it. All else under the libdeps of an env is a package that
-    the env asks for. The tree has only littlefs, and the host mount mock reaches it. The include dir costs nothing to
-    add, and thus the step always adds it. The sources compile only when the suite reaches the package. The reason is
-    that pio installs a package for each env, and the suite of that env can ignore it.
-
-    The step reads .pio/libdeps/host (`test/harness.py libs`) first. Thus the generated file names one location that a
-    fresh checkout can make again. An older checkout can have a directory for each env. The step reads it only where the
-    shared directory is not there.
-    """
-    host = os.path.join(ROOT, ".pio", "libdeps", "host")
-    base = host if os.path.isdir(host) else os.path.join(ROOT, ".pio", "libdeps", envname)
-    if not os.path.isdir(base):
-        return [], []
-    incs, pkgs = [], []
-    for d in sorted(os.listdir(base)):
-        if d == "Unity":
-            continue
-        inc = os.path.join(base, d, "include")
-        src = os.path.join(base, d, "src")
-        if not os.path.isdir(inc) or not os.path.isdir(src):
-            continue
-        incs.append(rel(inc))
-        heads = [h for h in os.listdir(inc) if h.endswith(".h")]
-        srcs = [rel(os.path.join(src, f)) for f in sorted(os.listdir(src)) if f.endswith(".c")]
-        pkgs.append((heads, srcs))
-    return incs, pkgs
-
-
 def first_sentence(text):
     """The text up to the first '.', '!' or '?' that has a space or the end after it, or all of the text.
 
@@ -318,7 +255,6 @@ def render(envs, warn, dropped, make_runners=True):
         for g in missing:
             warn.append("%s: src filter matches nothing: %s" % (name, g))
         incs, defs = split_flags(inherited(envs, name, "flags"))
-        lib_incs, lib_pkgs = lib_packages(name)
         # The comment of a target is the first sentence of its desc. The desc wraps onto more lines, and thus
         # the lines join first. The first line alone can stop in the middle of a sentence.
         joined = " ".join((env.get("desc") or "").split())
@@ -327,8 +263,7 @@ def render(envs, warn, dropped, make_runners=True):
         for t in tests:
             # The directory of the suite states the files of the suite. The target has them, and an env names the suite,
             # and does not repeat its sources and its include path. The env still owns the items below. These are the
-            # library slice that it compiles, its defines, and the package sources. The package sources are under
-            # .pio/libdeps/<this env>/, and thus they are not a part of the suite.
+            # library slice that it compiles, and its defines.
             spec = suites.get(t)
             if spec is None:
                 dropped.append(targets[t])
@@ -349,18 +284,10 @@ def render(envs, warn, dropped, make_runners=True):
                     )
                     continue
 
-            # A lib_dep that the suite reaches must compile in. pio links it, but a plain CMake build does not. Without
-            # it, the suite fails at the `#include <lfs.h>` of the mock.
-            reached = reached_headers(t)
-            pkg_srcs = []
-            for heads, lib_srcs in lib_pkgs:
-                if reached & set(heads):
-                    pkg_srcs += lib_srcs
-
             out.extend(
                 ["# %s\n" % desc if desc else "", "protocore_env(%s\n" % targets[t], "  SUITE %s\n" % t, "  SOURCES\n"]
             )
-            for s in srcs + pkg_srcs:
+            for s in srcs:
                 out.append('    "${PROTOCORE_ROOT}/%s"\n' % cmake_escape(s))
             if defs:
                 out.append("  DEFINES\n")
@@ -368,7 +295,7 @@ def render(envs, warn, dropped, make_runners=True):
                     out.append('    "%s"\n' % cmake_escape(d))
             out.append("  LIBS\n    pc_idemip\n")
             out.append("  INCLUDES\n")
-            for i in incs + lib_incs:
+            for i in incs:
                 out.append('    "${PROTOCORE_ROOT}/%s"\n' % cmake_escape(i))
             out.append(")\n\n")
             rendered += 1

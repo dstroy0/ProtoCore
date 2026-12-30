@@ -105,7 +105,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y ninja-build
           pip install --upgrade platformio
-      - name: Install the host libraries (Unity, littlefs)
+      - name: Install the host libraries (Unity)
         run: python3 test/harness.py libs
       - name: Write the test runners
         run: |

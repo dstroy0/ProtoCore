@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Takes the longest time of each entry of the library on an ESP32-S3 into docs/wcet.tsv.
 
@@ -28,7 +28,7 @@ BENCHES = TESTS + "/performance_benching"
 # A suite with one of these sources or headers needs a part of the host.
 HOST_SOURCE = re.compile(r"core_setup|ports/(host|idemip)")
 HOST_HEADER = re.compile(
-    r'#\s*include\s*[<"](pthread|sched|stdlib|Arduino|lfs_mock|protocore_net_host|devices/\w+)\.h[>"]'
+    r'#\s*include\s*[<"](pthread|sched|stdlib|Arduino|flash_mock|protocore_net_host|devices/\w+)\.h[>"]'
 )
 # A suite that has a source of the library in it cannot be in one image with the library.
 HOST_CALL = re.compile(r'\bprotocore_[a-z]+_(host|mock)_\w+\(|\bset_millis\(|^#include "[^"]+\.c"', re.M)

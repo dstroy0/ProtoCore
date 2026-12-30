@@ -1,10 +1,11 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the mounted storage (server/storage/mnt) over the RAM backend
 // (server/storage/mnt_ram):
 // write_file / read_file / exists. The RAM backend keeps everything in memory (no flash I/O). Thus this
-// measures the pure VFS bookkeeping + copy cost. The LittleFS/SD backends carry real I/O latency.
+// measures the pure VFS bookkeeping + copy cost. The backends of the flash and of an SD card have the latency of the
+// device.
 //
 // Build/flash:  pio run -d performance_benching/services/mnt -t upload --upload-port COM7
 #include "device_bench.h"

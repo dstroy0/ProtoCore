@@ -185,7 +185,6 @@ protocore_env(native_accept_gate
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # AD9238 SPI configuration-port codec (server/peripherals/ad9238).
@@ -202,7 +201,6 @@ protocore_env(native_ad9238
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Beckhoff ADS / AMS codec (services/fieldbus/ads).
@@ -219,7 +217,6 @@ protocore_env(native_ads
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # ADS1115 16-bit ADC codec and its I2C binding (server/peripherals/ads1115).
@@ -239,7 +236,6 @@ protocore_env(native_ads1115
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # AMQP 0-9-1 frame codec (services/iot/amqp): the protocol header, the frame + method builders, the heartbeat, and the frame/method parsers (type/channel/size/payload/0xCE).
@@ -256,7 +252,6 @@ protocore_env(native_amqp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_application against the native_stack_http stack.
@@ -316,8 +311,7 @@ protocore_env(native_application
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/src/lfs.c"
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/src/lfs_util.c"
+    "${PROTOCORE_ROOT}/src/server/storage/flash_fs/flash_fs.c"
   DEFINES
     "BODY_BUF_SIZE=512"
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
@@ -336,6 +330,8 @@ protocore_env(native_application
     "PROTOCORE_ENABLE_FILE_SERVING=1"
     "PROTOCORE_ENABLE_WEBSOCKET=1"
     "PROTOCORE_ENABLE_SSE=1"
+    "PROTOCORE_ENABLE_MNT=1"
+    "PROTOCORE_ENABLE_FLASH_FS=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -343,7 +339,6 @@ protocore_env(native_application
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # ATC field-I/O interop snapshot (services/machine_tool/atc).
@@ -361,7 +356,6 @@ protocore_env(native_atc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Tamper-evident hash-chained audit log (server/security/audit_log).
@@ -382,7 +376,6 @@ protocore_env(native_audit_log
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_auth against the native_stack_http stack.
@@ -467,7 +460,6 @@ protocore_env(native_auth
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The authentication gate of the HTTP dispatcher with the lockout and the trusted proxy rules.
@@ -556,7 +548,6 @@ protocore_env(native_auth_gate
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Per-IP brute-force auth lockout (server/security/auth_lockout): exponential-backoff lockout state machine.
@@ -580,7 +571,6 @@ protocore_env(native_auth_lockout
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # BACnet/IP BVLC + NPDU codec (services/fieldbus/bacnet).
@@ -597,7 +587,6 @@ protocore_env(native_bacnet
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_base64 against the native_stack_l46 stack.
@@ -641,7 +630,6 @@ protocore_env(native_base64
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The start and the stop of the server (protocore).
@@ -726,7 +714,6 @@ protocore_env(native_begin
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Embedded theme registry (network_drivers/application/binary_asset_blobs).
@@ -743,7 +730,6 @@ protocore_env(native_binary_asset_blobs
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Bluetooth ATT codec and GATT characteristic bridge (services/radio/ble_gatt/ble_gatt.c).
@@ -761,7 +747,6 @@ protocore_env(native_ble_gatt_att
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The reset handler's loops (test/core_setup/boot): the .data copy, the .bss zero and the stack paint that protocore_platform_stack_free() reads back.
@@ -776,7 +761,6 @@ protocore_env(native_boot
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CAN listen-only capture framing (`server/signaling/bus_capture`).
@@ -798,7 +782,6 @@ protocore_env(native_bus_capture
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The I2C sensor drivers on a bus that stops at each transfer of a call.
@@ -831,7 +814,6 @@ protocore_env(native_bus_failures
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # End to end from the host harness through the library.
@@ -860,7 +842,6 @@ protocore_env(native_bus_wire
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # IEEE C37.118.2 synchrophasor frame codec (services/energy/c37118): CRC-CCITT, the frame builder + Command frame, and the CRC-validating parser (type / ids / timestamp / payload).
@@ -878,7 +859,6 @@ protocore_env(native_c37118
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CANopen (CiA 301) message codec (services/fieldbus/canopen).
@@ -895,7 +875,6 @@ protocore_env(native_canopen
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CC1101 sub-GHz radio driver (services/radio/cc1101).
@@ -912,7 +891,6 @@ protocore_env(native_cc1101
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CC-Link cyclic fieldbus frame codec (services/fieldbus/cclink): the frame ([station][command][bit data][word data][sum]) build + parse and the bit/word process-image accessors.
@@ -929,7 +907,6 @@ protocore_env(native_cclink
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The count of a channel switch announcement: a station moves at the last counts only.
@@ -944,7 +921,6 @@ protocore_env(native_channel_switch
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_chunked against the native_stack_http stack.
@@ -1028,7 +1004,6 @@ protocore_env(native_chunked
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CiA 402 / IEC 61800-7-201 drive profile (services/fieldbus/cia402).
@@ -1047,7 +1022,6 @@ protocore_env(native_cia402
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CIP message codec (services/fieldbus/cip): the EPATH logical-segment builder, the request builders (Get_Attribute_Single), and the response parser (service / status / data).
@@ -1064,7 +1038,6 @@ protocore_env(native_cip
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Outbound TCP client transport (network_drivers/transport/tcp/tcp_client.c), the pooled layer-4 peer of tcp.c used by http_client / mqtt / ws_client / `relay` / smtp / ssh port-forward (PROTOCORE_NEED_CLIENT).
@@ -1109,7 +1082,6 @@ protocore_env(native_client
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Pluggable monotonic clock (server/clock): default millis(), custom clock divided down to the internal 1000 Hz, plus the microsecond base and the latency budget.
@@ -1124,7 +1096,6 @@ protocore_env(native_clock
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CloudEvents v1.0 envelope (services/iot/cloudevents): the structured-JSON builder (over the JSON writer) + the binary-mode ce-* header reader.
@@ -1148,7 +1119,6 @@ protocore_env(native_cloudevents
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CoAP server (RFC 7252) message codec + resource dispatch.
@@ -1184,7 +1154,6 @@ protocore_env(native_coap
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CoAP with resource observation (RFC 7641) enabled.
@@ -1221,7 +1190,6 @@ protocore_env(native_coap_observe
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CoAP over DTLS (services/iot/coap/coaps, RFC 7252 sec 9).
@@ -1263,7 +1231,6 @@ protocore_env(native_coaps
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CoAP-over-DTLS server front-end (services/iot/coap/coaps_server), the PROTOCORE_HAS_NET_STACK arm.
@@ -1306,7 +1273,6 @@ protocore_env(native_coaps_server
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CoAP-over-DTLS server front-end (services/iot/coap/coaps_server), the arm with no network stack.
@@ -1348,7 +1314,6 @@ protocore_env(native_coaps_server_nostack
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The base64 codec (network_drivers/presentation/codec/base64) against RFC 4648.
@@ -1364,7 +1329,6 @@ protocore_env(native_codec_base64
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The base64 scalar constant-time decode fallback (PROTOCORE_BASE64_SWAR=0): classify one character at a time instead of the default four-per-word SWAR path.
@@ -1382,7 +1346,6 @@ protocore_env(native_codec_base64_scalar
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The CBOR codec (network_drivers/presentation/codec/cbor) against RFC 8949.
@@ -1399,7 +1362,6 @@ protocore_env(native_codec_cbor
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The RFC 1951 DEFLATE compressor (network_drivers/presentation/codec/deflate), the WebSocket permessage-deflate sender.
@@ -1420,7 +1382,6 @@ protocore_env(native_codec_deflate
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The field-code primitives that HPACK and QPACK share (network_drivers/presentation/codec/hpack_prim) against RFC 7541, which RFC 9204 sec 5 hands QPACK verbatim.
@@ -1437,7 +1398,6 @@ protocore_env(native_codec_hpack_prim
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The RFC 1951 INFLATE core (network_drivers/presentation/codec/inflate), the WebSocket permessage-deflate receiver.
@@ -1457,7 +1417,6 @@ protocore_env(native_codec_inflate
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The RFC 1951 code tables (network_drivers/presentation/codec/deflate/rfc1951).
@@ -1474,7 +1433,6 @@ protocore_env(native_codec_rfc1951
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CodeQL coverage env.
@@ -1741,7 +1699,6 @@ protocore_env(native_codeql
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # RFC-compliance suite: builds with all enforcement at production defaults (PROTOCORE_ENFORCE_HOST_HEADER=1) and exercises the strict behaviors.
@@ -1760,7 +1717,6 @@ protocore_env(native_compliance
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The fields of a connection that two threads share: its state, and the head and the tail of its receive ring.
@@ -1774,7 +1730,6 @@ protocore_env(native_concurrency
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Schema-driven config export/restore (server/storage/config_io) over the config store; round-trip host-tested against the in-memory backend.
@@ -1797,7 +1752,6 @@ protocore_env(native_config_io
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Typed NVS config store (server/storage/config_store).
@@ -1817,7 +1771,6 @@ protocore_env(native_config_store
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The console line (shared/console).
@@ -1831,7 +1784,6 @@ protocore_env(native_console
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # TPKT (RFC 1006) + COTP X.224 class-0 frame codec (services/fieldbus/cotp): the TPKT envelope, the COTP Data TPDU + Connection Request builders, and the COTP parser.
@@ -1848,7 +1800,6 @@ protocore_env(native_cotp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The parameterized Rocksoft/Williams CRC engine (shared/crc).
@@ -1863,7 +1814,6 @@ protocore_env(native_crc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Stateless HMAC-signed CSRF token (server/security/csrf): issue/verify with a fixed secret unit-tests on the host (PROTOCORE_ENABLE_CSRF set).
@@ -1883,7 +1833,6 @@ protocore_env(native_csrf
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Dashboard widget table and its RFC 8259 JSON serializers (server/web/dashboard).
@@ -1969,7 +1918,6 @@ protocore_env(native_dashboard
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Log-structured hash key-value store on the WAL (services/storage/dbm).
@@ -1989,7 +1937,6 @@ protocore_env(native_dbm
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # DDSI-RTPS Message framing codec (services/iot/dds), OMG DDSI-RTPS 2.5 formal/2022-04-01.
@@ -2006,7 +1953,6 @@ protocore_env(native_dds_rtps
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_defer against the native_stack_http stack.
@@ -2088,7 +2034,6 @@ protocore_env(native_defer
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # ASN.1 DER reader (shared/der): the X.690 canonical subset that the X.509 parse uses.
@@ -2103,7 +2048,6 @@ protocore_env(native_der
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # MAC-derived device UUID (`server/signaling/device_id`): RFC 4122 v5 from a MAC via SHA-1.
@@ -2125,7 +2069,6 @@ protocore_env(native_device_id
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # DeviceNet link-adaptation codec (services/fieldbus/devicenet).
@@ -2142,7 +2085,6 @@ protocore_env(native_devicenet
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Allen-Bradley DF1 full-duplex frame codec (services/fieldbus/df1).
@@ -2160,7 +2102,6 @@ protocore_env(native_df1
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Build-flag reporter (diag() / PROTOCORE_ENABLE_DIAG).
@@ -2245,7 +2186,6 @@ protocore_env(native_diag
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # DiffServ QoS marking (PROTOCORE_ENABLE_DIFFSERV).
@@ -2281,7 +2221,6 @@ protocore_env(native_diffserv
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_digest_auth against the native_stack_http stack.
@@ -2371,7 +2310,6 @@ protocore_env(native_digest_auth
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # AutomationDirect DirectNET serial frame codec (services/fieldbus/directnet).
@@ -2388,7 +2326,6 @@ protocore_env(native_directnet
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_dispatch against the native_stack_http stack.
@@ -2472,7 +2409,6 @@ protocore_env(native_dispatch
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # DMX512 + RDM lighting codec (server/peripherals/dmx).
@@ -2489,7 +2425,6 @@ protocore_env(native_dmx
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CNC DNC drip-feed (services/machine_tool/dnc).
@@ -2510,7 +2445,6 @@ protocore_env(native_dnc__test_dnc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CNC DNC drip-feed (services/machine_tool/dnc).
@@ -2531,7 +2465,6 @@ protocore_env(native_dnc__test_dnc_stream
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # DNP3 (IEEE 1815) data-link frame codec (services/energy/dnp3).
@@ -2549,7 +2482,6 @@ protocore_env(native_dnp3
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The DNS resolver (network_drivers/application/dns/dns_resolver, RFC 1035) over the DNS client of the stack.
@@ -2577,7 +2509,6 @@ protocore_env(native_dns_resolver
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Authoritative DNS server (network_drivers/application/dns/dns_server).
@@ -2609,7 +2540,6 @@ protocore_env(native_dns_server
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The DNS name on the wire (network_drivers/application/dns/dns_wire, RFC 1035 sec 3.1 / 4.1.4).
@@ -2627,7 +2557,6 @@ protocore_env(native_dns_wire
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # DNS name codec (network_drivers/application/dns/dns_wire, RFC 1035).
@@ -2642,7 +2571,6 @@ protocore_env(native_dns_wire_codec
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Local JSON document store on the WAL (services/storage/docstore).
@@ -2667,7 +2595,6 @@ protocore_env(native_docstore
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # DShot ESC throttle codec (server/peripherals/dshot).
@@ -2684,7 +2611,6 @@ protocore_env(native_dshot
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # DTLS 1.3 record layer (network_drivers/presentation/security/dtls/dtls_record, RFC 9147 sec 4).
@@ -2705,7 +2631,6 @@ protocore_env(native_dtls
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # DTLS 1.3 server handshake state machine (network_drivers/presentation/security/dtls/dtls_conn, RFC 9147 sec 5-6).
@@ -2732,7 +2657,6 @@ protocore_env(native_dtls_conn
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # DTLS 1.3 handshake framing + reliability (network_drivers/presentation/security/dtls/dtls_handshake, RFC 9147 sec 5 + 7).
@@ -2752,7 +2676,6 @@ protocore_env(native_dtls_hs
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The TLS 1.3 messages the DTLS 1.3 handshake adds to tls13_msg, compiled for the DTLS path.
@@ -2773,7 +2696,6 @@ protocore_env(native_dtls_tls13_rfc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CDN edge-cache engine (server/web/edge_cache).
@@ -2806,7 +2728,6 @@ protocore_env(native_edge_cache
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CDN edge-cache pure engine (server/web/edge_cache/edge_cache) plus the shared single-range `Range: bytes=...` parser it serves 206 windows with (network_drivers/application/http_range).
@@ -2837,7 +2758,6 @@ protocore_env(native_edge_cache_core
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 protocore_env(native_edge_cache_proxy
@@ -2935,7 +2855,6 @@ protocore_env(native_edge_cache_proxy
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CDN edge-cache L2 SD-persistence tier (server/web/edge_cache/edge_cache_sd).
@@ -2972,7 +2891,6 @@ protocore_env(native_edge_cache_sd
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # CDN edge-cache mesh sibling-cache codec (server/web/edge_cache/edge_mesh).
@@ -3005,7 +2923,6 @@ protocore_env(native_edge_mesh
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # EtherNet/IP encapsulation codec (services/fieldbus/enip): the 24-octet header, RegisterSession + SendRRData builders (Common Packet Format), and the SendRRData reply extractor.
@@ -3022,7 +2939,6 @@ protocore_env(native_enip
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # EnOcean ESP3 serial codec (services/radio/enocean), v5 radio plugin.
@@ -3041,7 +2957,6 @@ protocore_env(native_enocean
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # EnOcean ESP3 serial codec (services/radio/enocean/enocean.c).
@@ -3059,7 +2974,6 @@ protocore_env(native_enocean_esp3
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The start of the SHA and AES accelerators of an ESP die (ports/esp) over a model of the registers.
@@ -3074,7 +2988,6 @@ protocore_env(native_esp_crypto_reset
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The order of the argument words of a format call on a 32-bit ESP die.
@@ -3089,7 +3002,6 @@ protocore_env(native_esp_format_words
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The sort, the integer text and the floor of an ESP die, against the C library.
@@ -3104,7 +3016,6 @@ protocore_env(native_esp_stdlib
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The calendar and the time zone of an ESP die, against fixed instants.
@@ -3119,7 +3030,6 @@ protocore_env(native_esp_time
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # ESP-NOW typed envelope and peer registry (services/radio/espnow/espnow.c).
@@ -3138,7 +3048,6 @@ protocore_env(native_espnow_envelope
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # EUROMAP 77 (OPC 40077) IMM_MES_Interface model (services/machine_tool/euromap77) - OPC UA for injection molding machines.
@@ -3158,7 +3067,6 @@ protocore_env(native_euromap77
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # ESP32 panic / exception decoder (server/exc_decoder).
@@ -3179,7 +3087,6 @@ protocore_env(native_exc_decoder
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Software watchdog / deadlock detection + safe-state (server/failsafe): the wrap-safe overdue predicate, the lifeline registry, fire-once-per-episode breach callback, and JSON.
@@ -3199,7 +3106,6 @@ protocore_env(native_failsafe
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # FANUC Stream Motion / option J519 UDP codec (services/machine_tool/fanuc_j519): the robot counterpart to FOCAS.
@@ -3216,7 +3122,6 @@ protocore_env(native_fanuc_j519
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # FDC2114/2214 capacitance-to-digital field sensor (server/peripherals/fdc2214): the 28-bit data combine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence builder.
@@ -3235,7 +3140,6 @@ protocore_env(native_fdc2214
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_file_serving against the native_stack_http stack.
@@ -3321,7 +3225,6 @@ protocore_env(native_file_serving
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Omron FINS frame codec (services/fieldbus/fins).
@@ -3338,7 +3241,27 @@ protocore_env(native_fins
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The filesystem for NOR flash (server/storage/flash_fs) on a model of such a flash.
+protocore_env(native_flash_fs
+  SUITE unit/src/server/storage/flash_fs/test_flash_fs
+  SOURCES
+    "${PROTOCORE_ROOT}/src/server/storage/flash_fs/flash_fs.c"
+  DEFINES
+    "PROTOCORE_ENABLE_MNT=1"
+    "PROTOCORE_ENABLE_FLASH_FS=1"
+    "PROTOCORE_FLASH_FS_FILES=16u"
+    "PROTOCORE_FLASH_FS_LOG_SECTORS=1u"
+    "PROTOCORE_FLASH_FS_SECTORS=96u"
+    "PROTOCORE_FLASH_FS_NAME_MAX=48u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
 )
 
 # Flow-record export codec (services/net/flow_export): NetFlow v5 fixed header/record builders + the NetFlow v9 / IPFIX template-then-data cursor (length/count patches, v9 4-octet padding).
@@ -3358,7 +3281,6 @@ protocore_env(native_flow_export
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # FANUC FOCAS Ethernet codec (services/machine_tool/focas).
@@ -3375,7 +3297,6 @@ protocore_env(native_focas
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_form_params against the native_stack_http stack.
@@ -3459,7 +3380,6 @@ protocore_env(native_form_params
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Interface forwarding plane (network_drivers/network/forward), v5 bridge / router.
@@ -3488,7 +3408,6 @@ protocore_env(native_forward
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Trusted-reverse-proxy forwarded-client resolver (server/security/forwarded_trust).
@@ -3511,7 +3430,6 @@ protocore_env(native_forwarded_trust
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # FTP client wire codec (services/file_transfer/ftp, RFC 959 + RFC 2428).
@@ -3528,7 +3446,6 @@ protocore_env(native_ftp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The FTP client session (services/file_transfer/ftp/ftp_session.c): the stepped store over a real TCP client.
@@ -3577,7 +3494,6 @@ protocore_env(native_ftp_session
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The parsers that read the octets of a peer, with changed seeds as input.
@@ -3663,7 +3579,6 @@ protocore_env(native_fuzz_messages
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Radio / wireless gateway bridge (server/net/gateway), v5 southbound-to-northbound.
@@ -3684,7 +3599,6 @@ protocore_env(native_gateway
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # NMEA 0183 sentence codec (services/timing_position/nmea0183).
@@ -3701,7 +3615,6 @@ protocore_env(native_gnss_nmea0183
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # NTRIP caster protocol codec (services/timing_position/gnss/ntrip_caster).
@@ -3720,7 +3633,6 @@ protocore_env(native_gnss_ntrip_caster
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The listener of the NTRIP caster (services/timing_position/gnss/ntrip_caster_listener).
@@ -3809,7 +3721,6 @@ protocore_env(native_gnss_ntrip_listener
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # RTCM 3 framing + station-reference codec (services/timing_position/gnss/rtcm3).
@@ -3827,7 +3738,6 @@ protocore_env(native_gnss_rtcm3
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # GNSS survey-in core (services/timing_position/gnss/gnss_survey).
@@ -3847,7 +3757,6 @@ protocore_env(native_gnss_survey
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # GNSS survey-in core (services/timing_position/gnss/gnss_survey, suite beside the NMEA sentence codec it folds fixes from).
@@ -3866,7 +3775,6 @@ protocore_env(native_gnss_survey_in
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # IEC 61850 GOOSE publisher codec (services/energy/goose).
@@ -3883,7 +3791,6 @@ protocore_env(native_goose
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # GPIB-over-LAN (Prologix-style) controller command codec (services/instrumentation/gpib).
@@ -3901,7 +3808,6 @@ protocore_env(native_gpib
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # GPIO pin-mapper / browser diag core (`server/signaling/gpio_map`): direction names, JSON serializer, control-POST parser, output guard - all pure and host-tested.
@@ -3920,7 +3826,6 @@ protocore_env(native_gpio_map
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The GPIO map routes over the HTTP server.
@@ -4005,7 +3910,6 @@ protocore_env(native_gpio_map_routes
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # GraphQL executor (services/iot/graphql), GraphQL spec October 2021 release: the sec 1 Example No.
@@ -4025,7 +3929,6 @@ protocore_env(native_graphql_exec
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # gRPC-Web framing codec (services/iot/grpcweb), grpc/grpc doc/PROTOCOL-HTTP2.md and doc/PROTOCOL-WEB.md.
@@ -4042,7 +3945,6 @@ protocore_env(native_grpcweb_frame
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Heap/stack guardrails (server/core/guardrails): threshold evaluator + JSON, host-tested.
@@ -4063,7 +3965,6 @@ protocore_env(native_guardrails
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HTTP/2 binary framing (network_drivers/presentation/http/http2/h2_frame, RFC 9113).
@@ -4080,7 +3981,6 @@ protocore_env(native_h2_frame_rfc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HTTP/2 connection engine (network_drivers/presentation/http/http2/h2_conn, RFC 9113).
@@ -4102,7 +4002,6 @@ protocore_env(native_h2conn
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HTTP/2 -> request-pipeline bridge (network_drivers/presentation/http/http2/h2_server).
@@ -4148,7 +4047,6 @@ protocore_env(native_h2server
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HTTP/3 application engine (network_drivers/presentation/http/http3/h3_conn, RFC 9114).
@@ -4181,7 +4079,6 @@ protocore_env(native_h3_conn
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # End-to-end HTTP/3 capstone (network_drivers/presentation/http/http3).
@@ -4216,7 +4113,6 @@ protocore_env(native_h3_e2e
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HTTP/3 framing (network_drivers/presentation/http/http3/h3_frame, RFC 9114 sec 7).
@@ -4235,7 +4131,6 @@ protocore_env(native_h3_frame_rfc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The HTTP/3 server with the route table.
@@ -4342,7 +4237,6 @@ protocore_env(native_h3_server
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Haas Machine Data Collection (MDC) Q-command codec (services/machine_tool/haas_mdc).
@@ -4360,7 +4254,6 @@ protocore_env(native_haas_mdc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Dual-stack Happy Eyeballs selection (network_drivers/transport/happy_eyeballs).
@@ -4381,7 +4274,6 @@ protocore_env(native_happy_eyeballs
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HART / HART-IP codec (services/fieldbus/hart): the HART command frame (longitudinal XOR checksum, short + long address forms) build/parse and the 8-octet HART-IP message header.
@@ -4398,7 +4290,6 @@ protocore_env(native_hart
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Base-16 conversion (shared/hex).
@@ -4413,7 +4304,6 @@ protocore_env(native_hex
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HiSLIP (High-Speed LAN Instrument Protocol, IVI-6.1) message codec (services/instrumentation/hislip).
@@ -4430,7 +4320,6 @@ protocore_env(native_hislip
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Waveshare HMMD 24GHz mmWave micro-motion radar codec (server/peripherals/hmmd).
@@ -4449,7 +4338,6 @@ protocore_env(native_hmmd
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The HMMD codec with PROTOCORE_HAS_BUS at 0: the same suite as native_hmmd against the no-bus arm of hmmd.c.
@@ -4469,7 +4357,6 @@ protocore_env(native_hmmd_nobus
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Omron Host Link (C-mode) frame codec (services/fieldbus/hostlink).
@@ -4486,7 +4373,6 @@ protocore_env(native_hostlink
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Removable-storage hot-swap safeties (server/storage/hotswap).
@@ -4507,7 +4393,6 @@ protocore_env(native_hotswap
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HPACK header compression for HTTP/2 (network_drivers/presentation/http/http2/hpack/hpack.c, RFC 7541).
@@ -4525,7 +4410,6 @@ protocore_env(native_hpack
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Outbound HTTP client: URL parser + request builder + response parser.
@@ -4549,7 +4433,6 @@ protocore_env(native_http_client
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HTTP client with a net stack.
@@ -4595,7 +4478,6 @@ protocore_env(native_http_client_session
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The HTTP Date header's clock (server/io/http_clock): which source supplies the instant, and the IMF-fixdate rendered from it.
@@ -4619,7 +4501,6 @@ protocore_env(native_http_clock
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # IMF-fixdate formatter (shared/http_date).
@@ -4636,7 +4517,6 @@ protocore_env(native_http_date
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HTTP delivery optimizations (services/file_transfer/http_delivery).
@@ -4655,7 +4535,6 @@ protocore_env(native_http_delivery
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The fields of an HTTP/1.1 response head, as HTTP/2 and HTTP/3 send them (RFC 9113 sec 8.2, RFC 9114 sec 4.2).
@@ -4673,7 +4552,6 @@ protocore_env(native_http_head
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_http_parser against the native_stack_l46 stack.
@@ -4719,7 +4597,6 @@ protocore_env(native_http_parser
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HTTP Cache-Control helpers (network_drivers/presentation/http/httpcache, RFC 9111 + 8246 + 5861).
@@ -4737,7 +4614,6 @@ protocore_env(native_httpcache
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HTTPS from the wire to the route handler: the whole server with a TLS listener, against a TLS client over TCP.
@@ -4833,7 +4709,6 @@ protocore_env(native_https_e2e
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Hardware-health diagnostics (`server/signaling/hw_health`).
@@ -4851,7 +4726,6 @@ protocore_env(native_hw_health
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # ICCP / TASE.2 (IEC 60870-6) Data_Value codec (services/energy/iccp): the StateQ (state + quality) and RealQ (scaled INTEGER + quality) indication-point BER structures with optional timestamp.
@@ -4868,7 +4742,6 @@ protocore_env(native_iccp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The congestion control of TCP in the idemIP adapter on the host.
@@ -4896,7 +4769,6 @@ protocore_env(native_idemip_net_congestion
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The DHCPv4 client of the idemIP adapter on the host, against the peer.
@@ -4922,7 +4794,6 @@ protocore_env(native_idemip_net_dhcp4
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The DHCPv6 client of the idemIP adapter on the host, against the peer.
@@ -4948,7 +4819,6 @@ protocore_env(native_idemip_net_dhcp6
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The same fragments with the numbers of the classic ESP32 (src/ports/board_profiles/stack_profile.h).
@@ -4982,7 +4852,6 @@ protocore_env(native_idemip_net_frag_small
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The fragments that idemIP puts together, through the adapter on the host, over IPv4 and IPv6.
@@ -5008,7 +4877,6 @@ protocore_env(native_idemip_net_fragments
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The interface identifiers of the idemIP adapter on the host, against the peer and a RAM store.
@@ -5037,7 +4905,6 @@ protocore_env(native_idemip_net_iid
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The idemIP adapter on the host with the RFC 2464 EUI-64 interface identifiers, against the peer.
@@ -5064,7 +4931,6 @@ protocore_env(native_idemip_net_iid_eui64
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The IPv4 send path of the idemIP adapter on the host, against the peer.
@@ -5090,7 +4956,6 @@ protocore_env(native_idemip_net_ip4
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The Neighbor Discovery of the idemIP adapter on the host, against the peer.
@@ -5116,7 +4981,6 @@ protocore_env(native_idemip_net_nd6
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Path MTU Discovery over IPv4 in the idemIP adapter on the host, against the peer as a gateway.
@@ -5143,7 +5007,6 @@ protocore_env(native_idemip_net_pmtu4
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The errors of the idemIP adapter.
@@ -5169,7 +5032,6 @@ protocore_env(native_idemip_net_refusals
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The static IPv4 address of the idemIP adapter on the host, against the peer.
@@ -5195,7 +5057,6 @@ protocore_env(native_idemip_net_static4
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The calls of other tasks into the stack task of the idemIP adapter, with a thread for each task.
@@ -5225,7 +5086,6 @@ protocore_env(native_idemip_net_tasks
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The ICMP errors of a TCP connection in the idemIP adapter on the host, against the peer as a gateway.
@@ -5252,7 +5112,6 @@ protocore_env(native_idemip_net_tcp_icmp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # A connection that a SYN opens from TIME-WAIT in the idemIP adapter on the host (RFC 9293 sec 3.6.1, RFC 6191).
@@ -5279,7 +5138,6 @@ protocore_env(native_idemip_net_time_wait
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # IEC 60870-5-101/-104 codec (services/energy/iec60870): the -104 APCI (I/S/U), the ASDU header + 3-octet IOA, and the -101 FT1.2 fixed/variable link frames (sum checksum).
@@ -5296,7 +5154,6 @@ protocore_env(native_iec60870
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_iface against the native_stack_http stack.
@@ -5380,7 +5237,6 @@ protocore_env(native_iface
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Interface bridge pure core (server/net/iface_bridge).
@@ -5403,7 +5259,6 @@ protocore_env(native_iface_bridge
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Interface-bridge glue (server/net/iface_bridge/iface_bridge_hw).
@@ -5451,7 +5306,6 @@ protocore_env(native_iface_bridge_hw
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # IKEv2 (RFC 7296) message + payload codec (services/security/ikev2): the 28-octet IKE header, the generic payload chain walker, the SA -> proposal -> transform tree (incl.
@@ -5474,7 +5328,6 @@ protocore_env(native_ikev2__test_ikev2
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # IKEv2 (RFC 7296) message + payload codec (services/security/ikev2): the 28-octet IKE header, the generic payload chain walker, the SA -> proposal -> transform tree (incl.
@@ -5497,7 +5350,6 @@ protocore_env(native_ikev2__test_ikev2_natt
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # IKEv2 NAT traversal (services/security/ikev2/ikev2_natt.c).
@@ -5520,7 +5372,6 @@ protocore_env(native_ikev2_natt_rfc3948
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # IKEv2 message and payload codec (services/security/ikev2/ikev2.c).
@@ -5543,7 +5394,6 @@ protocore_env(native_ikev2_rfc7296
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # INA219 current / power monitor (server/peripherals/ina219).
@@ -5563,7 +5413,6 @@ protocore_env(native_ina219
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # INTERBUS summation-frame codec (services/fieldbus/interbus): the summation frame (loopback + per-device 16-bit slices + CRC-16/CCITT FCS) assemble + disassemble.
@@ -5581,7 +5430,6 @@ protocore_env(native_interbus
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # IO-Link (SDCI) data-link message codec (services/fieldbus/iolink).
@@ -5598,7 +5446,6 @@ protocore_env(native_iolink
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # IP address core (network_drivers/network/protocore_ip): RFC 4291 IPv4/IPv6 text parsing, RFC 5952 canonical formatting (:: zero-compression, v4-mapped), and scope classification (loopback / link-local / private-ULA / multicast / global).
@@ -5614,7 +5461,6 @@ protocore_env(native_ip
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SAE J1939 codec (services/fieldbus/j1939).
@@ -5634,7 +5480,6 @@ protocore_env(native_j1939
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SAE J2735 V2X codec (services/transportation/j2735).
@@ -5651,7 +5496,6 @@ protocore_env(native_j2735_uper
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_json against the native_stack_http stack.
@@ -5733,7 +5577,6 @@ protocore_env(native_json
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Zero-heap JSON writer and top-level reader (network_drivers/presentation/codec/json, RFC 8259).
@@ -5751,7 +5594,6 @@ protocore_env(native_json_codec
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HS256 JWT verifier (services/security/jwt).
@@ -5774,7 +5616,6 @@ protocore_env(native_jwt_rfc7515
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HTTP/1.1 keep-alive (persistent connections): full server built with PROTOCORE_ENABLE_KEEPALIVE=1; a small per-connection request cap makes the fairness-bound test fast.
@@ -5845,7 +5686,6 @@ protocore_env(native_keepalive
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Egress-interface reporting with no L1 backend (network_drivers/physical).
@@ -5868,7 +5708,6 @@ protocore_env(native_l1_egress
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Layer 1 driven through a real backend: the env declares PROTOCORE_PHYSICAL_HAS_BACKEND=1.
@@ -5895,7 +5734,6 @@ protocore_env(native_l1_link
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # LD2410 mmWave radar codec (server/peripherals/ld2410).
@@ -5914,7 +5752,6 @@ protocore_env(native_ld2410
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The LD2410 codec with PROTOCORE_HAS_BUS at 0: the same suite as native_ld2410 against the no-bus arm of ld2410.c.
@@ -5934,7 +5771,6 @@ protocore_env(native_ld2410_nobus
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # LDC1614 inductance-to-digital field sensor (server/peripherals/ldc1614): the 28-bit data combine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence builder.
@@ -5953,27 +5789,6 @@ protocore_env(native_ldc1614
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
-)
-
-# The littlefs-backed protocore_mnt_backend used by the host tests that need a real tree (test/core_setup/hal/host/lfs_mock.h).
-protocore_env(native_lfs_mock
-  SUITE env/storage/test_lfs_mock
-  SOURCES
-    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/src/lfs.c"
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/src/lfs_util.c"
-  DEFINES
-    "PROTOCORE_ENABLE_MNT=1"
-  LIBS
-    pc_idemip
-  INCLUDES
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-    "${PROTOCORE_ROOT}/test/support"
-    "${PROTOCORE_ROOT}/src"
-    "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Multi-interface egress selection (`server/signaling/link_manager`).
@@ -5990,7 +5805,6 @@ protocore_env(native_link_manager
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Abstract log macros (shared/log) whose disabled levels the preprocessor discards: built at PROTOCORE_LOG_LEVEL_INFO so DEBUG is below the floor.
@@ -6012,7 +5826,6 @@ protocore_env(native_log_frames
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Log ring with rotation + severity trap (server/logbuf): pure, fully host-tested.
@@ -6032,7 +5845,6 @@ protocore_env(native_logbuf
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # LonWorks / LON-IP network-variable codec (services/fieldbus/lonworks): the LonTalk NV PDU ([msg-code][14-bit selector][value]) build + parse and the SNVT_temp / SNVT_switch scalar encodings.
@@ -6050,7 +5862,6 @@ protocore_env(native_lonworks
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # LoRa codec + SX127x driver (services/radio/lora), v5 radio plugin.
@@ -6067,7 +5878,6 @@ protocore_env(native_lora
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The LoRa codec and driver of native_lora, with a payload limit of 64 octets.
@@ -6085,7 +5895,6 @@ protocore_env(native_lora_small
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Heidenhain LSV/2 telegram codec (services/machine_tool/lsv2).
@@ -6102,7 +5911,6 @@ protocore_env(native_lsv2
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # OMA LwM2M TLV codec (services/iot/lwm2m), OMA-TS-LightweightM2M_Core-V1_2-20201110-A sec 7.4.5.
@@ -6121,7 +5929,6 @@ protocore_env(native_lwm2m_tlv_codec
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # NMEA 2000 codec (services/timing_position/nmea2000).
@@ -6142,7 +5949,6 @@ protocore_env(native_marine_nmea2000
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Modbus Plus HDLC token-bus codec (services/fieldbus/mbplus): the HDLC frame (7E addr ctrl payload CRC-16/X-25 7E) build + validate and the token-rotation ring helper.
@@ -6160,7 +5966,6 @@ protocore_env(native_mbplus
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Wired M-Bus (EN 13757-2/-3) frame + data-record codec (services/fieldbus/mbus).
@@ -6177,7 +5982,6 @@ protocore_env(native_mbus
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Adaptive mDNS beacon scheduling (network_drivers/application/mdns_adaptive).
@@ -6217,7 +6021,6 @@ protocore_env(native_mdns_adaptive
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The portable mDNS / DNS-SD responder (network_drivers/application/mdns_service, RFC 6762 / RFC 6763) on the build where PROTOCORE_HAS_VENDOR_MDNS is 0.
@@ -6251,7 +6054,6 @@ protocore_env(native_mdns_service
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Mitsubishi MELSEC MC protocol binary 3E codec (services/fieldbus/melsec).
@@ -6268,7 +6070,6 @@ protocore_env(native_melsec
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_middleware against the native_stack_http stack.
@@ -6352,7 +6153,6 @@ protocore_env(native_middleware
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # IEC 61850 MMS PDU codec (services/energy/mms): the BER confirmed-request/response Read PDUs (invokeID + read service + named ObjectName), build + parse.
@@ -6369,7 +6169,6 @@ protocore_env(native_mms
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified).
@@ -6392,7 +6191,6 @@ protocore_env(native_mnt
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Modbus TCP slave core + RTU framing (services/fieldbus/modbus).
@@ -6431,7 +6229,6 @@ protocore_env(native_modbus
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Modbus master codec + scanner (services/fieldbus/modbus/modbus_master): build read requests, parse responses; host-tested as a round-trip against the slave codec.
@@ -6468,7 +6265,6 @@ protocore_env(native_modbus_master
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # MPR121 12-channel capacitive touch (server/peripherals/mpr121).
@@ -6488,7 +6284,6 @@ protocore_env(native_mpr121
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # MQTT Control Packet codec (services/iot/mqtt), OASIS MQTT 3.1.1.
@@ -6512,7 +6307,6 @@ protocore_env(native_mqtt_codec
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # MQTT with a net stack, OASIS MQTT 3.1.1.
@@ -6559,7 +6353,6 @@ protocore_env(native_mqtt_session
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # MQTT-SN v1.2 wire codec (services/iot/mqtt/mqtt_sn.c), MQTT-SN Protocol Specification Version 1.2 (Stanford-Clark and Truong, IBM, 2013).
@@ -6576,7 +6369,6 @@ protocore_env(native_mqtt_sn_codec
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # MessagePack codec (network_drivers/presentation/codec/msgpack).
@@ -6593,7 +6385,6 @@ protocore_env(native_msgpack_wire
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # MTConnect agent response codec (services/machine_tool/mtconnect, ANSI/MTC1.4).
@@ -6615,7 +6406,6 @@ protocore_env(native_mtconnect
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_multipart against the native_stack_http stack.
@@ -6697,7 +6487,6 @@ protocore_env(native_multipart
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # NATS client protocol codec (services/iot/nats), NATS Protocol client reference (docs.nats.io).
@@ -6714,7 +6503,6 @@ protocore_env(native_nats_proto
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # NEMA TS 2 traffic-cabinet SDLC frame codec (services/transportation/nema_ts2): the [address][control][frame-type][data][FCS-16] build and validate.
@@ -6732,7 +6520,6 @@ protocore_env(native_nema_ts2_sdlc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # net_addr: the stack address <-> protocore_ip mapping.
@@ -6751,7 +6538,6 @@ protocore_env(native_net_addr
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Egress-interface reporting (network_drivers/physical).
@@ -6774,7 +6560,6 @@ protocore_env(native_net_egress
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Network adaptation decisions (server/net/netadapt): TCP receive-window sizing from the free heap (reserve + quarter-of-spare, clamped) and the DHCP->static-IP fallback trigger.
@@ -6791,7 +6576,6 @@ protocore_env(native_netadapt
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # nRF24L01+ driver (services/radio/nrf24), v5 radio plugin.
@@ -6809,7 +6593,6 @@ protocore_env(native_nrf24
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # NTCIP transportation-device object OIDs (services/transportation/ntcip).
@@ -6826,7 +6609,6 @@ protocore_env(native_ntcip_oid
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # NTLMv2 response computation (network_drivers/application/smb/ntlm, MS-NLMP).
@@ -6849,7 +6631,6 @@ protocore_env(native_ntlm_v2
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # NTLMSSP message codec (network_drivers/application/smb/ntlmssp, MS-NLMP 2.2.1).
@@ -6870,7 +6651,6 @@ protocore_env(native_ntlmssp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # NTP/SNTP server (RFC 5905 server mode).
@@ -6906,7 +6686,6 @@ protocore_env(native_ntp_server
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The SNTP client (network_drivers/application/ntp_service, RFC 4330), the client on each target.
@@ -6940,7 +6719,6 @@ protocore_env(native_ntp_service
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Network Time Security wire codec (network_drivers/application/nts, RFC 8915).
@@ -6957,7 +6735,6 @@ protocore_env(native_nts_ke
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The oauth2 transport calls: the borrow they carve their request body and reply into, and what they report when the exchange never reached an endpoint.
@@ -6984,7 +6761,6 @@ protocore_env(native_oauth2_exchange
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # OAuth 2.0 token-endpoint client (services/security/oauth2).
@@ -7004,7 +6780,6 @@ protocore_env(native_oauth2_rfc6749
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The oauth2 token exchange over a real transport.
@@ -7053,7 +6828,6 @@ protocore_env(native_oauth2_transport
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Transport observability (PROTOCORE_ENABLE_OBSERVABILITY).
@@ -7088,7 +6862,6 @@ protocore_env(native_observability
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # OCIT-Outstations message codec (services/transportation/ocit).
@@ -7105,7 +6878,6 @@ protocore_env(native_ocit_msg
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # OpenID Connect RS256 ID Token verifier (services/security/oidc).
@@ -7129,7 +6901,6 @@ protocore_env(native_oidc_rfc7515
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # OPC UA Binary server core (services/fieldbus/opcua).
@@ -7146,7 +6917,6 @@ protocore_env(native_opcua
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 protocore_env(native_opcua_client
@@ -7164,7 +6934,6 @@ protocore_env(native_opcua_client
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The OPC UA server on a TCP connection.
@@ -7253,7 +7022,6 @@ protocore_env(native_opcua_server
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The OPC UA server in a build with no time source and no NTP.
@@ -7340,7 +7108,6 @@ protocore_env(native_opcua_server_no_clock
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # OpenADR 3.0 JSON codec (services/energy/openadr): the event (programID + eventName + interval payloads) and report (VEN reading) JSON documents build, with escapes + a no-stdlib 3-decimal formatter.
@@ -7358,7 +7125,6 @@ protocore_env(native_openadr
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Parser streaming-body hook (OTA) - exercises http_parser with PROTOCORE_ENABLE_OTA=1 with a mock sink (no ESP32 Update dependency).
@@ -7380,7 +7146,6 @@ protocore_env(native_ota
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # OTA rollback decision (server/update/ota_rollback): pure decision matrix host-tested; the esp_ota commit/rollback are ESP32-only.
@@ -7400,7 +7165,6 @@ protocore_env(native_ota_rollback
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The update route (server/update/ota_service) over real connections.
@@ -7487,7 +7251,6 @@ protocore_env(native_ota_service
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # PackML / OMAC packaging-machine state model (services/machine_tool/packml), ISA-TR88.00.02.
@@ -7505,7 +7268,6 @@ protocore_env(native_packml
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Flash partition-map monitor (server/storage/partition_monitor core): the kind classifier + JSON serializer host-test here; the esp_partition walk is ESP32-only.
@@ -7554,7 +7316,6 @@ protocore_env(native_partition
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The partition monitor's capability arm: the same suite as native_partition, built with PROTOCORE_HAS_VENDOR_OTA=1 so collect compiles the arm that walks the table through protocore_platform_partition_walk.
@@ -7604,7 +7365,6 @@ protocore_env(native_partition_ota
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_path_params against the native_stack_http stack.
@@ -7688,7 +7448,6 @@ protocore_env(native_path_params
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # PCA9685 16-channel 12-bit PWM / servo driver (server/peripherals/pca9685).
@@ -7708,7 +7467,6 @@ protocore_env(native_pca9685
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # libpcap savefile headers (shared/pcap).
@@ -7723,7 +7481,6 @@ protocore_env(native_pcap
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Adversarial / pentest harness - run SEPARATELY (`python test/harness.py run native_pentest`), NOT part of the default run.
@@ -7848,7 +7605,6 @@ protocore_env(native_pentest
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Layer 1 driven through a REAL backend: the env declares PROTOCORE_PHYSICAL_HAS_BACKEND=1.
@@ -7875,7 +7631,6 @@ protocore_env(native_phy
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The layer 1 interface registry (network_drivers/physical, Physical.iface).
@@ -7899,7 +7654,6 @@ protocore_env(native_phy_iface
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # PMBus 1.3 numeric encodings (server/peripherals/pmbus).
@@ -7921,7 +7675,6 @@ protocore_env(native_pmbus
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # PN532 NFC frame codec (server/peripherals/pn532), v5 radio plugin.
@@ -7939,7 +7692,6 @@ protocore_env(native_pn532
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SoC power governor (server/power_mgmt).
@@ -7962,7 +7714,6 @@ protocore_env(native_power_mgmt
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Ethernet POWERLINK basic frame codec (services/fieldbus/powerlink).
@@ -7979,7 +7730,6 @@ protocore_env(native_powerlink
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Preempting work queue (server/core/preempt_queue), v5 real-time ingest.
@@ -8007,7 +7757,6 @@ protocore_env(native_preempt_queue
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_presentation against the native_stack_l46 stack.
@@ -8051,7 +7800,6 @@ protocore_env(native_presentation
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The data path of a TLS connection (network_drivers/presentation/presentation.c).
@@ -8099,7 +7847,6 @@ protocore_env(native_presentation_tls
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_presentation with WebSocket and SSE in the build.
@@ -8145,7 +7892,6 @@ protocore_env(native_presentation_ws
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Shared no-stdlib primitives (shared).
@@ -8161,7 +7907,6 @@ protocore_env(native_primitives
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # PROFIBUS-DP FDL telegram codec (services/fieldbus/profibus).
@@ -8178,7 +7923,6 @@ protocore_env(native_profibus
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # PROFINET DCP frame codec (services/fieldbus/profinet).
@@ -8195,7 +7939,6 @@ protocore_env(native_profinet
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Wi-Fi promiscuous capture helpers (network_drivers/datalink/promisc/promisc.c).
@@ -8220,7 +7963,6 @@ protocore_env(native_promisc_dot11
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Protocol Buffers wire codec (services/iot/protobuf), Google's Encoding document.
@@ -8239,7 +7981,6 @@ protocore_env(native_protobuf_wire
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # protocore.h with features that share a name or a buffer.
@@ -8269,7 +8010,6 @@ protocore_env(native_protocore_header
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # First-boot WiFi provisioning / captive portal (server/core/provisioning_service).
@@ -8360,7 +8100,6 @@ protocore_env(native_prov
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HAProxy PROXY protocol codec (network_drivers/transport/proxy_protocol).
@@ -8378,7 +8117,6 @@ protocore_env(native_proxy_protocol
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # PTPv2 message codec and slave clock math (network_drivers/application/ptp).
@@ -8395,7 +8133,6 @@ protocore_env(native_ptp_wire
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # QPACK field-section compression (network_drivers/presentation/http/http3/qpack, RFC 9204).
@@ -8414,7 +8151,6 @@ protocore_env(native_qpack_rfc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # QUIC v1 server connection engine (network_drivers/presentation/http/http3/quic_conn, RFC 9000 / RFC 9001).
@@ -8443,7 +8179,6 @@ protocore_env(native_quic_conn
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The QUIC connection of native_quic_conn, with the key share of ML-KEM-768.
@@ -8474,7 +8209,6 @@ protocore_env(native_quic_conn_pqc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # QUIC packet protection (network_drivers/presentation/http/http3/quic_crypto, RFC 9001 sec 5).
@@ -8495,7 +8229,6 @@ protocore_env(native_quic_crypto_rfc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # QUIC frame coding (network_drivers/presentation/http/http3/quic_frame, RFC 9000 sec 19).
@@ -8514,7 +8247,6 @@ protocore_env(native_quic_frame_rfc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # QUIC packet headers and packet-number coding (network_drivers/presentation/http/http3/quic_packet, RFC 9000 sec 17).
@@ -8532,7 +8264,6 @@ protocore_env(native_quic_packet_rfc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HTTP/3 server glue (network_drivers/presentation/http/http3/quic_server): the UDP-facing pool that routes datagrams by Destination Connection ID to a pool of QuicConn + H3Conn engines.
@@ -8580,7 +8311,6 @@ protocore_env(native_quic_server
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # TLS 1.3 QUIC handshake with the X25519MLKEM768 post-quantum hybrid group (IANA 0x11ec, PROTOCORE_ENABLE_PQC_KEX=1).
@@ -8610,7 +8340,6 @@ protocore_env(native_quic_tls_pqc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The TLS 1.3 server handshake state machine QUIC runs (network_drivers/presentation/http/http3/quic_tls, RFC 9001 / RFC 8446).
@@ -8638,7 +8367,6 @@ protocore_env(native_quic_tls_rfc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # QUIC transport parameters codec (network_drivers/presentation/http/http3/quic_tp, RFC 9000 sec 18).
@@ -8657,7 +8385,6 @@ protocore_env(native_quic_tp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # QUIC variable-length integer codec (network_drivers/presentation/http/http3/quic_varint, RFC 9000 sec 16) - the foundational HTTP/3 primitive.
@@ -8675,7 +8402,6 @@ protocore_env(native_quic_varint
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # WiFi radio power controls (network_drivers/physical/radio_power): modem-sleep mode names host-tested; the apply/readback are ESP32-only (esp_wifi).
@@ -8698,7 +8424,6 @@ protocore_env(native_radio_power
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Receive-only radio sniffer pcap framing (services/radio/radio_sniff/radio_sniff.c).
@@ -8716,7 +8441,6 @@ protocore_env(native_radio_sniff_tap
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Thread spinel / HDLC-lite framing codec (services/radio/thread).
@@ -8737,7 +8461,6 @@ protocore_env(native_radio_thread
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # 802.11 sniffer core (services/radio/wifi_sniffer).
@@ -8758,7 +8481,6 @@ protocore_env(native_radio_wifi_sniffer
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Wi-SUN FAN border-router connector (services/radio/wisun).
@@ -8777,7 +8499,6 @@ protocore_env(native_radio_wisun
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Zigbee EZSP / ASH data-link framing codec (services/radio/zigbee).
@@ -8796,7 +8517,6 @@ protocore_env(native_radio_zigbee
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Z-Wave Serial API frame codec (services/radio/zwave).
@@ -8814,7 +8534,6 @@ protocore_env(native_radio_zwave
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # HTTP Range requests / 206 Partial Content (RFC 7233).
@@ -8868,8 +8587,7 @@ protocore_env(native_range
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/src/lfs.c"
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/src/lfs_util.c"
+    "${PROTOCORE_ROOT}/src/server/storage/flash_fs/flash_fs.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_RANGE=1"
@@ -8882,6 +8600,8 @@ protocore_env(native_range
     "PROTOCORE_ENABLE_HTTP_ROUTE=1"
     "PROTOCORE_ENABLE_DNS=1"
     "PROTOCORE_ENABLE_TCP=1"
+    "PROTOCORE_ENABLE_MNT=1"
+    "PROTOCORE_ENABLE_FLASH_FS=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -8889,7 +8609,6 @@ protocore_env(native_range
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Raw Layer-2 Ethernet frame codec (services/fieldbus/rawl2).
@@ -8907,7 +8626,6 @@ protocore_env(native_rawl2
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # RCWL-0516 Doppler presence sensor + the shared one-GPIO presence facade (server/peripherals/rcwl0516).
@@ -8927,7 +8645,6 @@ protocore_env(native_rcwl0516
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # RESP codec (services/iot/redis_resp), Redis serialization protocol specification.
@@ -8944,7 +8661,6 @@ protocore_env(native_redis_resp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_regex against the native_stack_http stack.
@@ -9028,7 +8744,6 @@ protocore_env(native_regex
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # TCP port-forward / DNAT byte pump (`server/net/relay`): the bidirectional engine that publishes an internal host:port through the server.
@@ -9048,7 +8763,6 @@ protocore_env(native_relay
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds and the bridge allocator.
@@ -9093,7 +8807,6 @@ protocore_env(native_relay_listener
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_response_headers against the native_stack_http stack.
@@ -9183,7 +8896,6 @@ protocore_env(native_response_headers
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The way of an answer to the client (server/io/response): a stand-in response sink for HTTP/2 and HTTP/3, and the host stack for HTTP/1.1.
@@ -9291,7 +9003,6 @@ protocore_env(native_response_sink
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The RFC 1951 sec 3.2.5 length and distance tables and the sec 3.2.6 fixed-Huffman construction over them, in codec/deflate/rfc1951.c.
@@ -9308,7 +9019,6 @@ protocore_env(native_rfc1951
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The random generator of the library (crypto/rng).
@@ -9325,7 +9035,6 @@ protocore_env(native_rng
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Wi-Fi roaming decision layer (network_drivers/network/roaming).
@@ -9343,7 +9052,6 @@ protocore_env(native_roaming
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # OPC UA for Robotics (OPC 40010-1) MotionDeviceSystem model (services/machine_tool/robotics).
@@ -9364,7 +9072,6 @@ protocore_env(native_robotics
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # RSASSA-PKCS1-v1.5 over RSA-2048 (crypto/asymmetric/rsa.h) on the software modular multiply.
@@ -9380,7 +9087,6 @@ protocore_env(native_rsa_kat
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The key exchange of a WPA2 network (IEEE 802.11 sec 12.7), against the vectors of the standard and of tools/crypto/gen_rsn_vectors.py.
@@ -9396,7 +9102,6 @@ protocore_env(native_rsn
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The AES key unwrap of RFC 3394 with a key of 128 bits.
@@ -9411,7 +9116,6 @@ protocore_env(native_rsn_unwrap
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # DS1307/DS3231 RTC conversions (server/peripherals/rtc).
@@ -9430,7 +9134,6 @@ protocore_env(native_rtc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Siemens S7comm PDU codec (services/fieldbus/s7comm).
@@ -9447,7 +9150,6 @@ protocore_env(native_s7comm
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # IEC 61784-3 black-channel Safety Communication Layer primitives (services/machine_tool/safety_scl): the monitoring-counter state machine, the receive watchdog, and the fail-safe latch the four safety profiles compose.
@@ -9464,7 +9166,6 @@ protocore_env(native_safety_scl
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Modbus-master southbound driver adapter (services/southbound/sb_modbus): binds the transport-agnostic Modbus TCP master codec into the southbound driver framework.
@@ -9504,7 +9205,6 @@ protocore_env(native_sb_modbus
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SCP (RCP) protocol wire codec (network_drivers/application/scp).
@@ -9529,7 +9229,6 @@ protocore_env(native_scp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The SCP server (application/scp/ssh_scp/ssh_scp.c) on a live connection of the host link.
@@ -9596,7 +9295,6 @@ protocore_env(native_scp_server
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SCP (rcp) wire codec (network_drivers/application/scp).
@@ -9615,7 +9313,6 @@ protocore_env(native_scp_wire
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SCPI / IEEE 488.2 instrument-control codec (services/instrumentation/scpi).
@@ -9634,7 +9331,6 @@ protocore_env(native_scpi
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SDI-12 sensor-bus codec (server/peripherals/sdi12): the command builders, the measurement response parser (atttn), the data-value splitter, and the SDI-12 CRC (compute/encode/verify).
@@ -9652,7 +9348,6 @@ protocore_env(native_sdi12
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # One-time passwords (services/security/totp).
@@ -9671,7 +9366,6 @@ protocore_env(native_security_totp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SEN0192 microwave motion sensor presence state machine (server/peripherals/sen0192).
@@ -9691,7 +9385,6 @@ protocore_env(native_sen0192
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SenML Pack builders and Record resolver (services/iot/senml), RFC 8428.
@@ -9713,7 +9406,6 @@ protocore_env(native_senml_pack
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # IEEE 2030.5 (SEP 2.0) resource codec (services/energy/sep2): the DeviceCapability, EndDevice, and DERControl XML documents (urn:ieee:std:2030.5:ns), XML-escaped.
@@ -9731,7 +9423,6 @@ protocore_env(native_sep2
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SERCOS III telegram + IDN codec (services/fieldbus/sercos).
@@ -9748,7 +9439,6 @@ protocore_env(native_sercos
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_session against the native_stack_l46 stack.
@@ -9792,7 +9482,6 @@ protocore_env(native_session
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The SFTP version 3 server (application/sftp/ssh_sftp.c) on a real SSH session channel.
@@ -9859,7 +9548,6 @@ protocore_env(native_sftp_server
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SFTP version 3 wire codec (network_drivers/application/sftp, draft-ietf-secsh-filexfer-02).
@@ -9879,7 +9567,6 @@ protocore_env(native_sftp_wire
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Sensirion SHT3x temperature/humidity codec (server/peripherals/sht3x).
@@ -9900,7 +9587,6 @@ protocore_env(native_sht3x
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Sigfox modem AT-command codec (services/radio/sigfox/sigfox.c).
@@ -9917,7 +9603,6 @@ protocore_env(native_sigfox_at
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Application-layer signals (`server/signaling`): the state bucket.
@@ -9934,7 +9619,6 @@ protocore_env(native_signaling
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Siemens SIMATIC serial (services/fieldbus/simatic).
@@ -9953,7 +9637,6 @@ protocore_env(native_simatic
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Dynamic sleep-cycle scheduler (server/sleep_sched): the wrap-safe idle->sleep-window decision core with a ramp that doubles up to a ceiling.
@@ -9970,7 +9653,6 @@ protocore_env(native_sleep_sched
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SMB2 client (network_drivers/application/smb, MS-SMB2 / MS-NLMP).
@@ -9998,7 +9680,6 @@ protocore_env(native_smb__test_smb2
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SMB2 client (network_drivers/application/smb, MS-SMB2 / MS-NLMP).
@@ -10026,7 +9707,6 @@ protocore_env(native_smb__test_ntlm
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SMB2 client (network_drivers/application/smb, MS-SMB2 / MS-NLMP).
@@ -10054,7 +9734,6 @@ protocore_env(native_smb__test_ntlmssp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SMB2 client (network_drivers/application/smb, MS-SMB2 / MS-NLMP).
@@ -10082,7 +9761,6 @@ protocore_env(native_smb__test_spnego
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SMB2 client (network_drivers/application/smb, MS-SMB2 / MS-NLMP).
@@ -10110,7 +9788,6 @@ protocore_env(native_smb__test_smb_client
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SMB2 client wire codec (network_drivers/application/smb/smb2, MS-SMB2).
@@ -10133,7 +9810,6 @@ protocore_env(native_smb2_wire
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Adversarial harness for the SMB-family parsers that consume untrusted bytes (network_drivers/application/smb: smb2, ntlmssp, spnego) and the bounded string core under them (mmgr/protostr).
@@ -10160,7 +9836,6 @@ protocore_env(native_smb_pentest
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SMBus 3.1 Packet Error Code (server/peripherals/smbus).
@@ -10180,7 +9855,6 @@ protocore_env(native_smbus
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SMTP client (RFC 5321) dialogue engine (services/net/smtp/smtp_run).
@@ -10205,7 +9879,6 @@ protocore_env(native_smtp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # One mail session of the SMTP client (services/net/smtp/smtp.c) over the host stack.
@@ -10253,7 +9926,6 @@ protocore_env(native_smtp_session
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SNMP ASN.1 BER codec (the version-agnostic base for the SNMP agent).
@@ -10286,7 +9958,6 @@ protocore_env(native_snmp__test_snmp_ber
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SNMP ASN.1 BER codec (the version-agnostic base for the SNMP agent).
@@ -10319,7 +9990,6 @@ protocore_env(native_snmp__test_snmp_agent
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SNMP ASN.1 BER codec (services/net/snmp/snmp_ber.c) against ITU-T X.690.
@@ -10337,7 +10007,6 @@ protocore_env(native_snmp_ber_x690
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SNMP notification originator (services/net/snmp/snmp_notify.c).
@@ -10359,7 +10028,6 @@ protocore_env(native_snmp_notify
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The send calls of the SNMP notification originator.
@@ -10393,7 +10061,6 @@ protocore_env(native_snmp_notify_send
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 protocore_env(native_snmp_trap
@@ -10417,7 +10084,6 @@ protocore_env(native_snmp_trap
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SNMPv3 USM layer: auth (HMAC-SHA-256), privacy (AES-128-CFB), engine discovery, timeliness.
@@ -10455,7 +10121,6 @@ protocore_env(native_snmp_v3
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # GE Fanuc SNP serial frame codec (services/fieldbus/snp).
@@ -10472,7 +10137,6 @@ protocore_env(native_snp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Dynamic socket reuse (server/net/sockpool).
@@ -10489,7 +10153,6 @@ protocore_env(native_sockpool
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Southbound protocol-driver framework (services/southbound).
@@ -10508,7 +10171,6 @@ protocore_env(native_southbound
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Single-page-app route decision (server/web/spa_router): the serve-file / serve-shell / passthrough decision from a request path (extension test + API prefix).
@@ -10525,7 +10187,6 @@ protocore_env(native_spa_router
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Sparkplug B codec (services/iot/sparkplug): the topic builder + the Metric / Payload protobuf serializers (over the protobuf codec).
@@ -10546,7 +10207,6 @@ protocore_env(native_sparkplug
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SPNEGO DER wrapping of the NTLMSSP tokens (network_drivers/application/smb/spnego).
@@ -10566,7 +10226,6 @@ protocore_env(native_spnego
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_sse against the native_stack_l46 stack.
@@ -10612,7 +10271,6 @@ protocore_env(native_sse
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH crypto layer (native software paths only, no mbedtls dependency).
@@ -10669,7 +10327,6 @@ protocore_env(native_ssh__transport_test_extension
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH crypto layer (native software paths only, no mbedtls dependency).
@@ -10726,7 +10383,6 @@ protocore_env(native_ssh__transport_test_phase_machine
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH crypto layer (native software paths only, no mbedtls dependency).
@@ -10783,7 +10439,6 @@ protocore_env(native_ssh__transport_test_transport
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH crypto layer (native software paths only, no mbedtls dependency).
@@ -10840,7 +10495,6 @@ protocore_env(native_ssh__ssh_test_ssh
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH crypto layer (native software paths only, no mbedtls dependency).
@@ -10897,7 +10551,6 @@ protocore_env(native_ssh__server_test_server
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH crypto layer (native software paths only, no mbedtls dependency).
@@ -10954,7 +10607,6 @@ protocore_env(native_ssh__network_test_network
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH crypto layer (native software paths only, no mbedtls dependency).
@@ -11011,7 +10663,6 @@ protocore_env(native_ssh__auth_test_auth
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH crypto layer (native software paths only, no mbedtls dependency).
@@ -11068,7 +10719,6 @@ protocore_env(native_ssh__connection_test_connection
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH crypto layer (native software paths only, no mbedtls dependency).
@@ -11125,7 +10775,6 @@ protocore_env(native_ssh__app_test_server
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH client role (ssh/client/client.c) built per file: nothing else in the matrix compiles it.
@@ -11197,7 +10846,6 @@ protocore_env(native_ssh_client__client_test_client
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH client role (ssh/client/client.c) built per file: nothing else in the matrix compiles it.
@@ -11269,7 +10917,6 @@ protocore_env(native_ssh_client__app_test_client
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The SSH client role against the SSH server role in one process, with curve25519-sha256 and diffie-hellman-group14-sha256.
@@ -11345,7 +10992,6 @@ protocore_env(native_ssh_client_server
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The SSH client role against the SSH server role in one process, with mlkem768x25519-sha256.
@@ -11422,7 +11068,6 @@ protocore_env(native_ssh_client_server_mlkem
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The SSH client role against the SSH server role in one process, with sntrup761x25519-sha512@openssh.com.
@@ -11499,7 +11144,6 @@ protocore_env(native_ssh_client_server_sntrup
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The SSH client role against the SSH server role in one process, with the compression of RFC 4253 sec 6.2 in the build.
@@ -11585,7 +11229,6 @@ protocore_env(native_ssh_client_server_zlib
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH compression with the full SSH stack built with PROTOCORE_ENABLE_SSH_ZLIB=1.
@@ -11643,7 +11286,6 @@ protocore_env(native_ssh_comp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH wired through the real transport/session layers (PROTO_SSH byte-pump)
@@ -11702,7 +11344,6 @@ protocore_env(native_ssh_conn
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The RFC 4254 sec 5.2 channel window (ssh/connection/connection.c).
@@ -11745,7 +11386,6 @@ protocore_env(native_ssh_flow
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The RFC 4254 sec 7 remote-forward owner (ssh/connection/connection.c, ssh -R).
@@ -11818,7 +11458,6 @@ protocore_env(native_ssh_forward
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH built with password auth disabled (publickey-only hardening)
@@ -11867,7 +11506,6 @@ protocore_env(native_ssh_hardened
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH client-to-server resumable INFLATE (ssh_inflate): decompresses OpenSSH's per-packet Z_PARTIAL_FLUSH zlib stream across packets with a 32 KB context-takeover window.
@@ -11888,7 +11526,6 @@ protocore_env(native_ssh_inflate
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH keyboard-interactive auth (RFC 4256) built with PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1: the server sends one non-echoed Password prompt (INFO_REQUEST) and verifies the INFO_RESPONSE via the password callback.
@@ -11941,7 +11578,6 @@ protocore_env(native_ssh_kbdint
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # mlkem768x25519-sha256 and sntrup761x25519-sha512@openssh.com as the only SSH key exchanges (PROTOCORE_SSH_KEX_HYBRID_ONLY=1).
@@ -11992,7 +11628,6 @@ protocore_env(native_ssh_kex_hybrid_only
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The key checks of the SSH transport (RFC 4253 sec 6.6 and 8, RFC 4252 sec 7, RFC 5656, RFC 8709, RFC 8332).
@@ -12048,7 +11683,6 @@ protocore_env(native_ssh_keys
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The byte stream of an SSH connection and the socket of a channel (RFC 4253 sec 4), in a build with the TCP client.
@@ -12120,7 +11754,6 @@ protocore_env(native_ssh_network
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # mlkem768x25519-sha256 SSH hybrid KEX (draft-ietf-sshm-mlkem-hybrid-kex) end to end: the full SSH transport built with PROTOCORE_ENABLE_PQC_KEX=1 plus the ML-KEM-768 / SHA-3 core.
@@ -12170,7 +11803,6 @@ protocore_env(native_ssh_pqc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The SSH transport with a random source that fails.
@@ -12255,7 +11887,6 @@ protocore_env(native_ssh_random_fault
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The receive side of the SSH binary packet protocol (RFC 4253 sec 6, sec 6.1, sec 6.4; RFC 5647 sec 7) in each cipher and MAC mode.
@@ -12312,7 +11943,6 @@ protocore_env(native_ssh_recv
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The receive side of the SSH binary packet protocol in each cipher and MAC mode (RFC 4253 sec 6, sec 6.4).
@@ -12378,7 +12008,6 @@ protocore_env(native_ssh_recv_zlib
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The RSA host key of SSH (ssh_rsa.h) over the host NVS table.
@@ -12399,7 +12028,6 @@ protocore_env(native_ssh_rsa
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The SSH server that listens, with the port forward: the handlers, and the listeners of a binding (RFC 4254 sec 7.1).
@@ -12471,7 +12099,6 @@ protocore_env(native_ssh_server
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SFTP protocol v3 wire codec (network_drivers/application/sftp).
@@ -12497,7 +12124,6 @@ protocore_env(native_ssh_sftp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The input that the SSH transport refuses.
@@ -12583,7 +12209,6 @@ protocore_env(native_ssh_transport_refusals
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH server-to-client streaming compressor (zlib@openssh.com / zlib): a context-takeover DEFLATE stream (persistent sliding window across packets, sync-flush per packet, zlib wrapper).
@@ -12607,7 +12232,6 @@ protocore_env(native_ssh_zlib__test_zlib
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SSH server-to-client streaming compressor (zlib@openssh.com / zlib): a context-takeover DEFLATE stream (persistent sliding window across packets, sync-flush per packet, zlib wrapper).
@@ -12631,7 +12255,6 @@ protocore_env(native_ssh_zlib__test_inflate
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # StatsD metrics client (services/iot/statsd).
@@ -12662,7 +12285,6 @@ protocore_env(native_statsd
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # STOMP 1.2 frame codec (services/iot/stomp).
@@ -12679,7 +12301,6 @@ protocore_env(native_stomp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SQLite3 on-disk file-format reader/writer (services/storage/sqlite).
@@ -12696,7 +12317,6 @@ protocore_env(native_storage_sqlite
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # SunSpec Modbus model codec (services/energy/sunspec).
@@ -12713,7 +12333,6 @@ protocore_env(native_sunspec
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Syslog client (RFC 5424) line formatter.
@@ -12744,7 +12363,6 @@ protocore_env(native_syslog
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # PID control law (services/system/control).
@@ -12761,7 +12379,6 @@ protocore_env(native_system_control
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # ESP packet transform with AES-256-GCM (services/system/esp).
@@ -12780,7 +12397,6 @@ protocore_env(native_system_esp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # IPsec SPD + SAD (services/system/esp/ipsec_db).
@@ -12800,7 +12416,6 @@ protocore_env(native_system_ipsec_db
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The TCP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host.
@@ -12835,7 +12450,6 @@ protocore_env(native_tcp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # tcp_client.h.
@@ -12880,7 +12494,6 @@ protocore_env(native_tcp_client
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # tcp_conn.h.
@@ -12914,7 +12527,6 @@ protocore_env(native_tcp_conn
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # tcp_evt.h.
@@ -12948,7 +12560,6 @@ protocore_env(native_tcp_evt
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # tcp_listener.h: the accept callback, listener lifecycle, per-listener event queues, and the accept-time gates.
@@ -12993,7 +12604,6 @@ protocore_env(native_tcp_listener
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # tcp.h.
@@ -13027,7 +12637,6 @@ protocore_env(native_tcp_ns
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The security layer of the connection pool (transport/tcp/protocol/protocol.c), with a layer that counts its calls.
@@ -13062,7 +12671,6 @@ protocore_env(native_tcp_secure
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Telemetry math (services/iot/telemetry): moving-window stats, rate-of-change, and totalizer.
@@ -13079,7 +12687,6 @@ protocore_env(native_telemetry
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Telnet server (RFC 854 IAC negotiation + line edits) wired through the real transport ring buffer; output checked via the tcp_write capture mock.
@@ -13115,7 +12722,6 @@ protocore_env(native_telnet
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_template against the native_stack_http stack.
@@ -13199,7 +12805,6 @@ protocore_env(native_template
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Reentrant broken-down UTC (shared/time_compat).
@@ -13214,7 +12819,6 @@ protocore_env(native_time_compat
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Multi-source time fallback matrix (server/clock/time_source).
@@ -13234,7 +12838,6 @@ protocore_env(native_time_fallback
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # TLS 1.3 key schedule for the QUIC handshake (network_drivers/tls/tls13_kdf, RFC 8446 sec 7.1 / 4.4.4).
@@ -13254,7 +12857,6 @@ protocore_env(native_tls13_kdf
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # TLS 1.3 handshake messages for the QUIC handshake (network_drivers/presentation/http/http3/ tls13_msg, RFC 8446 sec 4): ClientHello parse (X25519 key_share + capability flags), and the server flight.
@@ -13275,7 +12877,6 @@ protocore_env(native_tls13_msg__test_tls13_msg
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # TLS 1.3 handshake messages for the QUIC handshake (network_drivers/presentation/http/http3/ tls13_msg, RFC 8446 sec 4): ClientHello parse (X25519 key_share + capability flags), and the server flight.
@@ -13296,7 +12897,6 @@ protocore_env(native_tls13_msg__test_tls13_rpk
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The extension blocks of the TLS 1.3 messages (network_drivers/tls/tls13_msg).
@@ -13330,7 +12930,6 @@ protocore_env(native_tls13_msg_extensions
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The resumption messages of TLS 1.3 (network_drivers/tls/tls13_msg).
@@ -13363,7 +12962,6 @@ protocore_env(native_tls13_msg_psk
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # TLS under the connections that this device opens (network_drivers/tls/tls_client).
@@ -13434,7 +13032,6 @@ protocore_env(native_tls_client
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # TLS 1.3 handshake driver over the stream record layer (network_drivers/tls/tls_conn, RFC 8446 sec 4): the module drives both ends.
@@ -13466,7 +13063,6 @@ protocore_env(native_tls_conn
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The records that carry the TLS 1.3 handshake (network_drivers/tls/handshake), in a build with no X.509.
@@ -13496,7 +13092,6 @@ protocore_env(native_tls_fragments
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # TLS version negotiation + pinned cipher policy (server/security/tls_policy).
@@ -13513,7 +13108,6 @@ protocore_env(native_tls_policy
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The X25519MLKEM768 group (draft-ietf-tls-ecdhe-mlkem, IANA 0x11ec) of the TLS 1.3 stream handshake driver (network_drivers/tls/handshake).
@@ -13546,7 +13140,6 @@ protocore_env(native_tls_pqc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # TLS 1.3 stream record layer (network_drivers/tls/record, RFC 8446 sec 5).
@@ -13566,7 +13159,6 @@ protocore_env(native_tls_record
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # TLS 1.3 session resumption (RFC 8446 sec 2.2, 4.2.11, 4.6.1) in the stream handshake driver (network_drivers/tls/handshake): the test drives a client and a server against each other.
@@ -13599,7 +13191,6 @@ protocore_env(native_tls_resumption
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The connection-indexed TLS surface (network_drivers/tls/tls.c).
@@ -13646,7 +13237,6 @@ protocore_env(native_tls_seam
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # TPM 2.0 driver on the FIFO interface of the PTP, on SPI and I2C (server/peripherals/tpm).
@@ -13667,7 +13257,6 @@ protocore_env(native_tpm
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Pre/post-trigger sample-window assembler (`server/signaling/trace_capture`), v5 high-rate acquisition.
@@ -13688,7 +13277,6 @@ protocore_env(native_trace_capture
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_transport against the native_stack_l46 stack.
@@ -13732,7 +13320,6 @@ protocore_env(native_transport
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # u-blox UBX binary protocol codec (services/timing_position/ubx).
@@ -13749,7 +13336,6 @@ protocore_env(native_ubx_codec
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The UDP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host.
@@ -13778,7 +13364,6 @@ protocore_env(native_udp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # UDP telemetry line builder (services/iot/udp_telemetry): InfluxDB line-protocol formatting, host-tested.
@@ -13800,7 +13385,6 @@ protocore_env(native_udp_telemetry
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # UDP transport (network_drivers/transport/udp).
@@ -13830,7 +13414,6 @@ protocore_env(native_udp_transport
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # umati / OPC UA for Machine Tools (OPC 40501-1) MachineTool model (services/machine_tool/umati).
@@ -13850,7 +13433,6 @@ protocore_env(native_umati
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Streaming file upload: POST body -> FS file via the parser streaming hook.
@@ -13922,7 +13504,6 @@ protocore_env(native_upload
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # UTF-8 well-formedness (shared/utf8).
@@ -13937,7 +13518,6 @@ protocore_env(native_utf8
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # UTMC common-database codec (services/transportation/utmc): the UTMCRequest and UTMCResponse documents, the quality flag, and the request-id parse.
@@ -13955,7 +13535,6 @@ protocore_env(native_utmc_xml
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # VL53L0X time-of-flight range sensor (server/peripherals/vl53l0x).
@@ -13974,7 +13553,6 @@ protocore_env(native_vl53l0x
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # VXI-11 (TCP/IP Instrument Protocol) codec over ONC RPC / XDR (services/instrumentation/vxi11).
@@ -13991,7 +13569,6 @@ protocore_env(native_vxi11
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Write-ahead store for atomic buffer-to-flash storage (services/storage/wal).
@@ -14009,7 +13586,6 @@ protocore_env(native_wal__test_wal
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Write-ahead store for atomic buffer-to-flash storage (services/storage/wal).
@@ -14027,7 +13603,6 @@ protocore_env(native_wal__test_wal_store
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # WAMP messaging codec (services/iot/wamp).
@@ -14049,7 +13624,6 @@ protocore_env(native_wamp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # IEEE 1609 WAVE codec (services/transportation/wave).
@@ -14066,7 +13640,6 @@ protocore_env(native_wave_wsmp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Flash wear-level block selector (server/storage/wearlevel): least-worn pick (ties -> lowest index), saturating mark, and the wear-imbalance spread metric.
@@ -14083,7 +13656,6 @@ protocore_env(native_wearlevel
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_web_terminal against the native_stack_http stack.
@@ -14167,10 +13739,9 @@ protocore_env(native_web_terminal
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# WebDAV request handler over a directory-capable FS mock (recursive COPY/MOVE/DELETE)
+# WebDAV request handler over the flash filesystem on a flash in RAM (recursive COPY/MOVE/DELETE)
 protocore_env(native_webdav_handler
   SUITE unit/src/server/io/webdav_handler/test_webdav_handler
   SOURCES
@@ -14225,8 +13796,7 @@ protocore_env(native_webdav_handler
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/src/lfs.c"
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/src/lfs_util.c"
+    "${PROTOCORE_ROOT}/src/server/storage/flash_fs/flash_fs.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_WEBDAV=1"
@@ -14245,6 +13815,9 @@ protocore_env(native_webdav_handler
     "MAX_VAL_LEN=64"
     "RX_BUF_SIZE=8192"
     "PROTOCORE_WEBDAV_MAX_ENTRIES=4"
+    "PROTOCORE_ENABLE_MNT=1"
+    "PROTOCORE_ENABLE_FLASH_FS=1"
+    "PROTOCORE_MNT_MAX_OPEN=8"
   LIBS
     pc_idemip
   INCLUDES
@@ -14252,7 +13825,6 @@ protocore_env(native_webdav_handler
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # WebDAV wire core (network_drivers/application/webdav, RFC 4918).
@@ -14271,7 +13843,6 @@ protocore_env(native_webdav_wire
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Outbound webhook builders (services/net/webhook/webhook.c).
@@ -14289,7 +13860,6 @@ protocore_env(native_webhook_json
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # test_websocket against the native_stack_l46 stack.
@@ -14335,7 +13905,6 @@ protocore_env(native_websocket
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The wifi_sniffer's live binding, the arm PROTOCORE_ENABLE_PROMISC compiles: begin drives network_drivers/datalink/promisc into monitor mode and the channel-hop dwell moves it.
@@ -14363,7 +13932,6 @@ protocore_env(native_wifi_sniffer_promisc
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The two arenas of the ghost worker (server/core/worker).
@@ -14382,7 +13950,6 @@ protocore_env(native_worker_arena
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Core-partition invariant at N=2 (PROTOCORE_WORKER_COUNT=2): each worker reaps only its owned connections (check_timeouts ownership).
@@ -14417,7 +13984,6 @@ protocore_env(native_workers
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # PROTOCORE_WORKER_COUNT=2 over the stack path, which nothing else compiles: native_tcp is single-worker and takes the other arm of listener_enqueue.
@@ -14453,7 +14019,6 @@ protocore_env(native_workers_stack
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # WebSocket client codec (services/net/ws_client/ws_client.c) against RFC 6455.
@@ -14480,7 +14045,6 @@ protocore_env(native_ws_client_rfc6455
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # The connection of the WebSocket client (services/net/ws_client/ws_client.c) over the host stack.
@@ -14529,7 +14093,6 @@ protocore_env(native_ws_client_session
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # WebSocket permessage-deflate (RFC 7692) inbound path wired through the real WS stack.
@@ -14581,7 +14144,6 @@ protocore_env(native_ws_deflate
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # Data-driven external known-answer tests for the shared crypto primitives.
@@ -14600,7 +14162,6 @@ protocore_env(native_wycheproof_kat
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # RFC 5280 certificate parsing and RFC 9525 name matching (crypto/x509).
@@ -14618,7 +14179,6 @@ protocore_env(native_x509
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # RFC 5280 sec 6.1 path validation (crypto/x509_verify).
@@ -14640,7 +14200,6 @@ protocore_env(native_x509_verify
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # XMPP stanza codec (services/iot/xmpp, RFC 6120): XML-escaped stream/message/presence/iq builders and the stanza-name + attribute readers.
@@ -14657,7 +14216,6 @@ protocore_env(native_xmpp
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # XMSS and XMSS^MT signatures through the sign seam of a hardware module, against the host model of that module.
@@ -14676,7 +14234,6 @@ protocore_env(native_xmss_sign
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
 # XMSS and XMSS^MT verification against the XMSS sigVer KAT files and signatures of the RFC 8391 reference implementation, with changed fields that must fail.
@@ -14693,6 +14250,5 @@ protocore_env(native_xmss_vectors
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"
     "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 

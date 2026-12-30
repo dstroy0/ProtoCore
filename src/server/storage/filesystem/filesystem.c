@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -167,7 +167,7 @@ static int handle_of(const protocore_mnt_backend *b, int root, int handle)
 {
     if (handle > FS_HANDLE_MASK)
     {
-        b->close(handle);
+        (void)b->close(handle);
         return -1;
     }
     return handle < 0 ? -1 : (root << FS_HANDLE_BITS) | handle;
@@ -426,10 +426,7 @@ static void fs_close(embed_u8 *work)
     const int handle = Fs.io.handle;
 
     const protocore_mnt_backend *b = store(work, handle_root(handle));
-    if (b != EMBED_NULL)
-    {
-        b->close(handle_file(handle));
-    }
+    Fs.ok = (embed_bool)(b != EMBED_NULL && b->close(handle_file(handle)));
 }
 
 static void fs_seek(embed_u8 *work)
@@ -640,7 +637,7 @@ static embed_bool copy_one(embed_u8 *work, const protocore_mnt_backend *b, const
     int out = b->open(dst, PROTOCORE_MNT_WRITE);
     if (out < 0)
     {
-        b->close(in);
+        (void)b->close(in);
         return EMBED_FALSE;
     }
     embed_bool ok = EMBED_TRUE;
@@ -655,9 +652,8 @@ static embed_bool copy_one(embed_u8 *work, const protocore_mnt_backend *b, const
             ok = b->write(out, FILESYSTEM_CTX(work)->block, (embed_word)(n)) == n;
         }
     }
-    b->close(in);
-    b->close(out);
-    return ok;
+    (void)b->close(in);
+    return (embed_bool)(b->close(out) && ok);
 }
 
 static void fs_copy(embed_u8 *work)
@@ -922,8 +918,7 @@ static void fs_write_file(embed_u8 *work)
         }
         total += (embed_word)(w);
     }
-    b->close(h);
-    if (total != n)
+    if (!b->close(h) || total != n)
     {
         // The store took some of it, and stopped. That is the other half of "exhausted". A caller tests the same bit
         // for "there is no place to put this". The cause can be no store, or a store with no free room.

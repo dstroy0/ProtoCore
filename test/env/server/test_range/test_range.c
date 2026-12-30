@@ -1,9 +1,9 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "lfs_mock.h"
+#include "flash_mock.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "protocore.h"
@@ -11,6 +11,8 @@
 #include "network_drivers/transport/tcp/tcp.h"
 #include "rx_feed.h"
 #include <unity.h>
+
+static protocore_mnt_backend s_store; // the filesystem, where a case can change one call
 
 static embed_u8 mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 
@@ -20,7 +22,7 @@ static void serve_data(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     FileServingV.serve_file_args.slot_id = slot_id;
-    FileServingV.serve_file_args.file_sys = lfsm();
+    FileServingV.serve_file_args.file_sys = &s_store;
     FileServingV.serve_file_args.fs_path = "/data.bin";
     FileServingV.serve_file_args.content_type = "application/octet-stream";
     FileServing.serve_file(protocore_file_serving_span());
@@ -31,7 +33,7 @@ static void serve_data_conn_gone(embed_u8 slot_id, HttpReq *req)
     (void)req;
     conn_pool[slot_id].pcb = EMBED_NULL;
     FileServingV.serve_file_args.slot_id = slot_id;
-    FileServingV.serve_file_args.file_sys = lfsm();
+    FileServingV.serve_file_args.file_sys = &s_store;
     FileServingV.serve_file_args.fs_path = "/data.bin";
     FileServingV.serve_file_args.content_type = "application/octet-stream";
     FileServing.serve_file(protocore_file_serving_span());
@@ -54,10 +56,11 @@ void setUp()
     }
     Ws.init(protocore_ws_span());
     Sse.init(protocore_sse_span());
-    lfsm_format();
-    MntV.args.backend = lfsm();
+    flash_mock_format();
+    s_store = *flash_mock();
+    MntV.args.backend = &s_store;
     Mnt.mount(mnt_work);
-    TEST_ASSERT_TRUE(lfsm_write_text("/data.bin", FILE_DATA));
+    TEST_ASSERT_TRUE(flash_mock_write_text("/data.bin", FILE_DATA));
     tcp_capture_reset();
 }
 
@@ -346,7 +349,7 @@ void test_file_send_write_fails_then_retries()
         large[i] = (char)('A' + (i % 26u));
     }
     large[3000] = '\0';
-    TEST_ASSERT_TRUE(lfsm_write_text("/data.bin", large));
+    TEST_ASSERT_TRUE(flash_mock_write_text("/data.bin", large));
 
     // The send storage has room for the head and for the first part of the body. The next part finds none.
     TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, RESP_HDR_BUF_SIZE + 100u));
@@ -371,9 +374,18 @@ void test_file_send_write_fails_then_retries()
     TEST_ASSERT_EQUAL_MEMORY(large, body_ptr(), 3000);
 }
 
+// The store gives 8 octets of the file, and then it has a fault.
+static int short_read(int handle, void *buf, embed_word n)
+{
+    static embed_word left = 8u;
+    const embed_word part = n < left ? n : left;
+    left -= part;
+    return part == 0u ? -1 : flash_mock()->read(handle, buf, part);
+}
+
 void test_file_send_short_read_stops()
 {
-    lfsm_read_budget(8);
+    s_store.read = short_read;
     request(EMBED_NULL);
     const char *r = tcp_captured();
     TEST_ASSERT_NOT_NULL(
@@ -419,7 +431,7 @@ void test_range_start_after_end_unsatisfiable()
 // goes out with a 200.
 void test_range_suffix_on_empty_file()
 {
-    TEST_ASSERT_TRUE(lfsm_write_text("/data.bin", ""));
+    TEST_ASSERT_TRUE(flash_mock_write_text("/data.bin", ""));
     request("bytes=-4");
     const char *r = tcp_captured();
     TEST_ASSERT_NULL(
