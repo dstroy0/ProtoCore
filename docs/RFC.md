@@ -226,7 +226,7 @@ and thus a client can manage files:
 - **PROPFIND** (Depth `0` or `1`) returns `207 Multi-Status`, with one `<D:response>` for each resource.
   Each has `resourcetype` (collection or empty), `getcontentlength`, `getcontenttype`, and an RFC 1123
   `getlastmodified`.
-- `PROTOCORE_WEBDAV_MAX_ENTRIES` puts a bound on a Depth-1 list, and the code builds the document into a
+- A Depth-1 list has each member of the collection (sec 9.1). It goes out as a stream, with one entry at a time in a
   buffer of `PROTOCORE_WEBDAV_BUF_SIZE`. A host test covers the build function and the XML escapes.
 - **PROPPATCH** returns a `207`, and each requested property gets `403 Forbidden`. The live properties are
   for read access only, and there is no store for dead properties.

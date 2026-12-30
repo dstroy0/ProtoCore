@@ -926,8 +926,8 @@ void test_a_name_with_escapes_is_one_file()
     }
 }
 
-// The list leaves out a name whose URL is longer than its buffer. It still has the other names.
-void test_a_list_leaves_out_a_name_past_the_url()
+// Sec 9.1: the list has each member. The longest name has an escape for each octet of it.
+void test_a_list_has_the_longest_name()
 {
     static const char LONG[] = "/dav/%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%";
     tree_put(LONG, "x");
@@ -935,7 +935,7 @@ void test_a_list_leaves_out_a_name_past_the_url()
     ask((const char *const[]){"PROPFIND /dav HTTP/1.1\r\nHost: x\r\nDepth: 1\r\n\r\n", EMBED_NULL});
     TEST_ASSERT_TRUE(protocore_resp_status(207));
     TEST_ASSERT_TRUE(answer_has("<D:href>/dav/z.txt</D:href>"));
-    TEST_ASSERT_FALSE(answer_has("%25"));
+    TEST_ASSERT_TRUE(answer_has("%25%25%25%25%25</D:href>"));
 }
 
 void test_webdav_error_paths()
@@ -1002,34 +1002,6 @@ void test_webdav_deep_tree_rejected()
     TEST_ASSERT_TRUE(protocore_resp_status(409));
 }
 
-void test_webdav_propfind_limit_and_proppatch()
-{
-    tree_mkdir("/dav/big");
-    for (int i = 0; i < 40; i++)
-    {
-        char p[64];
-        ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(p), .cap = (embed_word)(EMBED_SIZEOF(p)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("/dav/big/f") - 1u), "/dav/big/f"},
-                                         {MMGR_FK_DEC, 2u, 0u, EMBED_NULL},
-                                         {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".txt") - 1u), ".txt"},
-                                         MMGR_END},
-            .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(i))}, .nvals = 1u));
-        tree_put(p, "x");
-    }
-    feed_and_handle(0, "PROPFIND /dav/big HTTP/1.1\r\nHost: x\r\nDepth: 1\r\n\r\n");
-    TEST_ASSERT_TRUE(protocore_resp_status(207));
-
-    rearm();
-    tree_put("/dav/file.txt", "data");
-    feed_and_handle(0, "PROPPATCH /dav/file.txt HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n");
-    TEST_ASSERT_TRUE(protocore_resp_status(207));
-
-    rearm();
-    feed_and_handle(0, "PROPPATCH /dav/nope HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n");
-    TEST_ASSERT_TRUE(protocore_resp_status(404));
-}
-
 // The count of @p text in the last answer.
 static unsigned answer_count(const char *text)
 {
@@ -1049,6 +1021,45 @@ static unsigned answer_count(const char *text)
     return count;
 }
 
+// Run the server until the list is out. A list goes out in parts, as the send window opens.
+static void list_to_its_end(void)
+{
+    for (unsigned pass = 0u; pass < 64u && !answer_has("</D:multistatus>"); pass++)
+    {
+        handle();
+    }
+}
+
+void test_webdav_propfind_and_proppatch()
+{
+    tree_mkdir("/dav/big");
+    for (int i = 0; i < 40; i++)
+    {
+        char p[64];
+        ((int)EMBED_CALL(
+            numer.build, NumerosCfg, .out = (char *)(p), .cap = (embed_word)(EMBED_SIZEOF(p)),
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("/dav/big/f") - 1u), "/dav/big/f"},
+                                         {MMGR_FK_DEC, 2u, 0u, EMBED_NULL},
+                                         {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".txt") - 1u), ".txt"},
+                                         MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(i))}, .nvals = 1u));
+        tree_put(p, "x");
+    }
+    feed_and_handle(0, "PROPFIND /dav/big HTTP/1.1\r\nHost: x\r\nDepth: 1\r\n\r\n");
+    list_to_its_end();
+    TEST_ASSERT_TRUE(protocore_resp_status(207));
+    TEST_ASSERT_EQUAL_UINT(41u, answer_count("<D:href>"));
+
+    rearm();
+    tree_put("/dav/file.txt", "data");
+    feed_and_handle(0, "PROPPATCH /dav/file.txt HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n");
+    TEST_ASSERT_TRUE(protocore_resp_status(207));
+
+    rearm();
+    feed_and_handle(0, "PROPPATCH /dav/nope HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n");
+    TEST_ASSERT_TRUE(protocore_resp_status(404));
+}
+
 // Makes @p files files in @p dir. Each name is the letter of the file, @p width times.
 static void populate_letters(const char *dir, unsigned files, embed_word width)
 {
@@ -1065,24 +1076,47 @@ static void populate_letters(const char *dir, unsigned files, embed_word width)
     }
 }
 
-// A list has PROTOCORE_WEBDAV_MAX_ENTRIES members at most. With long names, the buffer is the limit, and the document
-// is still whole.
-void test_a_list_ends_at_its_limits()
+// The octets of the list go out in as many parts as the send window needs. Each entry is whole, and the document too.
+void test_a_long_list_goes_out_as_the_window_opens()
 {
-    tree_mkdir("/dav/short");
-    populate_letters("/dav/short", PROTOCORE_WEBDAV_MAX_ENTRIES + 2u, 1u);
-    ask((const char *const[]){"PROPFIND /dav/short HTTP/1.1\r\nHost: x\r\nDepth: 1\r\n\r\n", EMBED_NULL});
-    TEST_ASSERT_TRUE(protocore_resp_status(207));
-    TEST_ASSERT_EQUAL_UINT(PROTOCORE_WEBDAV_MAX_ENTRIES + 1u, answer_count("<D:href>"));
-
     tree_mkdir("/dav/long");
-    populate_letters("/dav/long", PROTOCORE_WEBDAV_MAX_ENTRIES, 120u);
+    populate_letters("/dav/long", 26u, 120u);
     ask((const char *const[]){"PROPFIND /dav/long HTTP/1.1\r\nHost: x\r\nDepth: 1\r\n\r\n", EMBED_NULL});
+    list_to_its_end();
     TEST_ASSERT_TRUE(protocore_resp_status(207));
-    TEST_ASSERT_GREATER_THAN_UINT(1u, answer_count("<D:href>"));
-    TEST_ASSERT_LESS_THAN_UINT(PROTOCORE_WEBDAV_MAX_ENTRIES + 1u, answer_count("<D:href>"));
-    TEST_ASSERT_EQUAL_UINT(answer_count("<D:href>"), answer_count("</D:response>"));
     TEST_ASSERT_TRUE(answer_has("</D:multistatus>"));
+    TEST_ASSERT_EQUAL_UINT(27u, answer_count("</D:response>"));
+}
+
+// A client goes away in the middle of a list. The directory closes then, and thus the handles do not run out.
+void test_a_list_that_loses_its_client_closes_the_directory()
+{
+    tree_mkdir("/dav/long");
+    populate_letters("/dav/long", 26u, 120u);
+    for (unsigned round = 0u; round < PROTOCORE_MNT_MAX_OPEN + 2u; round++)
+    {
+        rearm();
+        host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_TRUE); // no ACK comes, and the list stops
+        feed_and_handle(0, "PROPFIND /dav/long HTTP/1.1\r\nHost: x\r\nDepth: 1\r\n\r\n");
+        TEST_ASSERT_TRUE(protocore_resp_holds_slot(0));
+        TEST_ASSERT_FALSE(answer_has("</D:multistatus>"));
+        host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
+        EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state,
+                   .value = CONN_CLOSING);
+        chunk_send_pump(0);
+        TEST_ASSERT_FALSE(protocore_resp_holds_slot(0));
+    }
+    // Each handle of the store is free.
+    int handles[PROTOCORE_MNT_MAX_OPEN];
+    for (int i = 0; i < PROTOCORE_MNT_MAX_OPEN; i++)
+    {
+        handles[i] = flash_mock()->opendir("/");
+        TEST_ASSERT_TRUE(handles[i] >= 0);
+    }
+    for (int i = 0; i < PROTOCORE_MNT_MAX_OPEN; i++)
+    {
+        flash_mock()->close(handles[i]);
+    }
 }
 
 // A collection that the file system cannot open now is still there. Thus the answer is not a 404.
@@ -1463,6 +1497,8 @@ void test_webdav_propfind_file_and_trailing_slash()
     feed_and_handle(0, "PROPFIND /dav/doc.txt HTTP/1.1\r\nHost: x\r\nDepth: 1\r\n\r\n");
     const char *r = tcp_captured();
     TEST_ASSERT_TRUE(protocore_resp_status(207));
+    TEST_ASSERT_EQUAL_UINT(1u, answer_count("</D:response>"));
+    TEST_ASSERT_EQUAL_UINT(1u, answer_count("</D:multistatus>"));
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
                                            .other = ("getcontentlength"), .other_cap = MMGR_CARCER_MAX)));

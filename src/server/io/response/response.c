@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -64,12 +64,13 @@ typedef struct
     embed_word kept_at;  ///< the octets of the cell that are out.
     ChunkSource source;  ///< body generator, or EMBED_NULL for a kept body.
     void *ctx;           ///< caller state passed to source (must outlive the send).
-    int status;          ///< response status, for note_response.
-    int total;           ///< body bytes emitted so far (excludes framing).
-    embed_u32 serial;    ///< serial of the connection that the response belongs to.
-    embed_bool keep;     ///< keep-alive vs close at completion.
-    embed_bool active;   ///< a body is in progress on this connection.
-    embed_bool raw;      ///< the body has no chunk framing: a kept body, an HTTP/1.0 client, or a sink that frames it.
+    void (*gone)(void *ctx); ///< releases what the source holds, at each end of the body, or EMBED_NULL.
+    int status;              ///< response status, for note_response.
+    int total;               ///< body bytes emitted so far (excludes framing).
+    embed_u32 serial;        ///< serial of the connection that the response belongs to.
+    embed_bool keep;         ///< keep-alive vs close at completion.
+    embed_bool active;       ///< a body is in progress on this connection.
+    embed_bool raw; ///< the body has no chunk framing: a kept body, an HTTP/1.0 client, or a sink that frames it.
 } ChunkSend;
 
 /** @brief The response state this TU owns: what is in flight, and what every response carries. */
@@ -175,7 +176,16 @@ static void body_drop(embed_u8 slot)
     {
         protocore_plain_guard()->buf_release(pending->kept, protocore_plain_owner());
     }
+    if (pending->gone != EMBED_NULL)
+    {
+        pending->gone(pending->ctx);
+    }
     *pending = (ChunkSend){0};
+}
+
+void protocore_resp_on_end(embed_u8 slot, void (*gone)(void *ctx))
+{
+    s_resp.chunk[slot].gone = gone;
 }
 
 embed_bool protocore_resp_holds_slot(embed_u8 slot)

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the WebSocket client codec (services/net/ws_client/ws_client.h).
@@ -175,6 +175,37 @@ void test_rfc6455_opening_handshake_fields(void)
     // The empty line is the last thing in the request.
     TEST_ASSERT_EQUAL_INT(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (s + n - 4), .other = ("\r\n\r\n"),
                                           .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
+}
+
+// True when the head of a request has a |Sec-WebSocket-Extensions| field. A field name has no case (RFC 9110 sec 5.1).
+static embed_bool offers_an_extension(const char *head)
+{
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = head, .cap = MMGR_CARCER_MAX,
+                      .other = "\r\nSec-WebSocket-Extensions:", .other_cap = MMGR_CARCER_MAX, .ci = EMBED_TRUE);
+}
+
+// RFC 6455 sec 9.1: a client that wants an extension names it in |Sec-WebSocket-Extensions|. This client names none,
+// with a subprotocol and without one.
+void test_the_client_offers_no_extension(void)
+{
+    static const char *const PROTOCOLS[3] = {EMBED_NULL, "", "wamp.2.json"};
+    embed_u8 buf[256];
+    for (embed_word i = 0u; i < 3u; i++)
+    {
+        const embed_word n =
+            build_handshake(buf, EMBED_SIZEOF(buf), "example.com", "/chat", "dGhlIHNhbXBsZSBub25jZQ==", PROTOCOLS[i]);
+        TEST_ASSERT_TRUE(n > 0u);
+        buf[n] = '\0';
+        TEST_ASSERT_FALSE(offers_an_extension((const char *)buf));
+    }
+}
+
+// The check of the case above finds an offer where a request has one, in each case of its letters.
+void test_an_offer_of_an_extension_is_found(void)
+{
+    TEST_ASSERT_TRUE(
+        offers_an_extension("GET / HTTP/1.1\r\nHost: h\r\nSec-WebSocket-Extensions: permessage-deflate\r\n\r\n"));
+    TEST_ASSERT_TRUE(offers_an_extension("GET / HTTP/1.1\r\nsec-websocket-extensions: x\r\n\r\n"));
 }
 
 // RFC 6455 sec 4.1: |Sec-WebSocket-Protocol| is optional and is sent only when the client requests

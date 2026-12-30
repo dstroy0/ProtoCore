@@ -57,8 +57,28 @@ typedef struct
 } DavPut;
 #endif // PROTOCORE_ENABLE_STREAM_BODY
 
+// The part of a list that goes out now.
+EMBED_ENUM_BYTE(DavPart,
+                DAV_PART_NONE = 0, ///< the document is out
+                DAV_PART_HEAD,     ///< its head, and the entry of the target
+                DAV_PART_MEMBER,   ///< the entry of one member
+                DAV_PART_END,      ///< its last line
+);
+
+// The list of a PROPFIND that goes out as a stream.
+typedef struct
+{
+    int dir;                 ///< the open directory, or -1
+    embed_word sent;         ///< the octets of the part that are out
+    const char *mime;        ///< the type of the target
+    protocore_mnt_stat stat; ///< of the entry that goes out now
+    DavPart part;
+    char name[PROTOCORE_FILESYSTEM_PATH_MAX]; ///< of the member that goes out now
+    char self[MAX_PATH_LEN + 2u];             ///< the href of the target
+} DavList;
+
 // All WebDAV state, owned by one instance (internal linkage). It has the accessor root, the 207 Multi-Status build
-// buffer, and the name of one directory entry. It also has the per-connection streaming-PUT table, and the lock table.
+// buffer, and the list of each connection. It also has the per-connection streaming-PUT table, and the lock table.
 typedef struct
 {
     // The accessor root that the operations of the request in progress resolve against. It is the whole store of the
@@ -68,10 +88,14 @@ typedef struct
 
     char buf[PROTOCORE_WEBDAV_BUF_SIZE];
 
-    // The own name of one directory entry, for the Depth-1 PROPFIND list. That list is the only walk here, and it walks
-    // exactly one level. The accessor owns the remove and the copy of a tree (protocore_fs_remove, protocore_fs_copy).
-    // Thus neither needs a stack here.
-    char child[PROTOCORE_FILESYSTEM_PATH_MAX];
+    // One Depth-1 PROPFIND list for each connection. That list is the only walk here, and it walks exactly one level.
+    // The accessor owns the remove and the copy of a tree (protocore_fs_remove, protocore_fs_copy). Thus neither needs
+    // a stack here.
+    DavList list[CONN_POOL_SLOTS];
+
+    // The href of one member: the collection, and a name with an escape for each octet.
+    char href[MAX_PATH_LEN + 2u + (3u * PROTOCORE_FILESYSTEM_PATH_MAX)];
+    char modified[40]; ///< the time of the entry that goes out now, as text
 
 #if PROTOCORE_ENABLE_STREAM_BODY
     // One streaming-PUT destination for each connection. Thus concurrent PUTs never overwrite one another. The only
@@ -91,6 +115,11 @@ typedef struct
     // The path of the request after the mount prefix, without its escapes. No escape is shorter than its octet.
     char plain[MAX_PATH_LEN];
 } DavCtx;
+
+// An entry has less than 640 octets of tags, and an '&' in the path of the target takes five. A name has none, because
+// its escapes have no such character.
+EMBED_STATIC_ASSERT(PROTOCORE_WEBDAV_BUF_SIZE >= 640u + (5u * MAX_PATH_LEN) + (3u * PROTOCORE_FILESYSTEM_PATH_MAX),
+                    "PROTOCORE_WEBDAV_BUF_SIZE is too small for the entry of the longest name");
 
 // The time of a lock in seconds, which each answer to a LOCK gives (RFC 4918 sec 10.7).
 #define DAV_LOCK_SECONDS 3600u
@@ -595,58 +624,105 @@ void protocore_dav_try_serve_dav(embed_u8 *work)
     DavV.ok = EMBED_FALSE;
 }
 
-// Writes one PROPFIND response entry for each child of the open directory d, after the entries at len. The listing
-// stops at the end of the directory, at PROTOCORE_WEBDAV_MAX_ENTRIES, or when the buffer is full. Gives the new length.
-static embed_word dav_list_children(embed_u8 *work, int d, embed_word cap, embed_word len, const char *self_href)
+// Close the directory of a list, when it is open.
+static void dav_list_end(void *ctx)
 {
-    int count = 0;
-    embed_bool more = EMBED_TRUE;
-    while (more && count < PROTOCORE_WEBDAV_MAX_ENTRIES)
+    DavList *const list = (DavList *)ctx;
+    if (list->dir >= 0)
     {
-        // One readdir hands back the entry's facts and its own name together. Thus a child
-        // costs one call and the name it writes is already the leaf.
-        protocore_mnt_stat cst;
-        Fs.io.handle = d;
-        Fs.io.stat = &cst;
-        Fs.io.name_out = WEBDAV_HANDLER_CTX(work)->child;
-        Fs.io.name_cap = EMBED_SIZEOF(WEBDAV_HANDLER_CTX(work)->child);
+        Fs.io.handle = list->dir;
+        Fs.close(protocore_filesystem_span());
+        list->dir = -1;
+    }
+}
+
+// Go to the next part of the list: a member, or the end of the document. After the end, the list has no part.
+static void dav_list_next(DavList *list)
+{
+    list->sent = 0u;
+    if (list->part == DAV_PART_END)
+    {
+        list->part = DAV_PART_NONE;
+        return;
+    }
+    list->part = DAV_PART_END;
+    if (list->dir >= 0)
+    {
+        Fs.io.handle = list->dir;
+        Fs.io.stat = &list->stat;
+        Fs.io.name_out = list->name;
+        Fs.io.name_cap = EMBED_SIZEOF(list->name);
         Fs.readdir(protocore_filesystem_span());
-        if (!Fs.ok)
-        {
-            return len;
-        }
-        count++; // Each entry counts, and thus also one that the listing leaves out.
-        // The href of a child is the href of the collection and the name with its escapes (RFC 4918 sec 8.3). The two
-        // octets at the end of the buffer are for the '/' of a collection and the NUL.
-        char chref[MAX_PATH_LEN + 80];
-        embed_word at =
-            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = chref, .src = self_href, .cap = EMBED_SIZEOF(chref));
-        const char *const child = WEBDAV_HANDLER_CTX(work)->child;
-        HexV.io.text = child;
+        list->part = Fs.ok ? DAV_PART_MEMBER : DAV_PART_END;
+    }
+}
+
+// Write the part of the list that goes out now into the buffer of the module. The result is its length.
+static embed_word dav_list_text(embed_u8 *work, const DavList *list)
+{
+    DavCtx *const dav = WEBDAV_HANDLER_CTX(work);
+    embed_word at = 0u;
+    if (list->part == DAV_PART_END)
+    {
+        return Webdav.ms_end(work, dav->buf, EMBED_SIZEOF(dav->buf), at);
+    }
+    const char *href = list->self;
+    const char *mime = list->mime;
+    if (list->part == DAV_PART_HEAD)
+    {
+        at = Webdav.ms_begin(work, dav->buf, EMBED_SIZEOF(dav->buf), at);
+    }
+    else
+    {
+        // The href of a member is the href of the collection and the name with its escapes (RFC 4918 sec 8.3). The
+        // buffer has room for a name with an escape for each octet. The two octets at its end are for the '/' of a
+        // collection and the NUL.
+        embed_word len = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = dav->href, .src = list->self,
+                                    .cap = EMBED_SIZEOF(list->self));
+        HexV.io.text = list->name;
         // Explicit casts narrow the two lengths, which the two buffers bound
         HexV.io.n =
-            (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = child, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
-        HexV.io.out = chref + at;
-        HexV.io.cap = (embed_u32)(EMBED_SIZEOF(chref) - at - 1u);
+            (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = list->name, .cap = EMBED_SIZEOF(list->name));
+        HexV.io.out = dav->href + len;
+        HexV.io.cap = (embed_u32)(EMBED_SIZEOF(dav->href) - len - 1u);
         Hex.uri_encode(work);
-        if (HexV.i32 < 0)
-        {
-            continue; // a name past the longest URL that a request can have: no client can ask for it
-        }
-        at += (embed_word)HexV.i32; // Explicit cast widens the length, which the test above holds at zero or more
-        chref[at] = cst.is_dir ? '/' : '\0';
-        chref[at + 1u] = '\0';
-        char cmtbuf[40];
-        FileServingV.http_rfc1123_args.epoch = (embed_i64)cst.mtime;
-        FileServingV.http_rfc1123_args.out = cmtbuf;
-        FileServingV.http_rfc1123_args.cap = EMBED_SIZEOF(cmtbuf);
-        FileServing.http_rfc1123(protocore_file_serving_span());
-        const embed_word before = len;
-        len = Webdav.ms_entry(work, WEBDAV_HANDLER_CTX(work)->buf, cap, len, chref, cst.is_dir, (embed_u32)cst.size,
-                              cmtbuf, cst.is_dir ? "" : mime_type(WEBDAV_HANDLER_CTX(work)->child));
-        more = len != before; // an entry that does not fit stops the listing
+        len += (embed_word)HexV.i32; // Explicit cast widens the length, which is zero or more, by the assert of DavCtx
+        dav->href[len] = list->stat.is_dir ? '/' : '\0';
+        dav->href[len + 1u] = '\0';
+        href = dav->href;
+        mime = mime_type(list->name);
     }
-    return len;
+    FileServingV.http_rfc1123_args.epoch = (embed_i64)list->stat.mtime;
+    FileServingV.http_rfc1123_args.out = dav->modified;
+    FileServingV.http_rfc1123_args.cap = EMBED_SIZEOF(dav->modified);
+    FileServing.http_rfc1123(protocore_file_serving_span());
+    // Explicit cast narrows the size of a file, which is below 4 GiB on the stores of a device
+    return Webdav.ms_entry(work, dav->buf, EMBED_SIZEOF(dav->buf), at, href, list->stat.is_dir,
+                           (embed_u32)list->stat.size, dav->modified, list->stat.is_dir ? "" : mime);
+}
+
+// The source of the body: the next octets of the list. A part can go out in more than one call. The code then writes
+// that part again, and thus no connection needs a buffer of its own.
+static embed_word dav_list_source(embed_u8 *out, embed_word cap, void *ctx)
+{
+    embed_u8 *const work = protocore_webdav_handler_span();
+    DavList *const list = (DavList *)ctx;
+    embed_word done = 0u;
+    while (done < cap && list->part != DAV_PART_NONE)
+    {
+        const embed_word len = dav_list_text(work, list);
+        const embed_word left = len - list->sent;
+        const embed_word part = left < cap - done ? left : cap - done;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + done, .src = WEBDAV_HANDLER_CTX(work)->buf + list->sent,
+                   .bytes = part);
+        done += part;
+        list->sent += part;
+        if (list->sent == len)
+        {
+            dav_list_next(list);
+        }
+    }
+    return done;
 }
 
 // Answer a LOCK with the lock that the request took or refreshed (RFC 4918 sec 9.10.1).
@@ -1150,10 +1226,6 @@ static void serve_dav_request(embed_u8 *work, embed_u8 slot_id, HttpReq *req, co
             dav_send_status(slot_id, 404, "");
             return;
         }
-        embed_bool isdir = fst.is_dir;
-        embed_u32 fsize = (embed_u32)fst.size;
-        const embed_i64 mtime = (embed_i64)fst.mtime;
-
         const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Depth");
         int webdav_i32 = Webdav.depth(work, http_parser_text, 1);
         int depth = webdav_i32;
@@ -1169,50 +1241,40 @@ static void serve_dav_request(embed_u8 *work, embed_u8 slot_id, HttpReq *req, co
             return;
         }
 
-        // Self href: the request path, with a '/' at the end for a collection.
-        // The request path has 1 to MAX_PATH_LEN - 1 octets. Thus the '/' and the NUL have room behind it.
-        char self_href[MAX_PATH_LEN + 2];
-        const embed_word sl =
-            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = self_href, .src = req->path, .cap = MAX_PATH_LEN);
-        if (isdir && self_href[sl - 1] != '/')
+        DavList *const list = &WEBDAV_HANDLER_CTX(work)->list[slot_id];
+        dav_list_end(list); // a list whose stream went to another request
+        *list = (DavList){.dir = -1, .part = DAV_PART_HEAD, .stat = fst, .mime = mime_type(fs_path)};
+        // The href of the target: the request path, with a '/' at the end for a collection. The request path has 1 to
+        // MAX_PATH_LEN - 1 octets. Thus the '/' and the NUL have room behind it.
+        const embed_word self_len =
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = list->self, .src = req->path, .cap = MAX_PATH_LEN);
+        if (fst.is_dir && list->self[self_len - 1u] != '/')
         {
-            self_href[sl] = '/';
-            self_href[sl + 1] = '\0';
+            list->self[self_len] = '/';
         }
-
-        embed_word cap = EMBED_SIZEOF(WEBDAV_HANDLER_CTX(work)->buf);
-        embed_word len = 0;
-        embed_word webdav_n = Webdav.ms_begin(work, WEBDAV_HANDLER_CTX(work)->buf, cap, len);
-        len = webdav_n;
-        char mt[40];
-        FileServingV.http_rfc1123_args.epoch = mtime;
-        FileServingV.http_rfc1123_args.out = mt;
-        FileServingV.http_rfc1123_args.cap = EMBED_SIZEOF(mt);
-        FileServing.http_rfc1123(protocore_file_serving_span());
-        webdav_n = Webdav.ms_entry(work, WEBDAV_HANDLER_CTX(work)->buf, cap, len, self_href, isdir, fsize, mt,
-                                   isdir ? "" : mime_type(fs_path));
-        len = webdav_n;
-
-        if (isdir && depth >= 1)
+        if (fst.is_dir && depth >= 1)
         {
             Fs.path.root = dav_root(work);
             Fs.path.dir = fs_path;
             Fs.path.name = "";
             Fs.opendir(protocore_filesystem_span());
-            int d = Fs.i32;
-            if (d < 0)
+            list->dir = Fs.i32;
+            if (list->dir < 0)
             {
                 // The collection is there, and only its list is not. After a 404 a client that syncs deletes its copy.
                 dav_send_status(slot_id, 503, "");
                 return;
             }
-            len = dav_list_children(work, d, cap, len, self_href);
-            Fs.io.handle = d;
-            Fs.close(protocore_filesystem_span());
         }
-        webdav_n = Webdav.ms_end(work, WEBDAV_HANDLER_CTX(work)->buf, cap, len);
-        len = webdav_n;
-        send_text(slot_id, 207, "application/xml; charset=utf-8", WEBDAV_HANDLER_CTX(work)->buf);
+        // RFC 4918 sec 9.1: the document "MUST include a 'response' XML element for each member URL of the collection".
+        // Thus it has no limit, and it goes out as a stream.
+        send_chunked(slot_id, 207, "application/xml; charset=utf-8", dav_list_source, list);
+        if (protocore_resp_holds_slot(slot_id))
+        {
+            protocore_resp_on_end(slot_id, dav_list_end);
+            return;
+        }
+        dav_list_end(list);
         return;
     }
 

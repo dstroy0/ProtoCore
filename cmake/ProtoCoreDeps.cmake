@@ -103,6 +103,7 @@ set(PROTOCORE_IDEMIP_SOURCES
   "icmp/icmp_ext.c"
   "icmp/icmp_probe.c"
   "igmp/igmp.c"
+  "igmp/querier.c"
   "ip/ipv4.c"
   "ip/ip4_addr.c"
   "ip/ip4_forward.c"

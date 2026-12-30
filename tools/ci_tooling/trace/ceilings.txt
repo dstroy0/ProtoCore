@@ -249,7 +249,6 @@ src/server/core/provisioning_service/provisioning_service.c:protocore_prov_form_
 src/server/core/provisioning_service/provisioning_service.c:protocore_prov_form_field:2 cap each turn writes one octet or more, or ends the loop
 src/server/core/worker/worker.c:protocore_workers_start:2 PROTOCORE_WORKER_COUNT the head of the loop has this limit
 src/server/io/response/response.c:tmpl_render:1 template_length=((embed_word)(end-from)/2u+1u) each turn takes two octets or more, and a cut item ends the loop
-src/server/io/webdav_handler/webdav_handler.c:dav_list_children:1 PROTOCORE_WEBDAV_MAX_ENTRIES the head of the loop has this limit
 src/server/io/webdav_handler/webdav_handler.c:dav_path_drop:1 PROTOCORE_FILESYSTEM_PATH_MAX each turn drops one octet or more, or ends the loop
 src/server/io/websocket_sse/websocket_sse.c:has_deflate_offer:1 whole each turn takes one octet or more of the input
 src/server/io/websocket_sse/websocket_sse.c:origin_is_good:1 whole each turn takes one octet or more of the input

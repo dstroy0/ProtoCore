@@ -1003,14 +1003,9 @@
 #define PROTOCORE_WS_FRAG_SIZE 0
 #endif
 
-/** @brief Buffer (BSS) for a WebDAV 207 Multi-Status response, in bytes (see PROTOCORE_ENABLE_WEBDAV). */
+/** @brief Buffer for one entry of a WebDAV list, or for a short answer, in bytes (see PROTOCORE_ENABLE_WEBDAV). */
 #ifndef PROTOCORE_WEBDAV_BUF_SIZE
 #define PROTOCORE_WEBDAV_BUF_SIZE 2048
-#endif
-
-/** @brief Maximum children listed in a WebDAV Depth-1 PROPFIND (bounds the response). */
-#ifndef PROTOCORE_WEBDAV_MAX_ENTRIES
-#define PROTOCORE_WEBDAV_MAX_ENTRIES 32
 #endif
 
 /**

@@ -117,6 +117,20 @@ RFC6455-5.4-MUST-8 e8e5c9f8 the library is an endpoint of a WebSocket connection
 RFC6455-5.4-MUST-9 6bb65cf6 the library is an endpoint of a WebSocket connection, and it passes no frame from one connection to another
 RFC6455-9.1-MUST-5 7037c08e the client offers no extension
 
+[proof]
+test_ws_client.test_the_client_offers_no_extension test_ws_client.test_an_offer_of_an_extension_is_found the client offers no extension
+
+[text]
+idemIP obeys it for this library, and the matrix of idemIP has its clauses
+a quotation from RFC 6455 has its number, and RFC 9110 and RFC 9112 take its place
+the tree has no text of it, so no clause of it can be read
+
+[unproven]
+the client opens each connection to the server itself and has no proxy setting
+the client is not a browser
+a rule for the author of an extension, and the library defines no extension
+the library is an endpoint of a WebSocket connection, and it passes no frame from one connection to another
+
 [review]
 src/crypto/pqc/hbs_hash/hbs_hash.h:hbs_hash_begin 2a7478dc1a5d -
 src/crypto/x509/x509_verify/x509_verify.c:name_eq 6d5b36b753e5 612c0c75db4f
@@ -382,7 +396,7 @@ src/ports/idemip/idemip_net.c:net_udp_act 30c44318123d faefe97eb661
 src/ports/idemip/idemip_net.c:net_udp_send 993a92a495d0 faefe97eb661
 src/ports/idemip/idemip_net.c:protocore_net_connect d211d8ef6aec faefe97eb661
 src/ports/idemip/idemip_net.c:protocore_net_pass aefd4bd97f7d faefe97eb661
-src/server/io/response/response.c:body_drop 2624b2d13292 17515e5d736f
+src/server/io/response/response.c:body_drop 7efbd49d9e9e 17515e5d736f
 src/server/io/response/response.c:protocore_resp_conn_hdr bbd29d352eea 44aa403f2508
 src/server/io/response/response.c:protocore_resp_end c3cf10c9d470 3d19afd585d9
 src/server/io/response/response.c:resp_conn_close 6b5bbcb67206 3d19afd585d9
@@ -390,6 +404,28 @@ src/server/io/response/response.c:resp_sink 85b1f4e072be 6edfc737c844
 src/server/io/response/response.c:send_chunked 2301740f1ed9 17515e5d736f
 src/server/io/response/response.c:status_ends_at_head 5f31ec35b13a 8b897d529f36
 src/server/io/response/response.c:status_has_no_content 3694fa1912c0 17515e5d736f
+src/server/io/webdav_handler/webdav_handler.c:dav_asks_shared 52d261e174d4 -
+src/server/io/webdav_handler/webdav_handler.c:dav_coded_url_token 436204450229 -
+src/server/io/webdav_handler/webdav_handler.c:dav_join 9d36a4dd13f7 -
+src/server/io/webdav_handler/webdav_handler.c:dav_list_end 776efa48cf29 -
+src/server/io/webdav_handler/webdav_handler.c:dav_list_next 249b4f2f41a4 -
+src/server/io/webdav_handler/webdav_handler.c:dav_list_source ccb9822602ad -
+src/server/io/webdav_handler/webdav_handler.c:dav_list_text ab6e327ca8d7 -
+src/server/io/webdav_handler/webdav_handler.c:dav_lock_answer 696aeb6c9857 -
+src/server/io/webdav_handler/webdav_handler.c:dav_lock_refresh aa9b108fa1a3 -
+src/server/io/webdav_handler/webdav_handler.c:dav_lock_request f75b491387b5 -
+src/server/io/webdav_handler/webdav_handler.c:dav_now e57c422041dc -
+src/server/io/webdav_handler/webdav_handler.c:dav_path_drop 939bdb27c493 -
+src/server/io/webdav_handler/webdav_handler.c:dav_path_plain 721de46b22d4 -
+src/server/io/webdav_handler/webdav_handler.c:dav_path_under 0d0757ff1577 -
+src/server/io/webdav_handler/webdav_handler.c:dav_prefix_len 4bfa55e4f66e -
+src/server/io/webdav_handler/webdav_handler.c:dav_resolve_path 67771df10f37 -
+src/server/io/webdav_handler/webdav_handler.c:dav_root e18f6687d441 -
+src/server/io/webdav_handler/webdav_handler.c:dav_root_select 353423cbfa23 -
+src/server/io/webdav_handler/webdav_handler.c:dav_send_status 7b71346f7402 -
+src/server/io/webdav_handler/webdav_handler.c:dav_unlock_request f127acabaa0f -
+src/server/io/webdav_handler/webdav_handler.c:dav_write_blocked 43efaef56983 -
+src/server/io/webdav_handler/webdav_handler.c:serve_dav_request dad4be2ef012 -
 src/server/io/websocket_sse/websocket_sse.c:field_count 74f01d5c5a54 c014f7d25339
 src/server/io/websocket_sse/websocket_sse.c:fields_are_single 57f49c688bb8 c014f7d25339
 src/server/io/websocket_sse/websocket_sse.c:has_deflate_offer 2d18a3c430f4 d936dd16162c
@@ -7830,12 +7866,13 @@ test_webdav_handler.test_a_collection_that_does_not_open_gets_a_503
 test_webdav_handler.test_a_copy_or_move_onto_its_own_source_keeps_it
 test_webdav_handler.test_a_copy_to_a_longer_name_is_a_copy
 test_webdav_handler.test_a_depth_0_lock_guards_the_members_of_a_collection
-test_webdav_handler.test_a_list_ends_at_its_limits
-test_webdav_handler.test_a_list_leaves_out_a_name_past_the_url
+test_webdav_handler.test_a_list_has_the_longest_name
+test_webdav_handler.test_a_list_that_loses_its_client_closes_the_directory
 test_webdav_handler.test_a_lock_of_a_new_name_makes_an_empty_file
 test_webdav_handler.test_a_lock_refresh_needs_the_token_of_the_resource
 test_webdav_handler.test_a_long_destination_names_its_whole_path
 test_webdav_handler.test_a_long_if_header_gives_each_token
+test_webdav_handler.test_a_long_list_goes_out_as_the_window_opens
 test_webdav_handler.test_a_mount_of_one_interface_answers_there_only
 test_webdav_handler.test_a_mount_uses_the_store_that_it_names
 test_webdav_handler.test_a_move_leaves_no_lock_behind
@@ -7885,8 +7922,8 @@ test_webdav_handler.test_webdav_get_put_dest_edges
 test_webdav_handler.test_webdav_join_root_slash_with_empty_subpath
 test_webdav_handler.test_webdav_join_root_variants
 test_webdav_handler.test_webdav_method_dispatch_edges
+test_webdav_handler.test_webdav_propfind_and_proppatch
 test_webdav_handler.test_webdav_propfind_file_and_trailing_slash
-test_webdav_handler.test_webdav_propfind_limit_and_proppatch
 test_webdav_handler.test_webdav_recursive_open_failure
 test_webdav_handler.test_webdav_route_scan_skips_non_dav_routes
 test_webdav_handler.test_webdav_source_path_too_long_414
@@ -8025,6 +8062,7 @@ test_workers.test_worker_self_id_roundtrip
 test_ws_client.test_a_full_pool_gives_no_accept
 test_ws_client.test_a_zero_octet_in_the_answer
 test_ws_client.test_accept_for_key_fails_closed
+test_ws_client.test_an_offer_of_an_extension_is_found
 test_ws_client.test_build_frame_fails_closed
 test_ws_client.test_build_handshake_fails_closed
 test_ws_client.test_check_server_handshake_fails_closed
@@ -8038,6 +8076,7 @@ test_ws_client.test_rfc6455_control_frames
 test_ws_client.test_rfc6455_fragmented_message
 test_ws_client.test_rfc6455_parse_unmasked_text_frame
 test_ws_client.test_subprotocol_is_offered_only_when_named
+test_ws_client.test_the_client_offers_no_extension
 test_ws_client.test_the_default_port_of_each_scheme
 test_ws_client.test_transport_reports_no_connection
 test_ws_client_session.test_a_connect_that_cannot_go_on
@@ -8865,55 +8904,6 @@ RFC3659-7.5.9-SHOULD-1 1b47d4d3
 RFC3659-7.5.10-SHOULD-1 4eb09923
 RFC3659-7.8-MUST-1 6d62f65c
 RFC3659-7.9-MUST-1 3251c523
-RFC3810-3-SHOULD-1 8c82b7d2
-RFC3810-4.2-MUST-1 fca2be7c
-RFC3810-4.2-MUST-2 435942d2
-RFC3810-5-MUST-1 c31bad58
-RFC3810-5-MUST-2 6c6bc6cd
-RFC3810-5.1.2-MUST-1 f92f9bec
-RFC3810-5.1.5-MUST-1 fafe469f.1
-RFC3810-5.1.5-MUST-2 fafe469f.2
-RFC3810-5.1.5-MUST-3 ad9c4d49
-RFC3810-5.1.5-MUST-4 ffafad2d
-RFC3810-5.1.5-MUST-5 05534269.1
-RFC3810-5.1.5-SHOULD-1 05534269.2
-RFC3810-5.1.5-MUST-6 ecad9cc9
-RFC3810-5.2.2-MUST-1 f92f9bec
-RFC3810-5.2.10-MUST-1 eb7e2c59.1
-RFC3810-5.2.10-MUST-2 eb7e2c59.2
-RFC3810-5.2.10-MUST-3 eb7e2c59.3
-RFC3810-5.2.11-MUST-1 56aaad4f.1
-RFC3810-5.2.11-MUST-2 56aaad4f.2
-RFC3810-5.2.11-MUST-3 aaecd6e0
-RFC3810-5.2.12-MUST-1 4ace3d87
-RFC3810-5.2.13-MUST-1 cb939fa0
-RFC3810-5.2.13-MUST-2 e1c74fe9
-RFC3810-5.2.13-SHOULD-1 68daeb42
-RFC3810-5.2.14-MUST-1 9d18f8a4
-RFC3810-6.3-MUST-1 e17a0f15.1
-RFC3810-6.3-MUST-2 e17a0f15.2
-RFC3810-6.3-MUST-3 6f616149.1
-RFC3810-6.3-MUST-4 6f616149.2
-RFC3810-6.3-MUST-5 e8827b6d
-RFC3810-8.1-MUST-1 78cda027
-RFC3810-8.2.1-MUST-1 e1224516
-RFC3810-8.2.1-MUST-2 0b00e7ea
-RFC3810-8.3.1-MUST-1 885e4e35
-RFC3810-8.3.1-MUST-2 195d4fcf
-RFC3810-8.3.1-MUST-3 c961ecd5.1
-RFC3810-8.3.1-SHOULD-1 c961ecd5.2
-RFC3810-8.3.1-MUST-4 3feb640c
-RFC3810-8.3.1-SHOULD-2 3040d78e
-RFC3810-8.3.1-MUST-5 67d7b353
-RFC3810-8.3.2-MUST-1 b8d96e78
-RFC3810-9-MUST-1 4c431556
-RFC3810-9.1-MUST-1 898affc6.1
-RFC3810-9.1-SHOULD-1 898affc6.2
-RFC3810-9.4-MUST-1 5e1cd58e
-RFC3810-9.5-MUST-1 2a7e5f9c
-RFC3810-9.12-MUST-1 4eccdd88
-RFC3810-9.13-MUST-1 5e1cd58e
-RFC3810-9.14.2-MUST-1 9fd99ee6
 RFC3826-1.1-MUST-1 20a005ee
 RFC3826-1.3-SHOULD-1 1a18122e.1
 RFC3826-1.3-SHOULD-2 1a18122e.2
@@ -17408,3 +17398,135 @@ RFC9525-6.6-SHOULD-4 1a0b6498
 RFC9525-7.2-MUST-1 62084fd3.1
 RFC9525-7.2-MUST-2 62084fd3.2
 RFC9525-7.6-SHOULD-1 e501e86b
+RFC9776-2-MUST-1 30d4df5f
+RFC9776-2-MUST-2 b17c6dcf
+RFC9776-3.2-MUST-1 9b5855c2
+RFC9776-3.2-MUST-2 cd837fe7
+RFC9776-4-MUST-1 e7e92111.1
+RFC9776-4-MUST-2 e7e92111.2
+RFC9776-4.1.2-MUST-1 22cbaf23
+RFC9776-4.1.10-MUST-1 20824d89.1
+RFC9776-4.1.10-MUST-2 20824d89.2
+RFC9776-4.1.10-MUST-3 86e899a0
+RFC9776-4.1.12-MUST-1 e5d26e13
+RFC9776-4.2.2-MUST-1 e77a245f
+RFC9776-4.2.11-MUST-1 670a4434.1
+RFC9776-4.2.11-MUST-2 670a4434.2
+RFC9776-4.2.11-MUST-3 670a4434.3
+RFC9776-4.2.12-MUST-1 f30cbccc.1
+RFC9776-4.2.12-MUST-2 f30cbccc.2
+RFC9776-4.2.12-MUST-3 3562f1d3
+RFC9776-4.2.13-SHOULD-1 c6a788d7
+RFC9776-4.2.13-SHOULD-2 2e3a75af
+RFC9776-4.2.13-MUST-1 2d37abbc
+RFC9776-4.2.14-MUST-1 15d6babb
+RFC9776-4.2.15-MUST-1 a068dfca
+RFC9776-5.2-MUST-1 58cceaa6.1
+RFC9776-5.2-MUST-2 58cceaa6.2
+RFC9776-6-MUST-1 ee696096.1
+RFC9776-6-MUST-2 ee696096.2
+RFC9776-6-MUST-3 db628013
+RFC9776-6.4-SHOULD-1 66e7bd95
+RFC9776-6.4-SHOULD-2 4274709e.1
+RFC9776-6.4-SHOULD-3 4274709e.2
+RFC9776-6.6.2-MUST-1 da85a99c
+RFC9776-7.1-MUST-1 8420b3df
+RFC9776-7.2.1-MUST-1 4b8eb755
+RFC9776-7.2.1-MUST-2 4fbc0beb
+RFC9776-7.2.1-MUST-3 a9668ec7
+RFC9776-7.2.1-MUST-4 6b633cd0
+RFC9776-7.2.1-SHOULD-1 022f7786
+RFC9776-7.2.1-SHOULD-2 9de205ce
+RFC9776-7.2.1-SHOULD-3 501ed840
+RFC9776-7.2.2-MUST-1 c4f07f3c
+RFC9776-7.3.1-MUST-1 542ceb80
+RFC9776-7.3.1-MUST-2 3b59fb3c
+RFC9776-7.3.1-MUST-3 ae59aacb.1
+RFC9776-7.3.1-MUST-4 ae59aacb.2
+RFC9776-7.3.1-SHOULD-1 fa5e4918.1
+RFC9776-7.3.1-MUST-5 fa5e4918.2
+RFC9776-7.3.1-MUST-6 fb9a8cab.1
+RFC9776-7.3.1-SHOULD-2 fb9a8cab.2
+RFC9776-7.3.1-MUST-7 fb9a8cab.3
+RFC9776-7.3.1-MUST-8 b4a37878
+RFC9776-7.3.1-SHOULD-3 5c4646e5
+RFC9776-7.3.1-MUST-9 67d7b353
+RFC9776-7.3.1-SHOULD-4 50e9cb75
+RFC9776-7.3.1-SHOULD-5 501ed840
+RFC9776-7.3.2-MUST-1 4b82d11d
+RFC9776-7.3.2-SHOULD-1 8f19940b
+RFC9776-8-MUST-1 c67444eb
+RFC9776-8.1-MUST-1 00a56c38.1
+RFC9776-8.1-SHOULD-1 00a56c38.2
+RFC9776-8.4-MUST-1 017aa278
+RFC9776-8.5-MUST-1 ef97e319
+RFC9776-8.12-SHOULD-1 91723926
+RFC9776-8.12-SHOULD-2 c38266e5
+RFC9776-8.13-MUST-1 5e1cd58e
+RFC9776-8.14.2-MUST-1 bfea96f9
+RFC9776-9.1-SHOULD-1 b60cd972
+RFC9776-9.1-SHOULD-2 2d6b1a0b
+RFC9776-9.1-SHOULD-3 f6f2eb95
+RFC9776-9.2-SHOULD-1 c7020723
+RFC9776-9.3-SHOULD-1 481d9a54
+RFC9777-3-SHOULD-1 8c82b7d2
+RFC9777-4.2-MUST-1 fca2be7c
+RFC9777-4.2-MUST-2 435942d2
+RFC9777-5-MUST-1 c31bad58
+RFC9777-5-MUST-2 36e2e243
+RFC9777-5.1.2-MUST-1 f92f9bec
+RFC9777-5.1.12-MUST-1 5eb25238.1
+RFC9777-5.1.12-MUST-2 5eb25238.2
+RFC9777-5.1.12-MUST-3 b362b212
+RFC9777-5.1.14-MUST-1 a9de3343
+RFC9777-5.1.14-MUST-2 16191f54.1
+RFC9777-5.1.14-SHOULD-1 16191f54.2
+RFC9777-5.1.15-MUST-1 ecad9cc9
+RFC9777-5.2.2-MUST-1 f92f9bec
+RFC9777-5.2.11-MUST-1 eb7e2c59.1
+RFC9777-5.2.11-MUST-2 eb7e2c59.2
+RFC9777-5.2.11-MUST-3 eb7e2c59.3
+RFC9777-5.2.12-MUST-1 56aaad4f.1
+RFC9777-5.2.12-MUST-2 56aaad4f.2
+RFC9777-5.2.12-MUST-3 aaecd6e0
+RFC9777-5.2.13-SHOULD-1 c6a788d7
+RFC9777-5.2.13-SHOULD-2 2e3a75af
+RFC9777-5.2.13-MUST-1 4ace3d87
+RFC9777-5.2.14-MUST-1 cb939fa0
+RFC9777-5.2.14-MUST-2 e1c74fe9
+RFC9777-5.2.14-SHOULD-1 68daeb42
+RFC9777-5.2.15-MUST-1 9d18f8a4
+RFC9777-6-MUST-1 fe909dc1
+RFC9777-6.3-MUST-1 e17a0f15.1
+RFC9777-6.3-MUST-2 e17a0f15.2
+RFC9777-7-MUST-1 6f616149.1
+RFC9777-7-MUST-2 6f616149.2
+RFC9777-7.4-SHOULD-1 66e7bd95
+RFC9777-7.4-SHOULD-2 e0bf9a8f.1
+RFC9777-7.4-SHOULD-3 e0bf9a8f.2
+RFC9777-7.6.2-MUST-1 e8827b6d
+RFC9777-8.1-MUST-1 78cda027
+RFC9777-8.2.1-MUST-1 e1224516
+RFC9777-8.2.1-MUST-2 0b00e7ea
+RFC9777-8.2.1-SHOULD-1 c0f49292
+RFC9777-8.2.1-SHOULD-2 4b9e773f
+RFC9777-8.2.1-SHOULD-3 501ed840
+RFC9777-8.3.1-MUST-1 885e4e35
+RFC9777-8.3.1-MUST-2 195d4fcf
+RFC9777-8.3.1-MUST-3 c961ecd5.1
+RFC9777-8.3.1-SHOULD-1 c961ecd5.2
+RFC9777-8.3.1-MUST-4 c961ecd5.3
+RFC9777-8.3.1-MUST-5 3feb640c
+RFC9777-8.3.1-SHOULD-2 3040d78e
+RFC9777-8.3.1-MUST-6 67d7b353
+RFC9777-8.3.1-SHOULD-3 50e9cb75
+RFC9777-8.3.1-SHOULD-4 501ed840
+RFC9777-8.3.2-MUST-1 b8d96e78
+RFC9777-9-MUST-1 4c431556
+RFC9777-9.1-MUST-1 898affc6.1
+RFC9777-9.1-SHOULD-1 898affc6.2
+RFC9777-9.4-MUST-1 0a396bb3
+RFC9777-9.5-MUST-1 ef97e319
+RFC9777-9.12-MUST-1 7c563346
+RFC9777-9.13-MUST-1 5e1cd58e
+RFC9777-9.14.2-MUST-1 9fd99ee6

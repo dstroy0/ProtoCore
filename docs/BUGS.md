@@ -110,10 +110,13 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ## A WebDAV client sees only a part of a directory
 
-- **Status:** OPEN. The tests on our own filesystem found it on 2026-12-29. No report from a device names it.
-- **What happens:** the answer to a PROPFIND goes into a buffer of `PROTOCORE_WEBDAV_BUF_SIZE` bytes, which is 2048. With
-  the time of each file, this has room for three files. The list ends there, and nothing tells the client.
+- **Status:** FIXED 2026-12-29. The tests on our own filesystem found it. No report from a device names it.
+- **What happens:** the answer to a PROPFIND went into a buffer of 2048 bytes. With the time of each file, this has room for
+  three files. The list ended there, and nothing told the client.
 - **The rule:** RFC 4918 sec 9.1 has a `response` element for each member of the collection.
+- **Fix:** the list now goes out as a stream, with one entry at a time in the buffer. It has each member of the directory.
+  The directory closes when the list ends, and also when the client goes away before it. `native_webdav_handler` has the
+  cases.
 
 ## A build with only HTTP/3 does not compile
 

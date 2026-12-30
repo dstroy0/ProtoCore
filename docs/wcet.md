@@ -68,14 +68,14 @@ CI does that on each push. A loop that no test enters has no check.
 
 | What                         | Count |
 | ---------------------------- | ----- |
-| Entries of the library       | 2919  |
-| With a formula               | 2894  |
+| Entries of the library       | 2920  |
+| With a formula               | 2895  |
 | Open                         | 25    |
-| Ceilings that a person wrote | 462   |
+| Ceilings that a person wrote | 461   |
 
 | Class of a loop | Loops of `src/` |
 | --------------- | --------------- |
-| `define`        | 438             |
+| `define`        | 437             |
 | `constant`      | 260             |
 | `clock`         | 10              |
 | `table`         | 19              |

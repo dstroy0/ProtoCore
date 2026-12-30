@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -273,6 +273,15 @@
  */
 #ifndef IDEMIP_ENABLE_FORWARD
 #define IDEMIP_ENABLE_FORWARD 0
+#endif
+
+/**
+ * @brief The multicast router part of idemIP (RFC 9776 sec 6, RFC 9777 sec 7): off.
+ *
+ * The adapter is a host, and it runs the host part of IGMP and MLD. Only a router asks each link for its listeners.
+ */
+#ifndef IDEMIP_ENABLE_QUERIER
+#define IDEMIP_ENABLE_QUERIER 0
 #endif
 
 /**

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -907,8 +907,7 @@ void on_http_auth(const char *path, HttpMethod method, Handler callback, const c
  * MOVE, and advisory LOCK/UNLOCK. A client such as rclone, cadaver, curl, or a mounted network drive can browse and
  * edit files. The server appends the request path after the prefix to @p fs_root, and rejects paths with `..` in them.
  *
- * Limits (see PROTOCORE_ENABLE_WEBDAV): PROPFIND builds a 207 into a PROTOCORE_WEBDAV_BUF_SIZE buffer, and lists at
- * most PROTOCORE_WEBDAV_MAX_ENTRIES children. PUT buffers the body, with BODY_BUF_SIZE as its bound. COPY handles
+ * Limits (see PROTOCORE_ENABLE_WEBDAV): PUT buffers the body, with BODY_BUF_SIZE as its bound. COPY handles
  * files, and not collections. Locks are advisory: the server issues them, and does not enforce them. The server does
  * not support PROPPATCH. Add per-route auth and HTTPS before you show a writable share.
  *
@@ -1397,6 +1396,14 @@ embed_bool regex_match(const char *pattern, const char *path);
 
 /** @brief True while a chunked response pages out on connection `slot` (owner: server/response.c). */
 embed_bool protocore_resp_holds_slot(embed_u8 slot);
+
+/**
+ * @brief Name the function that releases what the source of the body in progress holds.
+ *
+ * It runs one time, at the end of the body: after the last octet, and also when the connection or the stream ends
+ * before it. A caller uses this after send_chunked(), while protocore_resp_holds_slot() is true.
+ */
+void protocore_resp_on_end(embed_u8 slot, void (*gone)(void *ctx));
 
 /** @brief Drop the per-run configuration of this file, and any in-flight chunked send. Callers use
  *         protocore_server_reset(). */

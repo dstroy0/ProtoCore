@@ -5309,8 +5309,8 @@ FILE_SERVING), `dav()` mounts a part of the FS tree. That part answers the WebDA
 (Depth 0/1), PROPPATCH, GET, HEAD, PUT, DELETE, MKCOL, COPY, MOVE and LOCK/UNLOCK. A client (rclone,
 cadaver, curl, or a mounted network drive) can browse and change files.
 
-PROPFIND returns a 207 Multi-Status document, which the code builds into a fixed buffer
-(PROTOCORE_WEBDAV_BUF_SIZE). A Depth-1 list has a limit of PROTOCORE_WEBDAV_MAX_ENTRIES children.
+PROPFIND returns a 207 Multi-Status document, which goes out as a stream. A Depth-1 list has each member of
+the collection, and one entry at a time is in the memory (PROTOCORE_WEBDAV_BUF_SIZE).
 
 PROPPATCH returns a 207, and each requested property gets 403 Forbidden. The live properties are for read
 access only, and there is no store for dead properties. Explorer and Finder send a PROPPATCH of a time stamp

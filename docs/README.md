@@ -804,7 +804,8 @@ src/
 │   │   │   │   ├── irdp_host.c
 │   │   │   │   └── irdp_router.c
 │   │   │   ├── igmp/
-│   │   │   │   └── igmp.c
+│   │   │   │   ├── igmp.c
+│   │   │   │   └── querier.c
 │   │   │   ├── ip/
 │   │   │   │   ├── flow6.c
 │   │   │   │   ├── ip4_addr.c
@@ -2165,7 +2166,8 @@ src/
 │   │   ├── irdp_host.h
 │   │   └── irdp_router.h
 │   ├── igmp/
-│   │   └── igmp.h
+│   │   ├── igmp.h
+│   │   └── querier.h
 │   ├── ip/
 │   │   ├── ecn.h
 │   │   ├── flow6.h
@@ -3188,8 +3190,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_UMATI_NS` | `1` | NamespaceIndex the umati MachineTool nodes live at (default 1). |
 | `PROTOCORE_UPLOAD_SERVICE_BORROW` | `48u` | The in-flight transfer of the upload service: the sink that gets the streamed body, and the byte count of the last chunk. |
 | `PROTOCORE_VL53L0X_I2C_ADDR` | `0x29` | I2C address of the VL53L0X. |
-| `PROTOCORE_WEBDAV_BUF_SIZE` | `2048` | Buffer (BSS) for a WebDAV 207 Multi-Status response, in bytes (see PROTOCORE_ENABLE_WEBDAV). |
-| `PROTOCORE_WEBDAV_MAX_ENTRIES` | `32` | Maximum children listed in a WebDAV Depth-1 PROPFIND (bounds the response). |
+| `PROTOCORE_WEBDAV_BUF_SIZE` | `2048` | Buffer for one entry of a WebDAV list, or for a short answer, in bytes (see PROTOCORE_ENABLE_WEBDAV). |
 | `PROTOCORE_WEBDAV_MAX_PROPS` | `16` | Maximum properties echoed in a WebDAV PROPPATCH 207 response (bounds the response). |
 | `PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS` | `14` | Channels tracked by the WiFi sniffer's per-channel survey. |
 | `PROTOCORE_WORKER_CORE` | `1` | Core that worker 0 pins to (ESP32). |

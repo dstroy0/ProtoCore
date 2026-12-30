@@ -515,7 +515,7 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_wave_wsmp` | `PROTOCORE_ENABLE_WAVE=1` | `unit/src/services/transportation/wave/test_wave` | IEEE 1609 WAVE codec (services/transportation/wave). |
 | `native_wearlevel` | `PROTOCORE_ENABLE_WEARLEVEL=1` | `unit/src/server/storage/test_wearlevel` | Flash wear-level block selector (server/storage/wearlevel): least-worn pick (ties -> lowest index), saturating mark, and the wear-imbalance spread metric. |
 | `native_web_terminal` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/web/web_terminal/test_web_terminal` | test_web_terminal against the native_stack_http stack. |
-| `native_webdav_handler` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEB_TERMINAL=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_WEB_ASSETS=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `BODY_BUF_SIZE=2048`, `MAX_VAL_LEN=64`, `RX_BUF_SIZE=8192`, `PROTOCORE_WEBDAV_MAX_ENTRIES=4`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_FLASH_FS=1`, `PROTOCORE_MNT_MAX_OPEN=8` | `unit/src/server/io/webdav_handler/test_webdav_handler` | WebDAV request handler over the flash filesystem on a flash in RAM (recursive COPY/MOVE/DELETE) |
+| `native_webdav_handler` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEB_TERMINAL=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_WEB_ASSETS=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `BODY_BUF_SIZE=2048`, `MAX_VAL_LEN=64`, `RX_BUF_SIZE=8192`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_FLASH_FS=1`, `PROTOCORE_MNT_MAX_OPEN=8` | `unit/src/server/io/webdav_handler/test_webdav_handler` | WebDAV request handler over the flash filesystem on a flash in RAM (recursive COPY/MOVE/DELETE) |
 | `native_webdav_wire` | `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1` | `unit/src/network_drivers/application/webdav/test_webdav` | WebDAV wire core (network_drivers/application/webdav, RFC 4918). |
 | `native_webhook_json` | `PROTOCORE_ENABLE_WEBHOOK=1` | `unit/src/services/net/webhook/test_webhook` | Outbound webhook builders (services/net/webhook/webhook.c). |
 | `native_websocket` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/network_drivers/presentation/http/websocket/test_websocket` | test_websocket against the native_stack_l46 stack. |
@@ -764,7 +764,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7592 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7595 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -83691,7 +83691,7 @@ A full directory of all **7592 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_webdav_handler (67 tests)</b></summary>
+<summary><b>test_webdav_handler (68 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_copy_collection_recursive</b></summary>
@@ -84070,12 +84070,12 @@ A full directory of all **7592 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_list_leaves_out_a_name_past_the_url</b></summary>
+    <summary><b>test_a_list_has_the_longest_name</b></summary>
 
     * **Assertions**:
       * `Assert true (protocore_resp_status(207))`
       * `Assert true (answer_has("<D:href>/dav/z.txt</D:href>"))`
-      * `Assert false (answer_has("%25"))`
+      * `Assert true (answer_has("%25%25%25%25%25</D:href>"))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -84102,25 +84102,33 @@ A full directory of all **7592 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_webdav_propfind_limit_and_proppatch</b></summary>
+    <summary><b>test_webdav_propfind_and_proppatch</b></summary>
 
     * **Assertions**:
       * `Assert true (protocore_resp_status(207))`
+      * `Assert equal uint (41u, answer_count("<D:href>"))`
       * `Assert true (protocore_resp_status(207))`
       * `Assert true (protocore_resp_status(404))`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_list_ends_at_its_limits</b></summary>
+    <summary><b>test_a_long_list_goes_out_as_the_window_opens</b></summary>
 
     * **Assertions**:
       * `Assert true (protocore_resp_status(207))`
-      * `Assert equal uint (PROTOCORE_WEBDAV_MAX_ENTRIES + 1u, answer_count("<D:href>"))`
-      * `Assert true (protocore_resp_status(207))`
-      * `Assert greater than uint (1u, answer_count("<D:href>"))`
-      * `Assert less than uint (PROTOCORE_WEBDAV_MAX_ENTRIES + 1u, answer_count("<D:href>"))`
-      * `Assert equal uint (answer_count("<D:href>"), answer_count("</D:response>"))`
       * `Assert true (answer_has("</D:multistatus>"))`
+      * `Assert equal uint (27u, answer_count("</D:response>"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_list_that_loses_its_client_closes_the_directory</b> &mdash; <i>Each handle of the store is free.</i></summary>
+
+    * **Objective**: Each handle of the store is free.
+    * **Assertions**:
+      * `Assert true (protocore_resp_holds_slot(0))`
+      * `Assert false (answer_has("</D:multistatus>"))`
+      * `Assert false (protocore_resp_holds_slot(0))`
+      * `Assert true (handles[i] >= 0)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -84302,6 +84310,8 @@ A full directory of all **7592 test cases**, in **388** test suite directories. 
 
     * **Assertions**:
       * `Assert true (protocore_resp_status(207))`
+      * `Assert equal uint (1u, answer_count("</D:response>"))`
+      * `Assert equal uint (1u, answer_count("</D:multistatus>"))`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NULL(`
@@ -86038,7 +86048,7 @@ A full directory of all **7592 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ws_client (26 tests)</b></summary>
+<summary><b>test_ws_client (28 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc6455_accept_for_the_published_key</b> &mdash; <i>28 base64 characters: SHA-1 is 20 octets and RFC 4648 sec 4 encodes 20 octets as 28, the last two of them padding.</i></summary>
@@ -86065,6 +86075,22 @@ A full directory of all **7592 test cases**, in **388** test suite directories. 
       * `Assert not null (((char *)(embed_address)`
       * `Assert not null (((char *)(embed_address)`
       * `Assert equal int (0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (s + n - 4), .other = ("\r\n\r\n")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_client_offers_no_extension</b></summary>
+
+    * **Assertions**:
+      * `Assert true (n > 0u)`
+      * `Assert false (offers_an_extension((const char *)buf))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_offer_of_an_extension_is_found</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_TRUE(`
+      * `Assert true (offers_an_extension("GET / HTTP/1.1\r\nsec-websocket-extensions: x\r\n\r\n"))`
   </details>
 
   <details style="margin-left: 20px;">

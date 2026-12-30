@@ -739,7 +739,7 @@
 #endif
 
 // The state of the WebDAV handler. It has the accessor root for each path, and the 207 Multi-Status build buffer
-// (PROTOCORE_WEBDAV_BUF_SIZE). It has the name of one directory entry for the Depth-1 list
+// (PROTOCORE_WEBDAV_BUF_SIZE). It has the Depth-1 list of each connection, with the name of one member
 // (PROTOCORE_FILESYSTEM_PATH_MAX). It has one streaming-PUT destination for each connection, and the server-global lock
 // table (PROTOCORE_DAV_LOCK_MAX entries of path + token).
 //
@@ -747,7 +747,9 @@
 // literal, because the lock terms are in webdav.h, and that header includes this file. Proved against
 // EMBED_SIZEOF(DavCtx) by a static_assert in webdav_handler.c.
 #ifndef PROTOCORE_WEBDAV_BORROW
-#define PROTOCORE_WEBDAV_BORROW (2304u + PROTOCORE_WEBDAV_BUF_SIZE)
+#define PROTOCORE_WEBDAV_BORROW                                                                                        \
+    (2408u + PROTOCORE_WEBDAV_BUF_SIZE + (3u * PROTOCORE_FILESYSTEM_PATH_MAX) + MAX_PATH_LEN +                         \
+     (CONN_POOL_SLOTS * (PROTOCORE_FILESYSTEM_PATH_MAX + MAX_PATH_LEN + 64u)))
 #endif
 
 // The state of the provisioning service holds the softAP address that the captive-portal DNS answers with. The
