@@ -75,7 +75,7 @@
     "example": "Peripherals/CanCapture",
     "flags": "-DPROTOCORE_ENABLE_BUS_CAPTURE=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_FORWARD=1 -DPROTOCORE_ENABLE_ETHERNET=1 -DETH_PHY_TYPE=ETH_PHY_LAN8720 -DETH_PHY_ADDR=1 -DETH_PHY_POWER=-1 -DETH_PHY_MDC=23 -DETH_PHY_MDIO=18 -DETH_CLK_MODE=ETH_CLOCK_GPIO0_IN -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 584832,
+    "flash_bytes": 585288,
     "flash_capacity": 1310720,
     "ram_bytes": 55644,
     "ram_capacity": 327680
@@ -111,9 +111,9 @@
     "example": "L7-Application/CoapSecure",
     "flags": "-DPROTOCORE_ENABLE_COAP=1 -DPROTOCORE_ENABLE_DTLS=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=1",
     "board": "esp32dev",
-    "flash_bytes": 873524,
+    "flash_bytes": 877972,
     "flash_capacity": 1310720,
-    "ram_bytes": 117616,
+    "ram_bytes": 118896,
     "ram_capacity": 327680
   },
   "COAP+UDP": {
@@ -138,7 +138,7 @@
     "example": "L7-Application/PidTuning",
     "flags": "-DPROTOCORE_ENABLE_CONTROL=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 833920,
+    "flash_bytes": 834388,
     "flash_capacity": 1310720,
     "ram_bytes": 85184,
     "ram_capacity": 327680
@@ -165,16 +165,16 @@
     "example": "L7-Application/DeviceUuid",
     "flags": "-DPROTOCORE_ENABLE_DEVICE_ID=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 831652,
+    "flash_bytes": 832120,
     "flash_capacity": 1310720,
     "ram_bytes": 77216,
     "ram_capacity": 327680
   },
   "DIAG": {
-    "example": "Foundation/Configuration",
+    "example": "L7-Application/Diagnostics",
     "flags": "-DPROTOCORE_ENABLE_DIAG=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 835060,
+    "flash_bytes": 833352,
     "flash_capacity": 1310720,
     "ram_bytes": 76968,
     "ram_capacity": 327680
@@ -192,9 +192,9 @@
     "example": "Peripherals/DmaIngest",
     "flags": "-DPROTOCORE_ENABLE_DMA=1 -DMMGR_ENABLE_DMA=1 -DMMGR_ACCEPT_DEFAULTS=1 -DPROTOCORE_ENABLE_PREEMPT_QUEUE=1 -DPROTOCORE_DMA_SIMULATE=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 396628,
+    "flash_bytes": 396708,
     "flash_capacity": 1310720,
-    "ram_bytes": 43436,
+    "ram_bytes": 43500,
     "ram_capacity": 327680
   },
   "DMA+PREEMPT_QUEUE+FORWARD+DMA_SIMULATE": {
@@ -226,7 +226,7 @@
     "example": "L7-Application/EthernetDnc",
     "flags": "-DPROTOCORE_ENABLE_DNC=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 807160,
+    "flash_bytes": 807792,
     "flash_capacity": 1310720,
     "ram_bytes": 81448,
     "ram_capacity": 327680
@@ -235,7 +235,7 @@
     "example": "L7-Application/DnsResolver",
     "flags": "-DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 844744,
+    "flash_bytes": 845228,
     "flash_capacity": 1310720,
     "ram_bytes": 77544,
     "ram_capacity": 327680
@@ -325,7 +325,7 @@
     "example": "L7-Application/Gpib",
     "flags": "-DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_GPIB=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 808772,
+    "flash_bytes": 809256,
     "flash_capacity": 1310720,
     "ram_bytes": 81544,
     "ram_capacity": 327680
@@ -370,7 +370,7 @@
     "example": "L7-Application/OpcUaClient",
     "flags": "-DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_OPCUA=1 -DPROTOCORE_ENABLE_OPCUA_CLIENT=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 880944,
+    "flash_bytes": 881416,
     "flash_capacity": 1310720,
     "ram_bytes": 124360,
     "ram_capacity": 327680
@@ -379,7 +379,7 @@
     "example": "L7-Application/Scpi",
     "flags": "-DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_SCPI=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 809196,
+    "flash_bytes": 809856,
     "flash_capacity": 1310720,
     "ram_bytes": 81832,
     "ram_capacity": 327680
@@ -388,7 +388,7 @@
     "example": "L7-Application/Vxi11",
     "flags": "-DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_VXI11=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 807840,
+    "flash_bytes": 808504,
     "flash_capacity": 1310720,
     "ram_bytes": 82216,
     "ram_capacity": 327680
@@ -424,7 +424,7 @@
     "example": "L7-Application/EspNow",
     "flags": "-DPROTOCORE_ENABLE_ESPNOW=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 613528,
+    "flash_bytes": 613544,
     "flash_capacity": 1310720,
     "ram_bytes": 46592,
     "ram_capacity": 327680
@@ -451,7 +451,7 @@
     "example": "Peripherals/Ethernet",
     "flags": "-DPROTOCORE_ENABLE_ETHERNET=1 -DETH_PHY_TYPE=ETH_PHY_LAN8720 -DETH_PHY_ADDR=1 -DETH_PHY_POWER=-1 -DETH_PHY_MDC=23 -DETH_PHY_MDIO=18 -DETH_CLK_MODE=ETH_CLOCK_GPIO0_IN -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 617272,
+    "flash_bytes": 617744,
     "flash_capacity": 1310720,
     "ram_bytes": 71460,
     "ram_capacity": 327680
@@ -460,7 +460,7 @@
     "example": "Peripherals/EthernetW5500",
     "flags": "-DPROTOCORE_ENABLE_ETHERNET=1 -DPROTOCORE_ETH_W5500=1 -DPROTOCORE_ETH_W5500_CS=7 -DPROTOCORE_ETH_W5500_RST=6 -DPROTOCORE_ETH_W5500_INT=5 -DPROTOCORE_ETH_W5500_SCK=12 -DPROTOCORE_ETH_W5500_MISO=13 -DPROTOCORE_ETH_W5500_MOSI=11 -DMAX_CONNS=4",
     "board": "esp32-s3-devkitc-1",
-    "flash_bytes": 570045,
+    "flash_bytes": 570517,
     "flash_capacity": 3342336,
     "ram_bytes": 143128,
     "ram_capacity": 327680
@@ -494,9 +494,9 @@
     "example": "L7-Application/FileServing",
     "flags": "-DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 850016,
+    "flash_bytes": 850540,
     "flash_capacity": 1310720,
-    "ram_bytes": 87416,
+    "ram_bytes": 83128,
     "ram_capacity": 327680
   },
   "FILE_SERVING+MNT+FLASH_FS+UPLOAD": {
@@ -548,7 +548,7 @@
     "example": "L7-Application/HotSwapStorage",
     "flags": "-DPROTOCORE_ENABLE_HOTSWAP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 909132,
+    "flash_bytes": 909584,
     "flash_capacity": 1310720,
     "ram_bytes": 77808,
     "ram_capacity": 327680
@@ -573,7 +573,7 @@
     "example": "L7-Application/HttpsClient",
     "flags": "-DPROTOCORE_ENABLE_HTTP_CLIENT=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_TLS=1 -DPROTOCORE_ENABLE_TLS_RPK=1 -DPROTOCORE_ENABLE_TLS_CLIENT=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 849928,
+    "flash_bytes": 850400,
     "flash_capacity": 1310720,
     "ram_bytes": 121768,
     "ram_capacity": 327680
@@ -582,7 +582,7 @@
     "example": "L7-Application/Webhook",
     "flags": "-DPROTOCORE_ENABLE_HTTP_CLIENT=1 -DPROTOCORE_ENABLE_WEBHOOK=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 853856,
+    "flash_bytes": 854312,
     "flash_capacity": 1310720,
     "ram_bytes": 107288,
     "ram_capacity": 327680
@@ -722,7 +722,7 @@
     "example": "L7-Application/mDNS",
     "flags": "-DPROTOCORE_ENABLE_MDNS=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 845232,
+    "flash_bytes": 845700,
     "flash_capacity": 1310720,
     "ram_bytes": 87776,
     "ram_capacity": 327680
@@ -731,7 +731,7 @@
     "example": "L7-Application/MdnsAdaptive",
     "flags": "-DPROTOCORE_ENABLE_MDNS=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_PROMISC=1 -DPROTOCORE_ENABLE_WIFI_SNIFFER=1 -DPROTOCORE_ENABLE_MDNS_ADAPTIVE=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 849208,
+    "flash_bytes": 849676,
     "flash_capacity": 1310720,
     "ram_bytes": 88992,
     "ram_capacity": 327680
@@ -767,18 +767,18 @@
     "example": "L7-Application/Mnt",
     "flags": "-DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 845552,
+    "flash_bytes": 846076,
     "flash_capacity": 1310720,
-    "ram_bytes": 85720,
+    "ram_bytes": 81432,
     "ram_capacity": 327680
   },
   "MNT+FLASH_FS+RANGE+FILE_SERVING": {
     "example": "L7-Application/Range",
     "flags": "-DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DPROTOCORE_ENABLE_RANGE=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 850672,
+    "flash_bytes": 851200,
     "flash_capacity": 1310720,
-    "ram_bytes": 87224,
+    "ram_bytes": 83000,
     "ram_capacity": 327680
   },
   "MNT+RANGE+FILE_SERVING": {
@@ -880,7 +880,7 @@
     "example": "L7-Application/TimeSourceFallback",
     "flags": "-DPROTOCORE_ENABLE_NTP=1 -DPROTOCORE_ENABLE_TIME_SOURCE=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 841780,
+    "flash_bytes": 842260,
     "flash_capacity": 1310720,
     "ram_bytes": 85736,
     "ram_capacity": 327680
@@ -889,7 +889,7 @@
     "example": "L7-Application/SNTP",
     "flags": "-DPROTOCORE_ENABLE_NTP=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 842888,
+    "flash_bytes": 843368,
     "flash_capacity": 1310720,
     "ram_bytes": 85752,
     "ram_capacity": 327680
@@ -898,7 +898,7 @@
     "example": "L7-Application/NtpServer",
     "flags": "-DPROTOCORE_ENABLE_NTP_SERVER=1 -DPROTOCORE_ENABLE_TIME_SOURCE=1 -DPROTOCORE_ENABLE_NMEA0183=1 -DPROTOCORE_ENABLE_NTP=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 839776,
+    "flash_bytes": 840236,
     "flash_capacity": 1310720,
     "ram_bytes": 85784,
     "ram_capacity": 327680
@@ -907,7 +907,7 @@
     "example": "L7-Application/OAuth2",
     "flags": "-DPROTOCORE_ENABLE_OAUTH2=1 -DPROTOCORE_ENABLE_HTTP_CLIENT=1 -DPROTOCORE_ENABLE_JSON=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 858700,
+    "flash_bytes": 859168,
     "flash_capacity": 1310720,
     "ram_bytes": 111016,
     "ram_capacity": 327680
@@ -943,7 +943,7 @@
     "example": "L7-Application/Robotics",
     "flags": "-DPROTOCORE_ENABLE_OPCUA=1 -DPROTOCORE_ENABLE_ROBOTICS=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 861920,
+    "flash_bytes": 862396,
     "flash_capacity": 1310720,
     "ram_bytes": 96448,
     "ram_capacity": 327680
@@ -952,7 +952,7 @@
     "example": "L7-Application/Umati",
     "flags": "-DPROTOCORE_ENABLE_OPCUA=1 -DPROTOCORE_ENABLE_UMATI=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 861720,
+    "flash_bytes": 862196,
     "flash_capacity": 1310720,
     "ram_bytes": 96248,
     "ram_capacity": 327680
@@ -961,7 +961,7 @@
     "example": "L7-Application/OTA",
     "flags": "-DPROTOCORE_ENABLE_OTA=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 837504,
+    "flash_bytes": 837980,
     "flash_capacity": 1310720,
     "ram_bytes": 91456,
     "ram_capacity": 327680
@@ -970,7 +970,7 @@
     "example": "L7-Application/OtaRollback",
     "flags": "-DPROTOCORE_ENABLE_OTA_ROLLBACK=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 831372,
+    "flash_bytes": 831840,
     "flash_capacity": 1310720,
     "ram_bytes": 76984,
     "ram_capacity": 327680
@@ -979,7 +979,7 @@
     "example": "L7-Application/PackML",
     "flags": "-DPROTOCORE_ENABLE_PACKML=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 833416,
+    "flash_bytes": 833884,
     "flash_capacity": 1310720,
     "ram_bytes": 77040,
     "ram_capacity": 327680
@@ -988,7 +988,7 @@
     "example": "L7-Application/PartitionMonitor",
     "flags": "-DPROTOCORE_ENABLE_PARTITION_MONITOR=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 832148,
+    "flash_bytes": 832616,
     "flash_capacity": 1310720,
     "ram_bytes": 79096,
     "ram_capacity": 327680
@@ -1033,7 +1033,7 @@
     "example": "L7-Application/PostQuantumSigner",
     "flags": "-DPROTOCORE_ENABLE_PQC_SIG=1 -DPROTOCORE_ENABLE_RNG=1 -DBODY_BUF_SIZE=18432 -DRX_BUF_SIZE=32768 -DMAX_CONNS=1",
     "board": "esp32-s3-devkitc1-n8r8",
-    "flash_bytes": 808132,
+    "flash_bytes": 808596,
     "flash_capacity": 3342336,
     "ram_bytes": 212032,
     "ram_capacity": 327680
@@ -1051,16 +1051,16 @@
     "example": "Peripherals/WifiCapture",
     "flags": "-DPROTOCORE_ENABLE_PROMISC=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_FORWARD=1 -DPROTOCORE_ENABLE_ETHERNET=1 -DETH_PHY_TYPE=ETH_PHY_LAN8720 -DETH_PHY_ADDR=1 -DETH_PHY_POWER=-1 -DETH_PHY_MDC=23 -DETH_PHY_MDIO=18 -DETH_CLK_MODE=ETH_CLOCK_GPIO0_IN -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 780388,
+    "flash_bytes": 780840,
     "flash_capacity": 1310720,
-    "ram_bytes": 63040,
+    "ram_bytes": 62976,
     "ram_capacity": 327680
   },
   "PROVISIONING+UDP+WEB_ASSETS": {
     "example": "L7-Application/Provisioning",
     "flags": "-DPROTOCORE_ENABLE_PROVISIONING=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_WEB_ASSETS=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 841048,
+    "flash_bytes": 841524,
     "flash_capacity": 1310720,
     "ram_bytes": 85352,
     "ram_capacity": 327680
@@ -1078,7 +1078,7 @@
     "example": "L7-Application/RadioPower",
     "flags": "-DPROTOCORE_ENABLE_RADIO_POWER=1 -DPROTOCORE_RADIO_WIFI_PS=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 832588,
+    "flash_bytes": 833056,
     "flash_capacity": 1310720,
     "ram_bytes": 77544,
     "ram_capacity": 327680
@@ -1146,7 +1146,7 @@
     "example": "L7-Application/SimaticSerial",
     "flags": "-DPROTOCORE_ENABLE_SIMATIC=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 834412,
+    "flash_bytes": 834864,
     "flash_capacity": 1310720,
     "ram_bytes": 79144,
     "ram_capacity": 327680
@@ -1162,7 +1162,7 @@
     "example": "L7-Application/SmbFileClient",
     "flags": "-DPROTOCORE_ENABLE_SMB=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 833532,
+    "flash_bytes": 833996,
     "flash_capacity": 1310720,
     "ram_bytes": 89320,
     "ram_capacity": 327680
@@ -1171,7 +1171,7 @@
     "example": "L7-Application/SmtpAlert",
     "flags": "-DPROTOCORE_ENABLE_SMTP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 810016,
+    "flash_bytes": 810672,
     "flash_capacity": 1310720,
     "ram_bytes": 85608,
     "ram_capacity": 327680
@@ -1180,7 +1180,7 @@
     "example": "L7-Application/SnmpTrap",
     "flags": "-DPROTOCORE_ENABLE_SNMP=1 -DPROTOCORE_ENABLE_SNMP_TRAP=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 791596,
+    "flash_bytes": 792036,
     "flash_capacity": 1310720,
     "ram_bytes": 61224,
     "ram_capacity": 327680
@@ -1189,7 +1189,7 @@
     "example": "L7-Application/SNMP",
     "flags": "-DPROTOCORE_ENABLE_SNMP=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 847196,
+    "flash_bytes": 847652,
     "flash_capacity": 1310720,
     "ram_bytes": 98408,
     "ram_capacity": 327680
@@ -1198,7 +1198,7 @@
     "example": "L7-Application/SpaFallback",
     "flags": "-DPROTOCORE_ENABLE_SPA_ROUTER=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 833136,
+    "flash_bytes": 833604,
     "flash_capacity": 1310720,
     "ram_bytes": 77064,
     "ram_capacity": 327680
@@ -1279,7 +1279,7 @@
     "example": "L7-Application/Stats",
     "flags": "-DPROTOCORE_ENABLE_STATS=1 -DPROTOCORE_ENABLE_WEB_ASSETS=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 832420,
+    "flash_bytes": 832872,
     "flash_capacity": 1310720,
     "ram_bytes": 77032,
     "ram_capacity": 327680
@@ -1288,7 +1288,7 @@
     "example": "L7-Application/StatsdMetrics",
     "flags": "-DPROTOCORE_ENABLE_STATSD=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 790928,
+    "flash_bytes": 791376,
     "flash_capacity": 1310720,
     "ram_bytes": 60008,
     "ram_capacity": 327680
@@ -1297,7 +1297,7 @@
     "example": "L7-Application/Syslog",
     "flags": "-DPROTOCORE_ENABLE_SYSLOG=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 838600,
+    "flash_bytes": 839068,
     "flash_capacity": 1310720,
     "ram_bytes": 85928,
     "ram_capacity": 327680
@@ -1306,7 +1306,7 @@
     "example": "L7-Application/Telemetry",
     "flags": "-DPROTOCORE_ENABLE_TELEMETRY=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 840536,
+    "flash_bytes": 841004,
     "flash_capacity": 1310720,
     "ram_bytes": 77288,
     "ram_capacity": 327680
@@ -1367,7 +1367,7 @@
     "example": "L7-Application/Totp",
     "flags": "-DPROTOCORE_ENABLE_TOTP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 832380,
+    "flash_bytes": 832848,
     "flash_capacity": 1310720,
     "ram_bytes": 77272,
     "ram_capacity": 327680
@@ -1376,7 +1376,7 @@
     "example": "L7-Application/TpmSigner",
     "flags": "-DPROTOCORE_ENABLE_TPM=1 -DBODY_BUF_SIZE=4096 -DRX_BUF_SIZE=8192 -DMAX_CONNS=1",
     "board": "esp32dev",
-    "flash_bytes": 870148,
+    "flash_bytes": 870616,
     "flash_capacity": 1310720,
     "ram_bytes": 94100,
     "ram_capacity": 327680
@@ -1385,9 +1385,18 @@
     "example": "L7-Application/UdpTelemetry",
     "flags": "-DPROTOCORE_ENABLE_UDP_TELEMETRY=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 792288,
+    "flash_bytes": 792780,
     "flash_capacity": 1310720,
     "ram_bytes": 59624,
+    "ram_capacity": 327680
+  },
+  "WEBDAV+FILE_SERVING+MNT+FLASH_FS": {
+    "example": "L7-Application/WebDav",
+    "flags": "-DPROTOCORE_ENABLE_WEBDAV=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DMAX_CONNS=3 -DMAX_WS_CONNS=1 -DMAX_SSE_CONNS=1 -DMAX_ROUTES=8",
+    "board": "esp32dev",
+    "flash_bytes": 869260,
+    "flash_capacity": 1310720,
+    "ram_bytes": 117416,
     "ram_capacity": 327680
   },
   "WEBDAV+FILE_SERVING+MNT+FLASH_FS+WEBDAV_MAX_ENTRIES+WEBDAV_BUF_SIZE": {
@@ -1439,7 +1448,7 @@
     "example": "L7-Application/HttpDelivery",
     "flags": "-DPROTOCORE_ENABLE_WEB_ASSETS=1 -DPROTOCORE_ENABLE_HTTP_DELIVERY=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_RANGE=1 -DPROTOCORE_ENABLE_MNT=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 925992,
+    "flash_bytes": 926492,
     "flash_capacity": 1310720,
     "ram_bytes": 83320,
     "ram_capacity": 327680
@@ -1457,7 +1466,7 @@
     "example": "Peripherals/WifiSniffer",
     "flags": "-DPROTOCORE_ENABLE_WIFI_SNIFFER=1 -DPROTOCORE_ENABLE_PROMISC=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 600864,
+    "flash_bytes": 600880,
     "flash_capacity": 1310720,
     "ram_bytes": 47320,
     "ram_capacity": 327680
@@ -1466,7 +1475,7 @@
     "example": "L7-Application/WebSocketClient",
     "flags": "-DPROTOCORE_ENABLE_WS_CLIENT=1 -DPROTOCORE_WS_CLIENT_BUF_SIZE=512 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 825000,
+    "flash_bytes": 825460,
     "flash_capacity": 1310720,
     "ram_bytes": 87792,
     "ram_capacity": 327680
@@ -1475,7 +1484,7 @@
     "example": "L7-Application/PostQuantumUpdateCheck",
     "flags": "-DPROTOCORE_ENABLE_XMSS=1 -DBODY_BUF_SIZE=4096 -DRX_BUF_SIZE=4096 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 841176,
+    "flash_bytes": 841660,
     "flash_capacity": 1310720,
     "ram_bytes": 94120,
     "ram_capacity": 327680
@@ -1565,7 +1574,7 @@
     "example": "L7-Application/MediaStreaming",
     "flags": "-DMAX_CONNS=4",
     "board": "esp32-s3-devkitc-1",
-    "flash_bytes": 906804,
+    "flash_bytes": 907276,
     "flash_capacity": 3342336,
     "ram_bytes": 161584,
     "ram_capacity": 327680
@@ -1574,7 +1583,7 @@
     "example": "L7-Application/Middleware",
     "flags": "-DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 831404,
+    "flash_bytes": 831884,
     "flash_capacity": 1310720,
     "ram_bytes": 76968,
     "ram_capacity": 327680
@@ -1583,7 +1592,7 @@
     "example": "L7-Application/NetEgress",
     "flags": "-DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 831396,
+    "flash_bytes": 831864,
     "flash_capacity": 1310720,
     "ram_bytes": 76968,
     "ram_capacity": 327680
@@ -1610,7 +1619,7 @@
     "example": "L7-Application/ResponseHeaders",
     "flags": "-DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 831572,
+    "flash_bytes": 832052,
     "flash_capacity": 1310720,
     "ram_bytes": 76968,
     "ram_capacity": 327680
@@ -1637,7 +1646,7 @@
     "example": "L7-Application/Templating",
     "flags": "-DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 832580,
+    "flash_bytes": 833048,
     "flash_capacity": 1310720,
     "ram_bytes": 77000,
     "ram_capacity": 327680
