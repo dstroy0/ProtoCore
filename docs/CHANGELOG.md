@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`ffdb567`](https://github.com/dstroy0/ProtoCore/commit/ffdb567776a0e8d61e16b2791e5eec002d80e4d3))
 - update CHANGELOG.md [skip ci] ([`8322b1f`](https://github.com/dstroy0/ProtoCore/commit/8322b1f8fff01a167925131436822c5660c01eb1))
 - update CHANGELOG.md [skip ci] ([`cde8f65`](https://github.com/dstroy0/ProtoCore/commit/cde8f65ed44efb69fc343c742ece755518b92871))
 - update CHANGELOG.md [skip ci] ([`9a119d6`](https://github.com/dstroy0/ProtoCore/commit/9a119d68187385568448968e70076255ce332f40))
@@ -22,6 +23,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The list of a WebDAV directory has each member, and the library uses the new main of idemIP. ([`655b9a6`](https://github.com/dstroy0/ProtoCore/commit/655b9a6ca997bfa716a6384df20ad918aaa815f0))
 - The tables of the flash filesystem go into the second RAM segment of the classic ESP32. ([`2512f19`](https://github.com/dstroy0/ProtoCore/commit/2512f19fa1d47bcaf9308678e7c60a44ec2163aa))
 - The QUIC server measures its path as RFC 9002 tells, and the ETag of a file is steady where the storage has no version. ([`86ecdf9`](https://github.com/dstroy0/ProtoCore/commit/86ecdf9093274a289c4b34d94fcadb78752a0053))
 - The table of the test environments has only the environments of the tree. ([`b30c198`](https://github.com/dstroy0/ProtoCore/commit/b30c198f2f3ec1e46205c1eae6c4e6527ebd4262))
