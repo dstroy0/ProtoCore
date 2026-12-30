@@ -2404,7 +2404,6 @@ workflow makes this table again from `docs/footprints.json`.
 | `core/Templating` | `L7-Application/Templating` | 832,580 | 77,000 |
 | `RADIO_POWER+RADIO_WIFI_PS` | `L7-Application/RadioPower` | 832,588 | 77,544 |
 | `IP_ALLOWLIST` | `L4-Transport/IpAllowlist` | 832,640 | 77,032 |
-| `DIAG` | `L7-Application/Diagnostics` | 832,884 | 76,968 |
 | `MODBUS` | `L7-Application/ModbusTcp` | 832,900 | 78,376 |
 | `SPA_ROUTER` | `L7-Application/SpaFallback` | 833,136 | 77,064 |
 | `MULTIPART` | `L6-Presentation/Multipart` | 833,188 | 76,984 |
@@ -2420,6 +2419,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `JSON` | `L6-Presentation/Json` | 834,352 | 77,240 |
 | `SIMATIC` | `L7-Application/SimaticSerial` | 834,412 | 79,144 |
 | `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 834,560 | 77,096 |
+| `DIAG` | `Foundation/Configuration` | 834,592 | 76,968 |
 | `GPIO_MAP` | `L7-Application/GpioMap` | 834,648 | 77,096 |
 | `MODBUS+MODBUS_MASTER` | `L7-Application/ModbusScan` | 834,848 | 78,392 |
 | `POWER_MGMT` | `L7-Application/PowerGovernor` | 834,876 | 77,612 |
