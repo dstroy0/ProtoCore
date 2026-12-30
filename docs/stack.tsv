@@ -511,19 +511,22 @@ src/network_drivers/presentation/presentation.c:protocore_http_conn_span	56	(*pe
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_alert	8	none
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_app_read_keys	8	none
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_app_write_keys	8	none
-src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_control	1384	none
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_control	1400	none
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_established	8	none
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_greet	1848	(*buf_release) 448; (*temporary_buf_alloc) 448
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_init	504	none
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_is_app	16	none
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_local_cid	424	none
-src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_on_timeout	1352	none
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_on_timeout	1416	none
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_open_app	2560	(*buf_release) 944; (*spat.from) 944
-src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_process	4576	(*buf_release) 2960; (*spat.from) 2960
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_probe	1352	none
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_process	4560	(*buf_release) 2944; (*spat.from) 2944
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_seal_app	1256	none
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_timeout_ms	8	none
+src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:protocore_dtls_handshake_ack_at	16	none
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:protocore_dtls_handshake_ack_build	24	none
-src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:protocore_dtls_handshake_ack_parse	16	none
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:protocore_dtls_handshake_cookie_make	1224	none
+src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:protocore_dtls_handshake_cookie_time	16	none
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:protocore_dtls_handshake_cookie_verify	1224	none
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:protocore_dtls_handshake_frag_build	424	none
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:protocore_dtls_handshake_header_parse	8	none
@@ -2016,12 +2019,12 @@ src/services/iot/coap/coap/coap.c:protocore_coap_process	944	(*handler) 376
 src/services/iot/coap/coap/coap.c:protocore_coap_process_observe	936	(*handler) 368
 src/services/iot/coap/coap/coap.c:protocore_coap_reset	296	none
 src/services/iot/coap/coap/coap.c:protocore_coap_span	56	(*persistent_buf_alloc) 48
-src/services/iot/coap/coaps/coaps.c:protocore_coaps_process	4720	(*buf_release) 3104; (*handler) 520; (*persistent_buf_alloc) 192; (*spat.from) 3104; (*temporary_buf_alloc) 144
+src/services/iot/coap/coaps/coaps.c:protocore_coaps_process	4720	(*buf_release) 3104; (*handler) 536; (*persistent_buf_alloc) 208; (*spat.from) 3104; (*temporary_buf_alloc) 160
 src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_active_conns	8	none
 src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_begin	520	(*persistent_buf_alloc) 176; pointer 432
-src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_poll	5056	(*buf_release) 3440; (*handler) 856; (*persistent_buf_alloc) 528; (*rng) 336; (*spat.from) 3440; (*temporary_buf_alloc) 480; pointer 656
+src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_poll	4960	(*buf_release) 3344; (*handler) 776; (*persistent_buf_alloc) 448; (*rng) 352; (*spat.from) 3344; (*temporary_buf_alloc) 688; pointer 608
 src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_span	56	(*persistent_buf_alloc) 48
-src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_stop	8	none
+src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_stop	32	none
 src/services/iot/dds/dds.c:protocore_rtps_header	424	none
 src/services/iot/dds/dds.c:protocore_rtps_parse	32	(*on_submessage) 32
 src/services/iot/dds/dds.c:protocore_rtps_submessage	424	none

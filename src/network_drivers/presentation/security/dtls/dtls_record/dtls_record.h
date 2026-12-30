@@ -85,6 +85,7 @@ typedef struct
     EMBED_ALIGN(IDEMIP_ALIGN)
     embed_u8 sequence_key[IDEMIP_AES128_WORK_BYTES]; ///< the expanded key that encrypts the sequence number (sec 4.2.3)
     embed_u8 iv[12];                                 ///< AEAD write IV (per-record nonce = iv XOR sequence_number)
+    embed_bool ready; ///< the keys are in place. If not, no record goes out and none opens
 } DtlsRecordKeys;
 
 /** @brief Parsed view of a DTLSPlaintext record (fields point into the caller's buffer). */

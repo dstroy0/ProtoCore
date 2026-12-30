@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -162,7 +162,7 @@ void test_hs_reasm_conflicting_overlap_aborts(void)
     DtlsHsReasm r;
     DtlsHandshake.reasm_init(dtls_handshake_work, &r, 1, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_EQUAL_INT(0, feed(&r, 1, 1, 100, 0, body, 60));
-    TEST_ASSERT_EQUAL_INT(-1, feed(&r, 1, 1, 100, 30, other, 40));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DTLS_REASM_CHANGED, feed(&r, 1, 1, 100, 30, other, 40));
 
     DtlsHandshake.reasm_init(dtls_handshake_work, &r, 1, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_EQUAL_INT(0, feed(&r, 1, 1, 100, 0, body, 60));
@@ -240,49 +240,32 @@ void test_ack_roundtrip(void)
     TEST_ASSERT_EQUAL_UINT8(0x02, out[9]);
     TEST_ASSERT_EQUAL_UINT8(0x05, out[17]);
 
-    DtlsRecordNumber back[4];
-    embed_word count = 0;
-    embed_bool dtls_handshake_ok = DtlsHandshake.ack_parse(dtls_handshake_work, out, n, back, 4, &count);
-    TEST_ASSERT_TRUE(dtls_handshake_ok);
-    TEST_ASSERT_EQUAL_size_t(3, count);
-    for (unsigned i = 0; i < 3; i++)
+    DtlsRecordNumber back;
+    for (embed_word i = 0u; i < 3u; i++)
     {
-        TEST_ASSERT_EQUAL_UINT64(in[i].epoch, back[i].epoch);
-        TEST_ASSERT_EQUAL_UINT64(in[i].seq, back[i].seq);
+        TEST_ASSERT_TRUE(DtlsHandshake.ack_at(dtls_handshake_work, out, n, i, &back));
+        TEST_ASSERT_EQUAL_UINT64(in[i].epoch, back.epoch);
+        TEST_ASSERT_EQUAL_UINT64(in[i].seq, back.seq);
     }
+    TEST_ASSERT_FALSE(DtlsHandshake.ack_at(dtls_handshake_work, out, n, 3u, &back));
 
+    // RFC 9147 sec 7.1: an ACK can have no record numbers
     dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, EMBED_NULL, 0, out, EMBED_SIZEOF(out));
-    n = dtls_handshake_n;
-    TEST_ASSERT_EQUAL_size_t(2, n);
-    dtls_handshake_ok = DtlsHandshake.ack_parse(dtls_handshake_work, out, n, back, 4, &count);
-    TEST_ASSERT_TRUE(dtls_handshake_ok);
-    TEST_ASSERT_EQUAL_size_t(0, count);
+    TEST_ASSERT_EQUAL_size_t(2, dtls_handshake_n);
+    TEST_ASSERT_FALSE(DtlsHandshake.ack_at(dtls_handshake_work, out, dtls_handshake_n, 0u, &back));
 }
 
-void test_ack_parse_rejects(void)
+void test_a_malformed_ack_gives_no_number(void)
 {
-    DtlsRecordNumber out[4];
-    embed_word count = 0;
-    embed_u8 buf[64];
-
-    embed_bool dtls_handshake_ok = DtlsHandshake.ack_parse(dtls_handshake_work, buf, 1, out, 4, &count);
-    TEST_ASSERT_FALSE(dtls_handshake_ok);
-
-    buf[0] = 0x00;
-    buf[1] = 0x08;
-    dtls_handshake_ok = DtlsHandshake.ack_parse(dtls_handshake_work, buf, 10, out, 4, &count);
-    TEST_ASSERT_FALSE(dtls_handshake_ok);
-
-    buf[0] = 0x00;
-    buf[1] = 0x10;
-    dtls_handshake_ok = DtlsHandshake.ack_parse(dtls_handshake_work, buf, 10, out, 4, &count);
-    TEST_ASSERT_FALSE(dtls_handshake_ok);
-
-    DtlsRecordNumber many[3] = {{0, 1}, {0, 2}, {0, 3}};
-    embed_word dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, many, 3, buf, EMBED_SIZEOF(buf));
-    embed_word n = dtls_handshake_n;
-    dtls_handshake_ok = DtlsHandshake.ack_parse(dtls_handshake_work, buf, n, out, 2, &count);
-    TEST_ASSERT_FALSE(dtls_handshake_ok);
+    DtlsRecordNumber out;
+    embed_u8 buf[64] = {0u};
+    TEST_ASSERT_FALSE(DtlsHandshake.ack_at(dtls_handshake_work, buf, 1u, 0u, &out)); // half of a length
+    buf[1] = 0x08u;
+    TEST_ASSERT_FALSE(DtlsHandshake.ack_at(dtls_handshake_work, buf, 10u, 0u, &out)); // half of a number
+    buf[1] = 0x10u;
+    TEST_ASSERT_FALSE(DtlsHandshake.ack_at(dtls_handshake_work, buf, 10u, 0u, &out)); // a list that ends early
+    TEST_ASSERT_FALSE(DtlsHandshake.ack_at(dtls_handshake_work, buf, 19u, 0u, &out)); // one octet too many
+    TEST_ASSERT_TRUE(DtlsHandshake.ack_at(dtls_handshake_work, buf, 18u, 0u, &out));
 }
 
 static const embed_u8 COOKIE_KEY[32] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a,

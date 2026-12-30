@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -595,6 +595,7 @@ void protocore_tls13_msg_parse_client_hello(const embed_u8 *work)
         // abort the handshake with an illegal_parameter alert." The cookie goes in the extension.
         if (cookie_len != 0)
         {
+            out->has_legacy_cookie = EMBED_TRUE;
             Tls13MsgV.ok = EMBED_FALSE;
             return;
         }
@@ -1313,10 +1314,14 @@ void protocore_tls13_msg_build_hello_retry_request(const embed_u8 *work)
     w_u16(&w, TLS_EXT_SUPPORTED_VERSIONS);
     w_u16(&w, 2);
     w_u16(&w, dtls ? PROTOCORE_TLS_VERSION_DTLS_1_3 : TLS_VERSION_1_3);
-    // key_share (HelloRetryRequest form) -> just the selected group (RFC 8446 §4.2.8).
-    w_u16(&w, TLS_EXT_KEY_SHARE);
-    w_u16(&w, 2);
-    w_u16(&w, selected_group);
+    // key_share (HelloRetryRequest form) -> just the selected group (RFC 8446 §4.2.8). A client that sent the share of
+    // that group refuses the extension. Thus group 0 leaves it out.
+    if (selected_group != 0u)
+    {
+        w_u16(&w, TLS_EXT_KEY_SHARE);
+        w_u16(&w, 2);
+        w_u16(&w, selected_group);
+    }
     // cookie -> the return-routability token the client must echo (RFC 8446 §4.2.2).
     if (cookie_len)
     {

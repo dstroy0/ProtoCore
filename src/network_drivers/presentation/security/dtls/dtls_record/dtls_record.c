@@ -93,6 +93,7 @@ void protocore_dtls_record_keys_derive(const embed_u8 *work, DtlsRecordKeys *out
 {
     out->cipher = cipher;
     out->epoch = epoch;
+    out->ready = EMBED_FALSE;
     // AEAD_AES_128_GCM: 16-byte key, 12-byte IV, 16-byte sequence-number key. The DTLS 1.3 variant
     // carries the "dtls13" HKDF-Expand-Label prefix (RFC 9147 §4.2.3 / §5.9).
     // The key becomes a keyed context here and the raw bytes are wiped; nothing downstream wants them.
@@ -123,6 +124,7 @@ void protocore_dtls_record_keys_derive(const embed_u8 *work, DtlsRecordKeys *out
     expand_label(work, ws.buf, secret, "iv", out->iv, EMBED_SIZEOF(out->iv));
     expand_label(work, ws.buf, secret, "sn", snk.buf, IDEMIP_AES128_KEY_LEN);
     (void)aes.key(out->sequence_key, snk.buf, IDEMIP_AES128_KEY_LEN); // the key length is right
+    out->ready = EMBED_TRUE;
     protocore_secure_guard()->buf_release(snk.buf, protocore_secure_owner());
     protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
     protocore_secure_guard()->buf_release(k.buf, protocore_secure_owner());
@@ -200,7 +202,7 @@ embed_word protocore_dtls_record_protect(const embed_u8 *work, DtlsRecordKeys *k
 {
     (void)work;
 
-    if (keys->cipher != DTLS_CIPHER_AES_128_GCM_SHA256)
+    if (!keys->ready)
     {
         return 0;
     }
@@ -274,7 +276,7 @@ embed_bool protocore_dtls_record_unprotect(const embed_u8 *work, DtlsRecordKeys 
     embed_bool ok = EMBED_FALSE;
     (void)work;
 
-    if (keys->cipher != DTLS_CIPHER_AES_128_GCM_SHA256 || rec_len < 1)
+    if (!keys->ready || rec_len < 1)
     {
         return EMBED_FALSE;
     }

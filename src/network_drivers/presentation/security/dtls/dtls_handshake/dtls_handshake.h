@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_DTLS_HANDSHAKE_H
@@ -12,25 +12,22 @@ EMBED_BEGIN_DECLS
  * @file dtls_handshake.h
  * @brief DTLS 1.3 handshake framing and reliability (RFC 9147 §5, §7).
  *
- * The datagram-reliability layer that sits between the DTLS record layer (protocore_dtls_record) and the
- * reused TLS 1.3 message builders (protocore_tls13_msg). TLS 1.3 assumes an in-order reliable byte stream;
- * DTLS carries the same handshake messages over lossy, reorderable datagrams. Thus each message gains
- * a 12-byte DTLS handshake header (RFC 9147 §5.2) that lets a fragment be placed independently of
- * the record that carried it, and lost flights are recovered with acknowledgements (§7) and not
- * TCP retransmission.
+ * TLS 1.3 needs a stream of bytes in order, and a datagram can come late, two times, or not at all. Thus each handshake
+ * message has a DTLS header of 12 bytes (RFC 9147 §5.2). It gives the place of a fragment in its message, and the place
+ * of the message in the handshake. The ACK of §7 tells the sender what arrived.
  *
- * This file is pure framing - no crypto state, no sockets. It provides:
+ * This file has no keys and no sockets. It has:
  * - the 12-byte handshake header (@ref protocore_dtls_handshake_header_parse / @ref
- * protocore_dtls_handshake_frag_build);
- * - overlap-tolerant message reassembly (@ref DtlsHsReasm), modelled on the QUIC CRYPTO-stream
- * reassembler - a fragment may arrive split, duplicated, or overlapping (§5.4);
- * - the ACK message (@ref protocore_dtls_handshake_ack_build / @ref protocore_dtls_handshake_ack_parse, content type
- * 26, §7);
- * - the stateless HelloRetryRequest cookie (@ref protocore_dtls_handshake_cookie_make / @ref
- * protocore_dtls_handshake_cookie_verify, the §5.1 return-routability / anti-amplification defense).
+ * protocore_dtls_handshake_frag_build)
+ * - the reassembly of a message (@ref DtlsHsReasm), whose fragments can come in any order and can have bytes in common
+ * (§5.5)
+ * - the ACK message (@ref protocore_dtls_handshake_ack_build / @ref protocore_dtls_handshake_ack_at, content type 26,
+ * §7)
+ * - the stateless cookie of the HelloRetryRequest (@ref protocore_dtls_handshake_cookie_make / @ref
+ * protocore_dtls_handshake_cookie_verify, §5.1)
  *
- * The handshake state machine that drives these (flights, epochs, PTO) is protocore_dtls_conn. The TLS 1.3
- * message bodies and key schedule are reused verbatim from the HTTP/3 stack (protocore_tls13_msg, protocore_tls13_kdf).
+ * The state machine of the handshake is in dtls_conn. The TLS 1.3 message bodies and the key schedule are in tls13_msg
+ * and tls13_kdf.
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
@@ -39,25 +36,28 @@ EMBED_BEGIN_DECLS
  * @date    2026
  */
 
-// PROTOCORE_DTLS_HANDSHAKE_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert. Thus a feature
-// combination that does not fit fails to compile and not overrunning at run time.
+// PROTOCORE_DTLS_HANDSHAKE_BORROW is the count of the bytes that this module works out of. The configuration has it,
+// and the sum of the arena has it too. A static_assert proves its size and its offset. Thus a set of features that does
+// not fit does not compile.
 
 /** @brief DTLS handshake header length: msg_type(1) + length(3) + message_seq(2) + fragment_offset(3)
  *         + fragment_length(3) = 12 bytes (RFC 9147 §5.2). */
 #define PROTOCORE_DTLS_HS_HDR_LEN 12
 
-/** @brief message_hash synthetic-message type used when wrapping ClientHello1 for a HelloRetryRequest
- *         transcript (RFC 8446 §4.4.1). Framing constant; the transcript itself lives in protocore_dtls_conn. */
+/** @brief The type of the message_hash message, which takes the place of the first ClientHello in the transcript after
+ * a HelloRetryRequest (RFC 8446 §4.4.1). */
 #define PROTOCORE_DTLS_HS_TYPE_MESSAGE_HASH 254
 
-/** @brief Max distinct byte ranges tracked while reassembling one message (bounds the work an
- *         adversary can force by sending maximally fragmented flights). */
+/** @brief The most byte ranges with gaps between them in one message. The bound limits the work that small fragments of
+ *         an attacker can cause. */
 #define PROTOCORE_DTLS_HS_REASM_MAX_RANGES 8
 
 /** @brief Maximum cookie length this implementation emits / accepts. Overhead is 43 bytes
  *         (version + timestamp + payload_len + HMAC); the rest is available for the payload. */
 #define PROTOCORE_DTLS_COOKIE_MAX 128
+
+/** @brief The refusal of a fragment whose bytes are not those that came before it (sec 5.5). */
+#define PROTOCORE_DTLS_REASM_CHANGED (-2)
 
 /** @brief Parsed view of one DTLS handshake message fragment (fields point into the caller buffer). */
 typedef struct
@@ -73,15 +73,14 @@ typedef struct
 /**
  * @brief Reassembles the fragments of a single handshake message into a contiguous body.
  *
- * Fragments may arrive out of order, duplicated, or with overlapping ranges (RFC 9147 §5.4 requires
- * an implementation to handle overlap). Received byte ranges are merged into a bounded interval list;
- * the message is complete when a single interval covers [0, length).
+ * A fragment can come late, two times, or with bytes that another one has (RFC 9147 §5.5). The list has the byte ranges
+ * that arrived. The message is complete when one range covers [0, length).
  */
 typedef struct
 {
-    embed_bool active;   ///< false until the first fragment of the target message is seen
+    embed_bool active;   ///< the first fragment of the message arrived
     embed_bool have_len; ///< true once a fragment established the full message length
-    embed_u8 msg_type;   ///< HandshakeType of the message being reassembled
+    embed_u8 msg_type;   ///< HandshakeType of the message
     embed_u16 msg_seq;   ///< the message sequence number this reassembler accepts
     embed_u32 length;    ///< full body length (from the first non-empty fragment)
     embed_u8 *buf;       ///< caller-provided body buffer (>= length bytes)
@@ -108,15 +107,15 @@ typedef struct
     void (*reasm_init)(const embed_u8 *, DtlsHsReasm *, embed_u16, embed_u8 *, embed_word);
     int (*reasm_add)(const embed_u8 *, DtlsHsReasm *, const DtlsHsHeader *);
     embed_word (*ack_build)(const embed_u8 *, const DtlsRecordNumber *, embed_word, embed_u8 *, embed_word);
-    embed_bool (*ack_parse)(const embed_u8 *, const embed_u8 *, embed_word, DtlsRecordNumber *, embed_word,
-                            embed_word *);
+    embed_bool (*ack_at)(const embed_u8 *, const embed_u8 *, embed_word, embed_word, DtlsRecordNumber *);
     embed_word (*cookie_make)(const embed_u8 *, embed_u8 *, const embed_u8 *, embed_u64, const embed_u8 *, embed_word,
                               const embed_u8 *, embed_word, embed_u8 *, embed_word);
     embed_bool (*cookie_verify)(const embed_u8 *, embed_u8 *, const embed_u8 *, embed_u64, embed_u64, const embed_u8 *,
                                 embed_word, const embed_u8 *, embed_word, embed_u8 *, embed_word, embed_word *);
+    embed_u64 (*cookie_time)(const embed_u8 *, const embed_u8 *);
 } DtlsHandshakeNs;
-PROTOCORE_NS_LAYOUT(DtlsHandshakeNs, header_parse, frag_build, reasm_init, reasm_add, ack_build, ack_parse, cookie_make,
-                    cookie_verify);
+PROTOCORE_NS_LAYOUT(DtlsHandshakeNs, header_parse, frag_build, reasm_init, reasm_add, ack_build, ack_at, cookie_make,
+                    cookie_verify, cookie_time);
 
 /**
  * @brief The 12-byte DTLS handshake header; bytes consumed, or 0 if truncated.
@@ -159,7 +158,8 @@ void protocore_dtls_handshake_reasm_init(const embed_u8 *work, DtlsHsReasm *r, e
  * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param r R
  * @param frag Frag
- * @return 1 when the message is whole, 0 when it is not yet whole, and -1 when it refuses the fragment.
+ * @return 1 when the message is whole, and 0 when it is not yet whole. A refusal is -1, or
+ *         @ref PROTOCORE_DTLS_REASM_CHANGED for bytes that changed.
  */
 int protocore_dtls_handshake_reasm_add(const embed_u8 *work, DtlsHsReasm *r, const DtlsHsHeader *frag);
 /**
@@ -174,17 +174,16 @@ int protocore_dtls_handshake_reasm_add(const embed_u8 *work, DtlsHsReasm *r, con
 embed_word protocore_dtls_handshake_ack_build(const embed_u8 *work, const DtlsRecordNumber *nums, embed_word count,
                                               embed_u8 *out, embed_word out_cap);
 /**
- * @brief The same body back into at most out_cap record numbers.
+ * @brief One record number of an ACK body (RFC 9147 sec 7). A list has as many numbers as its sender put there.
  * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
- * @param body Body
- * @param len Len
- * @param out Out
- * @param out_cap Out cap
- * @param out_count Out count
- * @return EMBED_TRUE on success.
+ * @param body the body of the ACK
+ * @param len its length
+ * @param index the position of the number in the list
+ * @param out the number
+ * @return EMBED_FALSE past the end of the list, and for a body that is not well formed.
  */
-embed_bool protocore_dtls_handshake_ack_parse(const embed_u8 *work, const embed_u8 *body, embed_word len,
-                                              DtlsRecordNumber *out, embed_word out_cap, embed_word *out_count);
+embed_bool protocore_dtls_handshake_ack_at(const embed_u8 *work, const embed_u8 *body, embed_word len, embed_word index,
+                                           DtlsRecordNumber *out);
 /**
  * @brief A stateless HelloRetryRequest cookie bound to the client address.
  * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -226,15 +225,24 @@ embed_bool protocore_dtls_handshake_cookie_verify(const embed_u8 *work, embed_u8
                                                   const embed_u8 *cookie, embed_word cookie_len, embed_u8 *payload_out,
                                                   embed_word payload_cap, embed_word *payload_len_out);
 
+/**
+ * @brief The time at which this server made a cookie that cookie_verify accepted.
+ * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param cookie the cookie
+ * @return the clock at that time, in milliseconds.
+ */
+embed_u64 protocore_dtls_handshake_cookie_time(const embed_u8 *work, const embed_u8 *cookie);
+
 /** @brief Module namespace. */
 PROTOCORE_NS DtlsHandshakeNs DtlsHandshake PROTOCORE_UNUSED = {.header_parse = protocore_dtls_handshake_header_parse,
                                                                .frag_build = protocore_dtls_handshake_frag_build,
                                                                .reasm_init = protocore_dtls_handshake_reasm_init,
                                                                .reasm_add = protocore_dtls_handshake_reasm_add,
                                                                .ack_build = protocore_dtls_handshake_ack_build,
-                                                               .ack_parse = protocore_dtls_handshake_ack_parse,
+                                                               .ack_at = protocore_dtls_handshake_ack_at,
                                                                .cookie_make = protocore_dtls_handshake_cookie_make,
-                                                               .cookie_verify = protocore_dtls_handshake_cookie_verify};
+                                                               .cookie_verify = protocore_dtls_handshake_cookie_verify,
+                                                               .cookie_time = protocore_dtls_handshake_cookie_time};
 
 EMBED_END_DECLS
 

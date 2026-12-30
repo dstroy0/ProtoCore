@@ -111,9 +111,10 @@ typedef struct
     embed_word sni_len;
     const embed_u8 *cookie; ///< cookie extension body echoed after a HelloRetryRequest (or EMBED_NULL); DTLS §5.1
     embed_word cookie_len;
-    embed_bool has_conn_id;  ///< the connection_id extension was present (RFC 9146 / RFC 9147 §9)
-    const embed_u8 *conn_id; ///< the CID the client wants the server to use in records sent to it (may be empty)
-    embed_word conn_id_len;  ///< length of @c conn_id (0..255; 0 = the client wants a zero-length CID)
+    embed_bool has_legacy_cookie; ///< the parse stopped at a legacy_cookie with bytes in it (RFC 9147 sec 5.3)
+    embed_bool has_conn_id;       ///< the connection_id extension was present (RFC 9146 / RFC 9147 §9)
+    const embed_u8 *conn_id;      ///< the CID the client wants the server to use in records sent to it (may be empty)
+    embed_word conn_id_len;       ///< length of @c conn_id (0..255; 0 = the client wants a zero-length CID)
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     embed_bool offers_psk_dhe_ke;   ///< psk_key_exchange_modes (RFC 8446 sec 4.2.9) lists psk_dhe_ke
     const embed_u8 *psk_identity;   ///< the first PskIdentity identity of pre_shared_key, a view into the message

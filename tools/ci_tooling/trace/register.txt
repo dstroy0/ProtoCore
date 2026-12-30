@@ -236,7 +236,36 @@ src/network_drivers/presentation/presentation.c:protocore_http_conn_keepalive_ev
 src/network_drivers/presentation/presentation.c:protocore_http_conn_parse c5a0770b80af 4626468cbf46
 src/network_drivers/presentation/presentation.c:tls_data 9962ab790a2a d3d5e959b354
 src/network_drivers/presentation/presentation.c:tls_end b4b01b1b2a3c d3d5e959b354
-src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:protocore_dtls_handshake_reasm_add ea446c9e7ca6 -
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:app_put 13a9b7f53ef7 9cb93bb1d20e
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:ciphertext_record_len 04518e670fc3 5203b4ee4560
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:datagram_room 323e960f2ceb 9cb93bb1d20e
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:fail c1abc80813cf 129651e0285b
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_ack e7778bc62db9 05749544955a
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_add 716a0cca21f9 129651e0285b
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_again 43445c25cfb1 05749544955a
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_answered 07067ec9a968 05749544955a
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_arm d11ac65a4512 49bc640f08a1
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_cut 3a70163cc147 05749544955a
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_entry 077c5f7bebb9 05749544955a
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_open 34dff76641af 05749544955a
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_reset cde814415e58 129651e0285b
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_send 5ee49df7ccf1 8e9423d0451d
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:fragment_count bb9ee0414dc5 568b6b5692d9
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:fragment_room c1aabd52d52e 568b6b5692d9
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:handle_client_hello f160808b42a3 129651e0285b
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:hello_read 73b9b0c12b7e 129651e0285b
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:hello_retry 03bcc679be94 129651e0285b
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:post_begin 86fde0ce2f6c 9cb93bb1d20e
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:post_put b649802c440c 9cb93bb1d20e
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:process_ack a01be6918e23 05749544955a
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_negotiate_conn_id e7b5503fbf80 129651e0285b
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_probe 8a36e5ff0eb3 9cb93bb1d20e
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:reasm_alert a71d80c7cf3c -
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:retry_build 6181afd32d77 129651e0285b
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:snapshot 9d0d07e07d21 129651e0285b
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:transcript_add 389f788a771c 129651e0285b
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:transcript_start 7b8aae49f979 129651e0285b
+src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:protocore_dtls_handshake_reasm_add 860fe3711a81 -
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:reasm_merge 6ba1e4bec7dd -
 src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.c:protocore_dtls_record_plaintext_parse 93507f27127c -
 src/network_drivers/presentation/ssh/connection/connection.c:build_close_chan 2dd81b8f0836 f7f0b2faeffe
@@ -267,7 +296,7 @@ src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_pre_shared_key a933d3cd878b 
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_server_name 60b5ab52309a 39539ffd3e1a
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_certificate 220aab0cf55c f4299524229b
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_client_hello 8129edb9e4a4 39539ffd3e1a
-src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_client_hello 9a9e13f846ba 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_client_hello c94153466ffa 39539ffd3e1a
 src/network_drivers/tls/tls13_msg/tls13_msg.c:r_extension 46a767e5283c 39539ffd3e1a
 src/network_drivers/tls/tls13_msg/tls13_msg.c:r_take 94e94a61bbe8 39539ffd3e1a
 src/network_drivers/tls/tls13_msg/tls13_msg.c:r_u16 9cfc52969e39 39539ffd3e1a
@@ -454,6 +483,15 @@ src/services/iot/coap/coap/coap.c:seg_append a8c044e3a909 -
 src/services/iot/coap/coap/coap.c:text_eq a73539cbd1e5 -
 src/services/iot/coap/coap/coap.c:transfer_begin ffdc52645494 -
 src/services/iot/coap/coap/coap.c:transfer_own d615a32a7e60 -
+src/services/iot/coap/coaps_server/coaps_server.c:alloc_slot a77045716353 64e99b6b7e21
+src/services/iot/coap/coaps_server/coaps_server.c:greet_peer a7a2ebca492d 64e99b6b7e21
+src/services/iot/coap/coaps_server/coaps_server.c:is_starting f3e15850bce9 64e99b6b7e21
+src/services/iot/coap/coaps_server/coaps_server.c:open_conn 95719d03e1da 64e99b6b7e21
+src/services/iot/coap/coaps_server/coaps_server.c:same_peer 25842afce66c 64e99b6b7e21
+src/services/iot/coap/coaps_server/coaps_server.c:serialize_peer 86a3dbaaa1fc 64e99b6b7e21
+src/services/iot/coap/coaps_server/coaps_server.c:server_send 731f00326fbc 64e99b6b7e21
+src/services/iot/coap/coaps_server/coaps_server.c:slot_by_peer 9b6c8e041c17 64e99b6b7e21
+src/services/iot/coap/coaps_server/coaps_server.c:slot_release 213736506b08 64e99b6b7e21
 src/services/net/flow_export/flow_export.c:patch_u16 d85b312a91ab -
 src/services/net/flow_export/flow_export.c:protocore_flow_export_data_set_end c44b85f15bf4 -
 src/services/net/flow_export/flow_export.c:put_zero ac00498693a8 -
@@ -1288,18 +1326,21 @@ test_coaps.test_coaps_forwards_handshake
 test_coaps.test_coaps_no_coap_response
 test_coaps.test_coaps_non_app_record
 test_coaps.test_coaps_wrong_epoch_record
+test_coaps_server.test_a_bad_hello_in_fragments_gets_its_alert
+test_coaps_server.test_a_client_hello_in_fragments
 test_coaps_server.test_a_client_that_closes_frees_its_slot
 test_coaps_server.test_a_cookie_names_the_address_of_its_client
 test_coaps_server.test_a_full_pool_keeps_the_datagram
 test_coaps_server.test_a_refused_send_keeps_the_slot
 test_coaps_server.test_a_server_with_no_sink
+test_coaps_server.test_a_silent_client_frees_its_slot
+test_coaps_server.test_a_test_is_for_one_address
 test_coaps_server.test_a_zero_length_datagram_is_dropped
 test_coaps_server.test_begin_rejects_invalid_cfg
-test_coaps_server.test_cid_address_migration
-test_coaps_server.test_cid_migration_same_port_different_ip
 test_coaps_server.test_cid_no_migration_when_address_unchanged
 test_coaps_server.test_clock
 test_coaps_server.test_fatal_handshake_frees_slot
+test_coaps_server.test_fragments_do_not_fill_the_pool
 test_coaps_server.test_idle_reap
 test_coaps_server.test_ingest_addr_copy_edges
 test_coaps_server.test_ingest_rejects_bad_len
@@ -1308,8 +1349,8 @@ test_coaps_server.test_malformed_peer_addr
 test_coaps_server.test_one_borrow_has_the_ring
 test_coaps_server.test_poll_when_stopped
 test_coaps_server.test_pool_full_rejects_new_peer
-test_coaps_server.test_pto_ceiling_frees_slot
 test_coaps_server.test_pto_retransmit_driven_by_poll
+test_coaps_server.test_rfc9146_s6_an_old_or_false_record_tests_no_address
 test_coaps_server.test_rng
 test_coaps_server.test_server_single_peer
 test_coaps_server.test_slot_by_cid_skips_and_bounds
@@ -2007,6 +2048,7 @@ test_dtls_conn.test_a_plaintext_record_that_ends_early
 test_dtls_conn.test_a_record_of_broken_messages_ends_the_connection
 test_dtls_conn.test_ack_malformed_and_partial_keep_timer
 test_dtls_conn.test_ack_replay_and_late_ack_ignored
+test_dtls_conn.test_an_alert_in_the_handshake_has_protection
 test_dtls_conn.test_app_records_before_and_after_established
 test_dtls_conn.test_application_records_with_a_connection_id
 test_dtls_conn.test_cid_handshake
@@ -2031,6 +2073,7 @@ test_dtls_conn.test_hrr_group_renegotiation
 test_dtls_conn.test_hrr_retry_with_corrupt_cookie_rejected
 test_dtls_conn.test_hrr_retry_without_cookie_rejected
 test_dtls_conn.test_hrr_retry_without_keyshare_rejected
+test_dtls_conn.test_keys_with_no_room_are_not_ready
 test_dtls_conn.test_local_cid_requires_nonempty_id
 test_dtls_conn.test_low_order_keyshare_all_zero_is_refused
 test_dtls_conn.test_low_order_keyshare_one_is_refused
@@ -2048,6 +2091,10 @@ test_dtls_conn.test_retransmit_out_cap_too_small
 test_dtls_conn.test_rfc9147_s4_5_2_a_forged_plaintext_record_changes_nothing
 test_dtls_conn.test_rfc9147_s4_5_3_the_limits_of_a_key
 test_dtls_conn.test_rfc9147_s5_10_the_alerts_of_the_client
+test_dtls_conn.test_rfc9147_s5_1_the_gate_reads_a_first_datagram
+test_dtls_conn.test_rfc9147_s5_8_1_a_second_copy_of_the_hello
+test_dtls_conn.test_rfc9147_s5_8_2_the_timer_follows_the_path
+test_dtls_conn.test_rfc9147_s7_1_an_ack_with_no_keys
 test_dtls_conn.test_rfc9147_s7_a_message_ahead_of_its_turn_gets_no_ack
 test_dtls_conn.test_rfc9147_s7_an_ack_that_names_nothing_changes_nothing
 test_dtls_conn.test_rfc9147_s8_a_request_gets_a_key_update_back
@@ -2056,13 +2103,14 @@ test_dtls_conn.test_rfc9147_s8_the_server_follows_a_key_update
 test_dtls_conn.test_rfc9147_s9_a_malformed_message_ends_the_connection
 test_dtls_conn.test_rfc9147_s9_the_connection_id_messages
 test_dtls_conn.test_rfc9147_s9_the_first_id_of_a_list_goes_first
+test_dtls_conn.test_rfc9147_the_client_gets_the_alert
 test_dtls_conn.test_the_handshake_epoch_after_the_handshake
 test_dtls_conn.test_the_records_of_an_application_epoch
 test_dtls_conn.test_timer_idle_when_done_or_failed
 test_dtls_conn.test_truncated_handshake_fragment_ignored
 test_dtls_conn.test_unexpected_message_in_start_rejected
+test_dtls_handshake.test_a_malformed_ack_gives_no_number
 test_dtls_handshake.test_ack_build_rejects
-test_dtls_handshake.test_ack_parse_rejects
 test_dtls_handshake.test_ack_roundtrip
 test_dtls_handshake.test_cookie_empty_payload_roundtrip
 test_dtls_handshake.test_cookie_freshness
@@ -17124,7 +17172,6 @@ RFC9147-4-MUST-3 92242826
 RFC9147-4-MUST-4 21a3952a
 RFC9147-4-MUST-5 6b5dbecd
 RFC9147-4-MUST-6 5397a22c
-RFC9147-4-MUST-7 863b7413
 RFC9147-4.1-MUST-1 96cd2d45
 RFC9147-4.1-MUST-2 e3cdf8cf
 RFC9147-4.1-MUST-3 e95c4683
@@ -17157,7 +17204,6 @@ RFC9147-4.4-SHOULD-7 35e9ad02
 RFC9147-4.4-SHOULD-8 ff174918
 RFC9147-4.4-SHOULD-9 cda53cfa.1
 RFC9147-4.4-SHOULD-10 cda53cfa.2
-RFC9147-4.4-SHOULD-11 334c7153
 RFC9147-4.5.1-SHOULD-1 519d498e
 RFC9147-4.5.1-MUST-1 f3a38e40
 RFC9147-4.5.1-MUST-2 1d86aa3b
@@ -17176,7 +17222,6 @@ RFC9147-4.5.3-MUST-2 3f9e8fc0
 RFC9147-4.5.3-MUST-3 7f776542
 RFC9147-4.5.3-MUST-4 b8263036
 RFC9147-4.5.3-MUST-5 3a82ff23
-RFC9147-5-MUST-1 9ac116e9.1
 RFC9147-5-MUST-2 9ac116e9.2
 RFC9147-5.1-MUST-1 3287beaa
 RFC9147-5.1-MUST-2 fe27e87f
@@ -17213,15 +17258,12 @@ RFC9147-5.8.2-SHOULD-2 6f2f30b9
 RFC9147-5.8.2-SHOULD-3 0b0c1926
 RFC9147-5.8.2-SHOULD-4 bf8d468b.1
 RFC9147-5.8.2-SHOULD-5 bf8d468b.2
-RFC9147-5.8.3-SHOULD-1 14d93a19
 RFC9147-5.8.4-MUST-1 9d8e123a
 RFC9147-5.9-MUST-1 cd1b1259
 RFC9147-5.10-SHOULD-1 836b007a
 RFC9147-5.10-SHOULD-2 df3ec957
 RFC9147-5.10-SHOULD-3 5c91cf9e
 RFC9147-5.10-MUST-1 bf34363b
-RFC9147-5.11-SHOULD-1 4f7181c1.1
-RFC9147-5.11-MUST-1 4f7181c1.2
 RFC9147-5.11-MUST-2 3817e452
 RFC9147-6.1-SHOULD-1 2e022d04
 RFC9147-6.1-MUST-1 54190e35
@@ -17241,7 +17283,6 @@ RFC9147-7.1-SHOULD-5 415fd1f3.2
 RFC9147-7.1-MUST-3 0024ae10
 RFC9147-7.2-SHOULD-1 8eda7833
 RFC9147-7.2-SHOULD-2 31668ad7
-RFC9147-7.2-MUST-1 d22c0236
 RFC9147-7.2-MUST-2 9efb5842
 RFC9147-7.2-MUST-3 dcf46323
 RFC9147-8-MUST-1 ef0e019c
@@ -17270,7 +17311,6 @@ RFC9147-11-MUST-1 049d4816
 RFC9147-11-MUST-2 2802b9c1
 RFC9147-11-MUST-3 107d5f0c
 RFC9147-11-SHOULD-2 8ead8a01
-RFC9147-11-MUST-4 dcaeb35b
 RFC9147-11-SHOULD-3 6f7f1df9
 RFC9147-11-SHOULD-4 9b0428e3
 RFC9147-14-MUST-1 0980789f

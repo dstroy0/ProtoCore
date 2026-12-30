@@ -215,36 +215,46 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ## The DTLS server breaks rules of RFC 9147
 
-- **Status:** OPEN. The audit of the DTLS code against the text of RFC 9147 found these on 2026-12-29. No report from a
+- **Status:** FIXED 2026-12-30. The audit of the DTLS code against the text of RFC 9147 found these. No report from a
   device names one.
-- **Sec 5.1 and 5.3:** the server ends a handshake and sends no alert. The RFC has an `illegal_parameter` alert for an
-  invalid cookie and for a `legacy_cookie` with bytes in it. For the second one, the server also has the wrong code.
-- **Sec 4.3 and 4.4:** the server puts its whole flight into one datagram, which can have 2048 bytes. Each record fits the
-  MTU of the path, and the datagram does not. IP must then divide it.
-- **Sec 5.1:** the server sends more than three times the bytes that came from an address with no check.
-- **Sec 5.5:** bytes that change in a fragment get `decode_error`. The RFC has `illegal_parameter`.
-- **Sec 5.8.1:** a second copy of the flight of the client does not start a new send. An ACK for a part of a flight changes
-  nothing.
-- **Sec 5.8.2:** each message behind the handshake starts with the first timer value again, and no measured time counts.
-- **Sec 5.8.3:** one send can have 16 records. The RFC has a limit of 10.
-- **Sec 4.4:** a send that repeats with no answer does not use smaller records.
-- **Sec 4:** a second record with the connection ID of another connection does not end the datagram.
-- **A fault with no rule of its own:** a key derivation can have no room in the pool. The old key then stays in place
-  with an IV of zero. The TLS record layer has a mark for a key that is ready, and the DTLS one has none.
+- **What happens:** a handshake that fails ends with no alert. A flight can have a datagram of 2048 bytes and 16 records. A
+  lost record can cost a second of time. The server sends the `legacy_session_id` of the client back to it.
+- **Fix:** each rule has its code now, and `native_dtls_conn` has a case for each:
+    - Sec 5, 5.1, 5.3 and 5.5: the client gets the alert, and its code is that of the RFC. No message has the session ID.
+    - Sec 4.3 and 5.8.3: no datagram is larger than the path takes, and one send has 10 records at most.
+    - Sec 4.4: a flight with no answer goes out in smaller records from the third copy on.
+    - Sec 5.8.1 and 7.2: a second copy of the ClientHello, or an ACK for a part, starts a new send at once. The send has only
+      the records that did not arrive.
+    - Sec 5.8.2: the timer follows the measured time of the path.
+    - Sec 4: a record with the connection ID of another connection ends the datagram.
+    - Keys that the pool had no room for protect nothing and open nothing.
 
 ## The DTLS server answers an address that it did not check
 
-- **Status:** OPEN. A read of the DTLS code found it on 2026-12-29. No report from a device names it.
-- **What happens:** the server sends its cookie only to a client that has no key share in its ClientHello. For each other
-  ClientHello, it takes an entry of the pool, does the work of the key exchange and sends its whole flight. An attacker
-  can use a false address. RFC 9147 sec 5.1 has the cookie exchange as the default for each new handshake.
+- **Status:** FIXED 2026-12-30. A read of the DTLS code found it. No report from a device names it.
+- **What happens:** the server sent its cookie only to a client that has no key share in its ClientHello. For each other
+  ClientHello, it took an entry of the pool, did the work of the key exchange and sent its whole flight. An attacker
+  can use a false address.
+- **Fix:** each new handshake starts with the cookie exchange of RFC 9147 sec 5.1. The cookie has the hash of the first
+  ClientHello. Thus the server has no state for a client before the client proves its address. `native_dtls_conn` and
+  `native_coaps_server` cover this.
+
+## One false datagram moves the replies of a CoAPs connection
+
+- **Status:** FIXED 2026-12-30. A read of the CoAPs server found it. No report from a device names it.
+- **What happens:** a record with a known connection ID changed the address of the peer before the server opened the
+  record. The connection ID has no protection.
+- **Fix:** RFC 9147 sec 11 needs a test of the new address. The server sends a KeyUpdate there, and the peer moves when its
+  ACK comes from that address. RFC 9146 sec 6 needs a record that is correct and newer than each one before it. Until then,
+  each reply goes to the old address. `native_coaps_server` covers this.
 
 ## A CoAPs client that starts again gets no answer for a minute
 
-- **Status:** OPEN. A read of the CoAPs server found it on 2026-12-29. No report from a device names it.
-- **What happens:** a client starts again and uses the same port. The server has a connection for that address, and it drops
-  the new ClientHello until the idle time of the old connection ends. RFC 9147 sec 5.11 tells it to do the new handshake,
-  and to keep the old connection until the client proves its address.
+- **Status:** FIXED 2026-12-30. A read of the CoAPs server found it. No report from a device names it.
+- **What happens:** a client starts again and uses the same port. The server had a connection for that address, and it
+  dropped the new ClientHello until the idle time of the old connection ended.
+- **Fix:** the server does the new handshake (RFC 9147 sec 5.11). The old connection ends when the client proves its
+  address with a newer cookie, and not before. `native_coaps_server` covers this.
 
 ## A forged datagram ends a DTLS connection
 

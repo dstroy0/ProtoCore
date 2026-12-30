@@ -413,6 +413,98 @@ static embed_word sh_conn_id(const embed_u8 *sh, embed_word len, embed_u8 *cid_o
     return 0;
 }
 
+// The value of extension @p type in a ServerHello, and its length in @p len_out. EMBED_NULL where it is absent.
+static const embed_u8 *sh_extension(const embed_u8 *sh, embed_word len, embed_u16 type, embed_word *len_out)
+{
+    embed_word at = 4u + 2u + 32u;
+    at += 1u + sh[at];  // the session id
+    at += 2u + 1u + 2u; // the suite, the compression, the length of the extensions
+    while (at + 4u <= len)
+    {
+        const embed_u16 found = (embed_u16)((sh[at] << 8) | sh[at + 1u]); // Explicit cast: two octets
+        *len_out = ((embed_word)sh[at + 2u] << 8) | sh[at + 3u];          // Explicit cast: two octets
+        at += 4u;
+        if (found == type)
+        {
+            return sh + at;
+        }
+        at += *len_out;
+    }
+    return EMBED_NULL;
+}
+
+// One ClientHello of ip:port in one record. The message_seq of the first one is 0, and that of the second one is 1.
+static void send_hello(const char *ip, embed_u16 port, const embed_u8 *ch, embed_word len, embed_u16 msg_seq)
+{
+    embed_u8 frag[512];
+    embed_u8 rec[540];
+    const embed_u32 body = (embed_u32)(len - 4u); // explicit cast: the message has fewer than 512 octets
+    const embed_word whole =
+        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], msg_seq, body, 0, ch + 4, body, frag, EMBED_SIZEOF(frag));
+    const embed_word sent = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, msg_seq, frag,
+                                                       whole, rec, EMBED_SIZEOF(rec));
+    TEST_ASSERT_TRUE(sent > 0u);
+    TEST_ASSERT_TRUE(ingest_dgram(rec, sent, ip, port));
+}
+
+static embed_u8 g_conns(void)
+{
+    CoapsServer.active_conns(protocore_coaps_server_span());
+    return CoapsServerV.u8;
+}
+
+// The cookie exchange of RFC 9147 sec 5.1. The first ClientHello in @p ch goes to the server, and the second one takes
+// its place there. The transcript up to the second one is in @p tr. The server has no state for the client after it.
+static embed_word hello_with_cookie(const char *ip, embed_u16 port, embed_u8 *ch, embed_word len, embed_u8 *tr)
+{
+    OutDg dg;
+    embed_u8 hrr[512];
+    embed_u8 hash[40];
+    embed_word value = 0u;
+    const embed_u8 before = g_conns();
+    send_hello(ip, port, ch, len, 0u);
+    pump();
+    TEST_ASSERT_EQUAL_UINT8(before, g_conns());
+    TEST_ASSERT_TRUE(take_out_for(ip, port, &dg));
+    TEST_ASSERT_LESS_OR_EQUAL_size_t(3u * (len + 25u), dg.len); // no more than three times what the client sent
+    const embed_word hrr_len = frag_to_tls(dg.buf + 13u, dg.len - 13u, hrr);
+    TEST_ASSERT_TRUE(hrr_len > 0u);
+    const embed_u8 *const cookie = sh_extension(hrr, hrr_len, 0x002Cu, &value);
+    TEST_ASSERT_NOT_NULL(cookie);
+
+    sha256.begin(tw);
+    sha256.take(tw, ch, len);
+    Tls13MsgV.build_message_hash_args.out = hash;
+    Tls13MsgV.build_message_hash_args.cap = EMBED_SIZEOF(hash);
+    Tls13MsgV.build_message_hash_args.ch1_hash = sha256.finish(tw);
+    Tls13Msg.build_message_hash(tls13_msg_work);
+    sha256.begin(tr);
+    sha256.take(tr, hash, Tls13MsgV.n);
+    sha256.take(tr, hrr, hrr_len);
+
+    Buf b = {ch, len};
+    b16(&b, 0x002c);
+    b16(&b, (embed_u16)value); // explicit casts: the lengths are those of a message in one datagram
+    bmem(&b, cookie, value);
+    Buf extensions = {ch, 46};
+    b16(&extensions, (embed_u16)(b.n - 48u));
+    Buf body = {ch, 2};
+    b16(&body, (embed_u16)(b.n - 4u));
+    sha256.take(tr, ch, b.n);
+    return b.n;
+}
+
+// A client whose handshake is at its start: the server sent its flight.
+static void ingest_real_client_hello(const char *ip, embed_u16 port)
+{
+    embed_u8 client_pub[32];
+    embed_u8 ch[256];
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
+    embed_word len = build_client_hello(ch, client_pub, EMBED_NULL, 0);
+    len = hello_with_cookie(ip, port, ch, len, tw_tr);
+    send_hello(ip, port, ch, len, 1u);
+}
+
 static void client_handshake(const char *ip, embed_u16 port, DtlsRecordKeys *cli_app_write,
                              DtlsRecordKeys *cli_app_read, const embed_u8 *client_cid, embed_word client_cid_len,
                              embed_u8 *scid_out, embed_word *scid_len_out)
@@ -422,20 +514,9 @@ static void client_handshake(const char *ip, embed_u16 port, DtlsRecordKeys *cli
 
     embed_u8 ch[256];
     embed_word ch_len = build_client_hello(ch, client_pub, client_cid, client_cid_len);
-    embed_u8 *tr;
-    tr = tw_tr;
-    sha256.begin(tr);
-    sha256.take(tr, ch, ch_len);
-    embed_u8 ch_frag[300];
-    embed_word dtls_handshake_n =
-        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0, ch + 4,
-                                 (embed_u32)(ch_len - 4), ch_frag, EMBED_SIZEOF(ch_frag));
-    embed_word ch_fl = dtls_handshake_n;
-    embed_u8 ch_rec[320];
-    embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, ch_frag,
-                                                          ch_fl, ch_rec, EMBED_SIZEOF(ch_rec));
-    embed_word ch_rl = dtls_record_n;
-    TEST_ASSERT_TRUE(ingest_dgram(ch_rec, ch_rl, ip, port));
+    embed_u8 *const tr = tw_tr;
+    ch_len = hello_with_cookie(ip, port, ch, ch_len, tr);
+    send_hello(ip, port, ch, ch_len, 1u);
     pump();
 
     OutDg fldg;
@@ -445,7 +526,7 @@ static void client_handshake(const char *ip, embed_u16 port, DtlsRecordKeys *cli
 
     embed_word off = 0;
     DtlsPlaintext pt;
-    dtls_record_n = DtlsRecord.plaintext_parse(dtls_record_work, flight, fl, &pt);
+    embed_word dtls_record_n = DtlsRecord.plaintext_parse(dtls_record_work, flight, fl, &pt);
     embed_word rl = dtls_record_n;
     TEST_ASSERT_TRUE(rl > 0);
     off += rl;
@@ -525,8 +606,9 @@ static void client_handshake(const char *ip, embed_u16 port, DtlsRecordKeys *cli
     DtlsRecordKeys cli_write;
     DtlsRecord.keys_derive(dtls_record_work, &cli_write, DTLS_CIPHER_AES_128_GCM_SHA256, 2, cks.s + TLS13_KS_CLIENT_HS);
     embed_u8 cfin_frag[80];
-    dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, cfin[0], 1, (embed_u32)(cfin_len - 4), 0, cfin + 4,
-                                                (embed_u32)(cfin_len - 4), cfin_frag, EMBED_SIZEOF(cfin_frag));
+    embed_word dtls_handshake_n =
+        DtlsHandshake.frag_build(dtls_handshake_work, cfin[0], 2, (embed_u32)(cfin_len - 4), 0, cfin + 4,
+                                 (embed_u32)(cfin_len - 4), cfin_frag, EMBED_SIZEOF(cfin_frag));
     embed_word cff = dtls_handshake_n;
     embed_u8 cfin_rec[128];
     dtls_record_n = DtlsRecord.protect(dtls_record_work, &cli_write, 0, PROTOCORE_DTLS_CT_HANDSHAKE, cfin_frag, cff,
@@ -663,20 +745,7 @@ static void test_idle_reap(void)
 
 static void test_pto_retransmit_driven_by_poll(void)
 {
-    embed_u8 client_pub[32];
-    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
-    embed_u8 ch[256];
-    embed_word ch_len = build_client_hello(ch, client_pub, EMBED_NULL, 0);
-    embed_u8 ch_frag[300];
-    embed_word dtls_handshake_n =
-        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0, ch + 4,
-                                 (embed_u32)(ch_len - 4), ch_frag, EMBED_SIZEOF(ch_frag));
-    embed_word ch_fl = dtls_handshake_n;
-    embed_u8 ch_rec[320];
-    embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, ch_frag,
-                                                          ch_fl, ch_rec, EMBED_SIZEOF(ch_rec));
-    embed_word ch_rl = dtls_record_n;
-    TEST_ASSERT_TRUE(ingest_dgram(ch_rec, ch_rl, "10.0.0.7", 40003));
+    ingest_real_client_hello("10.0.0.7", 40003);
     pump();
 
     OutDg f1;
@@ -696,58 +765,137 @@ static void test_pto_retransmit_driven_by_poll(void)
     TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
 }
 
-static void test_cid_address_migration(void)
+// A client with a connection ID, after its handshake from @p ip and @p port.
+typedef struct
 {
-    const embed_u8 client_cid[3] = {0xC1, 0xC2, 0xC3};
-    embed_u8 scid[PROTOCORE_DTLS_CID_MAX];
-    embed_word scid_len = 0;
-    DtlsRecordKeys w, r;
-    client_handshake("10.0.0.5", 40001, &w, &r, client_cid, EMBED_SIZEOF(client_cid), scid, &scid_len);
-    TEST_ASSERT_TRUE(scid_len > 0);
-    CoapsServer.active_conns(protocore_coaps_server_span());
-    TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
+    DtlsRecordKeys write;
+    DtlsRecordKeys read;
+    embed_u8 cid[PROTOCORE_DTLS_CID_MAX]; // the ID of the server, in each record of the client
+    embed_word cid_len;
+    embed_u64 seq; // the number of the next record of the client
+} CidClient;
+static const embed_u8 CLIENT_CID[3] = {0xC1, 0xC2, 0xC3};
+static CidClient g_client;
 
+static void cid_client_up(const char *ip, embed_u16 port)
+{
+    g_client.seq = 0u;
+    client_handshake(ip, port, &g_client.write, &g_client.read, CLIENT_CID, EMBED_SIZEOF(CLIENT_CID), g_client.cid,
+                     &g_client.cid_len);
+    TEST_ASSERT_TRUE(g_client.cid_len > 0u);
+    TEST_ASSERT_EQUAL_UINT8(1, g_conns());
+}
+
+// The client asks for the temperature from ip:port.
+static void cid_client_asks(const char *ip, embed_u16 port)
+{
     embed_u8 rec[128];
-    embed_word n = client_get_temp(&w, 0, rec, EMBED_SIZEOF(rec), scid, scid_len);
-    TEST_ASSERT_TRUE(ingest_dgram(rec, n, "10.9.9.9", 55555));
+    const embed_word n =
+        client_get_temp(&g_client.write, g_client.seq++, rec, EMBED_SIZEOF(rec), g_client.cid, g_client.cid_len);
+    TEST_ASSERT_TRUE(ingest_dgram(rec, n, ip, port));
     pump();
-
-    OutDg dg;
-    TEST_ASSERT_TRUE(take_out_for("10.9.9.9", 55555, &dg));
-    OutDg stale;
-    TEST_ASSERT_FALSE(take_out_for("10.0.0.5", 40001, &stale));
-    assert_coap_205(&r, &dg, client_cid, EMBED_SIZEOF(client_cid));
-    CoapsServer.active_conns(protocore_coaps_server_span());
-    TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
 }
 
-// One ClientHello from ip:port. With no share of X25519 in it, the server answers with a HelloRetryRequest.
-static void ingest_client_hello(const char *ip, embed_u16 port, embed_bool share)
+// The datagram is one message behind the handshake, which the client must acknowledge. @p seq gets its record number.
+static void assert_message(const OutDg *dg, embed_u64 *seq)
 {
-    embed_u8 client_pub[32];
-    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
-    embed_u8 ch[256];
-    embed_word ch_len = build_client_hello(ch, client_pub, EMBED_NULL, 0);
-    if (!share)
+    embed_u8 plain[64];
+    DtlsCiphertext info;
+    TEST_ASSERT_TRUE(DtlsRecord.unprotect(dtls_record_work, &g_client.read, 0u, dg->buf, dg->len, plain,
+                                          EMBED_SIZEOF(plain), &info, CLIENT_CID, EMBED_SIZEOF(CLIENT_CID)));
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_HANDSHAKE, info.content_type);
+    *seq = info.seq;
+}
+
+// The client acknowledges the record @p number of the server from ip:port.
+static void cid_client_acks(embed_u64 number, const char *ip, embed_u16 port)
+{
+    embed_u8 body[32];
+    embed_u8 rec[64];
+    const DtlsRecordNumber named = {.epoch = 3u, .seq = number};
+    const embed_word len = DtlsHandshake.ack_build(dtls_handshake_work, &named, 1u, body, EMBED_SIZEOF(body));
+    const embed_word n = DtlsRecord.protect(dtls_record_work, &g_client.write, g_client.seq++, PROTOCORE_DTLS_CT_ACK,
+                                            body, len, rec, EMBED_SIZEOF(rec), g_client.cid, g_client.cid_len);
+    TEST_ASSERT_TRUE(ingest_dgram(rec, n, ip, port));
+    pump();
+}
+
+// RFC 9147 sec 11: "DTLS implementations MUST NOT update the address they send to in response to packets from a
+// different address unless they first perform some reachability test". The replies stay at the old address, and a
+// message that needs an ACK goes to the new one. The ACK of it from there moves the peer. The port alone can change,
+// and the address alone can change.
+static void test_rfc9147_s11_a_new_address_needs_a_test(void)
+{
+    static const char *const NEW_IP[2] = {"10.9.9.9", "10.0.0.5"};
+    static const embed_u16 NEW_PORT[2] = {40001u, 55555u};
+    for (embed_word i = 0u; i < 2u; i++)
     {
-        ch[ch_len - 36u] = 0x0A; // the group of the share is one that nobody knows
-        ch[ch_len - 35u] = 0x0A;
+        OutDg dg;
+        embed_u64 test = 0u;
+        cid_client_up("10.0.0.5", 40001);
+        cid_client_asks(NEW_IP[i], NEW_PORT[i]);
+        TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &dg));
+        assert_coap_205(&g_client.read, &dg, CLIENT_CID, EMBED_SIZEOF(CLIENT_CID));
+        TEST_ASSERT_TRUE(take_out_for(NEW_IP[i], NEW_PORT[i], &dg));
+        assert_message(&dg, &test);
+        TEST_ASSERT_FALSE(take_out_for(NEW_IP[i], NEW_PORT[i], &dg));
+
+        cid_client_acks(test, NEW_IP[i], NEW_PORT[i]);
+        // The message was a KeyUpdate. Thus the server has its next keys, and the client follows with the next request.
+        cid_client_asks(NEW_IP[i], NEW_PORT[i]);
+        TEST_ASSERT_TRUE(take_out_for(NEW_IP[i], NEW_PORT[i], &dg));
+        TEST_ASSERT_FALSE(take_out_for("10.0.0.5", 40001, &dg));
+        TEST_ASSERT_EQUAL_UINT8(1, g_conns());
+        CoapsServer.stop(protocore_coaps_server_span());
+        setUp();
     }
-    embed_u8 ch_frag[300];
-    embed_word dtls_handshake_n =
-        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0, ch + 4,
-                                 (embed_u32)(ch_len - 4), ch_frag, EMBED_SIZEOF(ch_frag));
-    embed_word ch_fl = dtls_handshake_n;
-    embed_u8 ch_rec[320];
-    embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, ch_frag,
-                                                          ch_fl, ch_rec, EMBED_SIZEOF(ch_rec));
-    embed_word ch_rl = dtls_record_n;
-    TEST_ASSERT_TRUE(ingest_dgram(ch_rec, ch_rl, ip, port));
 }
 
-static void ingest_real_client_hello(const char *ip, embed_u16 port)
+// An ACK that names a copy for one address proves nothing about another one. The copies that the timer sends go to the
+// address of the connection.
+static void test_a_test_is_for_one_address(void)
 {
-    ingest_client_hello(ip, port, EMBED_TRUE);
+    OutDg dg;
+    embed_u64 first = 0u;
+    embed_u64 second = 0u;
+    cid_client_up("10.0.0.5", 40001);
+    cid_client_asks("10.9.9.9", 55555);
+    TEST_ASSERT_TRUE(take_out_for("10.9.9.9", 55555, &dg));
+    assert_message(&dg, &first);
+    cid_client_asks("10.8.8.8", 55555);
+    TEST_ASSERT_TRUE(take_out_for("10.8.8.8", 55555, &dg));
+    assert_message(&dg, &second);
+    out_reset();
+    g_ms += PROTOCORE_DTLS_PTO_MAX_MS / 4u;
+    pump();
+    TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &dg));
+    TEST_ASSERT_FALSE(take_out_for("10.8.8.8", 55555, &dg));
+
+    cid_client_acks(first, "10.8.8.8", 55555);
+    out_reset();
+    cid_client_asks("10.8.8.8", 55555);
+    TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &dg)); // the peer did not move
+}
+
+// RFC 9146 sec 6: a record that does not open changes nothing, and a record that is not newer changes nothing.
+static void test_rfc9146_s6_an_old_or_false_record_tests_no_address(void)
+{
+    OutDg dg;
+    embed_u8 early[128];
+    cid_client_up("10.0.0.5", 40001);
+    const embed_word n =
+        client_get_temp(&g_client.write, g_client.seq++, early, EMBED_SIZEOF(early), g_client.cid, g_client.cid_len);
+    cid_client_asks("10.0.0.5", 40001);
+    out_reset();
+    TEST_ASSERT_TRUE(ingest_dgram(early, n, "10.9.9.9", 55555)); // it comes late, and its answer goes to the peer
+    pump();
+    TEST_ASSERT_FALSE(take_out_for("10.9.9.9", 55555, &dg));
+    TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &dg));
+    early[n - 1u] ^= 1u;
+    TEST_ASSERT_TRUE(ingest_dgram(early, n, "10.9.9.9", 55555));
+    pump();
+    TEST_ASSERT_FALSE(take_out_for("10.9.9.9", 55555, &dg));
+    TEST_ASSERT_FALSE(take_out_for("10.0.0.5", 40001, &dg));
 }
 
 static void ingest_bad_client_hello(const char *ip, embed_u16 port)
@@ -901,26 +1049,6 @@ static void test_ingest_addr_copy_edges(void)
     TEST_ASSERT_TRUE(ingest_dgram(d, EMBED_SIZEOF(d), "111.111.111.111.111.111", 2));
 }
 
-// The value of extension @p type in a ServerHello, and its length in @p len_out. EMBED_NULL where it is absent.
-static const embed_u8 *sh_extension(const embed_u8 *sh, embed_word len, embed_u16 type, embed_word *len_out)
-{
-    embed_word at = 4u + 2u + 32u;
-    at += 1u + sh[at];  // the session id
-    at += 2u + 1u + 2u; // the suite, the compression, the length of the extensions
-    while (at + 4u <= len)
-    {
-        const embed_u16 found = (embed_u16)((sh[at] << 8) | sh[at + 1u]); // Explicit cast: two octets
-        *len_out = ((embed_word)sh[at + 2u] << 8) | sh[at + 3u];          // Explicit cast: two octets
-        at += 4u;
-        if (found == type)
-        {
-            return sh + at;
-        }
-        at += *len_out;
-    }
-    return EMBED_NULL;
-}
-
 // RFC 9147 sec 5.1: the cookie proves the address of the client. It names an IPv6 address as it does an IPv4 one, and
 // the same cookie from another address has no value.
 static void test_a_cookie_names_the_address_of_its_client(void)
@@ -936,11 +1064,15 @@ static void test_a_cookie_names_the_address_of_its_client(void)
         OutDg dg;
         embed_u8 hello[1024];
         embed_u8 other[18];
-        embed_u8 payload[1];
+        embed_u8 payload[33];
         embed_word payload_len = 0u;
         embed_word len = 0u;
         out_reset();
-        ingest_client_hello(CLIENTS[k], 40001u, EMBED_FALSE);
+        embed_u8 client_pub[32];
+        embed_u8 ch[256];
+        x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
+        const embed_word ch_len = build_client_hello(ch, client_pub, EMBED_NULL, 0);
+        send_hello(CLIENTS[k], 40001u, ch, ch_len, 0u);
         pump();
         TEST_ASSERT_TRUE(take_out_for(CLIENTS[k], 40001u, &dg));
         const embed_word hello_len = frag_to_tls(dg.buf + 13u, dg.len - 13u, hello);
@@ -963,9 +1095,14 @@ static void test_a_server_with_no_sink(void)
 {
     static const embed_u8 RECORD[1] = {0x16};
     TEST_ASSERT_FALSE(ingest_dgram(EMBED_NULL, EMBED_SIZEOF(RECORD), "10.0.0.5", 1u));
+    embed_u8 client_pub[32];
+    embed_u8 ch[256];
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
+    embed_word len = build_client_hello(ch, client_pub, EMBED_NULL, 0);
+    len = hello_with_cookie("10.0.0.5", 40001u, ch, len, tw_tr);
     CoapsServerV.sink.fn = EMBED_NULL;
     CoapsServer.set_out_sink(protocore_coaps_server_span());
-    ingest_real_client_hello("10.0.0.5", 40001u);
+    send_hello("10.0.0.5", 40001u, ch, len, 1u);
     pump();
     CoapsServer.active_conns(protocore_coaps_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
@@ -996,7 +1133,11 @@ static void test_fatal_handshake_frees_slot(void)
     CoapsServer.active_conns(protocore_coaps_server_span());
     TEST_ASSERT_EQUAL_UINT8(0, CoapsServerV.u8);
     OutDg dg;
-    TEST_ASSERT_FALSE(take_out_for("10.0.0.5", 40001, &dg));
+    TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &dg)); // a fatal decode_error, in the clear
+    TEST_ASSERT_EQUAL_size_t(15u, dg.len);
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_ALERT, dg.buf[0]);
+    TEST_ASSERT_EQUAL_UINT8(2u, dg.buf[13]);
+    TEST_ASSERT_EQUAL_UINT8(50u, dg.buf[14]);
 }
 
 // A client that closes gets the close_notify of the server (RFC 8446 sec 6.1), and its entry is free at once. A fatal
@@ -1041,29 +1182,27 @@ static void test_pool_full_rejects_new_peer(void)
     TEST_ASSERT_FALSE(take_out_for("10.0.1.9", 1099, &dg));
 }
 
-static void test_pto_ceiling_frees_slot(void)
+static void test_a_silent_client_frees_its_slot(void)
 {
     ingest_real_client_hello("10.0.0.7", 40003);
     pump();
     CoapsServer.active_conns(protocore_coaps_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
 
-    for (embed_u8 i = 0; i < PROTOCORE_DTLS_MAX_RETRANSMITS; i++)
+    // A client that sends no good record does not hold its entry. The copies go out until the idle time ends.
+    embed_word copies = 0u;
+    const embed_u32 begin = g_ms;
+    OutDg dg;
+    out_reset();
+    while (g_conns() == 1u)
     {
-        g_ms += PROTOCORE_DTLS_PTO_MAX_MS + 1;
-        out_reset();
+        g_ms += 1000u;
         ingest_noop("10.0.0.7", 40003);
         pump();
-        CoapsServer.active_conns(protocore_coaps_server_span());
-        TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
+        copies += take_out_for("10.0.0.7", 40003, &dg) ? 1u : 0u;
     }
-
-    g_ms += PROTOCORE_DTLS_PTO_MAX_MS + 1;
-    out_reset();
-    ingest_noop("10.0.0.7", 40003);
-    pump();
-    CoapsServer.active_conns(protocore_coaps_server_span());
-    TEST_ASSERT_EQUAL_UINT8(0, CoapsServerV.u8);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_COAPS_IDLE_MS, g_ms - begin);
+    TEST_ASSERT_EQUAL_size_t(5u, copies); // after 1, 3, 7, 15 and 31 seconds
 }
 
 static void test_unknown_cid_dropped(void)
@@ -1098,8 +1237,13 @@ static void test_unknown_cid_dropped(void)
 static void test_a_refused_send_keeps_the_slot(void)
 {
     // The link is down, and the stack refuses the send.
+    embed_u8 client_pub[32];
+    embed_u8 ch[256];
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
+    embed_word len = build_client_hello(ch, client_pub, EMBED_NULL, 0);
+    len = hello_with_cookie("10.0.0.5", 40001, ch, len, tw_tr);
     host_peer_link_set(EMBED_FALSE);
-    ingest_real_client_hello("10.0.0.5", 40001);
+    send_hello("10.0.0.5", 40001, ch, len, 1u);
     pump();
     CoapsServer.active_conns(protocore_coaps_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
@@ -1184,27 +1328,147 @@ static void test_cid_no_migration_when_address_unchanged(void)
     TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
 }
 
-static void test_cid_migration_same_port_different_ip(void)
+// RFC 9147 sec 5.11: a client that starts again from the same address "SHOULD proceed with a new handshake", and the
+// server "MUST NOT destroy the existing association until the client has demonstrated reachability".
+static void test_rfc9147_s5_11_a_client_that_starts_again(void)
 {
-    const embed_u8 client_cid[3] = {0xD1, 0xD2, 0xD3};
-    embed_u8 scid[PROTOCORE_DTLS_CID_MAX];
-    embed_word scid_len = 0;
-    DtlsRecordKeys w, r;
-    client_handshake("10.0.5.1", 44001, &w, &r, client_cid, EMBED_SIZEOF(client_cid), scid, &scid_len);
-    TEST_ASSERT_TRUE(scid_len > 0);
-
+    DtlsRecordKeys w, r, w2, r2;
+    embed_u8 client_pub[32];
+    embed_u8 ch[256];
     embed_u8 rec[128];
-    embed_word n = client_get_temp(&w, 0, rec, EMBED_SIZEOF(rec), scid, scid_len);
-    TEST_ASSERT_TRUE(ingest_dgram(rec, n, "10.0.5.2", 44001));
-    pump();
-
     OutDg dg;
-    TEST_ASSERT_TRUE(take_out_for("10.0.5.2", 44001, &dg));
-    OutDg stale;
-    TEST_ASSERT_FALSE(take_out_for("10.0.5.1", 44001, &stale));
-    assert_coap_205(&r, &dg, client_cid, EMBED_SIZEOF(client_cid));
-    CoapsServer.active_conns(protocore_coaps_server_span());
-    TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
+    client_handshake("10.0.0.5", 40001, &w, &r, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL);
+
+    // A false ClientHello gets a HelloRetryRequest. The association answers after it.
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
+    g_ms += 1000u;
+    embed_word len = build_client_hello(ch, client_pub, EMBED_NULL, 0);
+    len = hello_with_cookie("10.0.0.5", 40001, ch, len, tw_tr);
+    embed_word n = client_get_temp(&w, 0, rec, EMBED_SIZEOF(rec), EMBED_NULL, 0);
+    TEST_ASSERT_TRUE(ingest_dgram(rec, n, "10.0.0.5", 40001));
+    pump();
+    TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &dg));
+    assert_coap_205(&r, &dg, EMBED_NULL, 0);
+
+    // The client starts again. Its new keys work, and the old ones do not.
+    g_ms += 1000u;
+    client_handshake("10.0.0.5", 40001, &w2, &r2, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL);
+    TEST_ASSERT_EQUAL_UINT8(1, g_conns());
+    n = client_get_temp(&w2, 0, rec, EMBED_SIZEOF(rec), EMBED_NULL, 0);
+    TEST_ASSERT_TRUE(ingest_dgram(rec, n, "10.0.0.5", 40001));
+    pump();
+    TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &dg));
+    assert_coap_205(&r2, &dg, EMBED_NULL, 0);
+
+    // The second ClientHello with the older cookie is a replay. The association stays.
+    send_hello("10.0.0.5", 40001, ch, len, 1u);
+    pump();
+    TEST_ASSERT_FALSE(take_out_for("10.0.0.5", 40001, &dg));
+    n = client_get_temp(&w2, 1, rec, EMBED_SIZEOF(rec), EMBED_NULL, 0);
+    TEST_ASSERT_TRUE(ingest_dgram(rec, n, "10.0.0.5", 40001));
+    pump();
+    TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &dg));
+}
+
+// One fragment of the ClientHello in @p ch, from @p from on, with @p count octets.
+static void send_fragment(const char *ip, embed_u16 port, const embed_u8 *ch, embed_word len, embed_u16 msg_seq,
+                          embed_u32 from, embed_u32 count)
+{
+    embed_u8 frag[300];
+    embed_u8 rec[320];
+    const embed_word whole = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], msg_seq, (embed_u32)(len - 4u), from,
+                                                      ch + 4u + from, count, frag, EMBED_SIZEOF(frag));
+    const embed_word sent = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, from + 1u,
+                                                       frag, whole, rec, EMBED_SIZEOF(rec));
+    TEST_ASSERT_TRUE(ingest_dgram(rec, sent, ip, port));
+}
+
+// A ClientHello in fragments needs an entry, because the server must put it together. The entry gives a
+// HelloRetryRequest, and then it takes the second ClientHello. A client with a whole ClientHello takes the place of
+// such an entry when the pool is full. An association stays until the cookie of the fragments is good.
+static void test_a_client_hello_in_fragments(void)
+{
+    DtlsRecordKeys w, r;
+    embed_u8 client_pub[32];
+    embed_u8 ch[256];
+    embed_u8 hello[512];
+    embed_u8 rec[128];
+    embed_word value = 0u;
+    OutDg dg;
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
+    client_handshake("10.0.0.5", 40001, &w, &r, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL);
+    g_ms += 1000u;
+    const embed_word len = build_client_hello(ch, client_pub, EMBED_NULL, 0);
+    const embed_u32 body = (embed_u32)(len - 4u); // explicit cast: the message has fewer than 256 octets
+    send_fragment("10.0.0.5", 40001, ch, len, 0u, 60u, body - 60u);
+    pump();
+    TEST_ASSERT_EQUAL_UINT8(2, g_conns());
+    TEST_ASSERT_FALSE(take_out_for("10.0.0.5", 40001, &dg));
+    send_fragment("10.0.0.5", 40001, ch, len, 0u, 0u, 60u);
+    pump();
+    TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &dg));
+    const embed_word hrr_len = frag_to_tls(dg.buf + 13u, dg.len - 13u, hello);
+    const embed_u8 *const cookie = sh_extension(hello, hrr_len, 0x002Cu, &value);
+    TEST_ASSERT_NOT_NULL(cookie);
+    embed_word n = client_get_temp(&w, 0, rec, EMBED_SIZEOF(rec), EMBED_NULL, 0);
+    TEST_ASSERT_TRUE(ingest_dgram(rec, n, "10.0.0.5", 40001)); // the association is still up
+    pump();
+    TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &dg));
+    assert_coap_205(&r, &dg, EMBED_NULL, 0);
+
+    Buf b = {ch, len};
+    b16(&b, 0x002c);
+    b16(&b, (embed_u16)value); // explicit casts: the lengths are those of a message in one datagram
+    bmem(&b, cookie, value);
+    Buf extensions = {ch, 46};
+    b16(&extensions, (embed_u16)(b.n - 48u));
+    Buf whole = {ch, 2};
+    b16(&whole, (embed_u16)(b.n - 4u));
+    send_fragment("10.0.0.5", 40001, ch, b.n, 1u, 0u, 100u);
+    send_fragment("10.0.0.5", 40001, ch, b.n, 1u, 100u, (embed_u32)(b.n - 104u));
+    pump();
+    TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &dg)); // the flight of the server
+    TEST_ASSERT_EQUAL_UINT8(1, g_conns());                  // the new handshake took the place of the association
+    n = client_get_temp(&w, 1, rec, EMBED_SIZEOF(rec), EMBED_NULL, 0);
+    TEST_ASSERT_TRUE(ingest_dgram(rec, n, "10.0.0.5", 40001));
+    pump();
+    TEST_ASSERT_FALSE(take_out_for("10.0.0.5", 40001, &dg));
+}
+
+// A connection that fails in its handshake sends its alert, and its entry is free.
+static void test_a_bad_hello_in_fragments_gets_its_alert(void)
+{
+    static const embed_u8 BAD[14] = {TLS_HS_CLIENT_HELLO, 0u, 0u, 10u};
+    OutDg dg;
+    send_fragment("10.0.0.5", 40001, BAD, EMBED_SIZEOF(BAD), 0u, 0u, 5u);
+    pump();
+    TEST_ASSERT_EQUAL_UINT8(1, g_conns());
+    send_fragment("10.0.0.5", 40001, BAD, EMBED_SIZEOF(BAD), 0u, 5u, 5u);
+    pump();
+    TEST_ASSERT_EQUAL_UINT8(0, g_conns());
+    TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &dg));
+    TEST_ASSERT_EQUAL_size_t(15u, dg.len);
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_ALERT, dg.buf[0]);
+    TEST_ASSERT_EQUAL_UINT8(50u, dg.buf[14]); // decode_error
+}
+
+// Fragments from false addresses take no entry away from a client with a cookie.
+static void test_fragments_do_not_fill_the_pool(void)
+{
+    DtlsRecordKeys w, r;
+    embed_u8 client_pub[32];
+    embed_u8 ch[256];
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
+    const embed_word len = build_client_hello(ch, client_pub, EMBED_NULL, 0);
+    for (embed_u16 peer = 0u; peer < PROTOCORE_COAPS_MAX_CONNS + 2u; peer++)
+    {
+        send_fragment("10.66.0.1", (embed_u16)(2000u + peer), ch, len, 0u, 0u, 60u);
+        pump();
+    }
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_COAPS_MAX_CONNS, g_conns());
+    client_handshake("10.0.0.5", 40001, &w, &r, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL);
+    client_handshake("10.0.0.6", 40001, &w, &r, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL);
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_COAPS_MAX_CONNS, g_conns());
 }
 
 int main(void)
@@ -1215,7 +1479,9 @@ int main(void)
     RUN_TEST(test_two_peers_routing);
     RUN_TEST(test_idle_reap);
     RUN_TEST(test_pto_retransmit_driven_by_poll);
-    RUN_TEST(test_cid_address_migration);
+    RUN_TEST(test_rfc9147_s11_a_new_address_needs_a_test);
+    RUN_TEST(test_a_test_is_for_one_address);
+    RUN_TEST(test_rfc9146_s6_an_old_or_false_record_tests_no_address);
     RUN_TEST(test_begin_rejects_invalid_cfg);
     RUN_TEST(test_poll_when_stopped);
 #if PROTOCORE_HAS_NET_STACK
@@ -1232,7 +1498,7 @@ int main(void)
     RUN_TEST(test_fatal_handshake_frees_slot);
     RUN_TEST(test_a_client_that_closes_frees_its_slot);
     RUN_TEST(test_pool_full_rejects_new_peer);
-    RUN_TEST(test_pto_ceiling_frees_slot);
+    RUN_TEST(test_a_silent_client_frees_its_slot);
     RUN_TEST(test_unknown_cid_dropped);
 #if PROTOCORE_HAS_NET_STACK
     RUN_TEST(test_a_refused_send_keeps_the_slot);
@@ -1240,6 +1506,9 @@ int main(void)
     RUN_TEST(test_slot_lookup_same_port_different_ip);
     RUN_TEST(test_slot_by_cid_skips_and_bounds);
     RUN_TEST(test_cid_no_migration_when_address_unchanged);
-    RUN_TEST(test_cid_migration_same_port_different_ip);
+    RUN_TEST(test_rfc9147_s5_11_a_client_that_starts_again);
+    RUN_TEST(test_a_client_hello_in_fragments);
+    RUN_TEST(test_a_bad_hello_in_fragments_gets_its_alert);
+    RUN_TEST(test_fragments_do_not_fill_the_pool);
     return UNITY_END();
 }

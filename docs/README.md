@@ -2929,7 +2929,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_BRIDGE_UART_TXN_MS` | `50` | UART TRANSACTION read window (ms): how long a write-then-read waits for the read_len reply. |
 | `PROTOCORE_CLIENT_RX_BUF` | `8192` | Per-connection wire receive ring size (bytes). |
 | `PROTOCORE_CLOSING_TIMEOUT_MS` | `2000` | Upper bound (ms) for a connection in CONN_CLOSING after a graceful close, before the idle sweep aborts it. |
-| `PROTOCORE_COAPS_SERVER_BORROW` | `26624u` | The connection pool of the DTLS CoAP server, with its Ed25519 seed and cookie key. |
+| `PROTOCORE_COAPS_SERVER_BORROW` | `28672u` | The connection pool of the DTLS CoAP server, with its Ed25519 seed and cookie key. |
 | `PROTOCORE_COAP_BLOCK1_MAX` | `1024` | Reassembly buffer for a block-wise (Block1) request upload, in bytes. |
 | `PROTOCORE_COAP_BLOCK_SZX_MAX` | `6` | Largest block-size exponent (SZX) the server will use: block size = 2^(SZX+4) bytes, SZX 0..6 (16..1024). |
 | `PROTOCORE_COAP_DEDUP_ENTRIES` | `4` | CoAP message de-duplication cache size (RFC 7252 sec 4.5). |

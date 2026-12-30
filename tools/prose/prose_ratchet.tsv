@@ -186,9 +186,6 @@ src/network_drivers/presentation/http/httpcache/httpcache.h	13
 src/network_drivers/presentation/http/route/http_route/http_route.c	5
 src/network_drivers/presentation/http/route/http_route/http_route.h	6
 src/network_drivers/presentation/http/sse/sse.h	1
-src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h	28
-src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c	14
-src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.h	15
 src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.c	17
 src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.h	8
 src/network_drivers/transport/tcp/server/server.h	1
@@ -417,8 +414,6 @@ src/services/iot/amqp/amqp.c	7
 src/services/iot/amqp/amqp.h	11
 src/services/iot/cloudevents/cloudevents.c	7
 src/services/iot/cloudevents/cloudevents.h	14
-src/services/iot/coap/coaps/coaps.c	2
-src/services/iot/coap/coaps/coaps.h	10
 src/services/iot/coap/coaps_server/coaps_server.h	28
 src/services/iot/dds/dds.c	7
 src/services/iot/dds/dds.h	6
@@ -1114,7 +1109,6 @@ test/unit/src/network_drivers/presentation/http/http3/test_quic_packet/test_quic
 test/unit/src/network_drivers/presentation/http/http3/test_quic_tp/test_quic_tp.c	7
 test/unit/src/network_drivers/presentation/http/http3/test_quic_varint/test_quic_varint.c	10
 test/unit/src/network_drivers/presentation/http/websocket/test_websocket/test_websocket.c	1
-test/unit/src/network_drivers/presentation/security/dtls/dtls_conn/test_dtls_conn/test_dtls_conn.c	10
 test/unit/src/network_drivers/presentation/ssh/app/test_server/test_server.c	10
 test/unit/src/network_drivers/presentation/ssh/test_ssh/test_ssh.c	14
 test/unit/src/network_drivers/presentation/ssh/transport/test_comp/test_comp.c	16

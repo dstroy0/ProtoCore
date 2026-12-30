@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -35,17 +35,16 @@ static embed_u64 get_u64(const embed_u8 *p)
     return v;
 }
 
-// Merge the received byte range [lo, hi) into the reassembler's sorted, disjoint interval list,
-// absorbing any overlapping or adjacent intervals. Returns -1 if there is no room to insert a new
-// disjoint interval (the fragmentation is too scattered for the bounded list).
+// Add the byte range [lo, hi) to the list of ranges, which is in order and has a gap between each two. A range that
+// touches this one becomes a part of it. The result is -1 when the list has no room for one more range.
 static int reasm_merge(DtlsHsReasm *r, embed_u32 lo, embed_u32 hi)
 {
     embed_u8 n = r->range_count;
     embed_u8 i = 0;
     while (i < n)
     {
-        // Disjoint (a gap on either side): keep and advance. Touching (hi == lo) merges so the
-        // completion check can collapse contiguous fragments into a single [0, length) interval.
+        // A gap on each side: this range stays as it is. Two ranges with no gap become one. Thus a whole message has
+        // the single range [0, length).
         if (r->range_hi[i] < lo || r->range_lo[i] > hi)
         {
             i++;
@@ -59,7 +58,7 @@ static int reasm_merge(DtlsHsReasm *r, embed_u32 lo, embed_u32 hi)
         {
             hi = r->range_hi[i];
         }
-        for (embed_u8 j = i; j + 1 < n; j++) // remove interval i; re-check the one shifted into its slot
+        for (embed_u8 j = i; j + 1 < n; j++) // take range i out. The next one is then at its place
         {
             r->range_lo[j] = r->range_lo[j + 1];
             r->range_hi[j] = r->range_hi[j + 1];
@@ -70,7 +69,7 @@ static int reasm_merge(DtlsHsReasm *r, embed_u32 lo, embed_u32 hi)
     {
         return -1;
     }
-    embed_u8 k = n; // insert [lo, hi) keeping the list sorted by lo
+    embed_u8 k = n; // put [lo, hi) at its place in the order of lo
     while (k > 0 && r->range_lo[k - 1] > lo)
     {
         r->range_lo[k] = r->range_lo[k - 1];
@@ -215,7 +214,7 @@ int protocore_dtls_handshake_reasm_add(const embed_u8 *work, DtlsHsReasm *r, con
     }
     if (r->length == 0)
     {
-        n = 1; // empty body: complete as soon as the header is seen
+        n = 1; // an empty body: the header is the whole message
         return n;
     }
     if (frag->frag_length == 0)
@@ -225,8 +224,8 @@ int protocore_dtls_handshake_reasm_add(const embed_u8 *work, DtlsHsReasm *r, con
     }
     // sec 5.5: "Senders MUST NOT change handshake message bytes upon retransmission. Receivers MAY
     // check that retransmitted bytes are identical and SHOULD abort the handshake with an
-    // illegal_parameter alert if the value of a byte changes." Every byte this fragment shares with
-    // one already held is compared before the copy overwrites it.
+    // illegal_parameter alert if the value of a byte changes." The compare reads each
+    // byte that this fragment has in common with the ones before it, and it comes before the copy.
     for (embed_u8 i = 0; i < r->range_count; i++)
     {
         embed_u32 ov_lo = r->range_lo[i];
@@ -241,7 +240,7 @@ int protocore_dtls_handshake_reasm_add(const embed_u8 *work, DtlsHsReasm *r, con
         }
         if (ov_lo < ov_hi && !protocore_octets_eq(r->buf + ov_lo, frag->fragment + (ov_lo - lo), ov_hi - ov_lo))
         {
-            return -1;
+            return PROTOCORE_DTLS_REASM_CHANGED;
         }
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = r->buf + lo, .src = frag->fragment, .bytes = frag->frag_length);
@@ -287,36 +286,6 @@ embed_word protocore_dtls_handshake_ack_build(const embed_u8 *work, const DtlsRe
     return total;
 }
 
-embed_bool protocore_dtls_handshake_ack_parse(const embed_u8 *work, const embed_u8 *body, embed_word len,
-                                              DtlsRecordNumber *out, embed_word out_cap, embed_word *out_count)
-{
-    (void)work;
-
-    if (len < 2)
-    {
-        return EMBED_FALSE;
-    }
-    embed_word list_len = ((embed_word)body[0] << 8) | body[1];
-    if (list_len % 16 != 0 || 2 + list_len != len)
-    {
-        return EMBED_FALSE;
-    }
-    embed_word n = list_len / 16;
-    if (n > out_cap)
-    {
-        return EMBED_FALSE;
-    }
-    embed_word o = 2;
-    for (embed_word i = 0; i < n; i++)
-    {
-        out[i].epoch = get_u64(body + o);
-        out[i].seq = get_u64(body + o + 8);
-        o += 16;
-    }
-    *out_count = n;
-    return EMBED_TRUE;
-}
-
 // ---------------------------------------------------------------------------
 // HelloRetryRequest cookie (RFC 9147 §5.1)
 // ---------------------------------------------------------------------------
@@ -347,8 +316,8 @@ embed_word protocore_dtls_handshake_cookie_make(const embed_u8 *work, embed_u8 *
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 11, .src = payload, .bytes = payload_len);
     }
-    // MAC covers version || timestamp || client_addr || payload_len || payload: the address is
-    // authenticated (so a cookie cannot be replayed from another peer) without being stored.
+    // The MAC covers version || timestamp || client_addr || payload_len || payload. The cookie does not have the
+    // address in it. Thus a cookie from another peer fails here.
     sha256.hmac_begin(mac_work, protocore_hmac_key, 32u);
     sha256.take(mac_work, out, 9);
     sha256.take(mac_work, client_addr, addr_len);
@@ -373,7 +342,7 @@ embed_bool protocore_dtls_handshake_cookie_verify(const embed_u8 *work, embed_u8
     }
     embed_word payload_len = ((embed_word)cookie[9] << 8) | cookie[10];
     embed_word body = 1 + 8 + 2 + payload_len;
-    if (body + IDEMIP_SHA256_LEN != cookie_len) // exact-length: bounds payload before it is read
+    if (body + IDEMIP_SHA256_LEN != cookie_len) // the exact length bounds the payload
     {
         return EMBED_FALSE;
     }
@@ -403,6 +372,27 @@ embed_bool protocore_dtls_handshake_cookie_verify(const embed_u8 *work, embed_u8
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = payload_out, .src = cookie + 11, .bytes = payload_len);
     }
     *payload_len_out = payload_len;
+    return EMBED_TRUE;
+}
+
+embed_u64 protocore_dtls_handshake_cookie_time(const embed_u8 *work, const embed_u8 *cookie)
+{
+    (void)work;
+    return get_u64(cookie + 1);
+}
+
+embed_bool protocore_dtls_handshake_ack_at(const embed_u8 *work, const embed_u8 *body, embed_word len, embed_word index,
+                                           DtlsRecordNumber *out)
+{
+    (void)work;
+    const embed_word list = len >= 2u ? ((embed_word)body[0] << 8) | body[1] : 0u;
+    if (len != list + 2u || list % 16u != 0u || index >= list / 16u)
+    {
+        return EMBED_FALSE;
+    }
+    const embed_u8 *const number = body + 2u + index * 16u;
+    out->epoch = get_u64(number);
+    out->seq = get_u64(number + 8u);
     return EMBED_TRUE;
 }
 

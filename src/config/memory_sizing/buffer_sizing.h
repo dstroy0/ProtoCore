@@ -3599,7 +3599,7 @@
 // PROTOCORE_TLS13_KS_BORROW. Thus the pool follows the width of the key schedule. Key material, and thus the secure
 // end.
 #ifndef PROTOCORE_COAPS_SERVER_BORROW
-#define PROTOCORE_COAPS_SERVER_BORROW 26624u
+#define PROTOCORE_COAPS_SERVER_BORROW 28672u
 #endif
 
 // The MQTT session: its transport connection, keep-alive timers, inflight table and topic. Measured at 304 bytes. It is
@@ -3760,7 +3760,7 @@
 #endif
 // The outbound datagram of one poll of the CoAP server over DTLS.
 #if PROTOCORE_ENABLE_DTLS && PROTOCORE_ENABLE_COAP
-#define PROTOCORE_PLAIN_WORK_COAPS (2048u + PROTOCORE_CELL_COST)
+#define PROTOCORE_PLAIN_WORK_COAPS (PROTOCORE_DTLS_PMTU_DEFAULT + PROTOCORE_CELL_COST)
 #else
 #define PROTOCORE_PLAIN_WORK_COAPS 0u
 #endif

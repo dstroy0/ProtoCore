@@ -1,22 +1,19 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file coaps.h
  * @brief CoAP over DTLS (RFC 7252 sec 9): the bridge between one DTLS connection and the CoAP server.
  *
- * RFC 7252 sec 9.1 binds CoAP to DTLS, and sec 6.2 gives that binding the "coaps" URI scheme; sec
- * 12.7 registers its port, 5684. This is the transport-neutral half: it drives one @ref DtlsConn
- * through its handshake and, once the connection is established, opens each protected application
- * record, answers the CoAP message inside it through @ref Coap, and seals the response back into one
- * record. The socket and the per-peer routing sit above it in coaps_server.h. Thus nothing here binds a
- * port and the whole path is host-testable against an in-test DTLS client.
+ * RFC 7252 sec 9.1 has the rules of CoAP over DTLS. Sec 6.2 gives it the "coaps" URI scheme, and sec 12.7 gives it the
+ * port 5684. This file drives one @ref DtlsConn through its handshake. After that it opens each application record,
+ * gives the CoAP message in it to @ref Coap, and puts the response into one record. The sockets and the peers are in
+ * coaps_server.h. Thus a test on the host can drive all of this with a DTLS client of its own.
  *
- * The record layer is RFC 9147 (DTLS 1.3). Its sec 4 Figure 3 gives the DTLSCiphertext unified
- * header: the three high bits of the first byte are 001, the C bit (0x10) marks a Connection ID, and
- * the two low bits (0x03) carry the low-order bits of the epoch. Epoch 3 is application data;
- * anything else is a handshake record and goes back to the state machine, which is what re-answers a
- * retransmitted client Finished whose acknowledgement was lost (RFC 9147 sec 5.8.3).
+ * The record layer is RFC 9147 (DTLS 1.3), and sec 4 Figure 3 has the unified header of a DTLSCiphertext. The three
+ * high bits of the first byte are 001. The C bit (0x10) tells that a connection ID is there, and the two low bits
+ * (0x03) are those of the epoch. Epoch 3 and each one after it has application data. Each other record goes to the
+ * state machine of the handshake, which answers a second copy of the client Finished (sec 5.8.3).
  *
  * The module exports one symbol, @ref Coaps. Everything in coaps.c has internal linkage.
  *
@@ -35,20 +32,20 @@
 
 EMBED_BEGIN_DECLS
 
-/** @brief One inbound datagram and the buffer whatever it owes is written into. */
+/** @brief One inbound datagram, and the buffer for the answer. */
 typedef struct
 {
     const embed_u8 *data; ///< the received datagram's octets
     embed_word len;       ///< how many
-    embed_u8 *out;        ///< where the outbound datagram is written
+    embed_u8 *out;        ///< the place of the outbound datagram
     embed_word out_cap;   ///< how much room that has
+    embed_word taken;     ///< the octets of data that the call read. A caller gives the rest to the next call
 } CoapsBridgeArgs;
 
 /**
  * @brief CoAP carried over one DTLS connection.
  *
- * A caller sets the members a call takes, invokes it through ::Coaps, and reads the outcome off the
- * same handle.
+ * A caller sets the operands of a call, makes the call through ::Coaps, and then reads the outcome.
  *
  * No storage member: the connection is the caller's @ref DtlsConn and the plaintext scratch lives for
  * one call. Thus the bridge holds nothing between calls.
@@ -58,16 +55,16 @@ typedef struct
  * @var CoapsVars::dgram
  *                           the datagram a call reads and the buffer it writes
  * @var CoapsVars::i32
- *                           octets written to @c dgram.out, 0 when there is nothing to send, or -1 when
- *                         the handshake failed and @c conn is FAILED
+ *                           the octets in @c dgram.out, and 0 for no answer. It is -1 after a handshake that
+ *                         failed. DtlsServer.control then gives the alert
  * @var CoapsNs::process
- *                         turn one received datagram: drive the handshake, or answer the CoAP message
- *                         inside an epoch-3 application record and seal the response
+ *                         take one datagram: drive the handshake, or answer the CoAP message in an application
+ *                         record
  */
 typedef struct
 {
     DtlsConn *conn;        ///< the connection every call names
-    CoapsBridgeArgs dgram; ///< what turning one datagram takes
+    CoapsBridgeArgs dgram; ///< the datagram and its answer
     embed_i32 i32;
 } CoapsVars;
 

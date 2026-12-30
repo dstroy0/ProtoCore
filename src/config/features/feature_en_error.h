@@ -1119,11 +1119,12 @@
 #define PROTOCORE_SECURE_WORK_WIFI 0
 #endif
 
-// The request and the response of one CoAP message over DTLS. A static_assert in coaps.c proves the value.
-#if PROTOCORE_ENABLE_DTLS && PROTOCORE_ENABLE_COAP
-#define PROTOCORE_SECURE_WORK_COAPS (2u * (1152u + PROTOCORE_CELL_COST))
+// One datagram of a DTLS server: the request and the response of a CoAP message, or the cookie exchange with a new
+// peer. Static asserts in coaps.c and dtls_conn.c prove the value.
+#if PROTOCORE_ENABLE_DTLS
+#define PROTOCORE_SECURE_WORK_DTLS (2u * (1152u + PROTOCORE_CELL_COST))
 #else
-#define PROTOCORE_SECURE_WORK_COAPS 0
+#define PROTOCORE_SECURE_WORK_DTLS 0
 #endif
 
 #ifndef PROTOCORE_SECURE_ARENA_SIZE
@@ -1133,7 +1134,7 @@
      PROTOCORE_SECURE_WORK_JWT + PROTOCORE_SECURE_WORK_SHA1 + PROTOCORE_SECURE_WORK_SHA256 +                           \
      PROTOCORE_SECURE_WORK_CURVE25519 + PROTOCORE_SECURE_WORK_RSA + PROTOCORE_SECURE_WORK_AES128GCM +                  \
      PROTOCORE_SECURE_WORK_TLS_RECORD + PROTOCORE_SECURE_WORK_DTLS_RECORD + PROTOCORE_SECURE_WORK_WIFI +               \
-     PROTOCORE_SECURE_WORK_COAPS + PROTOCORE_SECURE_APP_ROOM +                                                         \
+     PROTOCORE_SECURE_WORK_DTLS + PROTOCORE_SECURE_APP_ROOM +                                                          \
      256) // + 256: alignment round-up across the individual borrows
 #endif
 

@@ -1,6 +1,7 @@
 // ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
+#include "dtls_second_hello.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h"
 #include "network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.h"
@@ -218,11 +219,10 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     embed_word ch_len = build_client_hello(ch, client_pub);
     embed_u8 *tr;
     tr = tw_tr;
-    sha256.begin(tr);
-    sha256.take(tr, ch, ch_len);
+    ch_len = dtls_second_hello(SERVER_COOKIE_KEY, ch, ch_len, EMBED_NULL, 0, tr);
     embed_u8 ch_frag[300];
     embed_word dtls_handshake_n =
-        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0, ch + 4,
+        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 1, (embed_u32)(ch_len - 4), 0, ch + 4,
                                  (embed_u32)(ch_len - 4), ch_frag, EMBED_SIZEOF(ch_frag));
     embed_word ch_fl = dtls_handshake_n;
     embed_u8 ch_rec[320];
@@ -310,7 +310,7 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     DtlsRecordKeys cli_write;
     DtlsRecord.keys_derive(dtls_record_work, &cli_write, DTLS_CIPHER_AES_128_GCM_SHA256, 2, cks.s + TLS13_KS_CLIENT_HS);
     embed_u8 cfin_frag[80];
-    dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, cfin[0], 1, (embed_u32)(cfin_len - 4), 0, cfin + 4,
+    dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, cfin[0], 2, (embed_u32)(cfin_len - 4), 0, cfin + 4,
                                                 (embed_u32)(cfin_len - 4), cfin_frag, EMBED_SIZEOF(cfin_frag));
     embed_word cff = dtls_handshake_n;
     embed_u8 cfin_rec[128];
@@ -446,14 +446,21 @@ static embed_word record_add(DtlsRecordKeys *keys, embed_u64 seq, embed_u8 type,
 
 static embed_word coaps_answers(const embed_u8 *dgram, embed_word len, embed_u8 *out, embed_word cap)
 {
-    CoapsV.conn = &g_dtls;
-    CoapsV.dgram.data = dgram;
-    CoapsV.dgram.len = len;
-    CoapsV.dgram.out = out;
-    CoapsV.dgram.out_cap = cap;
-    Coaps.process(coaps_work);
-    TEST_ASSERT_TRUE(CoapsV.i32 >= 0);
-    return (embed_word)CoapsV.i32;
+    embed_word sent = 0u;
+    // Each call answers as many records as one datagram has room for, and the next call takes the rest.
+    for (embed_word at = 0u; at < len; at += CoapsV.dgram.taken)
+    {
+        CoapsV.conn = &g_dtls;
+        CoapsV.dgram.data = dgram + at;
+        CoapsV.dgram.len = len - at;
+        CoapsV.dgram.out = out + sent;
+        CoapsV.dgram.out_cap = cap - sent;
+        Coaps.process(coaps_work);
+        TEST_ASSERT_TRUE(CoapsV.i32 >= 0);
+        TEST_ASSERT_TRUE(CoapsV.dgram.taken > 0u);
+        sent += (embed_word)CoapsV.i32; // explicit cast: it is not below 0
+    }
+    return sent;
 }
 
 // RFC 9147 sec 4.3: a datagram can have more than one record. Each one counts. The answer has the CoAP response, then
@@ -509,6 +516,18 @@ void test_a_datagram_that_ends_the_connection(void)
     len = record_add(&cli_app_write, 1, PROTOCORE_DTLS_CT_APPLICATION_DATA, CUT, 1u, dgram, len);
     CoapsV.dgram.data = dgram;
     CoapsV.dgram.len = len;
+    CoapsV.dgram.out = out;
+    CoapsV.dgram.out_cap = EMBED_SIZEOF(out);
+    Coaps.process(coaps_work);
+    TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);
+    embed_u8 plain[32];
+    DtlsCiphertext info;
+    TEST_ASSERT_TRUE(DtlsRecord.unprotect(dtls_record_work, &cli_app_read, 1u, out, (embed_word)CoapsV.i32, plain,
+                                          EMBED_SIZEOF(plain), &info, EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_ALERT, info.content_type);
+    TEST_ASSERT_EQUAL_UINT8(50u, plain[1]); // decode_error
+    CoapsV.dgram.data = dgram + CoapsV.dgram.taken;
+    CoapsV.dgram.len = len - CoapsV.dgram.taken;
     Coaps.process(coaps_work);
     TEST_ASSERT_EQUAL_INT(-1, CoapsV.i32);
 }
@@ -604,9 +623,10 @@ void test_coaps_forwards_handshake(void)
 
     embed_u8 ch[256];
     embed_word ch_len = build_client_hello(ch, client_pub);
+    ch_len = dtls_second_hello(SERVER_COOKIE_KEY, ch, ch_len, EMBED_NULL, 0, tw_tr);
     embed_u8 ch_frag[300];
     embed_word dtls_handshake_n =
-        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0, ch + 4,
+        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 1, (embed_u32)(ch_len - 4), 0, ch + 4,
                                  (embed_u32)(ch_len - 4), ch_frag, EMBED_SIZEOF(ch_frag));
     embed_word ch_fl = dtls_handshake_n;
     embed_u8 ch_rec[320];

@@ -764,7 +764,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7595 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7606 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7714,6 +7714,10 @@ A full directory of all **7595 test cases**, in **388** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(0u, coaps_answers(CUT, 1u, out, EMBED_SIZEOF(out)));`
       * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_DONE, g_dtls.state);`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);`
+      * `Assert true (DtlsRecord.unprotect(dtls_record_work, &cli_app_read, 1u, out, (embed_word)`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_ALERT, info.content_type);`
+      * `TEST_ASSERT_EQUAL_UINT8(50u, plain[1]); // decode_error`
       * `Assert equal int (-1, CoapsV.i32)`
   </details>
 
@@ -15458,7 +15462,7 @@ A full directory of all **7595 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dtls_conn (59 tests)</b></summary>
+<summary><b>test_dtls_conn (70 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_full_handshake</b></summary>
@@ -15700,13 +15704,14 @@ A full directory of all **7595 test cases**, in **388** test suite directories. 
       * `TEST_ASSERT_EQUAL_INT(-1,`
       * `TEST_ASSERT_EQUAL_UINT8(51, DtlsServerV.value);`
       * `Assert true (run_to_finished(&g_dtls2, &cfg, &sc))`
-      * `Assert equal int (-1, feed_epoch2_msg(&g_dtls2, &sc, 0, 1, stray, EMBED_SIZEOF(stray), out, EMBED_SIZEOF(out)))`
+      * `Assert equal int (-1, feed_epoch2_msg(&g_dtls2, &sc, 0, 2, stray, EMBED_SIZEOF(stray), out, EMBED_SIZEOF(out)))`
       * `TEST_ASSERT_EQUAL_UINT8(10, DtlsServerV.value);`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_ack_malformed_and_partial_keep_timer</b></summary>
+    <summary><b>test_ack_malformed_and_partial_keep_timer</b> &mdash; <i>Sec 7.2: the record of the ServerHello.</i></summary>
 
+    * **Objective**: Sec 7.2: the record of the ServerHello.
     * **Assertions**:
       * `Assert true (run_to_finished(&g_dtls, &cfg, &st))`
       * `Assert equal int ((int)PROTOCORE_DTLS_PTO_INITIAL_MS, DtlsServerV.n)`
@@ -15714,8 +15719,11 @@ A full directory of all **7595 test cases**, in **388** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(0, DtlsServerV.value);`
       * `Assert equal int ((int)PROTOCORE_DTLS_PTO_INITIAL_MS, DtlsServerV.n)`
       * `Assert true (bl > 0)`
-      * `Assert equal int (0, feed_epoch2_ack(&g_dtls, &st, 1, body, bl, out, EMBED_SIZEOF(out)))`
-      * `Assert equal int ((int)PROTOCORE_DTLS_PTO_INITIAL_MS, DtlsServerV.n)`
+      * `Assert true (feed_epoch2_ack(&g_dtls, &st, 1, body, bl, out, EMBED_SIZEOF(out)) > 0)`
+      * `TEST_ASSERT_EQUAL_HEX8(0x20u, out[0] & 0xE0u); // no ServerHello is in the clear in front of it`
+      * `Assert equal int ((int)PROTOCORE_DTLS_PTO_INITIAL_MS * 2, DtlsServerV.n)`
+      * `Assert equal int (0, feed_epoch2_ack(&g_dtls, &st, 2, body, bl, out, EMBED_SIZEOF(out)))`
+      * `Assert true (feed_epoch2_ack(&g_dtls, &st, 3, EMPTY, EMBED_SIZEOF(EMPTY), out, EMBED_SIZEOF(out)) > 0)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -15815,7 +15823,7 @@ A full directory of all **7595 test cases**, in **388** test suite directories. 
     * **Assertions**:
       * `Assert true (fl > 0)`
       * `Assert true (g_dtls.flight_count > 5)`
-      * `Assert true (g_dtls.flight_msgs[i].len + PROTOCORE_DTLS_REC_OVERHEAD_MAX <= cfg.pmtu)`
+      * `TEST_ASSERT_TRUE(g_dtls.flight_parts[i].len + PROTOCORE_DTLS_HS_HDR_LEN + PROTOCORE_DTLS_REC_OVERHEAD_MAX <=`
       * `Assert true (drive_server_flight(&g_dtls2, &wide, &tr2, flight2, EMBED_SIZEOF(flight2)) > 0)`
       * `Assert true (g_dtls2.flight_count < g_dtls.flight_count)`
   </details>
@@ -15846,8 +15854,9 @@ A full directory of all **7595 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_hrr_retry_without_keyshare_rejected</b></summary>
+    <summary><b>test_hrr_retry_without_keyshare_rejected</b> &mdash; <i>The cookie is good, and the share that the HelloRetryRequest asks for is not there.</i></summary>
 
+    * **Objective**: The cookie is good, and the share that the HelloRetryRequest asks for is not there.
     * **Assertions**:
       * `Assert true (r1 > 0)`
       * `Assert true (DtlsServerV.n > 0)`
@@ -15878,7 +15887,7 @@ A full directory of all **7595 test cases**, in **388** test suite directories. 
       * `Assert true (run_to_finished(&g_dtls, &cfg, &st))`
       * `Assert true (feed_client_finished(&g_dtls, &st, 0, out, EMBED_SIZEOF(out)) > 0)`
       * `Assert true (DtlsServerV.ok)`
-      * `Assert equal int (-1, feed_epoch2_msg(&g_dtls, &st, 1, 1, stray, EMBED_SIZEOF(stray), out, EMBED_SIZEOF(out)))`
+      * `Assert equal int (-1, feed_epoch2_msg(&g_dtls, &st, 1, 2, stray, EMBED_SIZEOF(stray), out, EMBED_SIZEOF(out)))`
       * `TEST_ASSERT_EQUAL_UINT8(10, DtlsServerV.value);`
   </details>
 
@@ -15937,9 +15946,9 @@ A full directory of all **7595 test cases**, in **388** test suite directories. 
     * **Objective**: A HelloRetryRequest is a flight too.
     * **Assertions**:
       * `Assert equal uint (0u, works)`
-      * `Assert true (g_dtls.flight_msgs[at].len <= PROTOCORE_DTLS_HS_HDR_LEN + body)`
+      * `Assert true (g_dtls.flight_parts[at].len <= body)`
       * `Assert true (works > 0u)`
-      * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, hello, length, out, EMBED_SIZEOF(out)))`
+      * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, hello, length, 0u, out, EMBED_SIZEOF(out)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -15947,13 +15956,13 @@ A full directory of all **7595 test cases**, in **388** test suite directories. 
 
     * **Objective**: The list of the certificate types is at the end of this ClientHello: X.509 and RawPublicKey.
     * **Assertions**:
-      * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, SHORT, EMBED_SIZEOF(SHORT), out, EMBED_SIZEOF(out)))`
+      * `TEST_ASSERT_EQUAL_INT(-1,`
       * `TEST_ASSERT_EQUAL_HEX8(0x13, hello[42]);`
-      * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, hello, length, out, EMBED_SIZEOF(out)))`
+      * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, hello, length, 0u, out, EMBED_SIZEOF(out)))`
       * `TEST_ASSERT_EQUAL_HEX8(0x00, hello[length - 2u]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x02, hello[length - 1u]);`
-      * `Assert true (message_to_new_server(&g_dtls, &cfg, hello, length, out, EMBED_SIZEOF(out)) > 0)`
-      * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, hello, length, out, EMBED_SIZEOF(out)))`
+      * `Assert true (message_to_new_server(&g_dtls, &cfg, hello, length, 1u, out, EMBED_SIZEOF(out)) > 0)`
+      * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, hello, length, 1u, out, EMBED_SIZEOF(out)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -15988,13 +15997,13 @@ A full directory of all **7595 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_rfc9147_s8_a_request_gets_a_key_update_back</b> &mdash; <i>The second request gets its answer now, under the first new key.</i></summary>
+    <summary><b>test_rfc9147_s8_a_request_gets_a_key_update_back</b> &mdash; <i>Sec 5.8.2: the timer is 1.5 times the time of the handshake, which the clock of this test has as 1 ms at most.</i></summary>
 
-    * **Objective**: The second request gets its answer now, under the first new key.
+    * **Objective**: Sec 5.8.2: the timer is 1.5 times the time of the handshake, which the clock of this test has as 1 ms at most.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(at, HS_KEY_UPDATE, QUIET, 1u, &first));`
       * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_acks(0u, 4u, 0u));`
-      * `Assert equal int (PROTOCORE_DTLS_PTO_INITIAL_MS, DtlsServerV.n)`
+      * `Assert equal int (2, DtlsServerV.n)`
       * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(0u, HS_KEY_UPDATE, QUIET, 1u, &copy));`
       * `TEST_ASSERT_GREATER_THAN_UINT64(first, copy);`
       * `TEST_ASSERT_EQUAL_size_t(g_out_len, server_message(0u, HS_KEY_UPDATE, QUIET, 1u, &first));`
@@ -16004,11 +16013,15 @@ A full directory of all **7595 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_key_update_with_no_ack_ends_the_connection</b></summary>
+    <summary><b>test_a_key_update_with_no_ack_ends_the_connection</b> &mdash; <i>The smallest timer gives a client the same time as the first value of the timer does.</i></summary>
 
+    * **Objective**: The smallest timer gives a client the same time as the first value of the timer does.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_DONE, g_dtls.state);`
-      * `Assert equal (copy < PROTOCORE_DTLS_MAX_RETRANSMITS, DtlsServerV.n > 0)`
+      * `Assert true (DtlsServerV.n > 0)`
+      * `Assert equal (g_dtls.state == DTLS_CONN_STATE_DONE, DtlsServerV.n > 0)`
+      * `TEST_ASSERT_GREATER_OR_EQUAL_UINT32(PROTOCORE_DTLS_GIVE_UP_MS, Clock.ms - begin);`
+      * `TEST_ASSERT_LESS_OR_EQUAL_UINT32(PROTOCORE_DTLS_MAX_RETRANSMITS, copies);`
+      * `Assert equal int (0, DtlsServerV.n)`
       * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);`
   </details>
 
@@ -16017,7 +16030,6 @@ A full directory of all **7595 test cases**, in **388** test suite directories. 
 
     * **Objective**: Sec 9: a client that has an empty ID can send no new one.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t(0u, g_out_len);`
       * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_FAILED, g_dtls.state);`
       * `TEST_ASSERT_EQUAL_UINT8(BAD[i].alert, DtlsServerV.value);`
       * `TEST_ASSERT_EQUAL_UINT8(10u, g_dtls.alert);`
@@ -16151,6 +16163,167 @@ A full directory of all **7595 test cases**, in **388** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(DTLS_CONN_STATE_DONE, g_dtls.state);`
   </details>
 
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s5_8_3_a_flight_in_parts</b> &mdash; <i>All of them but the third one arrived.</i></summary>
+
+    * **Objective**: All of them but the third one arrived.
+    * **Assertions**:
+      * `Assert true (g_datagrams > 1u)`
+      * `Assert true (g_largest <= PROTOCORE_DTLS_PMTU_DEFAULT)`
+      * `TEST_ASSERT_EQUAL_size_t(5u, g_seen_count);`
+      * `Assert true (g_largest <= 200u)`
+      * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_DTLS_FLIGHT_RECORDS, g_seen_count);`
+      * `Assert true (g_dtls.flight_count > PROTOCORE_DTLS_FLIGHT_RECORDS)`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_HS_FINISHED, last);`
+      * `TEST_ASSERT_EQUAL_size_t(rest + 1u, g_seen_count);`
+      * `TEST_ASSERT_EQUAL_UINT32(lost, g_seen[0].head.frag_offset);`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_HS_FINISHED, g_seen[g_seen_count - 1u].head.msg_type);`
+      * `TEST_ASSERT_EQUAL_size_t(rest, g_seen_count);`
+      * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_DTLS_FLIGHT_RECORDS, g_seen_count);`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_HS_SERVER_HELLO, g_seen[0].head.msg_type);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s4_4_smaller_records_after_no_answer</b> &mdash; <i>A path whose size the caller gave has no smaller records.</i></summary>
+
+    * **Objective**: A path whose size the caller gave has no smaller records.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(5u, g_seen_count);`
+      * `Assert true (g_largest <= PROTOCORE_DTLS_PMTU_FLOOR)`
+      * `Assert true (g_seen_count > 5u)`
+      * `TEST_ASSERT_EQUAL_UINT32(next, g_seen[at].head.frag_offset);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, next);`
+      * `TEST_ASSERT_EQUAL_size_t(4u, g_seen_count);`
+      * `Assert true (cut > 5u)`
+      * `Assert equal int (-1, DtlsServerV.n)`
+      * `TEST_ASSERT_EQUAL_size_t(given, g_seen_count);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s5_8_1_a_second_copy_of_the_hello</b></summary>
+
+    * **Assertions**:
+      * `Assert true (message_to_new_server(&g_dtls, &cfg, hello, len, 1u, out, EMBED_SIZEOF(out)) > 0)`
+      * `Assert equal int (0, DtlsServerV.n)`
+      * `TEST_ASSERT_EQUAL_size_t(whole, g_seen_count);`
+      * `TEST_ASSERT_EQUAL_UINT64(sent, g_seen[1].seq); // new record numbers`
+      * `Assert equal int (PROTOCORE_DTLS_PTO_INITIAL_MS * 2, DtlsServerV.n)`
+      * `TEST_ASSERT_EQUAL_size_t(whole - 1u, g_seen_count);`
+      * `Assert equal int (0, DtlsServerV.n)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s7_1_an_ack_with_no_keys</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(turn == 0u ? 5u : 0u, g_seen_count);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_the_client_gets_the_alert</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, hello, len, 1u, out, EMBED_SIZEOF(out)))`
+      * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, hello, len, 0u, out, EMBED_SIZEOF(out)))`
+      * `Assert equal int (turn == 0u ? 0 : -1, DtlsServerV.n)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_alert_in_the_handshake_has_protection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (run_to_finished(&g_dtls, &cfg, &st))`
+      * `Assert equal int (-1, feed_epoch2_msg(&g_dtls, &st, 0, 2, WRONG, EMBED_SIZEOF(WRONG), out, EMBED_SIZEOF(out)))`
+      * `Assert true (DtlsServerV.n > 0)`
+      * `Assert true (DtlsRecord.unprotect(dtls_record_work, &st.srv_hs_read, 4u, out, (embed_word)`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_ALERT, info.content_type);`
+      * `TEST_ASSERT_EQUAL_UINT8(2u, plain[0]);`
+      * `TEST_ASSERT_EQUAL_UINT8(10u, plain[1]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s5_no_message_echoes_the_session_id</b> &mdash; <i>Octet 38 is the length of the session ID.</i></summary>
+
+    * **Objective**: Octet 38 is the length of the session ID.
+    * **Assertions**:
+      * `Assert true (message_to_new_server(&g_dtls, &cfg, hello, len + 4u, 0u, out, EMBED_SIZEOF(out)) > 0)`
+      * `Assert true (DtlsRecord.plaintext_parse(dtls_record_work, out, (embed_word)DtlsServerV.n, &pt) > 0u)`
+      * `Assert equal memory (protocore_tls13_hrr_random, pt.fragment + PROTOCORE_DTLS_HS_HDR_LEN + 2u, 32)`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, pt.fragment[PROTOCORE_DTLS_HS_HDR_LEN + 34u]);`
+      * `Assert true (hrr_cookie(message, retry, cookie, &cookie_len))`
+      * `Assert true (message_to_new_server(&g_dtls, &cfg, hello, b.n, 1u, out, EMBED_SIZEOF(out)) > 0)`
+      * `Assert true (DtlsRecord.plaintext_parse(dtls_record_work, out, (embed_word)DtlsServerV.n, &pt) > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_HS_SERVER_HELLO, pt.fragment[0]);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, pt.fragment[PROTOCORE_DTLS_HS_HDR_LEN + 34u]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_keys_with_no_room_are_not_ready</b></summary>
+
+    * **Assertions**:
+      * `Assert true (good.ready)`
+      * `Assert true (sealed > 0u)`
+      * `Assert not null (hog)`
+      * `Assert false (bad.ready)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, DtlsRecord.protect(dtls_record_work, &bad, 1u, PROTOCORE_DTLS_CT_APPLICATION_DATA,`
+      * `TEST_ASSERT_FALSE(`
+      * `Assert equal int (-1, result)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s4_another_connection_id_ends_the_datagram</b></summary>
+
+    * **Assertions**:
+      * `Assert false (g_is_data)`
+      * `Assert equal int (0, DtlsServerV.n)`
+      * `Assert equal int (0, DtlsServerV.n)`
+      * `Assert true (g_is_data)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s5_8_2_the_timer_follows_the_path</b></summary>
+
+    * **Assertions**:
+      * `Assert true (run_to_finished(&g_dtls, &cfg, &st))`
+      * `Assert true (feed_client_finished(&g_dtls, &st, 0, out, EMBED_SIZEOF(out)) > 0)`
+      * `TEST_ASSERT_EQUAL_UINT32(300u, g_dtls.pto_ms);`
+      * `Assert equal int (300, DtlsServerV.n)`
+      * `Assert true (server_message(server_acks(0u, 3u, 0u), HS_KEY_UPDATE, QUIET, 1u, &seq) > 0u)`
+      * `Assert true (run_to_finished(&g_dtls, &cfg, &st))`
+      * `Assert true (feed_client_finished(&g_dtls, &st, 0, out, EMBED_SIZEOF(out)) > 0)`
+      * `Assert equal int (PROTOCORE_DTLS_PTO_INITIAL_MS, DtlsServerV.n)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9147_s5_1_the_gate_reads_a_first_datagram</b> &mdash; <i>RFC 8446 sec 4.2.8: the client refuses a HelloRetryRequest that names the group of a share it sent.</i></summary>
+
+    * **Objective**: RFC 8446 sec 4.2.8: the client refuses a HelloRetryRequest that names the group of a share it sent.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_HELLO_NONE, DtlsServerV.hello);`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_HELLO_NONE, DtlsServerV.hello);`
+      * `Assert equal int (0, DtlsServerV.n)`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_HELLO_PART, DtlsServerV.hello);`
+      * `Assert equal int (0, DtlsServerV.n)`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_HELLO_NONE, DtlsServerV.hello);`
+      * `Assert equal int (0, DtlsServerV.n)`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_HELLO_ANSWERED, DtlsServerV.hello);`
+      * `Assert true (DtlsRecord.plaintext_parse(dtls_record_work, out, (embed_word)DtlsServerV.n, &pt) > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT64(7u, pt.seq); // the number of the ClientHello`
+      * `TEST_ASSERT_EQUAL_HEX8(0x2Cu, pt.fragment[PROTOCORE_DTLS_HS_HDR_LEN + 47u]);`
+      * `Assert true (DtlsRecord.plaintext_parse(dtls_record_work, out, (embed_word)DtlsServerV.n, &pt) > 0u)`
+      * `TEST_ASSERT_EQUAL_HEX8(0x33u, pt.fragment[PROTOCORE_DTLS_HS_HDR_LEN + 47u]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x1Du, pt.fragment[PROTOCORE_DTLS_HS_HDR_LEN + 51u]); // x25519`
+      * `Assert equal memory (protocore_tls13_hrr_random, pt.fragment + PROTOCORE_DTLS_HS_HDR_LEN + 2u, 32)`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_HELLO_PROVEN, DtlsServerV.hello);`
+      * `TEST_ASSERT_EQUAL_UINT64(Clock.ms, DtlsServerV.hello_ms);`
+      * `Assert equal int (0, DtlsServerV.n)`
+      * `TEST_ASSERT_EQUAL_UINT8(DTLS_HELLO_ANSWERED, DtlsServerV.hello);`
+      * `Assert equal int (15, DtlsServerV.n)`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_ALERT, out[0]);`
+      * `TEST_ASSERT_EQUAL_UINT8(2u, out[13]);`
+      * `TEST_ASSERT_EQUAL_UINT8(47u, out[14]);`
+  </details>
+
 </details>
 
 <details>
@@ -16230,7 +16403,7 @@ A full directory of all **7595 test cases**, in **388** test suite directories. 
 
     * **Assertions**:
       * `Assert equal int (0, feed(&r, 1, 1, 100, 0, body, 60))`
-      * `Assert equal int (-1, feed(&r, 1, 1, 100, 30, other, 40))`
+      * `Assert equal int (PROTOCORE_DTLS_REASM_CHANGED, feed(&r, 1, 1, 100, 30, other, 40))`
       * `Assert equal int (0, feed(&r, 1, 1, 100, 0, body, 60))`
       * `Assert equal int (0, feed(&r, 1, 1, 100, 41, other, 19))`
   </details>
@@ -16264,31 +16437,32 @@ A full directory of all **7595 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_ack_roundtrip</b></summary>
+    <summary><b>test_ack_roundtrip</b> &mdash; <i>RFC 9147 sec 7.1: an ACK can have no record numbers</i></summary>
 
+    * **Objective**: RFC 9147 sec 7.1: an ACK can have no record numbers
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(2 + 3 * 16, n);`
       * `TEST_ASSERT_EQUAL_UINT8(0x00, out[0]);`
       * `TEST_ASSERT_EQUAL_UINT8(0x30, out[1]);`
       * `TEST_ASSERT_EQUAL_UINT8(0x02, out[9]);`
       * `TEST_ASSERT_EQUAL_UINT8(0x05, out[17]);`
-      * `Assert true (dtls_handshake_ok)`
-      * `TEST_ASSERT_EQUAL_size_t(3, count);`
-      * `TEST_ASSERT_EQUAL_UINT64(in[i].epoch, back[i].epoch);`
-      * `TEST_ASSERT_EQUAL_UINT64(in[i].seq, back[i].seq);`
-      * `TEST_ASSERT_EQUAL_size_t(2, n);`
-      * `Assert true (dtls_handshake_ok)`
-      * `TEST_ASSERT_EQUAL_size_t(0, count);`
+      * `Assert true (DtlsHandshake.ack_at(dtls_handshake_work, out, n, i, &back))`
+      * `TEST_ASSERT_EQUAL_UINT64(in[i].epoch, back.epoch);`
+      * `TEST_ASSERT_EQUAL_UINT64(in[i].seq, back.seq);`
+      * `Assert false (DtlsHandshake.ack_at(dtls_handshake_work, out, n, 3u, &back))`
+      * `TEST_ASSERT_EQUAL_size_t(2, dtls_handshake_n);`
+      * `Assert false (DtlsHandshake.ack_at(dtls_handshake_work, out, dtls_handshake_n, 0u, &back))`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_ack_parse_rejects</b></summary>
+    <summary><b>test_a_malformed_ack_gives_no_number</b></summary>
 
     * **Assertions**:
-      * `Assert false (dtls_handshake_ok)`
-      * `Assert false (dtls_handshake_ok)`
-      * `Assert false (dtls_handshake_ok)`
-      * `Assert false (dtls_handshake_ok)`
+      * `Assert false (DtlsHandshake.ack_at(dtls_handshake_work, buf, 1u, 0u, &out))`
+      * `Assert false (DtlsHandshake.ack_at(dtls_handshake_work, buf, 10u, 0u, &out))`
+      * `Assert false (DtlsHandshake.ack_at(dtls_handshake_work, buf, 10u, 0u, &out))`
+      * `Assert false (DtlsHandshake.ack_at(dtls_handshake_work, buf, 19u, 0u, &out))`
+      * `Assert true (DtlsHandshake.ack_at(dtls_handshake_work, buf, 18u, 0u, &out))`
   </details>
 
   <details style="margin-left: 20px;">

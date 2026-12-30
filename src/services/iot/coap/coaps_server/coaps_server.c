@@ -59,9 +59,8 @@ EMBED_BEGIN_DECLS
 #ifndef PROTOCORE_COAPS_MAX_DATAGRAM
 #define PROTOCORE_COAPS_MAX_DATAGRAM 1500
 #endif
-// Scratch for one poll's outbound datagram: a whole server flight (ServerHello through Finished) or a
-// sealed CoAP response. The certificate-dominated flight is the largest thing written into it.
-#define PROTOCORE_COAPS_OUT_CAP 2048
+// Room for one outbound datagram. No datagram has more octets than the path takes (RFC 9147 sec 4.3).
+#define PROTOCORE_COAPS_OUT_CAP PROTOCORE_DTLS_PMTU_DEFAULT
 EMBED_STATIC_ASSERT(PROTOCORE_COAPS_OUT_CAP + PROTOCORE_CELL_COST <= PROTOCORE_PLAIN_WORK_COAPS,
                     "PROTOCORE_PLAIN_WORK_COAPS must cover the outbound datagram of a poll");
 // The HelloRetryRequest cookie holds the address and the port of the peer (RFC 9147 sec 5.1).
@@ -105,7 +104,9 @@ typedef struct
     embed_u8 srand[32];   ///< the ServerHello random of this handshake
     char peer_ip[COAPS_PEER_TEXT];
     embed_u16 peer_port;
-    embed_u32 last_ms; ///< the clock at the last inbound datagram, which the reclaim measures
+    embed_u32 last_ms;              ///< the clock at the last inbound datagram, which the reclaim measures
+    char probe_ip[COAPS_PEER_TEXT]; ///< a second address of the peer, which a test must prove (RFC 9147 sec 11)
+    embed_u16 probe_port;           ///< its port, or 0 when no test is in progress
 } CoapsSlot;
 
 /**
@@ -121,13 +122,15 @@ struct CoapsServerStorage
     embed_atomic_usize ring_head; ///< the receive path advances it
     embed_atomic_usize ring_tail; ///< the poll advances it
 
-    const embed_u8 *cert_der;                   ///< the leaf certificate, referenced
-    embed_word cert_len;                        ///< its length
-    embed_u8 ed25519_seed[32];                  ///< the signing seed, copied in
-    embed_u8 cookie_key[32];                    ///< the cookie secret, copied in (RFC 9147 sec 5.1)
-    void (*rng)(embed_u8 *out, embed_word len); ///< the CSPRNG each handshake draws from
-    embed_u16 port;                             ///< the bound port
-    embed_bool running;                         ///< a begin succeeded and a stop has not run
+    const embed_u8 *cert_der;                    ///< the leaf certificate, referenced
+    embed_word cert_len;                         ///< its length
+    embed_u8 ed25519_seed[32];                   ///< the signing seed, copied in
+    embed_u8 cookie_key[32];                     ///< the cookie secret, copied in (RFC 9147 sec 5.1)
+    void (*rng)(embed_u8 *out, embed_word len);  ///< the CSPRNG each handshake draws from
+    embed_u16 port;                              ///< the bound port
+    embed_bool running;                          ///< a begin succeeded and a stop has not run
+    embed_u8 peer[PROTOCORE_DTLS_PEER_ADDR_MAX]; ///< the address of the datagram in progress, as the cookie has it
+    embed_word peer_len;                         ///< its length, or 0 for a text that is no address
 #if !PROTOCORE_HAS_NET_STACK
     CoapsServerOutFn out_sink; ///< where an outbound datagram goes
     void *out_ctx;             ///< the context that the sink gets back
@@ -238,20 +241,39 @@ static void ring_done(embed_u8 *work, const CoapsIngest *done)
 // The pool: keyed by peer address, or by Connection ID after the peers negotiate one
 // ---------------------------------------------------------------------------
 
-// The entry whose peer is ip:port, or EMBED_NULL.
-static CoapsSlot *slot_by_peer(embed_u8 *work, const char *ip, embed_u16 port)
+// If an entry waits for the ClientHello that proves the address of its client. Such an entry has no value to anyone
+// yet.
+static embed_bool is_starting(const CoapsSlot *s)
+{
+    return (embed_bool)(s->conn.state == DTLS_CONN_STATE_START);
+}
+
+// If @p ip and @p port are the same peer as @p with and @p with_port.
+static embed_bool same_peer(const char *ip, embed_u16 port, const char *with, embed_u16 with_port)
+{
+    return (embed_bool)(port == with_port && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = ip, .other = with,
+                                                        .cap = COAPS_PEER_TEXT, .ci = EMBED_FALSE));
+}
+
+// The entry whose peer is ip:port, or EMBED_NULL. A client that starts again can have two: the one that is up, and the
+// one that is @p starting.
+static CoapsSlot *slot_by_peer(embed_u8 *work, const char *ip, embed_u16 port, embed_bool starting)
 {
     for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
     {
         CoapsSlot *s = &COAPS_SERVER_CTX(work)->pool[i];
-        if (s->used && s->peer_port == port &&
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s->peer_ip, .other = ip, .cap = EMBED_SIZEOF(s->peer_ip),
-                       .ci = EMBED_FALSE))
+        if (s->used && is_starting(s) == starting && same_peer(ip, port, s->peer_ip, s->peer_port))
         {
             return s;
         }
     }
     return EMBED_NULL;
+}
+
+// Give an entry back. Its keys go with it.
+static void slot_release(CoapsSlot *s)
+{
+    mmgr_buf_zero(s, EMBED_SIZEOF(*s));
 }
 
 // The entry whose Connection ID (RFC 9146, RFC 9147 sec 9) the record carries. Thus a peer that moved to a new address
@@ -279,29 +301,32 @@ static CoapsSlot *slot_by_cid(embed_u8 *work, const embed_u8 *cid, embed_word av
     return EMBED_NULL;
 }
 
-// The first free entry, cleared and claimed, or EMBED_NULL when the pool is full.
-static CoapsSlot *alloc_slot(embed_u8 *work)
+// A free entry, cleared and claimed. With no free one, the oldest entry that still waits for a ClientHello goes,
+// because anyone can make those. EMBED_NULL when each entry is up.
+static CoapsSlot *alloc_slot(embed_u8 *work, embed_u32 now)
 {
+    CoapsSlot *found = EMBED_NULL;
     for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
     {
-        if (!COAPS_SERVER_CTX(work)->pool[i].used)
-        {
-            CoapsSlot *s = &COAPS_SERVER_CTX(work)->pool[i];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = EMBED_SIZEOF(*s));
-            s->used = EMBED_TRUE;
-            return s;
-        }
+        CoapsSlot *const s = &COAPS_SERVER_CTX(work)->pool[i];
+        const embed_bool can_go = (embed_bool)(!s->used || is_starting(s));
+        const embed_bool better =
+            (embed_bool)(found == EMBED_NULL || (found->used && (!s->used || now - s->last_ms > now - found->last_ms)));
+        found = can_go && better ? s : found;
     }
-    return EMBED_NULL;
+    if (found != EMBED_NULL)
+    {
+        slot_release(found);
+        found->used = EMBED_TRUE;
+        found->last_ms = now;
+    }
+    return found;
 }
 
-// Open a connection for a peer that has no entry. Draw the ephemeral and random of this handshake. A peer with no
-// address gets no connection, because its cookie would name nobody.
-static CoapsSlot *open_conn(embed_u8 *work, const char *ip, embed_u16 port)
+// Open a connection for the peer whose address greet_peer read. Draw the ephemeral and random of this handshake.
+static CoapsSlot *open_conn(embed_u8 *work, const char *ip, embed_u16 port, embed_u32 now)
 {
-    embed_u8 paddr[PROTOCORE_DTLS_PEER_ADDR_MAX];
-    const embed_word paddr_len = serialize_peer(work, ip, port, paddr);
-    CoapsSlot *const s = paddr_len != 0u ? alloc_slot(work) : EMBED_NULL;
+    CoapsSlot *const s = alloc_slot(work, now);
     if (!s)
     {
         return EMBED_NULL;
@@ -316,8 +341,8 @@ static CoapsSlot *open_conn(embed_u8 *work, const char *ip, embed_u16 port)
     s->cfg.cookie_key = COAPS_SERVER_CTX(work)->cookie_key;
     DtlsServerV.init_args.c = &s->conn;
     DtlsServerV.init_args.cfg = &s->cfg;
-    DtlsServerV.init_args.peer_addr = paddr;
-    DtlsServerV.init_args.peer_addr_len = paddr_len;
+    DtlsServerV.init_args.peer_addr = COAPS_SERVER_CTX(work)->peer;
+    DtlsServerV.init_args.peer_addr_len = COAPS_SERVER_CTX(work)->peer_len;
     DtlsServer.init(work);
     (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s->peer_ip, .src = ip, .cap = EMBED_SIZEOF(s->peer_ip));
     s->peer_port = port;
@@ -350,55 +375,189 @@ static void server_send(embed_u8 *work, const char *ip, embed_u16 port, const em
 #endif
 }
 
-// Route one queued datagram to its connection, opening one for a new peer's ClientHello, and drive
-// the handshake or the CoAP exchange through the bridge.
-static void route_datagram(embed_u8 *work, const CoapsIngest *ig, embed_u32 now, embed_u8 *out, embed_word out_cap)
+// Send each datagram that the connection of an entry still owes: the rest of a flight, an ACK, or an alert.
+static void send_due(embed_u8 *work, CoapsSlot *s, embed_u8 *out, embed_word out_cap)
 {
-    // A record with a Connection ID (RFC 9147 sec 4 Figure 3, the C bit) routes by that id. Thus a peer that moved to a
-    // new address still reaches its connection (RFC 9146, RFC 9147 sec 9). Everything else routes by source address,
-    // and a new peer's plaintext ClientHello opens an entry. The ring takes no empty datagram.
-    embed_bool cid_rec = (ig->data[0] & COAPS_UHDR_FIXED_MASK) == COAPS_UHDR_FIXED && (ig->data[0] & COAPS_UHDR_CID);
-    CoapsSlot *s = cid_rec ? slot_by_cid(work, ig->data + 1, ig->len - 1) : EMBED_NULL;
-    if (!s)
+    DtlsServerV.control_args.c = &s->conn;
+    DtlsServerV.control_args.out = out;
+    DtlsServerV.control_args.out_cap = out_cap;
+    DtlsServer.control(work);
+    while (DtlsServerV.n > 0)
     {
-        s = slot_by_peer(work, ig->ip, ig->port);
+        server_send(work, s->peer_ip, s->peer_port, out, (embed_word)DtlsServerV.n); // explicit cast: n is above 0
+        DtlsServerV.control_args.c = &s->conn;
+        DtlsServerV.control_args.out = out;
+        DtlsServerV.control_args.out_cap = out_cap;
+        DtlsServer.control(work);
     }
-    if (!s && !cid_rec)
+}
+
+// Read a datagram that starts with a plaintext handshake record, and give the entry that takes it, or EMBED_NULL. The
+// cookie exchange comes first (RFC 9147 sec 5.1). It needs no entry, thus a false address costs the server no state.
+//
+// Sec 5.11: a server that gets a ClientHello for an association that is up "SHOULD proceed with a new handshake but
+// MUST NOT destroy the existing association until the client has demonstrated reachability". A cookie that is newer
+// than the one of the association is that proof. The same cookie is a second copy, and an older one is a replay.
+static CoapsSlot *greet_peer(embed_u8 *work, const CoapsIngest *ig, embed_u32 now, embed_u8 *out, embed_word out_cap)
+{
+    COAPS_SERVER_CTX(work)->peer_len = serialize_peer(work, ig->ip, ig->port, COAPS_SERVER_CTX(work)->peer);
+    if (COAPS_SERVER_CTX(work)->peer_len == 0u)
     {
-        s = open_conn(work, ig->ip, ig->port);
+        return EMBED_NULL; // a cookie for this peer names nobody
     }
-    if (!s)
+    DtlsServerV.greet_args = (DtlsServerGreetArgs){.cookie_key = COAPS_SERVER_CTX(work)->cookie_key,
+                                                   .peer_addr = COAPS_SERVER_CTX(work)->peer,
+                                                   .peer_addr_len = COAPS_SERVER_CTX(work)->peer_len,
+                                                   .dgram = ig->data,
+                                                   .len = ig->len,
+                                                   .out = out,
+                                                   .out_cap = out_cap};
+    DtlsServer.greet(work);
+    CoapsSlot *const starting = slot_by_peer(work, ig->ip, ig->port, EMBED_TRUE);
+    CoapsSlot *const up = slot_by_peer(work, ig->ip, ig->port, EMBED_FALSE);
+    switch (DtlsServerV.hello)
     {
-        return; // an unknown Connection ID, or a full pool: the peer's retransmission recovers it
+    case DTLS_HELLO_ANSWERED:
+        if (DtlsServerV.n > 0)
+        {
+            server_send(work, ig->ip, ig->port, out, (embed_word)DtlsServerV.n); // explicit cast: n is above 0
+        }
+        return EMBED_NULL;
+    case DTLS_HELLO_PART:
+        return starting != EMBED_NULL ? starting : open_conn(work, ig->ip, ig->port, now);
+    case DTLS_HELLO_PROVEN:
+        if (up != EMBED_NULL && DtlsServerV.hello_ms <= up->conn.hello_ms)
+        {
+            return DtlsServerV.hello_ms == up->conn.hello_ms ? up : EMBED_NULL;
+        }
+        if (up != EMBED_NULL)
+        {
+            slot_release(up);
+        }
+        return starting != EMBED_NULL ? starting : open_conn(work, ig->ip, ig->port, now);
+    default:
+        return up; // a record of a connection that is up, for example an ACK of a client with no keys yet
     }
-    // A valid record from a new address moves where the replies go.
-    if (cid_rec &&
-        (s->peer_port != ig->port || !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s->peer_ip, .other = ig->ip,
-                                                 .cap = EMBED_SIZEOF(s->peer_ip), .ci = EMBED_FALSE)))
+}
+
+// The ClientHello of an entry came in fragments, and its cookie was good. Thus its handshake takes the place of the
+// association that the client had. An association with a newer cookie stays, and the entry goes.
+static embed_bool settle_restart(embed_u8 *work, CoapsSlot *s)
+{
+    for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
+    {
+        CoapsSlot *const other = &COAPS_SERVER_CTX(work)->pool[i];
+        if (other == s || !other->used || is_starting(other) ||
+            !same_peer(s->peer_ip, s->peer_port, other->peer_ip, other->peer_port))
+        {
+            continue;
+        }
+        if (other->conn.hello_ms >= s->conn.hello_ms)
+        {
+            slot_release(s);
+            return EMBED_FALSE;
+        }
+        slot_release(other);
+    }
+    return EMBED_TRUE;
+}
+
+// A record of the connection opened, and it is newer than each one before it. It came from @p ip and @p port, which is
+// not the address of the peer. RFC 9146 sec 6 has the conditions for a change of address. The third one is a test that
+// the peer receives there: it must acknowledge a message that went to that address. Until then each reply goes to the
+// address that the connection has.
+static void test_address(embed_u8 *work, CoapsSlot *s, const CoapsIngest *ig, embed_u8 *out, embed_word out_cap)
+{
+    const embed_bool known = same_peer(ig->ip, ig->port, s->probe_ip, s->probe_port);
+    if (known && s->conn.probe_acked)
     {
         (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s->peer_ip, .src = ig->ip,
                          .cap = EMBED_SIZEOF(s->peer_ip));
         s->peer_port = ig->port;
+        s->probe_port = 0u;
+        s->conn.probe_acked = EMBED_FALSE;
+        return;
     }
-    s->last_ms = now;
-    CoapsV.conn = &s->conn;
-    CoapsV.dgram.data = ig->data;
-    CoapsV.dgram.len = ig->len;
-    CoapsV.dgram.out = out;
-    CoapsV.dgram.out_cap = out_cap;
-    CoapV.exchange.src_ip = s->peer_ip; // the client of a block-wise transfer
-    CoapV.exchange.src_port = s->peer_port;
-    CoapV.exchange.secure = EMBED_TRUE;
-    Coaps.process(work);
-    CoapV.exchange.src_ip = EMBED_NULL;
-    CoapV.exchange.secure = EMBED_FALSE;
-    if (CoapsV.i32 > 0)
+    if (!known)
     {
-        server_send(work, s->peer_ip, s->peer_port, out, (embed_word)CoapsV.i32);
+        (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s->probe_ip, .src = ig->ip,
+                         .cap = EMBED_SIZEOF(s->probe_ip));
+        s->probe_port = ig->port;
+        s->conn.probe_copies = 0u; // a copy for a different address proves nothing about this one
+        s->conn.probe_acked = EMBED_FALSE;
     }
-    if (CoapsV.i32 < 0 || s->conn.state == DTLS_CONN_STATE_FAILED)
+    DtlsServerV.probe_args.c = &s->conn;
+    DtlsServerV.probe_args.out = out;
+    DtlsServerV.probe_args.out_cap = out_cap;
+    DtlsServer.probe(work);
+    if (DtlsServerV.n > 0)
     {
-        s->used = EMBED_FALSE; // the handshake failed, or the client closed. Thus the entry goes back
+        server_send(work, ig->ip, ig->port, out, (embed_word)DtlsServerV.n); // explicit cast: n is above 0
+    }
+}
+
+// Route one queued datagram to its connection, and drive the handshake or the CoAP exchange through the bridge.
+static void route_datagram(embed_u8 *work, const CoapsIngest *ig, embed_u32 now, embed_u8 *out, embed_word out_cap)
+{
+    // A record with a Connection ID (RFC 9147 sec 4 Figure 3, the C bit) routes by that id. Thus a peer that moved to a
+    // new address still reaches its connection (RFC 9146, RFC 9147 sec 9). A plaintext handshake record goes through
+    // the cookie exchange. Everything else routes by source address. The ring takes no empty datagram.
+    const embed_bool cid_rec =
+        (embed_bool)((ig->data[0] & COAPS_UHDR_FIXED_MASK) == COAPS_UHDR_FIXED && (ig->data[0] & COAPS_UHDR_CID) != 0u);
+    CoapsSlot *s = cid_rec ? slot_by_cid(work, ig->data + 1, ig->len - 1) : EMBED_NULL;
+    if (!cid_rec)
+    {
+        s = ig->data[0] == PROTOCORE_DTLS_CT_HANDSHAKE ? greet_peer(work, ig, now, out, out_cap)
+                                                       : slot_by_peer(work, ig->ip, ig->port, EMBED_FALSE);
+    }
+    if (!s)
+    {
+        return; // the gate answered, or the peer has no connection
+    }
+    const embed_bool was_starting = is_starting(s);
+    const embed_u32 newest = s->conn.newest;
+    embed_word at = 0u;
+    while (at < ig->len)
+    {
+        CoapsV.conn = &s->conn;
+        CoapsV.dgram.data = ig->data + at;
+        CoapsV.dgram.len = ig->len - at;
+        CoapsV.dgram.out = out;
+        CoapsV.dgram.out_cap = out_cap;
+        CoapV.exchange.src_ip = s->peer_ip; // the client of a block-wise transfer
+        CoapV.exchange.src_port = s->peer_port;
+        CoapV.exchange.secure = EMBED_TRUE;
+        Coaps.process(work);
+        CoapV.exchange.src_ip = EMBED_NULL;
+        CoapV.exchange.secure = EMBED_FALSE;
+        at += CoapsV.dgram.taken;
+        const embed_i32 answer = CoapsV.i32;
+        if (!s->used)
+        {
+            return; // the handler of a resource stopped the server
+        }
+        if (was_starting && !is_starting(s) && s->conn.state != DTLS_CONN_STATE_FAILED && !settle_restart(work, s))
+        {
+            return;
+        }
+        if (answer > 0)
+        {
+            server_send(work, s->peer_ip, s->peer_port, out, (embed_word)answer); // explicit cast: it is above 0
+        }
+        send_due(work, s, out, out_cap);
+        if (s->conn.state == DTLS_CONN_STATE_FAILED)
+        {
+            slot_release(s); // the handshake failed, or the client closed
+            return;
+        }
+    }
+    if (s->conn.newest != newest)
+    {
+        s->last_ms = now;
+        if (!same_peer(ig->ip, ig->port, s->peer_ip, s->peer_port))
+        {
+            test_address(work, s, ig, out, out_cap);
+        }
     }
 }
 
@@ -422,16 +581,17 @@ static void service_slot(embed_u8 *work, CoapsSlot *s, embed_u32 now, embed_u8 *
         if (n > 0)
         {
             server_send(work, s->peer_ip, s->peer_port, out, (embed_word)n);
+            send_due(work, s, out, out_cap);
         }
         else
         {
-            s->used = EMBED_FALSE; // the retransmissions reached their ceiling
+            slot_release(s); // the retransmissions reached their ceiling
             return;
         }
     }
     if (now - s->last_ms >= PROTOCORE_COAPS_IDLE_MS) // unsigned. Thus the clock's wrap is safe
     {
-        s->used = EMBED_FALSE;
+        slot_release(s);
     }
 }
 
@@ -553,7 +713,7 @@ void protocore_coaps_server_stop(embed_u8 *work)
     COAPS_SERVER_CTX(work)->running = EMBED_FALSE;
     for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
     {
-        COAPS_SERVER_CTX(work)->pool[i].used = EMBED_FALSE;
+        slot_release(&COAPS_SERVER_CTX(work)->pool[i]);
     }
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &COAPS_SERVER_CTX(work)->ring_head,
                .value = 0);
