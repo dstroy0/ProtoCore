@@ -12,6 +12,7 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "ports/board_profiles/dram2_pools.h" // protocore_dram2_start: the zero of the state
 #include "server/storage/flash_fs/flash_fs.h"
 #include "shared/octets/octets.h"
 
@@ -176,7 +177,7 @@ typedef struct
     embed_u32 version; ///< the highest version that a file had
     embed_bool unread; ///< a read failed since the caller cleared this
 } FsCtx;
-static FsCtx s_flash_fs;
+PROTOCORE_PLACEMENT_LARGE(flash_fs) static FsCtx s_flash_fs;
 
 // ---------------------------------------------------------------------------
 // The flash
@@ -1356,6 +1357,7 @@ static const protocore_mnt_backend s_flash_backend = {
 static embed_bool state_begin(void)
 {
     const FlashFsDevice *const device = FlashFsV.args.device;
+    protocore_dram2_start(); // the zero of the state, on a die that has it there
     s_flash_fs.device = EMBED_NULL;
     FlashFsV.backend = EMBED_NULL;
     FlashFsV.blank = EMBED_FALSE;
@@ -1618,6 +1620,7 @@ void protocore_flash_fs_unmount(const embed_u8 *work)
 void protocore_flash_fs_usage(const embed_u8 *work)
 {
     (void)work;
+    protocore_dram2_start(); // a caller can ask before the first mount
     FlashFsV.usage = (FlashFsUsage){0};
     FlashFsV.ok = (embed_bool)(s_flash_fs.device != EMBED_NULL);
     if (!FlashFsV.ok)

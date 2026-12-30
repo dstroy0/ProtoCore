@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -162,8 +162,15 @@
  */
 #if PROTOCORE_HAS_DRAM2 && !PROTOCORE_HAS_DRAM3
 #define PROTOCORE_POOL_STORAGE_LARGE(name_, bytes_) PROTOCORE_POOL_IN_SEGMENT(dram2, name_, bytes_)
+/**
+ * @brief The same choice, as the attribute of a static object with a type of its own.
+ * @warning The start code of the vendor does not zero the object there. Its owner calls protocore_dram2_start before
+ * its first use (dram2_pools.h).
+ */
+#define PROTOCORE_PLACEMENT_LARGE(name_) __attribute__((section(".protocore_dram2." #name_)))
 #else
 #define PROTOCORE_POOL_STORAGE_LARGE(name_, bytes_) PROTOCORE_POOL_STORAGE(name_, bytes_)
+#define PROTOCORE_PLACEMENT_LARGE(name_) PROTOCORE_POOL_PLACEMENT
 #endif
 
 #endif // PROTOCORE_POOL_PLACEMENT_H
