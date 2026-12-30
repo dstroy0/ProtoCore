@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-30 07:02:09
+**Generated:** 2026-12-30 08:00:57
 **Command:** `harness.py run` over 429 native envs
-**Result:** ✅ 9395 passed, 0 failed - 2934s
+**Result:** ✅ 9432 passed, 0 failed - 137s
 
 ---
 
@@ -42,9 +42,9 @@
 | test_cloudevents           | native_cloudevents              |    13 |   ✅   |        - |
 | test_coap                  | native_coap                     |    69 |   ✅   |        - |
 | test_coap                  | native_coap_observe             |    81 |   ✅   |        - |
-| test_coaps                 | native_coaps                    |    10 |   ✅   |        - |
-| test_coaps_server          | native_coaps_server             |    24 |   ✅   |        - |
-| test_coaps_server          | native_coaps_server_nostack     |    29 |   ✅   |        - |
+| test_coaps                 | native_coaps                    |    12 |   ✅   |        - |
+| test_coaps_server          | native_coaps_server             |    29 |   ✅   |        - |
+| test_coaps_server          | native_coaps_server_nostack     |    34 |   ✅   |        - |
 | test_compliance            | native_compliance               |    15 |   ✅   |        - |
 | test_concurrency           | native_concurrency              |     2 |   ✅   |        - |
 | test_config_io             | native_config_io                |    12 |   ✅   |        - |
@@ -82,7 +82,7 @@
 | test_docstore              | native_docstore                 |     8 |   ✅   |        - |
 | test_dshot                 | native_dshot                    |    11 |   ✅   |        - |
 | test_dtls_record           | native_dtls                     |    13 |   ✅   |        - |
-| test_dtls_conn             | native_dtls_conn                |    70 |   ✅   |        - |
+| test_dtls_conn             | native_dtls_conn                |    81 |   ✅   |        - |
 | test_dtls_handshake        | native_dtls_hs                  |    22 |   ✅   |        - |
 | test_dtls_tls13            | native_dtls_tls13_rfc           |    12 |   ✅   |        - |
 | test_edge_fetch            | native_edge_cache               |    24 |   ✅   |        - |
@@ -257,8 +257,8 @@
 | test_proxy_protocol        | native_proxy_protocol           |    22 |   ✅   |        - |
 | test_ptp                   | native_ptp_wire                 |    25 |   ✅   |        - |
 | test_qpack                 | native_qpack_rfc                |    18 |   ✅   |        - |
-| test_quic_conn             | native_quic_conn_pqc            |   151 |   ✅   |        - |
-| test_quic_conn             | native_quic_conn                |   151 |   ✅   |        - |
+| test_quic_conn             | native_quic_conn_pqc            |   157 |   ✅   |        - |
+| test_quic_conn             | native_quic_conn                |   157 |   ✅   |        - |
 | test_quic_crypto           | native_quic_crypto_rfc          |    12 |   ✅   |        - |
 | test_quic_frame            | native_quic_frame_rfc           |    21 |   ✅   |        - |
 | test_quic_packet           | native_quic_packet_rfc          |    10 |   ✅   |        - |
@@ -408,7 +408,7 @@
 | test_idemip_net_dhcp4      | native_idemip_net_dhcp4         |    15 |   ✅   |        - |
 | test_idemip_net_dhcp6      | native_idemip_net_dhcp6         |    13 |   ✅   |        - |
 | test_idemip_net_nd6        | native_idemip_net_nd6           |    20 |   ✅   |        - |
-| test_idemip_net_iid        | native_idemip_net_iid           |    14 |   ✅   |        - |
+| test_idemip_net_iid        | native_idemip_net_iid           |    15 |   ✅   |        - |
 | test_idemip_net_iid_eui64  | native_idemip_net_iid_eui64     |     3 |   ✅   |        - |
 | test_idemip_net_static4    | native_idemip_net_static4       |     4 |   ✅   |        - |
 | test_esp_format_words      | native_esp_format_words         |    11 |   ✅   |        - |
@@ -442,7 +442,7 @@
 | test_wearlevel             | native_wearlevel                |     9 |   ✅   |        - |
 | test_web_terminal          | native_web_terminal             |    15 |   ✅   |        - |
 | test_webdav                | native_webdav_wire              |    25 |   ✅   |        - |
-| test_webdav_handler        | native_webdav_handler           |    68 |   ✅   |        - |
+| test_webdav_handler        | native_webdav_handler           |    69 |   ✅   |        - |
 | test_webhook               | native_webhook_json             |    11 |   ✅   |        - |
 | test_websocket             | native_websocket                |    85 |   ✅   |        - |
 | test_wifi_sniffer          | native_radio_wifi_sniffer       |    18 |   ✅   |        - |
@@ -1301,18 +1301,18 @@
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                     | Status | Description |
-| --: | :------------------------------------------------------- | :----: | :---------- |
-|   1 | `test_the_dial_resolves_a_literal`                       |   ✅   |             |
-|   2 | `test_open_connects_and_reports_the_slot`                |   ✅   |             |
-|   3 | `test_the_dial_opens_a_literal_in_one_call`              |   ✅   |             |
-|   4 | `test_the_dial_takes_no_slot_until_a_name_resolves`      |   ✅   |             |
-|   5 | `test_open_refuses_a_zero_address_and_a_refused_connect` |   ✅   |             |
-|   6 | `test_send_reaches_the_wire`                             |   ✅   |             |
-|   7 | `test_received_bytes_buffer_and_drain`                   |   ✅   |             |
-|   8 | `test_a_peer_fin_closes_the_slot`                        |   ✅   |             |
-|   9 | `test_guards_reject_ids_outside_the_pool`                |   ✅   |             |
-|  10 | `test_pool_exhaustion_refuses_a_further_open`            |   ✅   |             |
+|   # | Test                                                     | Status | Description                                                                          |
+| --: | :------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------- |
+|   1 | `test_the_dial_resolves_a_literal`                       |   ✅   | The test checks the wiring by what the stored resolver DOES, and not by its address. |
+|   2 | `test_open_connects_and_reports_the_slot`                |   ✅   |                                                                                      |
+|   3 | `test_the_dial_opens_a_literal_in_one_call`              |   ✅   |                                                                                      |
+|   4 | `test_the_dial_takes_no_slot_until_a_name_resolves`      |   ✅   |                                                                                      |
+|   5 | `test_open_refuses_a_zero_address_and_a_refused_connect` |   ✅   | The peer answers the SYN with a reset: nothing listens on the port.                  |
+|   6 | `test_send_reaches_the_wire`                             |   ✅   |                                                                                      |
+|   7 | `test_received_bytes_buffer_and_drain`                   |   ✅   |                                                                                      |
+|   8 | `test_a_peer_fin_closes_the_slot`                        |   ✅   |                                                                                      |
+|   9 | `test_guards_reject_ids_outside_the_pool`                |   ✅   |                                                                                      |
+|  10 | `test_pool_exhaustion_refuses_a_further_open`            |   ✅   |                                                                                      |
 
 </details>
 
@@ -1536,7 +1536,7 @@
 
 ---
 
-## test_coaps - native_coaps - ✅ 10 passed
+## test_coaps - native_coaps - ✅ 12 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -1553,12 +1553,14 @@
 |   8 | `test_coaps_wrong_epoch_record`             |   ✅   |                                                     |
 |   9 | `test_coaps_forwards_handshake`             |   ✅   |                                                     |
 |  10 | `test_aes256_key_expand_kat`                |   ✅   |                                                     |
+|  11 | `test_a_call_that_is_not_whole`             |   ✅   |                                                     |
+|  12 | `test_the_room_for_the_next_answer`         |   ✅   |                                                     |
 
 </details>
 
 ---
 
-## test_coaps_server - native_coaps_server - ✅ 24 passed
+## test_coaps_server - native_coaps_server - ✅ 29 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -1589,12 +1591,17 @@
 |  22 | `test_a_client_hello_in_fragments`                        |   ✅   |             |
 |  23 | `test_a_bad_hello_in_fragments_gets_its_alert`            |   ✅   |             |
 |  24 | `test_fragments_do_not_fill_the_pool`                     |   ✅   |             |
+|  25 | `test_a_second_copy_of_the_hello`                         |   ✅   |             |
+|  26 | `test_a_whole_hello_after_a_fragment`                     |   ✅   |             |
+|  27 | `test_a_replay_in_fragments`                              |   ✅   |             |
+|  28 | `test_a_handler_that_stops_the_server`                    |   ✅   |             |
+|  29 | `test_a_client_that_acknowledges_nothing`                 |   ✅   |             |
 
 </details>
 
 ---
 
-## test_coaps_server - native_coaps_server_nostack - ✅ 29 passed
+## test_coaps_server - native_coaps_server_nostack - ✅ 34 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -1630,6 +1637,11 @@
 |  27 | `test_a_client_hello_in_fragments`                        |   ✅   |             |
 |  28 | `test_a_bad_hello_in_fragments_gets_its_alert`            |   ✅   |             |
 |  29 | `test_fragments_do_not_fill_the_pool`                     |   ✅   |             |
+|  30 | `test_a_second_copy_of_the_hello`                         |   ✅   |             |
+|  31 | `test_a_whole_hello_after_a_fragment`                     |   ✅   |             |
+|  32 | `test_a_replay_in_fragments`                              |   ✅   |             |
+|  33 | `test_a_handler_that_stops_the_server`                    |   ✅   |             |
+|  34 | `test_a_client_that_acknowledges_nothing`                 |   ✅   |             |
 
 </details>
 
@@ -2677,7 +2689,7 @@
 
 ---
 
-## test_dtls_conn - native_dtls_conn - ✅ 70 passed
+## test_dtls_conn - native_dtls_conn - ✅ 81 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -2754,6 +2766,17 @@
 |  68 | `test_rfc9147_s4_another_connection_id_ends_the_datagram`       |   ✅   |                                                                                                                |
 |  69 | `test_rfc9147_s5_8_2_the_timer_follows_the_path`                |   ✅   |                                                                                                                |
 |  70 | `test_rfc9147_s5_1_the_gate_reads_a_first_datagram`             |   ✅   | RFC 8446 sec 4.2.8: the client refuses a HelloRetryRequest that names the group of a share it sent.            |
+|  71 | `test_the_largest_certificate_goes_out_whole`                   |   ✅   |                                                                                                                |
+|  72 | `test_an_ack_of_other_records`                                  |   ✅   |                                                                                                                |
+|  73 | `test_a_connection_id_that_nobody_agreed_on`                    |   ✅   |                                                                                                                |
+|  74 | `test_a_late_answer_sets_the_largest_timer`                     |   ✅   |                                                                                                                |
+|  75 | `test_a_cookie_with_another_payload`                            |   ✅   |                                                                                                                |
+|  76 | `test_the_copies_of_a_flight_have_an_end`                       |   ✅   |                                                                                                                |
+|  77 | `test_a_record_that_is_no_copy_of_the_hello`                    |   ✅   |                                                                                                                |
+|  78 | `test_an_ack_with_no_keys_after_the_flight`                     |   ✅   |                                                                                                                |
+|  79 | `test_a_key_update_with_no_room_ends_the_connection`            |   ✅   |                                                                                                                |
+|  80 | `test_an_alert_with_a_connection_id`                            |   ✅   |                                                                                                                |
+|  81 | `test_the_message_that_tests_an_address`                        |   ✅   |                                                                                                                |
 
 </details>
 
@@ -8184,7 +8207,7 @@
 
 ---
 
-## test_quic_conn - native_quic_conn_pqc - ✅ 151 passed
+## test_quic_conn - native_quic_conn_pqc - ✅ 157 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -8313,41 +8336,47 @@
 | 120 | `test_pn_window_edges`                                              |   ✅   | A step of the full window leaves only the new packet.                                                                              |
 | 121 | `test_pn_table_has_room_until_it_is_full`                           |   ✅   |                                                                                                                                    |
 | 122 | `test_pn_ack_removes_only_what_it_has`                              |   ✅   | The same ACK again removes nothing.                                                                                                |
-| 123 | `test_pn_ack_ranges`                                                |   ✅   | 8 and 7, then 4, then 2 and 1.                                                                                                     |
-| 124 | `test_pn_ranges_round_trip`                                         |   ✅   |                                                                                                                                    |
-| 125 | `test_pn_loss_needs_three_later_packets`                            |   ✅   |                                                                                                                                    |
-| 126 | `test_pn_loss_by_time`                                              |   ✅   |                                                                                                                                    |
-| 127 | `test_pn_forget_keeps_the_packets_in_flight`                        |   ✅   |                                                                                                                                    |
-| 128 | `test_rfc9002_s5_3_the_round_trip_time`                             |   ✅   |                                                                                                                                    |
-| 129 | `test_rfc9002_s5_1_an_ack_measures_the_path`                        |   ✅   | An ACK of a number that had its ACK before gives no measure.                                                                       |
-| 130 | `test_rfc9002_s5_3_the_delay_of_an_ack`                             |   ✅   |                                                                                                                                    |
-| 131 | `test_rfc9002_s6_2_a_probe_marks_no_packet_as_lost`                 |   ✅   |                                                                                                                                    |
-| 132 | `test_rfc9002_s6_2_4_a_probe_with_nothing_to_send`                  |   ✅   | A full table gives the entry of its oldest packet to the probe, and the content of that packet goes out again.                     |
-| 133 | `test_rfc9002_s6_1_2_the_timer_of_a_loss`                           |   ✅   |                                                                                                                                    |
-| 134 | `test_rfc9002_s7_3_the_window`                                      |   ✅   | Sec 7.3.3: "at most one maximum datagram size for each congestion window that is acknowledged"                                     |
-| 135 | `test_rfc9002_s7_new_data_waits_for_the_window`                     |   ✅   |                                                                                                                                    |
-| 136 | `test_rfc9002_s7_6_persistent_congestion`                           |   ✅   | Sec 7.6.2: "none of the packets sent between the send times of these two packets are acknowledged"                                 |
-| 137 | `test_a_long_answer_over_a_path_with_losses`                        |   ✅   |                                                                                                                                    |
-| 138 | `test_s9_4_a_new_address_starts_the_measures_again`                 |   ✅   |                                                                                                                                    |
-| 139 | `test_quic_conn_an_answer_larger_than_its_buffer`                   |   ✅   |                                                                                                                                    |
-| 140 | `test_quic_conn_a_loss_after_the_buffer_moved`                      |   ✅   | One part is out, and one is behind it in the buffer, when the first ACK comes.                                                     |
-| 141 | `test_quic_conn_the_server_resets_its_answer`                       |   ✅   |                                                                                                                                    |
-| 142 | `test_quic_conn_an_ended_stream_has_no_room`                        |   ✅   |                                                                                                                                    |
-| 143 | `test_quic_conn_refuses_a_wrong_source_connection_id`               |   ✅   |                                                                                                                                    |
-| 144 | `test_quic_conn_close_of_the_application`                           |   ✅   |                                                                                                                                    |
-| 145 | `test_quic_conn_owns_its_two_ids`                                   |   ✅   |                                                                                                                                    |
-| 146 | `test_rfc9001_s6_2_the_server_follows_a_key_update`                 |   ✅   |                                                                                                                                    |
-| 147 | `test_rfc9001_s6_4_old_keys_on_a_later_packet_close_the_connection` |   ✅   |                                                                                                                                    |
-| 148 | `test_rfc9001_s6_6_the_server_updates_before_the_limit`             |   ✅   |                                                                                                                                    |
-| 149 | `test_rfc9001_s6_6_a_connection_that_cannot_update_closes`          |   ✅   |                                                                                                                                    |
-| 150 | `test_rfc9001_s6_6_too_many_forged_packets_close_the_connection`    |   ✅   |                                                                                                                                    |
-| 151 | `test_rfc9001_s5_4_2_a_packet_too_short_for_the_sample_is_dropped`  |   ✅   |                                                                                                                                    |
+| 123 | `test_pn_the_timer_is_for_the_oldest_packet`                        |   ✅   |                                                                                                                                    |
+| 124 | `test_pn_ack_ranges`                                                |   ✅   | 8 and 7, then 4, then 2 and 1.                                                                                                     |
+| 125 | `test_pn_ranges_round_trip`                                         |   ✅   |                                                                                                                                    |
+| 126 | `test_pn_loss_needs_three_later_packets`                            |   ✅   |                                                                                                                                    |
+| 127 | `test_pn_loss_by_time`                                              |   ✅   |                                                                                                                                    |
+| 128 | `test_pn_forget_keeps_the_packets_in_flight`                        |   ✅   |                                                                                                                                    |
+| 129 | `test_rfc9002_s5_3_the_round_trip_time`                             |   ✅   |                                                                                                                                    |
+| 130 | `test_rfc9002_s5_1_an_ack_measures_the_path`                        |   ✅   | An ACK of a number that had its ACK before gives no measure.                                                                       |
+| 131 | `test_rfc9002_s5_3_the_delay_of_an_ack`                             |   ✅   |                                                                                                                                    |
+| 132 | `test_rfc9002_s6_2_a_probe_marks_no_packet_as_lost`                 |   ✅   |                                                                                                                                    |
+| 133 | `test_rfc9002_s6_2_4_a_probe_with_nothing_to_send`                  |   ✅   | A full table gives the entry of its oldest packet to the probe, and the content of that packet goes out again.                     |
+| 134 | `test_rfc9002_s6_1_2_the_timer_of_a_loss`                           |   ✅   |                                                                                                                                    |
+| 135 | `test_rfc9002_s7_3_the_window`                                      |   ✅   | Sec 7.3.3: "at most one maximum datagram size for each congestion window that is acknowledged"                                     |
+| 136 | `test_rfc9002_s7_new_data_waits_for_the_window`                     |   ✅   |                                                                                                                                    |
+| 137 | `test_rfc9002_s7_6_persistent_congestion`                           |   ✅   | Sec 7.6.2: "none of the packets sent between the send times of these two packets are acknowledged"                                 |
+| 138 | `test_a_long_answer_over_a_path_with_losses`                        |   ✅   |                                                                                                                                    |
+| 139 | `test_s9_4_a_new_address_starts_the_measures_again`                 |   ✅   |                                                                                                                                    |
+| 140 | `test_quic_conn_an_answer_larger_than_its_buffer`                   |   ✅   |                                                                                                                                    |
+| 141 | `test_quic_conn_a_loss_after_the_buffer_moved`                      |   ✅   | One part is out, and one is behind it in the buffer, when the first ACK comes.                                                     |
+| 142 | `test_quic_conn_the_server_resets_its_answer`                       |   ✅   |                                                                                                                                    |
+| 143 | `test_quic_conn_an_ended_stream_has_no_room`                        |   ✅   |                                                                                                                                    |
+| 144 | `test_quic_conn_refuses_a_wrong_source_connection_id`               |   ✅   |                                                                                                                                    |
+| 145 | `test_quic_conn_close_of_the_application`                           |   ✅   |                                                                                                                                    |
+| 146 | `test_quic_conn_owns_its_two_ids`                                   |   ✅   |                                                                                                                                    |
+| 147 | `test_rfc9001_s6_2_the_server_follows_a_key_update`                 |   ✅   |                                                                                                                                    |
+| 148 | `test_rfc9001_s6_4_old_keys_on_a_later_packet_close_the_connection` |   ✅   |                                                                                                                                    |
+| 149 | `test_rfc9001_s6_6_the_server_updates_before_the_limit`             |   ✅   |                                                                                                                                    |
+| 150 | `test_rfc9001_s6_6_a_connection_that_cannot_update_closes`          |   ✅   |                                                                                                                                    |
+| 151 | `test_rfc9001_s6_6_too_many_forged_packets_close_the_connection`    |   ✅   |                                                                                                                                    |
+| 152 | `test_rfc9001_s5_4_2_a_packet_too_short_for_the_sample_is_dropped`  |   ✅   |                                                                                                                                    |
+| 153 | `test_a_stop_of_a_control_stream_with_no_callback`                  |   ✅   |                                                                                                                                    |
+| 154 | `test_an_ack_of_a_stream_with_no_data`                              |   ✅   |                                                                                                                                    |
+| 155 | `test_rfc9000_s7_2_a_source_id_of_another_length`                   |   ✅   |                                                                                                                                    |
+| 156 | `test_rfc9000_s12_2_the_ids_of_one_datagram`                        |   ✅   |                                                                                                                                    |
+| 157 | `test_rfc9002_s6_2_1_no_probe_for_early_answers`                    |   ✅   |                                                                                                                                    |
 
 </details>
 
 ---
 
-## test_quic_conn - native_quic_conn - ✅ 151 passed
+## test_quic_conn - native_quic_conn - ✅ 157 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -8476,35 +8505,41 @@
 | 120 | `test_pn_window_edges`                                              |   ✅   | A step of the full window leaves only the new packet.                                                                              |
 | 121 | `test_pn_table_has_room_until_it_is_full`                           |   ✅   |                                                                                                                                    |
 | 122 | `test_pn_ack_removes_only_what_it_has`                              |   ✅   | The same ACK again removes nothing.                                                                                                |
-| 123 | `test_pn_ack_ranges`                                                |   ✅   | 8 and 7, then 4, then 2 and 1.                                                                                                     |
-| 124 | `test_pn_ranges_round_trip`                                         |   ✅   |                                                                                                                                    |
-| 125 | `test_pn_loss_needs_three_later_packets`                            |   ✅   |                                                                                                                                    |
-| 126 | `test_pn_loss_by_time`                                              |   ✅   |                                                                                                                                    |
-| 127 | `test_pn_forget_keeps_the_packets_in_flight`                        |   ✅   |                                                                                                                                    |
-| 128 | `test_rfc9002_s5_3_the_round_trip_time`                             |   ✅   |                                                                                                                                    |
-| 129 | `test_rfc9002_s5_1_an_ack_measures_the_path`                        |   ✅   | An ACK of a number that had its ACK before gives no measure.                                                                       |
-| 130 | `test_rfc9002_s5_3_the_delay_of_an_ack`                             |   ✅   |                                                                                                                                    |
-| 131 | `test_rfc9002_s6_2_a_probe_marks_no_packet_as_lost`                 |   ✅   |                                                                                                                                    |
-| 132 | `test_rfc9002_s6_2_4_a_probe_with_nothing_to_send`                  |   ✅   | A full table gives the entry of its oldest packet to the probe, and the content of that packet goes out again.                     |
-| 133 | `test_rfc9002_s6_1_2_the_timer_of_a_loss`                           |   ✅   |                                                                                                                                    |
-| 134 | `test_rfc9002_s7_3_the_window`                                      |   ✅   | Sec 7.3.3: "at most one maximum datagram size for each congestion window that is acknowledged"                                     |
-| 135 | `test_rfc9002_s7_new_data_waits_for_the_window`                     |   ✅   |                                                                                                                                    |
-| 136 | `test_rfc9002_s7_6_persistent_congestion`                           |   ✅   | Sec 7.6.2: "none of the packets sent between the send times of these two packets are acknowledged"                                 |
-| 137 | `test_a_long_answer_over_a_path_with_losses`                        |   ✅   |                                                                                                                                    |
-| 138 | `test_s9_4_a_new_address_starts_the_measures_again`                 |   ✅   |                                                                                                                                    |
-| 139 | `test_quic_conn_an_answer_larger_than_its_buffer`                   |   ✅   |                                                                                                                                    |
-| 140 | `test_quic_conn_a_loss_after_the_buffer_moved`                      |   ✅   | One part is out, and one is behind it in the buffer, when the first ACK comes.                                                     |
-| 141 | `test_quic_conn_the_server_resets_its_answer`                       |   ✅   |                                                                                                                                    |
-| 142 | `test_quic_conn_an_ended_stream_has_no_room`                        |   ✅   |                                                                                                                                    |
-| 143 | `test_quic_conn_refuses_a_wrong_source_connection_id`               |   ✅   |                                                                                                                                    |
-| 144 | `test_quic_conn_close_of_the_application`                           |   ✅   |                                                                                                                                    |
-| 145 | `test_quic_conn_owns_its_two_ids`                                   |   ✅   |                                                                                                                                    |
-| 146 | `test_rfc9001_s6_2_the_server_follows_a_key_update`                 |   ✅   |                                                                                                                                    |
-| 147 | `test_rfc9001_s6_4_old_keys_on_a_later_packet_close_the_connection` |   ✅   |                                                                                                                                    |
-| 148 | `test_rfc9001_s6_6_the_server_updates_before_the_limit`             |   ✅   |                                                                                                                                    |
-| 149 | `test_rfc9001_s6_6_a_connection_that_cannot_update_closes`          |   ✅   |                                                                                                                                    |
-| 150 | `test_rfc9001_s6_6_too_many_forged_packets_close_the_connection`    |   ✅   |                                                                                                                                    |
-| 151 | `test_rfc9001_s5_4_2_a_packet_too_short_for_the_sample_is_dropped`  |   ✅   |                                                                                                                                    |
+| 123 | `test_pn_the_timer_is_for_the_oldest_packet`                        |   ✅   |                                                                                                                                    |
+| 124 | `test_pn_ack_ranges`                                                |   ✅   | 8 and 7, then 4, then 2 and 1.                                                                                                     |
+| 125 | `test_pn_ranges_round_trip`                                         |   ✅   |                                                                                                                                    |
+| 126 | `test_pn_loss_needs_three_later_packets`                            |   ✅   |                                                                                                                                    |
+| 127 | `test_pn_loss_by_time`                                              |   ✅   |                                                                                                                                    |
+| 128 | `test_pn_forget_keeps_the_packets_in_flight`                        |   ✅   |                                                                                                                                    |
+| 129 | `test_rfc9002_s5_3_the_round_trip_time`                             |   ✅   |                                                                                                                                    |
+| 130 | `test_rfc9002_s5_1_an_ack_measures_the_path`                        |   ✅   | An ACK of a number that had its ACK before gives no measure.                                                                       |
+| 131 | `test_rfc9002_s5_3_the_delay_of_an_ack`                             |   ✅   |                                                                                                                                    |
+| 132 | `test_rfc9002_s6_2_a_probe_marks_no_packet_as_lost`                 |   ✅   |                                                                                                                                    |
+| 133 | `test_rfc9002_s6_2_4_a_probe_with_nothing_to_send`                  |   ✅   | A full table gives the entry of its oldest packet to the probe, and the content of that packet goes out again.                     |
+| 134 | `test_rfc9002_s6_1_2_the_timer_of_a_loss`                           |   ✅   |                                                                                                                                    |
+| 135 | `test_rfc9002_s7_3_the_window`                                      |   ✅   | Sec 7.3.3: "at most one maximum datagram size for each congestion window that is acknowledged"                                     |
+| 136 | `test_rfc9002_s7_new_data_waits_for_the_window`                     |   ✅   |                                                                                                                                    |
+| 137 | `test_rfc9002_s7_6_persistent_congestion`                           |   ✅   | Sec 7.6.2: "none of the packets sent between the send times of these two packets are acknowledged"                                 |
+| 138 | `test_a_long_answer_over_a_path_with_losses`                        |   ✅   |                                                                                                                                    |
+| 139 | `test_s9_4_a_new_address_starts_the_measures_again`                 |   ✅   |                                                                                                                                    |
+| 140 | `test_quic_conn_an_answer_larger_than_its_buffer`                   |   ✅   |                                                                                                                                    |
+| 141 | `test_quic_conn_a_loss_after_the_buffer_moved`                      |   ✅   | One part is out, and one is behind it in the buffer, when the first ACK comes.                                                     |
+| 142 | `test_quic_conn_the_server_resets_its_answer`                       |   ✅   |                                                                                                                                    |
+| 143 | `test_quic_conn_an_ended_stream_has_no_room`                        |   ✅   |                                                                                                                                    |
+| 144 | `test_quic_conn_refuses_a_wrong_source_connection_id`               |   ✅   |                                                                                                                                    |
+| 145 | `test_quic_conn_close_of_the_application`                           |   ✅   |                                                                                                                                    |
+| 146 | `test_quic_conn_owns_its_two_ids`                                   |   ✅   |                                                                                                                                    |
+| 147 | `test_rfc9001_s6_2_the_server_follows_a_key_update`                 |   ✅   |                                                                                                                                    |
+| 148 | `test_rfc9001_s6_4_old_keys_on_a_later_packet_close_the_connection` |   ✅   |                                                                                                                                    |
+| 149 | `test_rfc9001_s6_6_the_server_updates_before_the_limit`             |   ✅   |                                                                                                                                    |
+| 150 | `test_rfc9001_s6_6_a_connection_that_cannot_update_closes`          |   ✅   |                                                                                                                                    |
+| 151 | `test_rfc9001_s6_6_too_many_forged_packets_close_the_connection`    |   ✅   |                                                                                                                                    |
+| 152 | `test_rfc9001_s5_4_2_a_packet_too_short_for_the_sample_is_dropped`  |   ✅   |                                                                                                                                    |
+| 153 | `test_a_stop_of_a_control_stream_with_no_callback`                  |   ✅   |                                                                                                                                    |
+| 154 | `test_an_ack_of_a_stream_with_no_data`                              |   ✅   |                                                                                                                                    |
+| 155 | `test_rfc9000_s7_2_a_source_id_of_another_length`                   |   ✅   |                                                                                                                                    |
+| 156 | `test_rfc9000_s12_2_the_ids_of_one_datagram`                        |   ✅   |                                                                                                                                    |
+| 157 | `test_rfc9002_s6_2_1_no_probe_for_early_answers`                    |   ✅   |                                                                                                                                    |
 
 </details>
 
@@ -13935,27 +13970,28 @@
 
 ---
 
-## test_idemip_net_iid - native_idemip_net_iid - ✅ 14 passed
+## test_idemip_net_iid - native_idemip_net_iid - ✅ 15 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                  | Status | Description |
-| --: | :---------------------------------------------------- | :----: | :---------- |
-|   1 | `test_the_link_local_identifier_is_not_the_eui64`     |   ✅   |             |
-|   2 | `test_each_prefix_has_its_own_identifier`             |   ✅   |             |
-|   3 | `test_a_restart_keeps_each_address`                   |   ✅   |             |
-|   4 | `test_a_restart_with_no_store_keeps_each_address`     |   ✅   |             |
-|   5 | `test_the_store_keeps_a_new_key`                      |   ✅   |             |
-|   6 | `test_the_key_in_the_store_forms_the_addresses`       |   ✅   |             |
-|   7 | `test_a_later_mount_gets_the_key_of_the_boot`         |   ✅   |             |
-|   8 | `test_a_key_that_the_store_loses_goes_to_it_again`    |   ✅   |             |
-|   9 | `test_a_later_mount_with_a_key_keeps_that_key`        |   ✅   |             |
-|  10 | `test_dad_runs_again_when_the_link_comes_up`          |   ✅   |             |
-|  11 | `test_a_duplicate_link_local_address_forms_the_next`  |   ✅   |             |
-|  12 | `test_the_last_retry_forms_an_address`                |   ✅   |             |
-|  13 | `test_a_duplicate_past_the_retries_leaves_no_address` |   ✅   |             |
-|  14 | `test_a_duplicate_global_address_forms_the_next`      |   ✅   |             |
+|   # | Test                                                      | Status | Description |
+| --: | :-------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_the_link_local_identifier_is_not_the_eui64`         |   ✅   |             |
+|   2 | `test_each_prefix_has_its_own_identifier`                 |   ✅   |             |
+|   3 | `test_a_restart_keeps_each_address`                       |   ✅   |             |
+|   4 | `test_a_restart_with_no_store_keeps_each_address`         |   ✅   |             |
+|   5 | `test_the_store_keeps_a_new_key`                          |   ✅   |             |
+|   6 | `test_the_key_in_the_store_forms_the_addresses`           |   ✅   |             |
+|   7 | `test_a_later_mount_gets_the_key_of_the_boot`             |   ✅   |             |
+|   8 | `test_a_key_that_the_store_loses_goes_to_it_again`        |   ✅   |             |
+|   9 | `test_a_key_that_does_not_fit_the_store_goes_to_it_again` |   ✅   |             |
+|  10 | `test_a_later_mount_with_a_key_keeps_that_key`            |   ✅   |             |
+|  11 | `test_dad_runs_again_when_the_link_comes_up`              |   ✅   |             |
+|  12 | `test_a_duplicate_link_local_address_forms_the_next`      |   ✅   |             |
+|  13 | `test_the_last_retry_forms_an_address`                    |   ✅   |             |
+|  14 | `test_a_duplicate_past_the_retries_leaves_no_address`     |   ✅   |             |
+|  15 | `test_a_duplicate_global_address_forms_the_next`          |   ✅   |             |
 
 </details>
 
@@ -14779,7 +14815,7 @@
 
 ---
 
-## test_webdav_handler - native_webdav_handler - ✅ 68 passed
+## test_webdav_handler - native_webdav_handler - ✅ 69 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -14805,55 +14841,56 @@
 |  17 | `test_put_stream_overwrite`                                  |   ✅   |                                                                             |
 |  18 | `test_put_empty_buffered`                                    |   ✅   |                                                                             |
 |  19 | `test_put_stream_write_fails_507`                            |   ✅   |                                                                             |
-|  20 | `test_put_stream_open_fails_409`                             |   ✅   |                                                                             |
-|  21 | `test_put_stream_traversal_403`                              |   ✅   |                                                                             |
-|  22 | `test_put_stream_begin_declines`                             |   ✅   |                                                                             |
-|  23 | `test_put_stream_abort`                                      |   ✅   |                                                                             |
-|  24 | `test_lock_enforcement`                                      |   ✅   |                                                                             |
-|  25 | `test_each_write_method_obeys_a_lock`                        |   ✅   |                                                                             |
-|  26 | `test_the_lock_of_a_member_stops_a_change_of_its_collection` |   ✅   | The lock of a member does not stop a change of another member.              |
-|  27 | `test_a_move_leaves_no_lock_behind`                          |   ✅   |                                                                             |
-|  28 | `test_a_depth_0_lock_guards_the_members_of_a_collection`     |   ✅   |                                                                             |
-|  29 | `test_a_lock_refresh_needs_the_token_of_the_resource`        |   ✅   | The first time of the lock is over, and the new one is not.                 |
-|  30 | `test_a_lock_of_a_new_name_makes_an_empty_file`              |   ✅   |                                                                             |
-|  31 | `test_the_scope_and_the_depth_of_a_lock`                     |   ✅   |                                                                             |
-|  32 | `test_an_unlock_needs_the_token_of_the_resource`             |   ✅   |                                                                             |
-|  33 | `test_a_long_destination_names_its_whole_path`               |   ✅   |                                                                             |
-|  34 | `test_a_long_if_header_gives_each_token`                     |   ✅   |                                                                             |
-|  35 | `test_a_name_with_escapes_is_one_file`                       |   ✅   |                                                                             |
-|  36 | `test_a_list_has_the_longest_name`                           |   ✅   |                                                                             |
-|  37 | `test_webdav_error_paths`                                    |   ✅   |                                                                             |
-|  38 | `test_webdav_deep_tree_rejected`                             |   ✅   |                                                                             |
-|  39 | `test_webdav_propfind_and_proppatch`                         |   ✅   |                                                                             |
-|  40 | `test_a_long_list_goes_out_as_the_window_opens`              |   ✅   |                                                                             |
-|  41 | `test_a_list_that_loses_its_client_closes_the_directory`     |   ✅   | Each handle of the store is free.                                           |
-|  42 | `test_a_collection_that_does_not_open_gets_a_503`            |   ✅   |                                                                             |
-|  43 | `test_a_proppatch_with_too_many_properties_gets_a_507`       |   ✅   |                                                                             |
-|  44 | `test_a_mount_uses_the_store_that_it_names`                  |   ✅   |                                                                             |
-|  45 | `test_a_mount_of_one_interface_answers_there_only`           |   ✅   |                                                                             |
-|  46 | `test_a_prefix_past_the_longest_path_takes_no_route`         |   ✅   |                                                                             |
-|  47 | `test_a_target_with_no_path_gets_a_400`                      |   ✅   |                                                                             |
-|  48 | `test_a_name_can_end_with_a_dot`                             |   ✅   |                                                                             |
-|  49 | `test_webdav_copy_fs_table_full`                             |   ✅   |                                                                             |
-|  50 | `test_webdav_get_put_dest_edges`                             |   ✅   |                                                                             |
-|  51 | `test_webdav_copy_dest_path_too_long_414`                    |   ✅   |                                                                             |
-|  52 | `test_webdav_recursive_open_failure`                         |   ✅   |                                                                             |
-|  53 | `test_webdav_source_path_too_long_414`                       |   ✅   |                                                                             |
-|  54 | `test_webdav_dav_wildcard_and_route_full`                    |   ✅   |                                                                             |
-|  55 | `test_webdav_join_root_variants`                             |   ✅   |                                                                             |
-|  56 | `test_webdav_dav_empty_prefix_mount`                         |   ✅   |                                                                             |
-|  57 | `test_webdav_method_dispatch_edges`                          |   ✅   |                                                                             |
-|  58 | `test_webdav_copy_header_edges`                              |   ✅   |                                                                             |
-|  59 | `test_webdav_copy_dest_joins_to_root`                        |   ✅   |                                                                             |
-|  60 | `test_webdav_propfind_file_and_trailing_slash`               |   ✅   |                                                                             |
-|  61 | `test_webdav_route_scan_skips_non_dav_routes`                |   ✅   |                                                                             |
-|  62 | `test_webdav_stream_put_abort_without_open`                  |   ✅   |                                                                             |
-|  63 | `test_webdav_status_on_dead_connection`                      |   ✅   |                                                                             |
-|  64 | `test_webdav_status_text_table`                              |   ✅   | A code the table has no phrase for reads "Unknown" and not an empty string. |
-|  65 | `test_webdav_join_root_slash_with_empty_subpath`             |   ✅   |                                                                             |
-|  66 | `test_put_stream_error_latches_for_later_chunks`             |   ✅   |                                                                             |
-|  67 | `test_protocore_fs_join_seam`                                |   ✅   |                                                                             |
-|  68 | `test_protocore_fs_resolve_traversal_and_root_edge`          |   ✅   |                                                                             |
+|  20 | `test_put_stream_close_fails_507`                            |   ✅   |                                                                             |
+|  21 | `test_put_stream_open_fails_409`                             |   ✅   |                                                                             |
+|  22 | `test_put_stream_traversal_403`                              |   ✅   |                                                                             |
+|  23 | `test_put_stream_begin_declines`                             |   ✅   |                                                                             |
+|  24 | `test_put_stream_abort`                                      |   ✅   |                                                                             |
+|  25 | `test_lock_enforcement`                                      |   ✅   |                                                                             |
+|  26 | `test_each_write_method_obeys_a_lock`                        |   ✅   |                                                                             |
+|  27 | `test_the_lock_of_a_member_stops_a_change_of_its_collection` |   ✅   | The lock of a member does not stop a change of another member.              |
+|  28 | `test_a_move_leaves_no_lock_behind`                          |   ✅   |                                                                             |
+|  29 | `test_a_depth_0_lock_guards_the_members_of_a_collection`     |   ✅   |                                                                             |
+|  30 | `test_a_lock_refresh_needs_the_token_of_the_resource`        |   ✅   | The first time of the lock is over, and the new one is not.                 |
+|  31 | `test_a_lock_of_a_new_name_makes_an_empty_file`              |   ✅   |                                                                             |
+|  32 | `test_the_scope_and_the_depth_of_a_lock`                     |   ✅   |                                                                             |
+|  33 | `test_an_unlock_needs_the_token_of_the_resource`             |   ✅   |                                                                             |
+|  34 | `test_a_long_destination_names_its_whole_path`               |   ✅   |                                                                             |
+|  35 | `test_a_long_if_header_gives_each_token`                     |   ✅   |                                                                             |
+|  36 | `test_a_name_with_escapes_is_one_file`                       |   ✅   |                                                                             |
+|  37 | `test_a_list_has_the_longest_name`                           |   ✅   |                                                                             |
+|  38 | `test_webdav_error_paths`                                    |   ✅   |                                                                             |
+|  39 | `test_webdav_deep_tree_rejected`                             |   ✅   |                                                                             |
+|  40 | `test_webdav_propfind_and_proppatch`                         |   ✅   |                                                                             |
+|  41 | `test_a_long_list_goes_out_as_the_window_opens`              |   ✅   |                                                                             |
+|  42 | `test_a_list_that_loses_its_client_closes_the_directory`     |   ✅   | Each handle of the store is free.                                           |
+|  43 | `test_a_collection_that_does_not_open_gets_a_503`            |   ✅   |                                                                             |
+|  44 | `test_a_proppatch_with_too_many_properties_gets_a_507`       |   ✅   |                                                                             |
+|  45 | `test_a_mount_uses_the_store_that_it_names`                  |   ✅   |                                                                             |
+|  46 | `test_a_mount_of_one_interface_answers_there_only`           |   ✅   |                                                                             |
+|  47 | `test_a_prefix_past_the_longest_path_takes_no_route`         |   ✅   |                                                                             |
+|  48 | `test_a_target_with_no_path_gets_a_400`                      |   ✅   |                                                                             |
+|  49 | `test_a_name_can_end_with_a_dot`                             |   ✅   |                                                                             |
+|  50 | `test_webdav_copy_fs_table_full`                             |   ✅   |                                                                             |
+|  51 | `test_webdav_get_put_dest_edges`                             |   ✅   |                                                                             |
+|  52 | `test_webdav_copy_dest_path_too_long_414`                    |   ✅   |                                                                             |
+|  53 | `test_webdav_recursive_open_failure`                         |   ✅   |                                                                             |
+|  54 | `test_webdav_source_path_too_long_414`                       |   ✅   |                                                                             |
+|  55 | `test_webdav_dav_wildcard_and_route_full`                    |   ✅   |                                                                             |
+|  56 | `test_webdav_join_root_variants`                             |   ✅   |                                                                             |
+|  57 | `test_webdav_dav_empty_prefix_mount`                         |   ✅   |                                                                             |
+|  58 | `test_webdav_method_dispatch_edges`                          |   ✅   |                                                                             |
+|  59 | `test_webdav_copy_header_edges`                              |   ✅   |                                                                             |
+|  60 | `test_webdav_copy_dest_joins_to_root`                        |   ✅   |                                                                             |
+|  61 | `test_webdav_propfind_file_and_trailing_slash`               |   ✅   |                                                                             |
+|  62 | `test_webdav_route_scan_skips_non_dav_routes`                |   ✅   |                                                                             |
+|  63 | `test_webdav_stream_put_abort_without_open`                  |   ✅   |                                                                             |
+|  64 | `test_webdav_status_on_dead_connection`                      |   ✅   |                                                                             |
+|  65 | `test_webdav_status_text_table`                              |   ✅   | A code the table has no phrase for reads "Unknown" and not an empty string. |
+|  66 | `test_webdav_join_root_slash_with_empty_subpath`             |   ✅   |                                                                             |
+|  67 | `test_put_stream_error_latches_for_later_chunks`             |   ✅   |                                                                             |
+|  68 | `test_protocore_fs_join_seam`                                |   ✅   |                                                                             |
+|  69 | `test_protocore_fs_resolve_traversal_and_root_edge`          |   ✅   |                                                                             |
 
 </details>
 

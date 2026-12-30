@@ -9,7 +9,7 @@ src/network_drivers/application/dns/dial/dial.c	6	0
 src/network_drivers/application/dns/dns_resolver/dns_resolver.c	46	0
 src/network_drivers/application/dns/dns_server/dns_server.c	48	2
 src/network_drivers/application/dns/dns_wire/dns_wire.c	82	2
-src/network_drivers/application/file_serving/file_serving.c	182	2
+src/network_drivers/application/file_serving/file_serving.c	182	1
 src/network_drivers/application/http_range/http_range.c	32	1
 src/network_drivers/application/mdns_adaptive/mdns_adaptive.c	60	0
 src/network_drivers/application/mdns_service/mdns_service.c	120	3
@@ -56,7 +56,7 @@ src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c	284	18
 src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c	48	7
 src/network_drivers/presentation/http/http3/h3_server/h3_server.c	24	7
 src/network_drivers/presentation/http/http3/qpack/qpack.c	84	0
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c	1074	13
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c	1062	0
 src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c	36	4
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c	268	0
 src/network_drivers/presentation/http/http3/quic_packet/quic_packet.c	56	1
@@ -73,7 +73,7 @@ src/network_drivers/presentation/http/route/http_route/http_route.c	6	1
 src/network_drivers/presentation/http/sse/sse.c	82	2
 src/network_drivers/presentation/http/websocket/websocket.c	212	12
 src/network_drivers/presentation/presentation.c	78	1
-src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c	568	44
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c	536	0
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c	112	0
 src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.c	108	16
 src/network_drivers/presentation/ssh/app/client/client.c	2	0
@@ -123,7 +123,7 @@ src/ports/esp/esp_stdlib/esp_stdlib.c	74	0
 src/ports/esp/esp_time/esp_time.c	160	12
 src/ports/host/host_nvs.c	64	9
 src/ports/idemip/idemip_answers.h	12	4
-src/ports/idemip/idemip_net.c	1300	188
+src/ports/idemip/idemip_net.c	1300	186
 src/protocore/protocore.c	80	1
 src/server/clock/clock.c	8	1
 src/server/clock/clock.h	12	0
@@ -141,7 +141,7 @@ src/server/core/worker/worker.c	78	0
 src/server/io/http_clock/http_clock.c	2	0
 src/server/io/middleware/middleware.c	20	2
 src/server/io/response/response.c	320	0
-src/server/io/webdav_handler/webdav_handler.c	290	5
+src/server/io/webdav_handler/webdav_handler.c	290	4
 src/server/io/websocket_sse/websocket_sse.c	104	0
 src/server/net/gateway/gateway.c	70	0
 src/server/net/iface_bridge/iface_bridge/iface_bridge.c	48	0
@@ -259,8 +259,8 @@ src/services/instrumentation/vxi11/vxi11.c	98	0
 src/services/iot/amqp/amqp.c	56	10
 src/services/iot/cloudevents/cloudevents.c	36	0
 src/services/iot/coap/coap/coap.c	374	0
-src/services/iot/coap/coaps/coaps.c	38	5
-src/services/iot/coap/coaps_server/coaps_server.c	174	13
+src/services/iot/coap/coaps/coaps.c	38	0
+src/services/iot/coap/coaps_server/coaps_server.c	162	0
 src/services/iot/dds/dds.c	52	0
 src/services/iot/graphql/graphql.c	270	16
 src/services/iot/grpcweb/grpcweb.c	88	2

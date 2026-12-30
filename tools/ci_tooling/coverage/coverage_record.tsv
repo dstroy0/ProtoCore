@@ -89,7 +89,7 @@ src/ports/host/linux_start.c	none	none	none
 src/ports/host/tap_link.c	22	15	0
 src/ports/host/win_tap/win_tap_driver.c	none	none	none
 src/ports/idemip/idemip_answers.h	2	4	4
-src/ports/idemip/idemip_net.c	78	180	187
+src/ports/idemip/idemip_net.c	78	179	186
 src/protocore/protocore.c	0	1	1
 src/server/clock/clock.c	1	1	1
 src/server/core/exc_coredump/exc_coredump.c	1	2	2
@@ -125,8 +125,6 @@ src/services/file_transfer/http_delivery/http_delivery_routes/http_delivery_rout
 src/services/instrumentation/gpib/gpib.c	1	10	10
 src/services/iot/amqp/amqp.c	0	10	10
 src/services/iot/coap/coap/coap.c	0	7	0
-src/services/iot/coap/coaps/coaps.c	0	3	3
-src/services/iot/coap/coaps_server/coaps_server.c	0	1	1
 src/services/iot/graphql/graphql.c	0	16	16
 src/services/iot/grpcweb/grpcweb.c	0	2	2
 src/services/iot/mqtt/mqtt/mqtt.c	0	3	3
