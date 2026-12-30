@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`8edea15`](https://github.com/dstroy0/ProtoCore/commit/8edea151619044cba2773af7525b543ddce7e3ab))
+- update CHANGELOG.md [skip ci] ([`df98efd`](https://github.com/dstroy0/ProtoCore/commit/df98efd0bc0884af87274294c99e4211e9f92d37))
 - update test report + coverage [skip ci] ([`f5bf299`](https://github.com/dstroy0/ProtoCore/commit/f5bf29907b7e4f1201266f5f2818d372bbbc4f7d))
 - update CHANGELOG.md [skip ci] ([`7df756c`](https://github.com/dstroy0/ProtoCore/commit/7df756c347c4a2d74c1db5cb6eda6156584f1699))
 - update CHANGELOG.md [skip ci] ([`0345d3a`](https://github.com/dstroy0/ProtoCore/commit/0345d3a6d60d6846ee03ebd9ae133dd93324b533))
@@ -17,6 +19,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The QUIC server follows a client that moves and closes as RFC 9000 tells, and the flash filesystem writes in pages. ([`8322128`](https://github.com/dstroy0/ProtoCore/commit/832212885c1d64b06984551d6f2bd08319eb3219))
+- The library has its own flash filesystem in the place of LittleFS, and a server tells when a file did not reach the store. ([`969be45`](https://github.com/dstroy0/ProtoCore/commit/969be450df8102210a3afab310338d90e102724b))
 - The string functions in the RAM of the classic ESP32 have the code of MMgr in line in each image. ([`8c10c33`](https://github.com/dstroy0/ProtoCore/commit/8c10c3326f154ad7a3868cfd755b6e4c1b3fef7d))
 - Each branch of the key change has a test, and a write of no bytes leaves the send queue empty. ([`9f7ea95`](https://github.com/dstroy0/ProtoCore/commit/9f7ea955914b0e58c4f85f32fa321bbec676bbc3))
 - A TLS, QUIC or DTLS peer can change its keys, and a forged plaintext record does not end a DTLS connection. ([`05686e5`](https://github.com/dstroy0/ProtoCore/commit/05686e5ea879d9341670633f89faeab4d4da10d7))
@@ -29,6 +33,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`993dbbc`](https://github.com/dstroy0/ProtoCore/commit/993dbbc01a99f51caa98b2bbe9c90b69a2c1cf9c))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`b975f6e`](https://github.com/dstroy0/ProtoCore/commit/b975f6e3de7aa0f978d75f19ffcf65281d06d308))
 - update the ESP32 build footprint table [skip ci] ([`45bf226`](https://github.com/dstroy0/ProtoCore/commit/45bf226a70ee6f219510274cc93218ca5753b19b))
 - update the ESP32 build footprint table [skip ci] ([`410a6d2`](https://github.com/dstroy0/ProtoCore/commit/410a6d26928657bb3a7f090dd826fd1291df947b))
