@@ -111,7 +111,7 @@
     "example": "L7-Application/CoapSecure",
     "flags": "-DPROTOCORE_ENABLE_COAP=1 -DPROTOCORE_ENABLE_DTLS=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=1",
     "board": "esp32dev",
-    "flash_bytes": 877972,
+    "flash_bytes": 878000,
     "flash_capacity": 1310720,
     "ram_bytes": 118896,
     "ram_capacity": 327680

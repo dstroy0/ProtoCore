@@ -2479,7 +2479,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `TPM` | `L7-Application/TpmSigner` | 870,616 | 94,100 |
 | `WEBSOCKET+SSE+DASHBOARD+WEB_ASSETS+JSON` | `L7-Application/Dashboard` | 871,102 | 82,420 |
 | `EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+EDGE_MESH+EDGE_CACHE_SLOTS+EDGE_FETCH_SLOTS+MESH_MAX_PEERS+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/MeshCache` | 875,136 | 110,072 |
-| `COAP+DTLS+UDP` | `L7-Application/CoapSecure` | 877,972 | 118,896 |
+| `COAP+DTLS+UDP` | `L7-Application/CoapSecure` | 878,000 | 118,896 |
 | `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 880,028 | 228,128 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+OPCUA+OPCUA_CLIENT` | `L7-Application/OpcUaClient` | 881,416 | 124,360 |
 | `MNT` | `L7-Application/Mnt` | 886,368 | 81,552 |
