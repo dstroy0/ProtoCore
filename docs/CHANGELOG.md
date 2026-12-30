@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`0c84ba5`](https://github.com/dstroy0/ProtoCore/commit/0c84ba5927867c0710d15267d7c30c45c91d4b00))
 - update CHANGELOG.md [skip ci] ([`74e34b2`](https://github.com/dstroy0/ProtoCore/commit/74e34b21666ce06013091889bb98f1c93369e588))
 - update CHANGELOG.md [skip ci] ([`ffdb567`](https://github.com/dstroy0/ProtoCore/commit/ffdb567776a0e8d61e16b2791e5eec002d80e4d3))
 - update CHANGELOG.md [skip ci] ([`8322b1f`](https://github.com/dstroy0/ProtoCore/commit/8322b1f8fff01a167925131436822c5660c01eb1))
@@ -24,6 +25,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Each new DTLS handshake starts with the cookie exchange, and a CoAPs peer moves to a new address only after a test. ([`59f2f73`](https://github.com/dstroy0/ProtoCore/commit/59f2f73b958640a237ebec53b3e811fecc73b2fb))
 - A reason in the small register of the trace test has its part. ([`08f9994`](https://github.com/dstroy0/ProtoCore/commit/08f9994f7b1c671000b510413924c45e2b730eba))
 - The list of a WebDAV directory has each member, and the library uses the new main of idemIP. ([`655b9a6`](https://github.com/dstroy0/ProtoCore/commit/655b9a6ca997bfa716a6384df20ad918aaa815f0))
 - The tables of the flash filesystem go into the second RAM segment of the classic ESP32. ([`2512f19`](https://github.com/dstroy0/ProtoCore/commit/2512f19fa1d47bcaf9308678e7c60a44ec2163aa))
@@ -43,6 +45,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`2a23e8c`](https://github.com/dstroy0/ProtoCore/commit/2a23e8c41019bc0aff6a78f5a59bdb355560c29d))
 - update the ESP32 build footprint table [skip ci] ([`007903e`](https://github.com/dstroy0/ProtoCore/commit/007903e3a3519a1f2738855fc224bc800b5042a0))
 - update the ESP32 build footprint table [skip ci] ([`febe3a6`](https://github.com/dstroy0/ProtoCore/commit/febe3a6febc31f13b107810e1a011aa846b8d707))
 - update the ESP32 build footprint table [skip ci] ([`284a377`](https://github.com/dstroy0/ProtoCore/commit/284a377f17740c19f363019e38bcda4c25b91b83))
