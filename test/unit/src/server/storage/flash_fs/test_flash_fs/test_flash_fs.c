@@ -29,6 +29,7 @@ typedef struct
     embed_u32 cut_at;
     embed_u32 bad;
     embed_u32 bad_count;
+    embed_u32 bad_at; // such a sector keeps the octets below this place
     embed_u32 reads;
     embed_u32 no_read;
     embed_u32 unit;
@@ -79,7 +80,9 @@ static embed_bool model_program(void *ctx, embed_u32 at, const void *src, embed_
     for (embed_word i = 0u; i < count; i++)
     {
         model->wrong = (embed_bool)(model->wrong || (from[i] & ~model->cell[at + i]) != 0u);
-        model->cell[at + i] &= at / SECTOR - model->bad < model->bad_count ? 0u : from[i];
+        const embed_bool kept =
+            (embed_bool)(at / SECTOR - model->bad >= model->bad_count || (at + i) % SECTOR < model->bad_at);
+        model->cell[at + i] &= kept ? from[i] : 0u;
     }
     return (embed_bool)!model->dead;
 }
@@ -832,6 +835,165 @@ void test_four_bad_sectors_end_a_write()
     flash.bad_count = SECTORS;
     TEST_ASSERT_FALSE(put("/f", PROTOCORE_MNT_WRITE, 2u, 10u));
     has("/f", 1u, 10u);
+}
+
+// The sector of the file @p path that has its first octet.
+static embed_u32 sector_of(const char *path)
+{
+    embed_u8 first[16];
+    const int h = fs->open(path, PROTOCORE_MNT_READ);
+    TEST_ASSERT_EQUAL_INT(16, fs->read(h, first, 16u));
+    fs->close(h);
+    for (embed_u32 at = 2u; at < SECTORS; at++)
+    {
+        if (protocore_octets_eq(flash.cell + at * SECTOR, first, 16u))
+        {
+            return at;
+        }
+    }
+    TEST_FAIL_MESSAGE("no sector has the file");
+    return 0u;
+}
+
+// A sector stops to keep data at its page 3. The pages before it go to another sector, and the file is whole.
+void test_a_sector_that_fails_in_the_middle()
+{
+    TEST_ASSERT_TRUE(put("/f", PROTOCORE_MNT_WRITE, 1u, 700u));
+    flash.bad = sector_of("/f");
+    flash.bad_at = 768u;
+    // The octets that follow the end go into the same sector first, and that sector has the file of the log.
+    const int h = fs->open("/f", PROTOCORE_MNT_APPEND);
+    pattern(2u, 2000u);
+    TEST_ASSERT_EQUAL_INT(2000, fs->write(h, text_out, 2000u));
+    TEST_ASSERT_TRUE(fs->close(h));
+    restart();
+    const int r = fs->open("/f", PROTOCORE_MNT_READ);
+    TEST_ASSERT_EQUAL_INT(2700, fs->read(r, text_in, 3000u));
+    fs->close(r);
+    TEST_ASSERT_TRUE(protocore_octets_eq(text_in + 700, text_out, 2000u));
+    pattern(1u, 700u);
+    TEST_ASSERT_TRUE(protocore_octets_eq(text_in, text_out, 700u));
+
+    // The same in a new sector, with one more bad sector where its pages go first.
+    flash.bad = sector_of("/f") + 1u;
+    flash.bad_count = 3u;
+    flash.bad_at = 512u;
+    TEST_ASSERT_TRUE(put("/g", PROTOCORE_MNT_WRITE, 3u, SECTOR));
+    has("/g", 3u, SECTOR);
+}
+
+// No sector keeps the first pages. The write ends, each later call of the writer fails, and the file stays as it was.
+void test_a_writer_that_lost_an_octet()
+{
+    TEST_ASSERT_TRUE(put("/f", PROTOCORE_MNT_WRITE, 1u, 300u));
+    flash.bad = 2u;
+    flash.bad_count = SECTORS;
+    flash.bad_at = 256u;
+    const int h = fs->open("/f", PROTOCORE_MNT_WRITE);
+    const int other = fs->open("/other", PROTOCORE_MNT_WRITE);
+    pattern(2u, 600u);
+    TEST_ASSERT_TRUE(other >= 0);
+    TEST_ASSERT_EQUAL_INT(-1, fs->write(h, text_out, 600u));
+    TEST_ASSERT_EQUAL_INT(-1, fs->write(h, text_out, 1u));
+    TEST_ASSERT_TRUE(fs->seek(h, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, fs->read(h, text_in, 1u));
+    TEST_ASSERT_FALSE(fs->sync(h));
+    TEST_ASSERT_FALSE(fs->close(h));
+    has("/f", 1u, 300u);
+
+    // The octets of one writer are in the page, and another writer sends them out. The first one lost them.
+    flash.bad_at = 0u;
+    const int late = fs->open("/f", PROTOCORE_MNT_WRITE);
+    TEST_ASSERT_EQUAL_INT(5, fs->write(late, text_out, 5u));
+    flash.bad_count = 0u;
+    TEST_ASSERT_EQUAL_INT(5, fs->write(other, text_out, 5u));
+    flash.bad_count = SECTORS;
+    TEST_ASSERT_EQUAL_INT(5, fs->write(late, text_out, 5u));
+    flash.bad_count = 0u;
+    TEST_ASSERT_FALSE(fs->close(other));
+    TEST_ASSERT_TRUE(fs->close(late));
+    TEST_ASSERT_EQUAL_INT(10, fs->size("/f")); // the flash took each octet of this one
+}
+
+// The first page is on the flash. Then no sector takes a copy of it, and the writer lost its place.
+void test_a_page_that_no_sector_takes()
+{
+    TEST_ASSERT_TRUE(put("/f", PROTOCORE_MNT_WRITE, 1u, 2u * SECTOR));
+    const int h = fs->open("/g", PROTOCORE_MNT_WRITE);
+    pattern(2u, 600u);
+    TEST_ASSERT_EQUAL_INT(300, fs->write(h, text_out, 300u));
+    flash.bad = 2u;
+    flash.bad_count = SECTORS;
+    TEST_ASSERT_EQUAL_INT(-1, fs->write(h, text_out, 300u));
+    TEST_ASSERT_FALSE(fs->close(h));
+
+    // The rest of a sector does not go out when the writer goes to the next one.
+    const int next = fs->open("/f", PROTOCORE_MNT_RDWR);
+    TEST_ASSERT_EQUAL_INT(5, fs->write(next, text_out, 5u));
+    TEST_ASSERT_TRUE(fs->seek(next, SECTOR));
+    TEST_ASSERT_EQUAL_INT(-1, fs->write(next, text_out, 5u));
+    TEST_ASSERT_FALSE(fs->close(next));
+    flash.bad_count = 0u;
+    has("/f", 1u, 2u * SECTOR);
+    TEST_ASSERT_EQUAL_INT(0, fs->size("/g"));
+    restart();
+    has("/f", 1u, 2u * SECTOR);
+}
+
+// A sector fails after its first page, and one read after another fails while another sector takes its place. The file
+// is whole, or it stays as it was.
+void test_a_read_that_fails_while_a_sector_moves()
+{
+    for (embed_u32 fail = 0u; fail < 12u; fail++)
+    {
+        flash_blank();
+        FlashFs.format(fs_work);
+        fs = FlashFsV.backend;
+        TEST_ASSERT_TRUE(put("/f", PROTOCORE_MNT_WRITE, 1u, 40u));
+        const int h = fs->open("/f", PROTOCORE_MNT_WRITE);
+        pattern(2u, 900u);
+        TEST_ASSERT_EQUAL_INT(300, fs->write(h, text_out, 300u));
+        flash.bad = 2u; // each sector that has a first page of data, and the next one is good
+        while (flash.cell[flash.bad * SECTOR + 256u] != 0xFFu || flash.cell[flash.bad * SECTOR + 255u] != text_out[255])
+        {
+            flash.bad++;
+            TEST_ASSERT_TRUE(flash.bad < SECTORS);
+        }
+        flash.bad_at = 256u;
+        flash.no_read = flash.reads + fail;
+        const embed_bool wrote = (embed_bool)(fs->write(h, text_out + 300, 600u) == 600);
+        const embed_bool good = (embed_bool)(fs->close(h) && wrote);
+        restart();
+        has("/f", good ? 2u : 1u, good ? 900u : 40u);
+    }
+}
+
+// Writes that go back and forward in one sector, with no read and no sync between them.
+void test_a_writer_goes_back_in_a_sector()
+{
+    static embed_u8 want[SECTOR];
+    const int h = fs->open("/f", PROTOCORE_MNT_WRITE);
+    embed_u32 seed = 7u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = want, .val = 0u, .bytes = SECTOR);
+    for (embed_u32 turn = 0u; turn < 3u * SECTORS; turn++) // no sector stays in use after a turn
+    {
+        seed = seed * 1103515245u + 12345u;
+        const embed_u32 at = (seed >> 8u) % 3500u;
+        const embed_word count = 1u + (seed >> 20u) % 500u;
+        pattern(turn, count);
+        TEST_ASSERT_TRUE(fs->seek(h, at));
+        TEST_ASSERT_EQUAL_INT(count, fs->write(h, text_out, count));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = want + at, .src = text_out, .bytes = count);
+    }
+    TEST_ASSERT_TRUE(fs->close(h));
+    restart();
+    const int r = fs->open("/f", PROTOCORE_MNT_READ);
+    const int size = fs->read(r, text_in, EMBED_SIZEOF(text_in));
+    fs->close(r);
+    TEST_ASSERT_TRUE(size > 3000);
+    TEST_ASSERT_TRUE(protocore_octets_eq(text_in, want, (embed_word)size)); // explicit cast: the test above it
+    FlashFs.usage(fs_work);
+    TEST_ASSERT_EQUAL_UINT32(1u, FlashFsV.usage.used);
 }
 
 // The log is full to its last octet, and the next record goes into the other bank.

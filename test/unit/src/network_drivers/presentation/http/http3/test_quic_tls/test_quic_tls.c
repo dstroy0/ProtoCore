@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS 1.3 server handshake state machine QUIC runs
@@ -14,6 +14,7 @@
 // The flight order is RFC 8446 sec 4.4 and sec 2 Figure 1. Each failure case below cites its sentence.
 
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/http/http3/quic_frame/quic_frame.h"
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
@@ -1099,12 +1100,12 @@ void test_the_parameters_of_the_client_must_match(void)
     {
         (void)feed_client_hello(&each[i]);
         TEST_ASSERT_EQUAL_INT(QTLS_FAILED, g_qt.state);
-        TEST_ASSERT_TRUE(g_qt.params_refused);
+        TEST_ASSERT_EQUAL_HEX8(PROTOCORE_QUIC_ERR_PARAMETER, g_qt.transport_error);
     }
     ChOpts o = CH_FULL;
     o.tls13 = EMBED_FALSE;
     (void)feed_client_hello(&o);
-    TEST_ASSERT_FALSE(g_qt.params_refused);
+    TEST_ASSERT_EQUAL_HEX8(0u, g_qt.transport_error);
 }
 
 // A limit of the server past 62 bits has no varint (RFC 9000 sec 16). The handshake then fails.

@@ -250,8 +250,63 @@ enum
     CTL_HANDSHAKE_DONE = 1u << 1,
     CTL_MAX_DATA = 1u << 2,
     CTL_MAX_STREAMS_BIDI = 1u << 3,
-    CTL_MAX_STREAMS_UNI = 1u << 4
+    CTL_MAX_STREAMS_UNI = 1u << 4,
+    CTL_RETIRE_ID = 1u << 5 ///< the first of QUIC_RETIRES frames, one bit each
 };
+
+// The connection IDs of the client that this server keeps: the value of its active_connection_id_limit parameter.
+#define QUIC_PEER_IDS 2u
+// Sec 5.1.2: a RETIRE_CONNECTION_ID frame waits for its ACK. An endpoint has room for two times the limit above.
+#define QUIC_RETIRES (2u * QUIC_PEER_IDS)
+// The paths of a connection: the one in use, the last good one, and a new one that the client tries.
+#define QUIC_PATHS 3u
+// The PATH_CHALLENGE frames of the client that wait for an answer.
+#define QUIC_PATH_ANSWERS 4u
+// The PATH_CHALLENGE frames of one path test. The test ends three Probe Timeouts after its start (sec 8.2.4).
+#define QUIC_PATH_ASKS 2u
+
+// One connection ID of the client.
+typedef struct
+{
+    embed_u64 sequence;
+    embed_u8 id[QUIC_MAX_CID_LEN];
+    embed_u8 len; ///< 0: a free entry
+} QuicPeerId;
+
+// The data of a PATH_CHALLENGE frame that went out.
+typedef struct
+{
+    embed_u8 data[PROTOCORE_QUIC_PATH_DATA_LEN];
+    embed_bool whole; ///< its datagram had 1200 octets
+} QuicPathAsk;
+
+// One address of the client.
+typedef struct
+{
+    QuicPeer peer;
+    embed_u64 came; ///< the octets that came from it
+    embed_u64 went; ///< the octets that went to it
+    QuicPathAsk asked[QUIC_PATH_ASKS];
+    embed_u32 due_ms; ///< when the test goes on (valid when armed)
+    embed_u8 asks;    ///< the PATH_CHALLENGE frames that went out in this test
+    embed_bool used;
+    embed_bool
+        proven;      ///< the client has this address. Thus the limit of three times the octets that came has no effect
+    embed_bool test; ///< a test runs
+    embed_bool ask;  ///< a PATH_CHALLENGE needs a send
+    embed_bool armed;
+    embed_bool late; ///< the first Probe Timeout of the test ended
+} QuicPath;
+
+// A PATH_CHALLENGE frame of the client that waits for its answer.
+typedef struct
+{
+    embed_u8 data[PROTOCORE_QUIC_PATH_DATA_LEN];
+    embed_u8 path; ///< the path that it came on. The answer goes there (sec 8.2.2)
+} QuicPathAnswer;
+
+// The octets that a packet needs for its headers, its tag and a useful part of the flight.
+#define QUIC_PACKET_ROOM 128u
 
 // The unidirectional streams of an HTTP/3 connection: a control stream and two QPACK streams for each end. RFC 9114
 // sec 6.2 makes a server permit three. The other entries are for requests.
@@ -331,6 +386,7 @@ typedef struct
 
     QuicStreamWindow bidi;   ///< the request streams of the client
     QuicStreamWindow uni;    ///< the control streams of the client
+    embed_u64 ours_opened;   ///< this server opened its unidirectional streams below this number
     embed_u64 rx_total;      ///< bytes of stream data that came
     embed_u64 rx_limit;      ///< the bytes that the client can send in total (MAX_DATA)
     embed_u64 rx_window;     ///< the step of that limit
@@ -339,15 +395,26 @@ typedef struct
     embed_u64 tx_total;      ///< bytes of stream data that went out, each one counted one time
     embed_u64 tx_limit;      ///< the bytes that we can send in total
     embed_u32 control_due;   ///< the CTL_ frames that need a send
-    embed_bool path_due;     ///< a PATH_RESPONSE needs a send
-    embed_u8 path_data[PROTOCORE_QUIC_PATH_DATA_LEN];
 
-    embed_bool established;       ///< the handshake completed, and the application knows it
-    embed_bool closed;            ///< a CONNECTION_CLOSE went out or arrived
-    embed_bool draining;          ///< peer closed; we only drain
-    embed_u64 recv_bytes;         ///< total bytes received (anti-amplification budget)
-    embed_u64 sent_bytes;         ///< total bytes sent before address validation
-    embed_bool address_validated; ///< handshake-complete or received enough to lift the 3x limit
+    QuicPeerId ids[QUIC_PEER_IDS];     ///< the connection IDs of the client that are good. One of them is dcid
+    QuicPnRx ids_came;                 ///< the sequence numbers of the NEW_CONNECTION_ID frames that came
+    embed_u64 ids_retired;             ///< the client took back each ID below this number
+    embed_u8 id_now;                   ///< the entry of the ID in use
+    embed_u64 id_retire[QUIC_RETIRES]; ///< the number in the frame of the bit CTL_RETIRE_ID + k
+
+    QuicPath path[QUIC_PATHS];
+    QuicPathAnswer answer[QUIC_PATH_ANSWERS];
+    RandomOctets draw;
+    embed_u64 path_next; ///< a packet from here on moves the connection to its path (sec 9.3)
+    embed_u8 answers;    ///< the entries of answer in use
+    embed_u8 path_now;   ///< the path that the packets go to
+    embed_u8 path_good;  ///< the last path that passed its test
+    embed_u8 path_in;    ///< the path of the packet that the engine reads now
+    embed_u8 path_out;   ///< the path of the packet that the engine builds now
+
+    embed_bool established; ///< the handshake completed, and the application knows it
+    embed_bool closed;      ///< a CONNECTION_CLOSE went out or arrived
+    embed_bool draining;    ///< peer closed; we only drain
 
     embed_u64 phase_tx_pn;       ///< the first packet that went out in this key phase
     embed_u64 phase_rx_pn;       ///< the lowest packet that came in this key phase, or QUIC_NO_PACKET
@@ -365,7 +432,11 @@ typedef struct
     embed_bool close_sent;      ///< the CONNECTION_CLOSE is on the wire
     embed_u64 close_error;      ///< error code to report
     embed_u64 close_frame_type; ///< frame type that triggered it (0 when not frame-specific)
-    embed_u8 close_level;       ///< encryption level to send the close at
+    embed_u32 close_asks;       ///< the packets of the client that came after our close
+    embed_u32 now_ms;           ///< the time of the last poll
+    embed_u32 idle_ms;          ///< the start of the idle time
+    embed_bool idle_again;      ///< a packet came, and the next poll starts the idle time again
+    embed_bool idle_sent;       ///< a packet that needs an ACK went out after the last packet that came
 } QuicConnCtx;
 
 // The two spans of the caller, split. The context takes the whole secure span, and the plaintext span has groups by
@@ -475,7 +546,7 @@ static embed_word quic_conn_stream_put(QuicConnCtx *qc, embed_u64 stream_id, con
                                        embed_bool fin);
 static embed_bool quic_conn_done(const QuicConnCtx *qc);
 static embed_bool quic_conn_gone(const QuicConnCtx *qc);
-static void queue_close(QuicConnCtx *qc, embed_u64 error_code, embed_u64 frame_type, int level, embed_bool app);
+static void queue_close(QuicConnCtx *qc, embed_u64 error_code, embed_u64 frame_type, embed_bool app);
 
 // The connection's plaintext bytes, split by offset over its streams and packet-number spaces.
 static embed_bool quic_conn_slot_storage(QuicConnCtx *qc)
@@ -534,7 +605,7 @@ static QuicStream *stream_get(QuicConnCtx *qc, embed_u64 id, embed_bool create)
 // Queue a transport close for an error in a 1-RTT frame.
 static void refuse_frame(QuicConnCtx *qc, embed_u64 error_code, embed_u64 frame_type)
 {
-    queue_close(qc, error_code, frame_type, QUIC_ENC_APP, EMBED_FALSE);
+    queue_close(qc, error_code, frame_type, EMBED_FALSE);
 }
 
 // True when the stream @p number of the window ended.
@@ -628,6 +699,10 @@ static QuicStream *named_stream(QuicConnCtx *qc, embed_u64 id, embed_u64 frame_t
     }
     if (kind == STREAM_SERVER_UNI)
     {
+        if ((id >> 2) >= qc->ours_opened)
+        {
+            refuse_frame(qc, PROTOCORE_QUIC_ERR_STREAM_STATE, frame_type); // sec 19.5 and 19.10: no such stream yet
+        }
         return stream_get(qc, id, EMBED_FALSE);
     }
     const QuicStreamWindow *const w = kind == STREAM_CLIENT_UNI ? &qc->uni : &qc->bidi;
@@ -699,6 +774,17 @@ static void quic_conn_open(const embed_u8 *work, QuicConnCtx *qc, const QuicTlsC
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = qc->scid, .src = our_scid, .bytes = our_scid_len);
     qc->scid_len = our_scid_len;
     qc->cb = *cb;
+    if (peer_scid_len != 0u)
+    {
+        // Sec 5.1.1: the ID of the handshake has the sequence number 0.
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = qc->ids[0].id, .src = peer_scid, .bytes = peer_scid_len);
+        qc->ids[0].len = peer_scid_len;
+        pn_came(&qc->ids_came, 0u);
+    }
+    qc->path[0].used = EMBED_TRUE;
+    qc->idle_again = EMBED_TRUE;
+    qc->path[0].peer = *QuicConnV.init_args.peer;
+    qc->draw = QuicConnV.init_args.draw;
 
     qc->phase_rx_pn = QUIC_NO_PACKET;
     QuicCrypto.derive_initial_secrets(work, qc->tls.keys_work, odcid, odcid_len, &qc->initial);
@@ -738,9 +824,9 @@ static void quic_conn_open(const embed_u8 *work, QuicConnCtx *qc, const QuicTlsC
 
 // --- Frame handling --------------------------------------------------------------------------
 
-// Queue a transport CONNECTION_CLOSE for a fatal error at @p level. The first error wins (RFC 9000
-// sec 10.2.3). A send at the level of the error makes sure that the peer holds keys to read it.
-static void queue_close(QuicConnCtx *qc, embed_u64 error_code, embed_u64 frame_type, int level, embed_bool app)
+// Queue a CONNECTION_CLOSE for a fatal error. The first error wins. It goes out at each level that the client can read
+// (RFC 9000 sec 10.2.3).
+static void queue_close(QuicConnCtx *qc, embed_u64 error_code, embed_u64 frame_type, embed_bool app)
 {
     if (qc->close_queued || qc->closed)
     {
@@ -750,7 +836,13 @@ static void queue_close(QuicConnCtx *qc, embed_u64 error_code, embed_u64 frame_t
     qc->close_is_app = app;
     qc->close_error = error_code;
     qc->close_frame_type = frame_type;
-    qc->close_level = (embed_u8)level;
+}
+
+// True when TLS takes no more messages at @p level: its last message came.
+static embed_bool crypto_ended(const QuicConnCtx *qc, int level)
+{
+    return (embed_bool)((level == QUIC_ENC_INITIAL && qc->tls.state != QTLS_START) ||
+                        (level == QUIC_ENC_HANDSHAKE && qc->tls.state == QTLS_DONE));
 }
 
 // Take a CRYPTO frame. False when bytes before it did not come yet.
@@ -766,12 +858,17 @@ static embed_bool handle_crypto(QuicConnCtx *qc, int level, const QuicFrameHeade
     {
         return EMBED_TRUE; // the bytes came before
     }
+    if (crypto_ended(qc, level))
+    {
+        queue_close(qc, QUIC_ERR_PROTOCOL_VIOLATION, QUIC_FT_CRYPTO, EMBED_FALSE); // RFC 9001 sec 4.1.3
+        return EMBED_TRUE;
+    }
     embed_word skip = (embed_word)(want - f->crypto.offset);
     const embed_u8 *nd = f->crypto.data + skip;
     embed_word nl = (embed_word)(f->crypto.length - skip);
     if (nl > PROTOCORE_QUIC_CRYPTO_RX - s->crypto_rx_have)
     {
-        queue_close(qc, PROTOCORE_QUIC_ERR_CRYPTO_FULL, QUIC_FT_CRYPTO, level, EMBED_FALSE); // sec 7.5
+        queue_close(qc, PROTOCORE_QUIC_ERR_CRYPTO_FULL, QUIC_FT_CRYPTO, EMBED_FALSE); // sec 7.5
         return EMBED_TRUE;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s->crypto_rx + s->crypto_rx_have, .src = nd, .bytes = nl);
@@ -796,8 +893,13 @@ static embed_bool handle_crypto(QuicConnCtx *qc, int level, const QuicFrameHeade
     if (qc->tls.state == QTLS_FAILED)
     {
         const embed_u64 error =
-            qc->tls.params_refused ? PROTOCORE_QUIC_ERR_PARAMETER : (embed_u64)QUIC_ERR_CRYPTO_BASE + qc->tls.alert;
-        queue_close(qc, error, QUIC_FT_CRYPTO, level, EMBED_FALSE);
+            qc->tls.transport_error != 0u ? qc->tls.transport_error : (embed_u64)QUIC_ERR_CRYPTO_BASE + qc->tls.alert;
+        queue_close(qc, error, QUIC_FT_CRYPTO, EMBED_FALSE);
+        return EMBED_TRUE;
+    }
+    if (crypto_ended(qc, level) && s->crypto_rx_have != 0u)
+    {
+        queue_close(qc, QUIC_ERR_PROTOCOL_VIOLATION, QUIC_FT_CRYPTO, EMBED_FALSE); // RFC 9001 sec 4.1.3
         return EMBED_TRUE;
     }
     // The end of the handshake opens 1-RTT, and lets us send HANDSHAKE_DONE. We keep the Handshake space live. Thus the
@@ -807,7 +909,7 @@ static embed_bool handle_crypto(QuicConnCtx *qc, int level, const QuicFrameHeade
     {
         qc->established = EMBED_TRUE;
         qc->control_due |= CTL_HANDSHAKE_DONE;
-        qc->address_validated = EMBED_TRUE;
+        qc->path[qc->path_now].proven = EMBED_TRUE;
         qc->tx_limit = qc->tls.peer.initial_max_data;
         if (qc->cb.on_handshake_done)
         {
@@ -815,6 +917,12 @@ static embed_bool handle_crypto(QuicConnCtx *qc, int level, const QuicFrameHeade
         }
     }
     return EMBED_TRUE;
+}
+
+// The bytes that the client can send on the stream @p st.
+static embed_u64 stream_limit(const QuicConnCtx *qc, const QuicStream *st)
+{
+    return (st->id & 3u) == STREAM_CLIENT_UNI ? qc->rx_uni_limit : qc->rx_bidi_limit;
 }
 
 // Take a STREAM frame. False when bytes before it did not come yet.
@@ -834,7 +942,7 @@ static embed_bool handle_stream(QuicConnCtx *qc, const QuicFrameHeader *f)
         refuse_frame(qc, PROTOCORE_QUIC_ERR_FINAL_SIZE, f->type);
         return EMBED_TRUE;
     }
-    if (end > ((st->id & 3u) == STREAM_CLIENT_UNI ? qc->rx_uni_limit : qc->rx_bidi_limit))
+    if (end > stream_limit(qc, st))
     {
         refuse_frame(qc, QUIC_ERR_FLOW_CONTROL, f->type);
         return EMBED_TRUE;
@@ -891,6 +999,11 @@ static void handle_reset(QuicConnCtx *qc, const QuicStreamCtlFrame *f)
         refuse_frame(qc, PROTOCORE_QUIC_ERR_FINAL_SIZE, QUIC_FT_RESET_STREAM);
         return;
     }
+    if (f->size > stream_limit(qc, st))
+    {
+        refuse_frame(qc, QUIC_ERR_FLOW_CONTROL, QUIC_FT_RESET_STREAM); // sec 4.5: the final size is data of the stream
+        return;
+    }
     if (st->rx_fin || !count_received(qc, f->size - st->rx_off, QUIC_FT_RESET_STREAM))
     {
         return;
@@ -908,6 +1021,16 @@ static void handle_reset(QuicConnCtx *qc, const QuicStreamCtlFrame *f)
 static void handle_stream_ctl(QuicConnCtx *qc, embed_u64 type, const QuicStreamCtlFrame *f)
 {
     QuicStream *const st = named_stream(qc, f->id, type, EMBED_FALSE);
+    // RFC 9114 sec 6.2.1: a control stream of ours stays open for the life of the connection, also after the client has
+    // all of its data. A client that ends one gets the error of the application.
+    if (type == QUIC_FT_STOP_SENDING && (f->id & 3u) == STREAM_SERVER_UNI)
+    {
+        if (!qc->close_queued && qc->cb.on_stream_closed)
+        {
+            qc->cb.on_stream_closed(qc->cb.app, QUIC_SPAN(qc), f->id);
+        }
+        return;
+    }
     if (!st)
     {
         return;
@@ -917,11 +1040,7 @@ static void handle_stream_ctl(QuicConnCtx *qc, embed_u64 type, const QuicStreamC
         st->tx_limit = f->value > st->tx_limit ? f->value : st->tx_limit;
         return;
     }
-    // RFC 9114 sec 6.2.1: a client must not end a control stream of ours, and this server does not end it.
-    if ((st->id & 3u) == STREAM_CLIENT_BIDI)
-    {
-        reset_stream(qc, st, f->value);
-    }
+    reset_stream(qc, st, f->value); // sec 3.5
 }
 
 // End a number space. RFC 9002 sec 6.2.2: the probe timer starts again without a backoff.
@@ -942,7 +1061,7 @@ static void handle_ack(QuicConnCtx *qc, int level, const QuicFrameHeader *f)
     if (f->ack.largest >= s->next_pn)
     {
         // Sec 13.1: an ACK of a packet that did not go out.
-        queue_close(qc, QUIC_ERR_PROTOCOL_VIOLATION, f->type, level, EMBED_FALSE);
+        queue_close(qc, QUIC_ERR_PROTOCOL_VIOLATION, f->type, EMBED_FALSE);
         return;
     }
     if ((embed_i64)f->ack.largest > s->largest_acked) // Explicit cast: a packet number has 62 bits
@@ -976,6 +1095,216 @@ static embed_bool frame_allowed(int level, embed_u64 type)
                         type == QUIC_FT_CRYPTO || type == QUIC_FT_CONNECTION_CLOSE);
 }
 
+// PTO period with exponential backoff, capped so the shift cannot overflow (RFC 9002 sec 6.2.1).
+static embed_u32 pto_period(embed_u8 count)
+{
+    embed_u32 p = PROTOCORE_QUIC_PTO_MS;
+    embed_u8 i = 0;
+    while (i < count && p < (1u << 30))
+    {
+        p <<= 1;
+        i++;
+    }
+    return p;
+}
+
+// Tell the client that its connection ID @p sequence has no more use here. The frame goes out again until its ACK.
+static void retire_id(QuicConnCtx *qc, embed_u64 sequence)
+{
+    const embed_u32 busy = qc->control_due | pn_waiting(&qc->space[QUIC_ENC_APP].tx).control;
+    for (embed_word i = 0u; i < QUIC_RETIRES; i++)
+    {
+        const embed_u32 bit = (embed_u32)CTL_RETIRE_ID << i; // explicit cast: the flags of the member
+        if ((busy & bit) == 0u)
+        {
+            qc->id_retire[i] = sequence;
+            qc->control_due |= bit;
+            return;
+        }
+    }
+    refuse_frame(qc, PROTOCORE_QUIC_ERR_ID_LIMIT, QUIC_FT_NEW_CONNECTION_ID); // sec 5.1.2
+}
+
+// Take a connection ID of the client (sec 5.1.2 and sec 19.15). The IDs that it takes back go first. Thus the new one
+// has room. The packets to the client then have an ID that is still good.
+static void handle_new_id(QuicConnCtx *qc, const QuicNewIdFrame *f)
+{
+    if (qc->dcid_len == 0u)
+    {
+        refuse_frame(qc, QUIC_ERR_PROTOCOL_VIOLATION, QUIC_FT_NEW_CONNECTION_ID); // sec 19.15: it uses an empty ID
+        return;
+    }
+    if (pn_duplicate(&qc->ids_came, f->sequence))
+    {
+        return;
+    }
+    pn_came(&qc->ids_came, f->sequence);
+    qc->ids_retired = f->retire > qc->ids_retired ? f->retire : qc->ids_retired;
+    embed_word room = QUIC_PEER_IDS;
+    for (embed_word i = 0u; i < QUIC_PEER_IDS; i++)
+    {
+        QuicPeerId *const entry = &qc->ids[i];
+        if (entry->len != 0u && entry->sequence < qc->ids_retired)
+        {
+            retire_id(qc, entry->sequence);
+            entry->len = 0u;
+        }
+        room = entry->len == 0u ? i : room;
+    }
+    if (f->sequence < qc->ids_retired)
+    {
+        retire_id(qc, f->sequence);
+        return;
+    }
+    if (room == QUIC_PEER_IDS)
+    {
+        refuse_frame(qc, PROTOCORE_QUIC_ERR_ID_LIMIT, QUIC_FT_NEW_CONNECTION_ID); // sec 5.1.1
+        return;
+    }
+    const embed_bool lost = (embed_bool)(qc->ids[qc->id_now].len == 0u);
+    qc->ids[room].sequence = f->sequence;
+    qc->ids[room].len = f->id_len;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = qc->ids[room].id, .src = f->id, .bytes = f->id_len);
+    if (lost)
+    {
+        // The packets to the client have the new ID from here on.
+        qc->id_now = (embed_u8)room; // explicit cast: below QUIC_PEER_IDS
+        qc->dcid_len = f->id_len;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = qc->dcid, .src = f->id, .bytes = f->id_len);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The paths of the connection (RFC 9000 sec 8.2 and sec 9)
+// ---------------------------------------------------------------------------
+
+// The path of the address @p peer, or QUIC_PATHS.
+static embed_u8 path_find(const QuicConnCtx *qc, const QuicPeer *peer)
+{
+    embed_u8 at = 0u;
+    while (at < QUIC_PATHS && !(qc->path[at].used && qc->path[at].peer.port == peer->port &&
+                                EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qc->path[at].peer.ip, .other = peer->ip,
+                                           .cap = PROTOCORE_IP_STR_MAX)))
+    {
+        at++;
+    }
+    return at;
+}
+
+// Start the test of a path, or let the one that runs go on.
+static void path_test(QuicPath *path)
+{
+    if (path->test)
+    {
+        return;
+    }
+    path->test = EMBED_TRUE;
+    path->ask = EMBED_TRUE;
+    path->armed = EMBED_FALSE;
+    path->late = EMBED_FALSE;
+    path->asks = 0u;
+}
+
+// Give a new address the entry that is not in use, and not the last good one. No packet waits for that one but an
+// answer.
+static embed_u8 path_take(QuicConnCtx *qc, const QuicPeer *peer)
+{
+    embed_u8 at = 0u;
+    while (at == qc->path_now || at == qc->path_good)
+    {
+        at++;
+    }
+    embed_u8 left = 0u;
+    for (embed_u8 i = 0u; i < qc->answers; i++)
+    {
+        if (qc->answer[i].path != at)
+        {
+            qc->answer[left] = qc->answer[i];
+            left++;
+        }
+    }
+    qc->answers = left;
+    qc->path[at] = (QuicPath){.peer = *peer, .used = EMBED_TRUE};
+    return at;
+}
+
+// The client moved to the path of the packet (sec 9.3). Its address gets a test, and the one before it gets one also
+// (sec 9.3.3).
+static void path_move(QuicConnCtx *qc)
+{
+    path_test(&qc->path[qc->path_now]);
+    qc->path_now = qc->path_in;
+    if (qc->path[qc->path_now].proven)
+    {
+        qc->path_good = qc->path_now;
+        return;
+    }
+    path_test(&qc->path[qc->path_now]);
+}
+
+// Take the answer of the client to a test. It counts on each path (sec 8.2.3). Where the datagram of the question was
+// small, the path gets one more test with a large one.
+static void path_answered(QuicConnCtx *qc, const embed_u8 *data)
+{
+    for (embed_u8 i = 0u; i < QUIC_PATHS; i++)
+    {
+        QuicPath *const path = &qc->path[i];
+        for (embed_u8 k = 0u; path->test && k < path->asks; k++)
+        {
+            if (!protocore_octets_eq(path->asked[k].data, data, PROTOCORE_QUIC_PATH_DATA_LEN))
+            {
+                continue;
+            }
+            path->proven = EMBED_TRUE;
+            path->test = EMBED_FALSE;
+            path->ask = EMBED_FALSE;
+            if (!path->asked[k].whole)
+            {
+                path_test(path);
+            }
+            else if (i == qc->path_now)
+            {
+                qc->path_good = i;
+            }
+        }
+    }
+}
+
+// Move the tests of the paths on. A second question goes out after one Probe Timeout. The test ends two later, and the
+// packets then go to the last good path again (sec 9.3.2).
+static void path_timeout(QuicConnCtx *qc, embed_u32 now_ms)
+{
+    for (embed_u8 i = 0u; i < QUIC_PATHS; i++)
+    {
+        QuicPath *const path = &qc->path[i];
+        if (!path->test)
+        {
+            continue;
+        }
+        if (!path->armed)
+        {
+            path->armed = EMBED_TRUE;
+            path->due_ms = now_ms + pto_period(0u);
+        }
+        else if ((embed_i32)(now_ms - path->due_ms) < 0) // explicit cast: a wrap-safe compare
+        {
+            continue;
+        }
+        else if (!path->late)
+        {
+            path->late = EMBED_TRUE;
+            path->ask = EMBED_TRUE;
+            path->due_ms = now_ms + pto_period(1u);
+        }
+        else
+        {
+            path->test = EMBED_FALSE;
+            path->ask = EMBED_FALSE;
+            qc->path_now = i == qc->path_now ? qc->path_good : qc->path_now;
+        }
+    }
+}
+
 // Do what one frame asks. False when bytes before its data did not come yet.
 static embed_bool act_on_frame(QuicConnCtx *qc, int level, const QuicFrameHeader *f)
 {
@@ -1002,10 +1331,25 @@ static embed_bool act_on_frame(QuicConnCtx *qc, int level, const QuicFrameHeader
     case QUIC_FT_MAX_STREAM_DATA:
         handle_stream_ctl(qc, f->type, &f->stream_ctl);
         break;
+    case QUIC_FT_NEW_CONNECTION_ID:
+        handle_new_id(qc, &f->new_id);
+        break;
+    case QUIC_FT_RETIRE_CONNECTION_ID:
+        // Sec 19.16: this server gives one id, and the packet that has the frame goes to it. Thus no id can retire.
+        refuse_frame(qc, QUIC_ERR_PROTOCOL_VIOLATION, f->type);
+        break;
     case QUIC_FT_PATH_CHALLENGE:
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = qc->path_data, .src = f->path.data,
-                   .bytes = PROTOCORE_QUIC_PATH_DATA_LEN);
-        qc->path_due = EMBED_TRUE; // sec 8.2.2
+        if (qc->answers < QUIC_PATH_ANSWERS) // sec 8.2.2: the client sends more of them where it has no answer
+        {
+            QuicPathAnswer *const answer = &qc->answer[qc->answers];
+            answer->path = qc->path_in;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer->data, .src = f->path.data,
+                       .bytes = PROTOCORE_QUIC_PATH_DATA_LEN);
+            qc->answers++;
+        }
+        break;
+    case QUIC_FT_PATH_RESPONSE:
+        path_answered(qc, f->path.data);
         break;
     default:
         if (f->type >= QUIC_FT_STREAM && f->type <= QUIC_FT_STREAM + 7u)
@@ -1022,6 +1366,7 @@ typedef struct
 {
     embed_bool ack_eliciting; ///< the packet needs an ACK
     embed_bool gap;           ///< it has data that is after data that did not come yet
+    embed_bool moves;         ///< it has a frame that is not a probing frame (sec 9.1)
 } PacketVerdict;
 
 // Process the frames in one decrypted packet. The function stops at a fatal connection error.
@@ -1042,19 +1387,23 @@ static PacketVerdict process_frames(QuicConnCtx *qc, int level, const embed_u8 *
         if (!n)
         {
             // Undecodable frame: a transport FRAME_ENCODING_ERROR (RFC 9000 sec 20.1). Report it.
-            queue_close(qc, QUIC_ERR_FRAME_ENCODING, 0, level, EMBED_FALSE);
+            queue_close(qc, QUIC_ERR_FRAME_ENCODING, 0, EMBED_FALSE);
             return verdict;
         }
         off += n;
         if (!frame_allowed(level, f.type))
         {
-            queue_close(qc, QUIC_ERR_PROTOCOL_VIOLATION, f.type, level, EMBED_FALSE);
+            queue_close(qc, QUIC_ERR_PROTOCOL_VIOLATION, f.type, EMBED_FALSE);
             return verdict;
         }
         if (f.type != QUIC_FT_ACK && f.type != QUIC_FT_ACK_ECN && f.type != QUIC_FT_CONNECTION_CLOSE &&
             f.type != QUIC_FT_CONNECTION_CLOSE_APP)
         {
             verdict.ack_eliciting = EMBED_TRUE;
+        }
+        if (f.type != QUIC_FT_PATH_CHALLENGE && f.type != QUIC_FT_PATH_RESPONSE && f.type != QUIC_FT_NEW_CONNECTION_ID)
+        {
+            verdict.moves = EMBED_TRUE;
         }
         // Sec 10.2.1: after our own close, only the close of the peer has effect.
         if (closing && f.type != QUIC_FT_CONNECTION_CLOSE && f.type != QUIC_FT_CONNECTION_CLOSE_APP)
@@ -1079,14 +1428,20 @@ static embed_bool skip_initial_token(const embed_u8 *dg, embed_word len, embed_w
     {
         return EMBED_FALSE;
     }
-    *off += c + (embed_word)tok_len;
-    return *off <= len;
+    *off += c;
+    if (tok_len > len - *off)
+    {
+        return EMBED_FALSE;
+    }
+    *off += (embed_word)tok_len; // explicit cast: the datagram bounds the length
+    return EMBED_TRUE;
 }
 
 // Parse the header (long or short) of one packet. Fill the fields that the code needs to find and unprotect it. Returns
 // false on a malformed header, or an unsupported type/version (drop the packet).
 static embed_bool parse_packet_header(const QuicConnCtx *qc, const embed_u8 *dg, embed_word len, embed_bool is_long,
-                                      int *level, embed_word *pn_offset, embed_word *pkt_len, embed_u64 *payload_length)
+                                      int *level, embed_word *pn_offset, embed_word *pkt_len, embed_u64 *payload_length,
+                                      embed_bool *foreign)
 {
     if (!is_long)
     {
@@ -1138,8 +1493,16 @@ static embed_bool parse_packet_header(const QuicConnCtx *qc, const embed_u8 *dg,
     }
     off += c;
     *pn_offset = off;
-    *pkt_len = *pn_offset + (embed_word)*payload_length;
-    return *pkt_len <= len;
+    // The length has 62 bits. Thus the compare comes before the sum, which can go past a word.
+    if (*payload_length > len - off)
+    {
+        return EMBED_FALSE;
+    }
+    *pkt_len = off + (embed_word)*payload_length; // explicit cast: the datagram bounds the length
+    // Sec 7.2: "if subsequent Initial packets include a different Source Connection ID, they MUST be discarded"
+    *foreign = (embed_bool)(*level == QUIC_ENC_INITIAL &&
+                            !(h.scid_len == qc->dcid_len && protocore_octets_eq(h.scid, qc->dcid, h.scid_len)));
+    return EMBED_TRUE;
 }
 
 // Open one 1-RTT packet. The Key Phase bit selects the keys (RFC 9001 sec 6). A packet that opens with the next keys is
@@ -1179,8 +1542,9 @@ static embed_word app_unprotect(QuicConnCtx *qc, embed_u8 *pkt, embed_word pn_of
 }
 
 // Decrypt and process one packet at datagram offset; returns bytes consumed (0 to stop the datagram). The packet has
-// one octet or more.
-static embed_word recv_packet(QuicConnCtx *qc, const embed_u8 *dg, embed_word len)
+// one octet or more. @p whole is the length of the datagram, and @p peer is the address that it came from.
+static embed_word recv_packet(QuicConnCtx *qc, const QuicPeer *peer, const embed_u8 *dg, embed_word len,
+                              embed_word whole)
 {
     embed_bool quic_packet_ok = QuicPacket.is_long_header(quic_packet_work, dg[0]);
     embed_bool is_long = quic_packet_ok;
@@ -1189,9 +1553,15 @@ static embed_word recv_packet(QuicConnCtx *qc, const embed_u8 *dg, embed_word le
     embed_word pn_offset = 0;
     embed_word pkt_len = 0; // total on-wire bytes of this packet
     embed_u64 payload_length = 0;
-    if (!parse_packet_header(qc, dg, len, is_long, &level, &pn_offset, &pkt_len, &payload_length))
+    embed_bool foreign = EMBED_FALSE;
+    if (!parse_packet_header(qc, dg, len, is_long, &level, &pn_offset, &pkt_len, &payload_length, &foreign))
     {
         return 0;
+    }
+
+    if (is_long && level == QUIC_ENC_INITIAL && (whole < PROTOCORE_QUIC_INITIAL_MIN || foreign))
+    {
+        return pkt_len; // sec 14.1: an Initial packet in a small datagram has no effect
     }
 
     // RFC 9001 sec 4.9 and 5.7: the keys of a space that ended have no use, and a 1-RTT packet waits for the end of the
@@ -1253,13 +1623,38 @@ static embed_word recv_packet(QuicConnCtx *qc, const embed_u8 *dg, embed_word le
     // A received Handshake packet validates the address of the client (lifts anti-amplification).
     if (level == QUIC_ENC_HANDSHAKE)
     {
-        qc->address_validated = EMBED_TRUE;
+        qc->path[qc->path_now].proven = EMBED_TRUE;
         discard_space(qc, QUIC_ENC_INITIAL);
+    }
+    if (qc->path_in == QUIC_PATHS)
+    {
+        // The packet opened. Thus the client sent it, and its address is a path of the connection.
+        qc->path_in = path_take(qc, peer);
+        qc->path[qc->path_in].came = whole;
     }
 
     // The connection has no buffer for data with a gap before it. Such a packet counts as lost: it gets no ACK, and the
     // peer sends its content again (sec 13.1). The other frames of it can have effect two times with no harm.
     const PacketVerdict verdict = process_frames(qc, level, plain, pt);
+    qc->idle_again = EMBED_TRUE; // sec 10.1: a packet that the engine processed starts the idle time again
+    qc->idle_sent = EMBED_FALSE;
+    if (qc->close_sent && !qc->draining)
+    {
+        // Sec 10.2.1: the close goes out again for a packet of the client. The first, second, fourth, eighth and so on
+        // get it. Thus the two ends do not answer each other with no end.
+        qc->close_asks++;
+        qc->close_sent = (embed_bool)((qc->close_asks & (qc->close_asks - 1u)) != 0u);
+        return pkt_len;
+    }
+    if (level == QUIC_ENC_APP && verdict.moves && pn >= qc->path_next)
+    {
+        // Sec 9.3: only the packet with the highest number moves the connection.
+        qc->path_next = pn + 1u;
+        if (qc->path_in != qc->path_now)
+        {
+            path_move(qc);
+        }
+    }
     if (!verdict.gap)
     {
         pn_came(&qc->space[level].rx, pn);
@@ -1269,18 +1664,41 @@ static embed_word recv_packet(QuicConnCtx *qc, const embed_u8 *dg, embed_word le
     return pkt_len;
 }
 
-static embed_bool quic_conn_take(QuicConnCtx *qc, const embed_u8 *datagram, embed_word len)
+// True when the packet @p next has the Destination Connection ID of the first packet of its datagram. Sec 12.2: a
+// receiver ignores a packet with another one. The first packet passed the check of its header, and it is the same
+// packet where
+// @p next is the start.
+static embed_bool same_id(const QuicConnCtx *qc, const embed_u8 *first, const embed_u8 *next, embed_word len)
 {
-    if (qc->closed)
+    if (first == next)
+    {
+        return EMBED_TRUE;
+    }
+    const embed_bool is_long =
+        (embed_bool)((next[0] & 0x80u) != 0u); // only a packet with a long header comes before it
+    const embed_u8 id_len = first[5];
+    const embed_word head = (is_long ? 6u : 1u) + (embed_word)id_len;
+    return (embed_bool)(len > head && (is_long ? next[5] : qc->scid_len) == id_len &&
+                        protocore_octets_eq(next + (is_long ? 6u : 1u), first + 6, id_len));
+}
+
+static embed_bool quic_conn_take(QuicConnCtx *qc, const QuicPeer *peer, const embed_u8 *datagram, embed_word len)
+{
+    // Sec 9: a client has one address until the end of the handshake. Sec 10.2.2: nothing has effect after its close.
+    qc->path_in = path_find(qc, peer);
+    if (qc->draining || (!qc->established && qc->path_in != qc->path_now))
     {
         return EMBED_FALSE;
     }
-    qc->recv_bytes += len;
+    if (qc->path_in != QUIC_PATHS)
+    {
+        qc->path[qc->path_in].came += len;
+    }
     embed_word off = 0;
     embed_bool any = EMBED_FALSE;
-    while (off < len)
+    while (off < len && same_id(qc, datagram, datagram + off, len - off))
     {
-        embed_word n = recv_packet(qc, datagram + off, len - off);
+        embed_word n = recv_packet(qc, peer, datagram + off, len - off, len);
         if (!n)
         {
             break;
@@ -1354,9 +1772,17 @@ static embed_word build_control_frame(const embed_u8 *work, const QuicConnCtx *q
         return QuicFrame.build_max_data(work, buf, cap, qc->rx_limit);
     case CTL_MAX_STREAMS_BIDI:
         return QuicFrame.build_max_streams(work, buf, cap, EMBED_FALSE, qc->bidi.limit);
-    default: // CTL_MAX_STREAMS_UNI
+    case CTL_MAX_STREAMS_UNI:
         return QuicFrame.build_max_streams(work, buf, cap, EMBED_TRUE, qc->uni.limit);
+    default: // one of the QUIC_RETIRES bits from CTL_RETIRE_ID on
+        break;
     }
+    embed_word at = 0u;
+    while (frame != ((embed_u32)CTL_RETIRE_ID << at)) // explicit cast: the flags of the member
+    {
+        at++;
+    }
+    return QuicFrame.build_retire_id(work, buf, cap, qc->id_retire[at]);
 }
 
 // The bytes of the stream that can go out now: the limits of the client, and the room of the packet (sec 4.1). A byte
@@ -1418,6 +1844,51 @@ static embed_word build_stream_frames(const embed_u8 *work, QuicConnCtx *qc, emb
     return p;
 }
 
+// True when a path test or an answer to one needs a packet on the path @p at.
+static embed_bool path_speaks(const QuicConnCtx *qc, embed_u8 at)
+{
+    embed_bool speaks = qc->path[at].ask;
+    for (embed_u8 i = 0u; i < qc->answers; i++)
+    {
+        speaks = (embed_bool)(speaks || qc->answer[i].path == at);
+    }
+    return speaks;
+}
+
+// Append the answers and the question of the path that the packet goes to. Sec 13.3: a PATH_RESPONSE goes out one time,
+// and the client asks again if it got lost.
+static embed_word build_path_frames(const embed_u8 *work, QuicConnCtx *qc, embed_u8 *buf, embed_word cap)
+{
+    QuicPath *const path = &qc->path[qc->path_out];
+    embed_word p = 0u;
+    embed_u8 left = 0u;
+    for (embed_u8 i = 0u; i < qc->answers; i++)
+    {
+        const embed_word n = qc->answer[i].path == qc->path_out
+                                 ? QuicFrame.build_path_response(work, buf + p, cap - p, qc->answer[i].data)
+                                 : 0u;
+        if (n == 0u)
+        {
+            qc->answer[left] = qc->answer[i];
+            left++;
+        }
+        p += n;
+    }
+    qc->answers = left;
+    if (path->ask)
+    {
+        // Sec 8.2.1: each question has data that no one can predict. An entry stays until its test ends.
+        QuicPathAsk *const ask = &path->asked[path->asks];
+        const embed_word n = qc->draw(ask->data, PROTOCORE_QUIC_PATH_DATA_LEN)
+                                 ? QuicFrame.build_path_challenge(work, buf + p, cap - p, ask->data)
+                                 : 0u;
+        path->ask = (embed_bool)(n == 0u);
+        path->asks = (embed_u8)(path->asks + (n == 0u ? 0u : 1u)); // explicit cast: at most QUIC_PATH_ASKS
+        p += n;
+    }
+    return p;
+}
+
 // Append the control frames and the stream frames of a 1-RTT packet; returns bytes written.
 static embed_word build_app_frames(const embed_u8 *work, QuicConnCtx *qc, embed_u8 *buf, embed_word cap,
                                    QuicPnContent *has)
@@ -1457,18 +1928,22 @@ static embed_word build_frames(const embed_u8 *work, QuicConnCtx *qc, int level,
     // when a close waits in the queue. Thus it goes out exactly one time.
     if (qc->close_queued && !qc->close_sent)
     {
-        embed_word quic_frame_n = QuicFrame.build_connection_close(work, buf, cap, qc->close_is_app, qc->close_error,
-                                                                   qc->close_frame_type, EMBED_NULL, 0);
-        return quic_frame_n;
+        // Sec 10.2.3: the variant of the application goes in 1-RTT packets alone. At the other levels, the error is
+        // APPLICATION_ERROR. Thus nothing of the application is in a packet that others can read.
+        const embed_bool hide = (embed_bool)(qc->close_is_app && level != QUIC_ENC_APP);
+        return QuicFrame.build_connection_close(work, buf, cap, (embed_bool)(qc->close_is_app && !hide),
+                                                hide ? QUIC_ERR_APPLICATION : qc->close_error, qc->close_frame_type,
+                                                EMBED_NULL, 0);
     }
 
-    p += build_ack_frame(work, s, buf + p, cap - p); // ACK first, if we owe one
-    if (level == QUIC_ENC_APP && qc->path_due)
+    if (qc->path_out != qc->path_now)
     {
-        // Sec 13.3: a PATH_RESPONSE goes out one time, and the client asks again if it got lost.
-        const embed_word n = QuicFrame.build_path_response(work, buf + p, cap - p, qc->path_data);
-        qc->path_due = (embed_bool)(n == 0u);
-        p += n;
+        return build_path_frames(work, qc, buf, cap); // sec 9: only probing frames go to another address
+    }
+    p += build_ack_frame(work, s, buf + p, cap - p); // ACK first, if we owe one
+    if (level == QUIC_ENC_APP)
+    {
+        p += build_path_frames(work, qc, buf + p, cap - p);
     }
     if (!pn_room(&s->tx))
     {
@@ -1525,8 +2000,27 @@ static embed_bool phase_seals(QuicConnCtx *qc)
     return (embed_bool)(sealed < QUIC_KEY_PACKETS_MAX);
 }
 
-// Build one protected packet for a level into out; returns its length (0 = nothing to send).
-static embed_word build_packet(const embed_u8 *work, QuicConnCtx *qc, int level, embed_u8 *out, embed_word cap)
+// The octets of the handshake flight that did not go out at @p level.
+static embed_word flight_left(const embed_u8 *work, const QuicConnCtx *qc, int level)
+{
+    embed_word flen = 0u;
+    if (qc->space[level].discarded || !pn_room(&qc->space[level].tx))
+    {
+        return 0u;
+    }
+    QuicTlsServerV.flight_args.qt = &qc->tls;
+    QuicTlsServerV.flight_args.level = level;
+    QuicTlsServerV.flight_args.len = &flen;
+    QuicTlsServer.flight(work);
+    const embed_u64 out = qc->space[level].crypto_tx_off;
+    return out < flen ? flen - (embed_word)out : 0u; // explicit cast: the flight bounds the offset
+}
+
+// Build one protected packet for a level into out; returns its length (0 = nothing to send). PADDING frames give the
+// packet
+// @p fill octets or more. The caller has room for them.
+static embed_word build_packet(const embed_u8 *work, QuicConnCtx *qc, int level, embed_u8 *out, embed_word cap,
+                               embed_word fill)
 {
     QuicPnSpace *s = &qc->space[level];
     if (s->discarded)
@@ -1584,6 +2078,16 @@ static embed_word build_packet(const embed_u8 *work, QuicConnCtx *qc, int level,
         frame_len += pad;
     }
 
+    // The smallest header of this packet. The overhead of a long header counts four octets for a Length field that has
+    // two at least. It counts the token also, and only an Initial packet has one. A short header has its exact size.
+    const embed_word less = is_long ? 2u + (level == QUIC_ENC_INITIAL ? 0u : 1u) : 0u;
+    const embed_word least = overhead - less;
+    if (fill > least + frame_len)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = frames + frame_len, .val = 0, .bytes = fill - least - frame_len);
+        frame_len = fill - least;
+    }
+
     embed_word p = 0;
     if (is_long)
     {
@@ -1625,76 +2129,131 @@ static embed_word build_packet(const embed_u8 *work, QuicConnCtx *qc, int level,
     if ((has.streams | has.control) != 0u)
     {
         pn_sent(&s->tx, pn, has);
+        // Sec 10.1: the first packet that needs an ACK starts the idle time again
+        qc->idle_ms = qc->idle_sent ? qc->idle_ms : qc->now_ms;
+        qc->idle_sent = EMBED_TRUE;
     }
     s->next_pn++;
     return total;
 }
 
-// The highest encryption level (INITIAL..APP) whose seal keys we still hold. At that level, the peer can still decrypt
-// a CONNECTION_CLOSE. Falls back to INITIAL.
-static int protocore_quic_highest_sealed_level(QuicConnCtx *qc)
+// The octets that can go to the path @p at in one datagram of @p cap octets. Sec 8.1 and sec 9.3.1: an address that the
+// client did not prove gets three times the octets that came from it.
+static embed_word path_room(const QuicConnCtx *qc, embed_u8 at, embed_word cap)
 {
-    for (int l = QUIC_ENC_APP; l >= QUIC_ENC_INITIAL; l--)
+    const QuicPath *const path = &qc->path[at];
+    if (path->proven)
     {
-        if (!qc->space[l].discarded && seal_keys(qc, l))
-        {
-            return l;
-        }
+        return cap;
     }
-    return QUIC_ENC_INITIAL;
+    const embed_u64 budget = 3u * path->came;
+    const embed_u64 left = budget > path->went ? budget - path->went : 0u;
+    return left < cap ? (embed_word)left : cap; // explicit cast: the value is below cap
+}
+
+// Build the 1-RTT packet of a path test on the path @p at, which is not the path in use. Sec 8.2.1 and sec 8.2.2: the
+// datagram has 1200 octets, where the limit of the path lets it.
+static embed_word path_packet(const embed_u8 *work, QuicConnCtx *qc, embed_u8 at, embed_u8 *out, embed_word cap)
+{
+    const embed_word room = path_room(qc, at, cap);
+    const embed_word fill = room < PROTOCORE_QUIC_INITIAL_MIN ? room : PROTOCORE_QUIC_INITIAL_MIN;
+    qc->path_out = at;
+    return build_packet(work, qc, QUIC_ENC_APP, out, room, fill);
+}
+
+// Count a datagram that goes to the path of the last packet. A question in it knows if the datagram was large.
+static void path_sent(QuicConnCtx *qc, embed_u8 asks, embed_word len)
+{
+    QuicPath *const path = &qc->path[qc->path_out];
+    path->went += len;
+    if (path->asks != asks)
+    {
+        path->asked[asks].whole = (embed_bool)(len >= PROTOCORE_QUIC_INITIAL_MIN);
+    }
 }
 
 static embed_word quic_conn_build(const embed_u8 *work, QuicConnCtx *qc, embed_u8 *out, embed_word cap)
 {
-    if (qc->closed && !qc->draining)
+    qc->path_out = qc->path_now;
+    if (qc->closed && !(qc->close_queued && !qc->close_sent))
     {
-        return 0;
+        return 0; // sec 10.2: after a close, only our own CONNECTION_CLOSE can go out
     }
     // Anti-amplification (RFC 9000 sec 8.1): before the address of the client is valid, send nothing after we put 3x
     // the received bytes on the wire. Check this BEFORE the packet build. Thus a blocked send never moves the
-    // packet-number / CRYPTO / stream state forward. A build and then a discard puts the flight out of sync. An error
-    // of at most one datagram is acceptable here.
-    if (!qc->address_validated && qc->sent_bytes >= 3 * qc->recv_bytes)
-    {
-        return 0;
-    }
+    // packet-number / CRYPTO / stream state forward. A build and then a discard puts the flight out of sync. The rest
+    // of the budget bounds the datagram.
     if (cap > PROTOCORE_QUIC_MAX_DATAGRAM)
     {
         cap = PROTOCORE_QUIC_MAX_DATAGRAM;
     }
-
+    // Sec 18.2: the client takes no datagram above its max_udp_payload_size, which is 1200 or more.
+    if (qc->tls.have_peer && cap > qc->tls.peer.max_udp_payload_size)
+    {
+        cap = (embed_word)qc->tls.peer.max_udp_payload_size; // explicit cast: the value is below cap
+    }
     if (qc->established && !phase_seals(qc))
     {
         return 0;
     }
+    // The packets of the path tests go first, one datagram to each address. A close has no such packet.
+    for (embed_u8 i = 0u; qc->established && !qc->close_queued && i < QUIC_PATHS; i++)
+    {
+        const embed_u8 asks = qc->path[i].asks;
+        const embed_word n = i != qc->path_now && path_speaks(qc, i) ? path_packet(work, qc, i, out, cap) : 0u;
+        if (n != 0u)
+        {
+            path_sent(qc, asks, n);
+            return n;
+        }
+    }
+    qc->path_out = qc->path_now;
+    cap = path_room(qc, qc->path_now, cap);
+    if (cap == 0u)
+    {
+        return 0;
+    }
 
-    // A queued transport CONNECTION_CLOSE goes out one time, at the highest encryption level whose keys we still hold.
-    // Thus the peer can decrypt it. Then the connection closes. It replaces the normal frame build, because an endpoint
-    // in a close sends no other frame. The amplification limit above bounds it.
+    // Sec 10.2.3: before the end of the handshake, the server does not know which keys the client has. Thus the close
+    // is in one packet of each level. After it, the close goes in a 1-RTT packet alone. An endpoint in a close sends no
+    // other frame.
     if (qc->close_queued && !qc->close_sent)
     {
-        // Send at the level of the error, because the peer holds those keys. If the code discarded that space after the
-        // error, fall back to the highest level whose keys we still hold.
-        int level = qc->close_level;
-        if (level > QUIC_ENC_APP || qc->space[level].discarded || !seal_keys(qc, level))
+        embed_word closing = 0u;
+        for (int level = qc->established ? QUIC_ENC_APP : QUIC_ENC_INITIAL; level <= QUIC_ENC_APP; level++)
         {
-            level = protocore_quic_highest_sealed_level(qc);
+            closing += build_packet(work, qc, level, out + closing, cap - closing, 0u);
         }
-        embed_word n = build_packet(work, qc, level, out, cap);
-        if (n)
+        if (closing != 0u)
         {
             qc->close_sent = EMBED_TRUE;
             qc->closed = EMBED_TRUE;
-            qc->sent_bytes += n;
+            path_sent(qc, qc->path[qc->path_out].asks, closing);
         }
-        return n;
+        return closing;
     }
 
     embed_word dg = 0;
+    // Sec 14.1: a datagram with an Initial packet that needs an ACK has 1200 octets or more. A Handshake packet behind
+    // it takes the PADDING. Where none follows, or where it has no room, the Initial packet takes it. A datagram of a
+    // path test has that size also, and its 1-RTT packet takes the PADDING.
+    const embed_word initial = flight_left(work, qc, QUIC_ENC_INITIAL);
+    const embed_bool speaks = (embed_bool)(qc->established && path_speaks(qc, qc->path_now));
+    const embed_u8 asks = qc->path[qc->path_now].asks;
+    const embed_word least = cap < PROTOCORE_QUIC_INITIAL_MIN ? cap : PROTOCORE_QUIC_INITIAL_MIN;
+    const embed_word small = initial != 0u || speaks ? least : 0u;
+    const embed_bool follows =
+        (embed_bool)(flight_left(work, qc, QUIC_ENC_HANDSHAKE) != 0u &&
+                     initial + QUIC_PACKET_ROOM < cap - (cap < QUIC_PACKET_ROOM ? cap : QUIC_PACKET_ROOM));
     // Coalesce Initial, then Handshake, then 1-RTT into one datagram.
     for (int level = QUIC_ENC_INITIAL; level <= QUIC_ENC_APP; level++)
     {
-        embed_word n = build_packet(work, qc, level, out + dg, cap - dg);
+        const embed_word fill =
+            small > dg && (speaks ? level == QUIC_ENC_APP
+                                  : (level == QUIC_ENC_HANDSHAKE || (level == QUIC_ENC_INITIAL && !follows)))
+                ? small - dg
+                : 0u;
+        embed_word n = build_packet(work, qc, level, out + dg, cap - dg, fill);
         dg += n;
     }
     // RFC 9001 sec 4.9.2: the Handshake keys have no use after the end of the handshake. The ACK of the Finished
@@ -1707,22 +2266,10 @@ static embed_word quic_conn_build(const embed_u8 *work, QuicConnCtx *qc, embed_u
     {
         return 0;
     }
-    qc->sent_bytes += dg;
+    path_sent(qc, asks, dg);
     return dg;
 }
 
-// PTO period with exponential backoff, capped so the shift cannot overflow (RFC 9002 sec 6.2.1).
-static embed_u32 pto_period(embed_u8 count)
-{
-    embed_u32 p = PROTOCORE_QUIC_PTO_MS;
-    embed_u8 i = 0;
-    while (i < count && p < (1u << 30))
-    {
-        p <<= 1;
-        i++;
-    }
-    return p;
-}
 // True when the space has data in flight that needs an ACK, and its keys are still live.
 static embed_bool space_outstanding(const QuicPnSpace *s)
 {
@@ -1753,13 +2300,33 @@ static void phase_timeout(QuicConnCtx *qc, embed_u32 now_ms)
     qc->phase_old = EMBED_FALSE;
 }
 
+// Sec 10.1: the idle time of the connection is the smaller value of the two ends, and 0 is no value. It has three Probe
+// Timeouts at least. TRUE: it passed.
+static embed_bool idle_passed(QuicConnCtx *qc, embed_u32 now_ms)
+{
+    const embed_u64 ours = qc->tls.cfg.params.max_idle_timeout;
+    const embed_u64 theirs = qc->tls.have_peer ? qc->tls.peer.max_idle_timeout : 0u;
+    const embed_u64 least = 3u * (embed_u64)pto_period(qc->pto_count);
+    embed_u64 limit = theirs != 0u && (ours == 0u || theirs < ours) ? theirs : ours;
+    qc->now_ms = now_ms;
+    if (qc->idle_again)
+    {
+        qc->idle_again = EMBED_FALSE;
+        qc->idle_ms = now_ms;
+    }
+    limit = limit < least && limit != 0u ? least : limit;
+    return (embed_bool)(limit != 0u && now_ms - qc->idle_ms >= limit);
+}
+
 static void quic_conn_timeout(QuicConnCtx *qc, embed_u32 now_ms)
 {
+    QuicConnV.idle = (embed_bool)(!qc->closed && idle_passed(qc, now_ms));
     if (qc->closed)
     {
         return;
     }
     phase_timeout(qc, now_ms);
+    path_timeout(qc, now_ms);
     // Loss recovery (RFC 9002): a Probe Timeout drives the retransmission, because the peer does not trigger a lost
     // server packet again. A duplicate ClientHello delivers no CRYPTO again, and the peer never asks again for a lost
     // 1-RTT response. All data in a live space that the peer did not acknowledge is in flight. That is the handshake
@@ -1826,6 +2393,10 @@ static embed_word quic_conn_stream_put(QuicConnCtx *qc, embed_u64 stream_id, con
         return 0; // the client ended the stream, and the entry is free
     }
     QuicStream *st = stream_get(qc, stream_id, EMBED_TRUE);
+    if (st && (stream_id & 3u) == STREAM_SERVER_UNI && (stream_id >> 2) >= qc->ours_opened)
+    {
+        qc->ours_opened = (stream_id >> 2) + 1u;
+    }
     if (!st || st->tx_fin || st->tx_reset)
     {
         return 0;
@@ -1846,23 +2417,12 @@ static embed_word quic_conn_stream_put(QuicConnCtx *qc, embed_u64 stream_id, con
 
 static void quic_conn_close_transport(QuicConnCtx *qc, embed_u64 error_code)
 {
-    // Application-initiated close: send at the highest level we still hold keys for.
-    int level = protocore_quic_highest_sealed_level(qc);
-    queue_close(qc, error_code, 0, level, EMBED_FALSE);
+    queue_close(qc, error_code, 0, EMBED_FALSE);
 }
 
 static void quic_conn_close_application(QuicConnCtx *qc, embed_u64 error_code)
 {
-    // RFC 9000 sec 19.19 / 10.2.3: the application variant travels only in 1-RTT packets. Before those keys exist, the
-    // same intent goes as a transport close with APPLICATION_ERROR, and its error code belongs to the transport. Thus
-    // the code drops @p error_code, and does not read it as a different code.
-    int level = protocore_quic_highest_sealed_level(qc);
-    if (level != QUIC_ENC_APP)
-    {
-        queue_close(qc, QUIC_ERR_APPLICATION, 0, level, EMBED_FALSE);
-        return;
-    }
-    queue_close(qc, error_code, 0, level, EMBED_TRUE);
+    queue_close(qc, error_code, 0, EMBED_TRUE);
 }
 
 static embed_bool quic_conn_done(const QuicConnCtx *qc)
@@ -1888,7 +2448,7 @@ void protocore_quic_conn_init(embed_u8 *work)
 {
     QuicConnCtx *qc = qc_bound(work);
     QuicConnV.ok = EMBED_FALSE;
-    if (!qc || !QuicConnV.bind.b || !QuicConnV.init_args.cfg)
+    if (!qc || !QuicConnV.bind.b || !QuicConnV.init_args.cfg || !QuicConnV.init_args.peer || !QuicConnV.init_args.draw)
     {
         return;
     }
@@ -1915,11 +2475,11 @@ void protocore_quic_conn_recv(embed_u8 *work)
 {
     QuicConnCtx *qc = qc_bound(work);
     QuicConnV.ok = EMBED_FALSE;
-    if (!qc || !QuicConnV.recv_args.datagram)
+    if (!qc || !QuicConnV.recv_args.datagram || !QuicConnV.recv_args.peer)
     {
         return;
     }
-    QuicConnV.ok = quic_conn_take(qc, QuicConnV.recv_args.datagram, QuicConnV.recv_args.len);
+    QuicConnV.ok = quic_conn_take(qc, QuicConnV.recv_args.peer, QuicConnV.recv_args.datagram, QuicConnV.recv_args.len);
 }
 
 void protocore_quic_conn_send(embed_u8 *work)
@@ -1932,6 +2492,7 @@ void protocore_quic_conn_send(embed_u8 *work)
         return;
     }
     QuicConnV.n = quic_conn_build(work, qc, QuicConnV.send_args.out, QuicConnV.send_args.cap);
+    QuicConnV.peer = &qc->path[qc->path_out].peer;
     QuicConnV.ok = EMBED_TRUE;
 }
 

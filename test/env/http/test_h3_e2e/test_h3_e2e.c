@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -65,6 +65,15 @@ static embed_u8 SERVER_PRIV[32], SERVER_SEED[32], SERVER_RANDOM[32], CLIENT_PRIV
 static const embed_u8 ODCID[8] = {0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8};
 static const embed_u8 CLIENT_SCID[4] = {0xc1, 0xc2, 0xc3, 0xc4};
 static const embed_u8 SERVER_SCID[4] = {0x51, 0x52, 0x53, 0x54};
+
+// The address of the client, and the generator for a path test. This client does not move.
+static const QuicPeer CLIENT = {.ip = "192.0.2.1", .port = 5000u};
+
+static embed_bool draw(embed_u8 *out, embed_word len)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0x5Au, .bytes = len);
+    return EMBED_TRUE;
+}
 
 static char g_method[16], g_path[64];
 // Keep the value of the field when its name is @p want.
@@ -316,6 +325,9 @@ void test_http3_get_end_to_end()
     static embed_u8 qc_b[PROTOCORE_QUIC_CONN_BORROW];
     QuicConnV.bind.b = qc_b;
     QuicConnV.init_args.cfg = &cfg;
+    QuicConnV.init_args.peer = &CLIENT;
+    QuicConnV.init_args.draw = draw;
+    QuicConnV.recv_args.peer = &CLIENT;
     QuicConnV.init_args.odcid = ODCID;
     QuicConnV.init_args.odcid_len = (embed_u8)(EMBED_SIZEOF(ODCID));
     QuicConnV.init_args.peer_scid = CLIENT_SCID;
@@ -349,8 +361,8 @@ void test_http3_get_end_to_end()
     embed_u8 frames[1200];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, EMBED_SIZEOF(frames), 0, ch, chl);
     embed_word fl = quic_frame_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
-    fl = 1100;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1170 - fl));
+    fl = 1170; // RFC 9000 sec 14.1: the datagram has 1200 octets or more
     embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, frames, fl);

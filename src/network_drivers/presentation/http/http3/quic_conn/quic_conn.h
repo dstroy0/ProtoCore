@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -31,6 +31,8 @@
 #define PROTOCORE_QUIC_CONN_H
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
+#include "shared/ip/ip.h"     // PROTOCORE_IP_STR_MAX: the text of an address of the client
+#include "src/crypto/random_octets.h"
 
 #if PROTOCORE_ENABLE_HTTP3
 
@@ -41,6 +43,8 @@ EMBED_BEGIN_DECLS
 #ifndef PROTOCORE_QUIC_STREAM_RX
 #define PROTOCORE_QUIC_STREAM_RX 2048 ///< largest run of new in-order stream bytes delivered in one call
 #endif
+/** @brief The octets of a datagram with an Initial packet, at least (RFC 9000 sec 14.1). */
+#define PROTOCORE_QUIC_INITIAL_MIN 1200u
 #ifndef PROTOCORE_QUIC_PTO_MS
 #define PROTOCORE_QUIC_PTO_MS 1000 ///< the first Probe Timeout; each one after it doubles (RFC 9002 sec 6.2)
 #endif
@@ -72,6 +76,13 @@ typedef struct
     void (*on_stream_closed)(void *app, embed_u8 *qc, embed_u64 stream_id);
 } QuicConnCallbacks;
 
+/** @brief An address of the client. The engine compares it and gives it back. */
+typedef struct
+{
+    char ip[PROTOCORE_IP_STR_MAX]; ///< the address as text, with a NUL
+    embed_u16 port;                ///< the UDP port
+} QuicPeer;
+
 /** @brief The client's first Initial packet, which opens a connection. */
 typedef struct
 {
@@ -82,6 +93,8 @@ typedef struct
     embed_u8 peer_scid_len;          ///< its length
     const embed_u8 *our_scid;        ///< the connection ID we choose for ourselves (its DCID toward us)
     embed_u8 our_scid_len;           ///< its length
+    const QuicPeer *peer;            ///< the address that the packet came from
+    RandomOctets draw;               ///< the generator that the data of a path test comes from
 } QuicConnInitArgs;
 
 /** @brief One received datagram (one or more coalesced QUIC packets). */
@@ -89,6 +102,7 @@ typedef struct
 {
     const embed_u8 *datagram; ///< the bytes as they arrived
     embed_word len;           ///< how many
+    const QuicPeer *peer;     ///< the address that it came from
 } QuicConnRecvArgs;
 
 /** @brief Where the next outbound datagram lands. */
@@ -171,10 +185,14 @@ typedef struct
  *                                      a call's true/false outcome
  * @var QuicConnVars::n
  *                                      bytes the last send or stream_send produced
+ * @var QuicConnVars::peer
+ *                                      the address that the datagram of the last send goes to
  * @var QuicConnVars::established
  *                                      whether the handshake completed (client Finished verified)
  * @var QuicConnVars::closed
  *                                      whether the connection closed on this side or on the other
+ * @var QuicConnVars::idle
+ *                                      after on_timeout: the idle time passed, and the connection ends with no packet
  * @var QuicConnNs::init
  *                                    open a server connection from the client's first Initial
  * @var QuicConnNs::callbacks
@@ -227,8 +245,10 @@ typedef struct
     QuicConnCloseArgs close_args;
     embed_bool ok;
     embed_word n;
+    const QuicPeer *peer;
     embed_bool established;
     embed_bool closed;
+    embed_bool idle;
 } QuicConnVars;
 
 /** @brief The operands and the outcome. */

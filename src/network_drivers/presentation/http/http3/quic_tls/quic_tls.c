@@ -17,6 +17,7 @@ EMBED_BEGIN_DECLS
 #endif
 #include "locus_carcerum/locus_carcerum.h" // mmgr_buf_zero
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/http/http3/quic_frame/quic_frame.h"
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "shared/octets/octets.h"
@@ -202,6 +203,13 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
         fail(qt, TLS_ALERT_DECODE_ERROR);
         return EMBED_FALSE;
     }
+    if (ch.session_id_len != 0u)
+    {
+        // RFC 9001 sec 8.4: the compatibility mode of TLS has no use in QUIC
+        qt->transport_error = QUIC_ERR_PROTOCOL_VIOLATION;
+        fail(qt, TLS_ALERT_ILLEGAL_PARAMETER);
+        return EMBED_FALSE;
+    }
     if (!ch.offers_tls13)
     {
         fail(qt, TLS_ALERT_PROTOCOL_VERSION);
@@ -249,7 +257,7 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
     }
     if (!QuicTp.parse(work, ch.quic_tp, ch.quic_tp_len, &qt->peer) || !client_params_ok(qt))
     {
-        qt->params_refused = EMBED_TRUE;
+        qt->transport_error = PROTOCORE_QUIC_ERR_PARAMETER;
         fail(qt, TLS_ALERT_ILLEGAL_PARAMETER);
         return EMBED_FALSE;
     }
@@ -492,8 +500,10 @@ void protocore_quic_tls_server_recv_crypto(const embed_u8 *work)
         return;
     }
     embed_word off = 0;
-    embed_bool finished_here = EMBED_FALSE; // a message of this call completed the handshake
-    while (off + 4 <= len && !finished_here)
+    // A message can end the use of its level. The octets behind it are then for the caller to refuse (RFC 9001
+    // sec 4.1.3).
+    const QtlsState before = qt->state;
+    while (off + 4 <= len && qt->state == before)
     {
         embed_u32 mlen = (embed_u32)((data[off + 1] << 16) | (data[off + 2] << 8) | data[off + 3]);
         embed_word total = 4 + mlen;
@@ -507,7 +517,6 @@ void protocore_quic_tls_server_recv_crypto(const embed_u8 *work)
             return;
         }
         off += total;
-        finished_here = qt->state == QTLS_DONE;
     }
     QuicTlsServerV.n = off;
 }

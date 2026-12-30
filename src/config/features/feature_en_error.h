@@ -236,16 +236,17 @@
 #endif
 
 // The whole QUIC/HTTP3 server: its control state, the connection pool and the ingest ring. All come from the one span
-// that protocore.c gives it. The measured sizes are 104 bytes of control state, and 88 for each pool entry. Each ring
-// entry has one buffered datagram plus its peer, whose text takes PROTOCORE_IP_STR_MAX octets: an IPv6 peer fits. The
-// static_assert in quic_server.c proves that the three regions fit.
+// that protocore.c gives it. The measured sizes are 3584 bytes of control state, and 40 for each pool entry. The state
+// has the datagram that goes out now, and the keys of the packet that refuses a client. Each ring entry has one
+// buffered datagram plus its peer, whose text takes PROTOCORE_IP_STR_MAX octets: an IPv6 peer fits. The static_assert
+// in quic_server.c proves that the three regions fit.
 //
-// 11528 bytes for the default PROTOCORE_QUIC_MAX_CONNS of 2 and PROTOCORE_QUIC_INGEST_RING of 8, and scales with both
+// 14912 bytes for the default PROTOCORE_QUIC_MAX_CONNS of 2 and PROTOCORE_QUIC_INGEST_RING of 8, and scales with both
 // and with PROTOCORE_QUIC_MAX_DATAGRAM. Entry records and datagrams, and no key material of its own. Thus the plaintext
 // end.
 #ifndef PROTOCORE_QUIC_SERVER_BORROW
 #define PROTOCORE_QUIC_SERVER_BORROW                                                                                   \
-    (104u + (embed_word)PROTOCORE_QUIC_MAX_CONNS * 88u +                                                               \
+    (3584u + (embed_word)PROTOCORE_QUIC_MAX_CONNS * 40u +                                                              \
      (embed_word)PROTOCORE_QUIC_INGEST_RING * ((embed_word)PROTOCORE_QUIC_MAX_DATAGRAM + 56u))
 #endif
 
@@ -849,7 +850,7 @@
 // The key share of ML-KEM-768 makes the context larger by 2288 bytes.
 #ifndef PROTOCORE_QUIC_CONN_CTX_BORROW
 #define PROTOCORE_QUIC_CONN_CTX_BORROW                                                                                 \
-    (13696u + (PROTOCORE_ENABLE_PQC_KEX ? 2304u : 0u) + (embed_word)PROTOCORE_QUIC_MAX_STREAMS * 88u +                 \
+    (14144u + (PROTOCORE_ENABLE_PQC_KEX ? 2304u : 0u) + (embed_word)PROTOCORE_QUIC_MAX_STREAMS * 88u +                 \
      3u * (embed_word)PROTOCORE_QUIC_INFLIGHT * 16u)
 #endif
 

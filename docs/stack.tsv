@@ -379,15 +379,15 @@ src/network_drivers/presentation/http/http3/qpack/qpack.c:protocore_qpack_decode
 src/network_drivers/presentation/http/http3/qpack/qpack.c:protocore_qpack_encode_header	744	none
 src/network_drivers/presentation/http/http3/qpack/qpack.c:protocore_qpack_encode_prefix	8	none
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_callbacks	8	none
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_close	104	none
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_close_app	88	none
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_init	2624	none
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_close	24	none
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_close_app	16	none
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_init	2640	none
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_is_closed	8	none
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_is_established	8	none
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_on_timeout	1800	none
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_owns	552	none
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_recv	4448	(*on_handshake_done) 448; (*on_stream_closed) 464; (*on_stream_data) 448; pointer 2800
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_send	2728	none
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_recv	4496	(*on_handshake_done) 496; (*on_stream_closed) 512; (*on_stream_data) 496; pointer 2848
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_send	2776	(*draw) 1776
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_stream_reset	408	none
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_stream_room	456	none
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_stream_send	568	none
@@ -408,9 +408,11 @@ src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_qu
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_max_data	112	none
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_max_streams	112	none
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_padding	296	none
-src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_path_response	424	none
+src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_path_challenge	432	none
+src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_path_response	432	none
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_ping	8	none
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_reset_stream	128	none
+src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_retire_id	112	none
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_stop_sending	112	none
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_stream	488	none
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_parse	168	none
@@ -1479,7 +1481,7 @@ src/server/storage/filesystem/filesystem.c:protocore_fs_join	344	(*fn) 272
 src/server/storage/filesystem/filesystem.c:protocore_fs_resolve	808	(*fn) 320
 src/server/storage/flash_fs/flash_fs.c:protocore_flash_fs_format	792	(*erase) 56; (*program) 272; (*read) 288
 src/server/storage/flash_fs/flash_fs.c:protocore_flash_fs_mount	1160	(*erase) 312; (*program) 640; (*read) 656
-src/server/storage/flash_fs/flash_fs.c:protocore_flash_fs_unmount	1096	(*erase) 248; (*program) 576; (*read) 592; (*unix_time) 96
+src/server/storage/flash_fs/flash_fs.c:protocore_flash_fs_unmount	1096	(*erase) 408; (*program) 576; (*read) 592; (*unix_time) 96
 src/server/storage/flash_fs/flash_fs.c:protocore_flash_fs_usage	8	none
 src/server/storage/hotswap/hotswap.c:protocore_hotswap_begin	24	(*millis) 16
 src/server/storage/hotswap/hotswap.c:protocore_hotswap_core_due	8	none

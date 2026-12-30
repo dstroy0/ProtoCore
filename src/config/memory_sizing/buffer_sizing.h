@@ -2909,9 +2909,16 @@
  * Backs one bound port's receive ring. The stack's trampoline frames each datagram into it and the drain reads them
  * out. Thus this is how many bytes of datagram, plus a header each, may wait between two poll() calls. The trampoline
  * drops a datagram that does not fit the free space.
+ *
+ * A QUIC client gives its first datagrams 1200 octets (RFC 9000 sec 14.1). A ClientHello with a key of ML-KEM-768 takes
+ * two of them, one behind the other. Thus a build with HTTP/3 has room for three.
  */
 #ifndef PROTOCORE_UDP_RX_RING
+#if PROTOCORE_ENABLE_HTTP3
+#define PROTOCORE_UDP_RX_RING 4096
+#else
 #define PROTOCORE_UDP_RX_RING 2048
+#endif
 #endif
 
 /** @brief Max accepted connections per throttle window (see PROTOCORE_ENABLE_ACCEPT_THROTTLE). */
@@ -4201,7 +4208,7 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 #if PROTOCORE_ENABLE_FLASH_FS
 // -- The filesystem for NOR flash (server/storage/flash_fs) --
 #ifndef PROTOCORE_FLASH_FS_SECTORS
-#define PROTOCORE_FLASH_FS_SECTORS 512u ///< Sectors of 4096 bytes that it uses at most. Each one takes 4 bytes of RAM.
+#define PROTOCORE_FLASH_FS_SECTORS 384u ///< Sectors of 4096 bytes that it uses at most. Each one takes 4 bytes of RAM.
 #endif
 #ifndef PROTOCORE_FLASH_FS_FILES
 #define PROTOCORE_FLASH_FS_FILES 64u ///< Files and directories. Each one takes 24 bytes of RAM.

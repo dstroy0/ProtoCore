@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -224,18 +224,20 @@ embed_word protocore_quic_frame_parse(const embed_u8 *work, const embed_u8 *buf,
     }
     if (type == QUIC_FT_NEW_CONNECTION_ID)
     {
-        embed_u64 seq = 0;    // sequence number
-        embed_u64 retire = 0; // retire-prior-to, then a 1-byte CID length follows
-        if (!rd(work, buf, len, &pos, &seq) || !rd(work, buf, len, &pos, &retire) || pos >= len)
+        QuicNewIdFrame *const id = &out->new_id;
+        if (!rd(work, buf, len, &pos, &id->sequence) || !rd(work, buf, len, &pos, &id->retire) || pos >= len)
         {
             return 0;
         }
         const embed_word cidlen = buf[pos++];
         // Sec 19.15: a connection ID has 1 to 20 octets, and the second varint is not above the sequence number.
-        if (cidlen == 0u || cidlen > QUIC_CID_MAX || retire > seq || pos + cidlen + QUIC_RESET_TOKEN_LEN > len)
+        if (cidlen == 0u || cidlen > QUIC_CID_MAX || id->retire > id->sequence ||
+            pos + cidlen + QUIC_RESET_TOKEN_LEN > len)
         {
             return 0;
         }
+        id->id = buf + pos;
+        id->id_len = (embed_u8)cidlen; // explicit cast: at most QUIC_CID_MAX
         pos += cidlen + QUIC_RESET_TOKEN_LEN;
         return pos;
     }
@@ -455,17 +457,40 @@ embed_word protocore_quic_frame_build_stop_sending(const embed_u8 *work, embed_u
     return pos;
 }
 
-embed_word protocore_quic_frame_build_path_response(const embed_u8 *work, embed_u8 *out, embed_word cap,
-                                                    const embed_u8 *data)
+// Write a frame that has the eight octets of a path test.
+static embed_word path_frame(embed_u8 *out, embed_word cap, embed_u8 type, const embed_u8 *data)
 {
-    (void)work;
     if (cap < 1u + PROTOCORE_QUIC_PATH_DATA_LEN)
     {
         return 0;
     }
-    out[0] = QUIC_FT_PATH_RESPONSE;
+    out[0] = type;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 1, .src = data, .bytes = PROTOCORE_QUIC_PATH_DATA_LEN);
     return 1u + PROTOCORE_QUIC_PATH_DATA_LEN;
+}
+
+embed_word protocore_quic_frame_build_path_response(const embed_u8 *work, embed_u8 *out, embed_word cap,
+                                                    const embed_u8 *data)
+{
+    (void)work;
+    return path_frame(out, cap, QUIC_FT_PATH_RESPONSE, data);
+}
+
+embed_word protocore_quic_frame_build_path_challenge(const embed_u8 *work, embed_u8 *out, embed_word cap,
+                                                     const embed_u8 *data)
+{
+    (void)work;
+    return path_frame(out, cap, QUIC_FT_PATH_CHALLENGE, data);
+}
+
+embed_word protocore_quic_frame_build_retire_id(const embed_u8 *work, embed_u8 *out, embed_word cap, embed_u64 sequence)
+{
+    embed_word pos = 0;
+    if (!wr(work, out, cap, &pos, QUIC_FT_RETIRE_CONNECTION_ID) || !wr(work, out, cap, &pos, sequence))
+    {
+        return 0;
+    }
+    return pos;
 }
 
 embed_word protocore_quic_frame_build_connection_close(const embed_u8 *work, embed_u8 *out, embed_word cap,

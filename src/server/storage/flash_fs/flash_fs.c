@@ -126,22 +126,23 @@ typedef struct
     embed_bool open;
     embed_bool is_dir;
     embed_bool changed; ///< the log does not have the state of the writer
+    embed_bool lost;    ///< the flash did not take an octet of the writer. The file then stays as the log has it
     protocore_mnt_mode mode;
 } FsHandle;
 
-// The one sector that a writer changes. Its octets go to the flash when the writer goes to another sector, and at a
-// sync.
+// The place where a writer works: one sector of one file. Its octets go to the flash one behind the other, a page at a
+// time. The page here has the last ones.
 typedef struct
 {
-    EMBED_ALIGN(8) embed_u8 data[FS_SECTOR];
-    embed_u32 index;      ///< the sector of the file
-    embed_word have;      ///< the octets with data
-    embed_word written;   ///< the octets that the flash has already, in @c sector
-    embed_u16 sector;     ///< where they are, or FS_NONE
-    embed_i8 handle;      ///< the writer, or -1
-    embed_bool dirty;     ///< the flash does not have all of the data
-    embed_bool rewritten; ///< an octet below @c written changed. Thus the sector cannot take the rest
-} FsBuffer;
+    EMBED_ALIGN(8) embed_u8 page[FS_CHUNK];
+    embed_u32 index;  ///< the sector of the file
+    embed_word at;    ///< the octets that the sector has, the ones in the page included
+    embed_word have;  ///< the octets in the page
+    embed_word whole; ///< the octets that the file had in this sector before
+    embed_u16 from;   ///< the sector with those octets, or FS_NONE
+    embed_u16 to;     ///< the sector that takes the new ones. It is the same one where they follow its end
+    embed_i8 handle;  ///< the writer, or -1
+} FsPen;
 
 // A record on its way to the flash.
 typedef struct
@@ -160,7 +161,7 @@ typedef struct
     FsOwner owner[PROTOCORE_FLASH_FS_SECTORS];
     FsNode node[PROTOCORE_FLASH_FS_FILES];
     FsHandle handle[PROTOCORE_MNT_MAX_OPEN];
-    FsBuffer buffer;
+    FsPen pen;
     FsWriter writer;
     EMBED_ALIGN(8) embed_u8 check[FS_CHUNK]; ///< what a read back or a record gives
     const FlashFsDevice *device;
@@ -807,100 +808,188 @@ static int handle_free(void)
     return -1;
 }
 
-// The octets of a program for @p have octets of data: whole units of the device. Behind the data, the buffer has the
-// value of an erase, and a program of that value changes nothing.
-static embed_word program_end(embed_word have)
+// Take a free sector for the pen, and copy the first @p count octets of the sector that it has now. FALSE: no sector
+// keeps them.
+static embed_bool pen_move(embed_word count)
 {
-    const embed_word unit = s_flash_fs.device->unit;
-    return (have + unit - 1u) / unit * unit;
-}
-
-// Put the data of the buffer into the flash. The sector that has the start of the data takes the rest. For this,
-// nothing in it changed, and no program wrote behind the data. If not, a free sector takes all of the data.
-static embed_bool buffer_out(void)
-{
-    FsBuffer *const buffer = &s_flash_fs.buffer;
-    if (buffer->handle < 0 || !buffer->dirty)
-    {
-        return EMBED_TRUE;
-    }
-    const FsHandle *const handle = &s_flash_fs.handle[buffer->handle];
-    const embed_word end = program_end(buffer->have);
-    const embed_u32 here = (embed_u32)buffer->sector * FS_SECTOR;
-    if (buffer->sector != FS_NONE && !buffer->rewritten && buffer->written % s_flash_fs.device->unit == 0u &&
-        flash_is_blank(here + buffer->written, here + end) &&
-        flash_program(here + buffer->written, buffer->data + buffer->written, end - buffer->written))
-    {
-        buffer->written = buffer->have;
-        buffer->dirty = EMBED_FALSE;
-        return EMBED_TRUE;
-    }
+    FsPen *const pen = &s_flash_fs.pen;
+    embed_u8 *const step = s_flash_fs.writer.step; // no record is on its way while a pen works
     for (embed_u32 attempt = 0u; attempt < FS_TRIES; attempt++)
     {
-        const embed_u16 at = sector_take();
-        if (at == FS_NONE)
+        const embed_u16 next = sector_take();
+        if (next == FS_NONE)
         {
             return EMBED_FALSE;
         }
-        if (!flash_program((embed_u32)at * FS_SECTOR, buffer->data, end))
+        embed_bool good = EMBED_TRUE;
+        for (embed_word done = 0u; good && done < count; done += FS_CHUNK)
         {
-            continue; // the sector does not keep its data, and the search goes on behind it
+            const embed_word left = count - done;
+            const embed_word part = left < FS_CHUNK ? left : FS_CHUNK;
+            good = (embed_bool)(flash_read(((embed_u32)pen->to * FS_SECTOR) + done, step, part) &&
+                                flash_program(((embed_u32)next * FS_SECTOR) + done, step, part));
         }
-        if (buffer->sector != FS_NONE)
+        if (good)
         {
-            FsOwner *const before = &s_flash_fs.owner[buffer->sector];
-            // Explicit cast: the state is one of the two high bits
-            before->node = (before->node & FS_NEW) != 0u ? FS_FREE : (embed_u16)(before->node | FS_OLD);
+            // The number of a name and the index of a sector have 16 bits. Thus the casts keep each bit.
+            FsOwner *const before = &s_flash_fs.owner[pen->to];
+            const FsOwner owner = {.node = (embed_u16)((before->node & FS_NODE) | FS_NEW), .index = before->index};
+            before->node = pen->to == pen->from ? (embed_u16)(before->node | FS_OLD) : FS_FREE;
+            s_flash_fs.owner[next] = owner;
+            pen->to = next;
+            return EMBED_TRUE;
         }
-        // Explicit casts: a number of a name has 14 bits, and a file has fewer than 65536 sectors
-        s_flash_fs.owner[at] = (FsOwner){.node = (embed_u16)(handle->node | FS_NEW), .index = (embed_u16)buffer->index};
-        buffer->sector = at;
-        buffer->written = buffer->have;
-        buffer->rewritten = EMBED_FALSE;
-        buffer->dirty = EMBED_FALSE;
-        return EMBED_TRUE;
     }
     return EMBED_FALSE;
 }
 
-// Bring the sector @p index of the file of the writer @p number into the buffer.
-static embed_bool buffer_in(int number, embed_u32 index)
+// Program the octets of the page. A program has whole units of the device, and the octets behind the data have the
+// value of an erase. A sector that does not keep them gives its place to another one.
+static embed_bool pen_page_out(void)
 {
-    FsBuffer *const buffer = &s_flash_fs.buffer;
-    if (buffer->handle == number && buffer->index == index)
+    FsPen *const pen = &s_flash_fs.pen;
+    const embed_word unit = s_flash_fs.device->unit;
+    const embed_word end = (pen->have + unit - 1u) / unit * unit;
+    const embed_word start = pen->at - pen->have;
+    if (pen->have == 0u)
     {
         return EMBED_TRUE;
     }
-    if (!buffer_out())
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pen->page + pen->have, .val = FS_ERASED, .bytes = end - pen->have);
+    for (embed_u32 attempt = 0u; attempt < FS_TRIES; attempt++)
+    {
+        if (flash_program(((embed_u32)pen->to * FS_SECTOR) + start, pen->page, end))
+        {
+            pen->have = 0u;
+            return EMBED_TRUE;
+        }
+        if (!pen_move(start))
+        {
+            return EMBED_FALSE;
+        }
+    }
+    return EMBED_FALSE;
+}
+
+// Count @p part octets that are in the page now. A page of the flash that is full goes out.
+static embed_bool pen_count(embed_word part)
+{
+    FsPen *const pen = &s_flash_fs.pen;
+    pen->have += part;
+    pen->at += part;
+    return (embed_bool)(pen->at % FS_CHUNK != 0u || pen_page_out());
+}
+
+// Write @p count octets at the place of the pen.
+static embed_bool pen_put(const embed_u8 *from, embed_word count)
+{
+    FsPen *const pen = &s_flash_fs.pen;
+    embed_bool good = EMBED_TRUE;
+    for (embed_word done = 0u; good && done < count;)
+    {
+        const embed_word room = FS_CHUNK - (pen->at % FS_CHUNK);
+        const embed_word left = count - done;
+        const embed_word part = left < room ? left : room;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pen->page + pen->have, .src = from + done, .bytes = part);
+        done += part;
+        good = pen_count(part);
+    }
+    return good;
+}
+
+// Copy the octets of the sector before, from the place of the pen up to @p until.
+static embed_bool pen_copy(embed_word until)
+{
+    FsPen *const pen = &s_flash_fs.pen;
+    embed_bool good = (embed_bool)(pen->at >= until || pen->from != FS_NONE);
+    while (good && pen->at < until)
+    {
+        const embed_word room = FS_CHUNK - (pen->at % FS_CHUNK);
+        const embed_word left = until - pen->at;
+        const embed_word part = left < room ? left : room;
+        good = (embed_bool)(flash_read(((embed_u32)pen->from * FS_SECTOR) + pen->at, pen->page + pen->have, part) &&
+                            pen_count(part));
+    }
+    return good;
+}
+
+// End the work of the pen: the rest of the sector before, and the last page. Where the flash does not take them, the
+// writer lost an octet.
+static void pen_close(void)
+{
+    FsPen *const pen = &s_flash_fs.pen;
+    if (pen->handle < 0)
+    {
+        return;
+    }
+    FsHandle *const handle = &s_flash_fs.handle[pen->handle];
+    if (!handle->lost)
+    {
+        handle->lost = (embed_bool)(!pen_copy(pen->whole) || !pen_page_out());
+    }
+    if (pen->to != pen->from && pen->from != FS_NONE && (s_flash_fs.owner[pen->from].node & FS_NEW) != 0u)
+    {
+        s_flash_fs.owner[pen->from].node = FS_FREE; // the log never had that sector
+    }
+    pen->handle = -1;
+}
+
+// Bring the pen to the octet @p off of the sector @p index, for the writer @p number.
+static embed_bool pen_open(int number, embed_u32 index, embed_word off)
+{
+    FsPen *const pen = &s_flash_fs.pen;
+    if (pen->handle == number && pen->index == index && off >= pen->at)
+    {
+        return pen_copy(off);
+    }
+    pen_close();
+    const FsHandle *const handle = &s_flash_fs.handle[number];
+    if (handle->lost)
     {
         return EMBED_FALSE;
     }
-    const FsHandle *const handle = &s_flash_fs.handle[number];
     const embed_u32 start = index * FS_SECTOR;
     const embed_u32 behind = handle->size > start ? handle->size - start : 0u;
-    const embed_word have = behind < FS_SECTOR ? behind : FS_SECTOR;
-    buffer->handle = -1;
-    buffer->sector = sector_find(handle->node, index, EMBED_TRUE);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = buffer->data + have, .val = FS_ERASED, .bytes = FS_SECTOR - have);
-    if (have != 0u &&
-        (buffer->sector == FS_NONE || !flash_read((embed_u32)buffer->sector * FS_SECTOR, buffer->data, have)))
+    pen->index = index;
+    pen->at = 0u;
+    pen->have = 0u;
+    pen->whole = behind < FS_SECTOR ? behind : FS_SECTOR;
+    pen->from = sector_find(handle->node, index, EMBED_TRUE);
+    pen->handle = (embed_i8)number; // explicit cast: a handle is below PROTOCORE_MNT_MAX_OPEN
+
+    // Octets that follow the end of the data go into the same sector, where the rest of it has the value of an erase.
+    const embed_u32 here = (embed_u32)pen->from * FS_SECTOR;
+    if (pen->from != FS_NONE && off == pen->whole && off % s_flash_fs.device->unit == 0u &&
+        flash_is_blank(here + off, here + FS_SECTOR))
     {
+        pen->to = pen->from;
+        pen->at = off;
+        return EMBED_TRUE;
+    }
+    pen->to = sector_take();
+    if (pen->to == FS_NONE)
+    {
+        pen->handle = -1;
         return EMBED_FALSE;
     }
-    buffer->index = index;
-    buffer->have = have;
-    buffer->written = have;
-    buffer->rewritten = EMBED_FALSE;
-    buffer->dirty = EMBED_FALSE;
-    buffer->handle = (embed_i8)number; // explicit cast: a handle is below PROTOCORE_MNT_MAX_OPEN
-    return EMBED_TRUE;
+    if (pen->from != FS_NONE)
+    {
+        s_flash_fs.owner[pen->from].node |= FS_OLD;
+    }
+    // Explicit casts: a number of a name has 14 bits, and a file has fewer than 65536 sectors
+    s_flash_fs.owner[pen->to] = (FsOwner){.node = (embed_u16)(handle->node | FS_NEW), .index = (embed_u16)index};
+    return pen_copy(off);
 }
 
 // Give the state of a writer to the log. FALSE: the log has the state before it.
 static embed_bool handle_commit(int number)
 {
     FsHandle *const handle = &s_flash_fs.handle[number];
-    if (s_flash_fs.buffer.handle == number && !buffer_out())
+    if (s_flash_fs.pen.handle == number)
+    {
+        pen_close();
+    }
+    if (handle->lost)
     {
         return EMBED_FALSE;
     }
@@ -928,22 +1017,18 @@ static embed_bool handle_commit(int number)
 static embed_word handle_write(int number, const embed_u8 *from, embed_word count)
 {
     FsHandle *const handle = &s_flash_fs.handle[number];
-    FsBuffer *const buffer = &s_flash_fs.buffer;
     embed_word done = 0u;
-    while (done < count)
+    while (done < count && !handle->lost)
     {
         const embed_word off = handle->pos % FS_SECTOR;
         const embed_word room = FS_SECTOR - off;
         const embed_word left = count - done;
         const embed_word part = left < room ? left : room;
-        if (!buffer_in(number, handle->pos / FS_SECTOR))
+        if (!pen_open(number, handle->pos / FS_SECTOR, off) || !pen_put(from + done, part))
         {
+            handle->lost = EMBED_TRUE;
             break;
         }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buffer->data + off, .src = from + done, .bytes = part);
-        buffer->rewritten = (embed_bool)(buffer->rewritten || off < buffer->written);
-        buffer->have = off + part > buffer->have ? off + part : buffer->have;
-        buffer->dirty = EMBED_TRUE;
         handle->changed = EMBED_TRUE;
         handle->pos += part;
         handle->size = handle->pos > handle->size ? handle->pos : handle->size;
@@ -1002,6 +1087,14 @@ static int fs_read(int number, void *buf, embed_word n)
         return -1;
     }
     const embed_bool writer = (embed_bool)(handle->mode != PROTOCORE_MNT_READ);
+    if (s_flash_fs.pen.handle == number)
+    {
+        pen_close(); // a sector that a pen has is not whole
+    }
+    if (handle->lost)
+    {
+        return -1;
+    }
     const embed_u32 size = writer ? handle->size : s_flash_fs.node[handle->node].size;
     embed_word done = 0u;
     while (done < n && handle->pos < size)
@@ -1013,17 +1106,10 @@ static int fs_read(int number, void *buf, embed_word n)
         embed_word part = n - done < room ? n - done : room;
         part = part < behind ? part : behind;
         embed_u8 *const to = (embed_u8 *)buf + done;
-        if (s_flash_fs.buffer.handle == number && s_flash_fs.buffer.index == index)
+        const embed_u16 at = sector_find(handle->node, index, writer);
+        if (at == FS_NONE || !flash_read((embed_u32)at * FS_SECTOR + off, to, part))
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = s_flash_fs.buffer.data + off, .bytes = part);
-        }
-        else
-        {
-            const embed_u16 at = sector_find(handle->node, index, writer);
-            if (at == FS_NONE || !flash_read((embed_u32)at * FS_SECTOR + off, to, part))
-            {
-                return done != 0u ? (int)done : -1; // explicit cast: the count is below n
-            }
+            return done != 0u ? (int)done : -1; // explicit cast: the count is below n
         }
         handle->pos += part;
         done += part;
@@ -1092,10 +1178,6 @@ static embed_bool fs_close(int number)
         if (!good)
         {
             sectors_settle(handle->node, EMBED_FALSE); // the file stays as the log has it
-        }
-        if (s_flash_fs.buffer.handle == number)
-        {
-            s_flash_fs.buffer.handle = -1;
         }
     }
     handle->open = EMBED_FALSE;
@@ -1187,7 +1269,7 @@ static embed_bool fs_rename(const char *from, const char *to)
     const FsNode *const moved = &s_flash_fs.node[node];
     // A directory cannot move into itself.
     embed_u16 above = place.parent;
-    for (embed_u32 level = 0u; above != FS_ROOT && level < PROTOCORE_FLASH_FS_FILES; level++)
+    while (above != FS_ROOT)
     {
         if (above == node)
         {
@@ -1292,7 +1374,7 @@ static embed_bool state_begin(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_flash_fs.owner, .val = 0xFFu, .bytes = EMBED_SIZEOF(s_flash_fs.owner));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_flash_fs.node, .val = 0u, .bytes = EMBED_SIZEOF(s_flash_fs.node));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_flash_fs.handle, .val = 0u, .bytes = EMBED_SIZEOF(s_flash_fs.handle));
-    s_flash_fs.buffer.handle = -1;
+    s_flash_fs.pen.handle = -1;
     s_flash_fs.hint = 0u;
     s_flash_fs.version = 0u;
     s_flash_fs.device = device;

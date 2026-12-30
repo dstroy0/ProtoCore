@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -192,10 +192,22 @@ static void wr_pn(embed_u8 *o, embed_u64 pn, embed_u8 pn_len)
         o[i] = (embed_u8)(pn >> (8 * (pn_len - 1 - i)));
     }
 }
+// RFC 9000 sec 14.1: a client gives a datagram with an Initial packet 1200 octets, with PADDING frames in the packet. A
+// case about small packets sets this.
+static embed_bool g_small_initial;
+
 static embed_word build_long(embed_u8 *out, embed_word cap, embed_u8 type, const embed_u8 *dcid, embed_u8 dcl,
                              const embed_u8 *scid, embed_u8 scl, embed_u64 pn, QuicPacketKeys *keys,
                              const embed_u8 *frames, embed_word frame_len)
 {
+    static embed_u8 padded[1174];
+    if (type == QUIC_LP_INITIAL && !g_small_initial && frame_len < EMBED_SIZEOF(padded) && cap >= 1250u)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = padded, .val = 0u, .bytes = EMBED_SIZEOF(padded));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = padded, .src = frames, .bytes = frame_len);
+        frames = padded;
+        frame_len = EMBED_SIZEOF(padded);
+    }
     embed_u8 quic_packet_u8 = QuicPacket.pn_length(quic_packet_work, pn, -1);
     embed_u8 pn_len = quic_packet_u8;
     embed_word quic_packet_n =
@@ -377,8 +389,8 @@ static embed_word make_client_initial(embed_u8 *dg, embed_word cap)
     embed_u8 frames[1200];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, EMBED_SIZEOF(frames), 0, ch, chl);
     embed_word fl = quic_frame_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
-    fl = 1100;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1170 - fl));
+    fl = 1170;
     return build_long(dg, cap, QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID, EMBED_SIZEOF(CLIENT_SCID), 0,
                       &init.client, frames, fl);
 }
@@ -509,8 +521,8 @@ void test_quic_server_http3_get()
     embed_u8 frames[1200];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, EMBED_SIZEOF(frames), 0, ch, chl);
     embed_word fl = quic_frame_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
-    fl = 1100;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1170 - fl));
+    fl = 1170;
     embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, frames, fl);
@@ -604,7 +616,14 @@ void test_quic_server_http3_get()
     embed_u8 s1[512];
     embed_word s1l = build_short(s1, EMBED_SIZEOF(s1), SERVER_SCID, EMBED_SIZEOF(SERVER_SCID), 0, &ap_c, sfr, sfrl);
 
-    feed(s1, s1l, "192.0.2.10", 40000, 0);
+    // RFC 9000 sec 9.3: the client has another port now, and its answer goes there.
+    feed(s1, s1l, "192.0.2.10", 40007, 0);
+    embed_u32 at_new_port = 0u;
+    for (embed_word i = 0u; i < protocore_net_host_udp_count(); i++)
+    {
+        at_new_port += protocore_net_host_udp_at(i)->dst_port == 40007u ? 1u : 0u;
+    }
+    TEST_ASSERT_TRUE(at_new_port > 0u);
 
     TEST_ASSERT_EQUAL_STRING("GET", g_method);
     TEST_ASSERT_EQUAL_STRING("/hello", g_path);
@@ -739,7 +758,8 @@ void test_ingest_ring_drops_past_capacity()
 
     embed_u8 dcid_a[8] = {0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7};
     embed_u8 dcid_b[8] = {0xB0, 0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7};
-    embed_u8 a[256], b[256], junk[1] = {0x40};
+    static embed_u8 a[1500], b[1500];
+    embed_u8 junk[1] = {0x40};
     embed_word al = make_min_initial(a, EMBED_SIZEOF(a), dcid_a, EMBED_SIZEOF(dcid_a));
     embed_word bl = make_min_initial(b, EMBED_SIZEOF(b), dcid_b, EMBED_SIZEOF(dcid_b));
 
@@ -791,7 +811,7 @@ void test_quic_server_pool_full()
     for (int i = 0; i <= PROTOCORE_QUIC_MAX_CONNS; i++)
     {
         embed_u8 dcid[8] = {0xA0, (embed_u8)i, 0xB0, 0xB1, 0xB2, 0xB3, 0xB4, 0xB5};
-        embed_u8 dg[256];
+        embed_u8 dg[1500];
         embed_word dl = make_min_initial(dg, EMBED_SIZEOF(dg), dcid, EMBED_SIZEOF(dcid));
         deliver(dg, dl, "192.0.2.10", 40000);
     }
@@ -880,7 +900,7 @@ void test_quic_server_unknown_id_with_active_conn()
     QuicServer.begin(protocore_quic_server_span());
     TEST_ASSERT_TRUE(QuicServer.ok);
 
-    embed_u8 dg0[256];
+    embed_u8 dg0[1500];
     embed_word dl0 = make_min_initial(dg0, EMBED_SIZEOF(dg0), ODCID, EMBED_SIZEOF(ODCID));
     feed(dg0, dl0, "192.0.2.10", 40000, 0);
     QuicServer.active_conns(protocore_quic_server_span());
@@ -920,7 +940,7 @@ void test_quic_server_route_header_edges()
     QuicServer.begin(protocore_quic_server_span());
     TEST_ASSERT_TRUE(QuicServer.ok);
 
-    embed_u8 dg0[256];
+    embed_u8 dg0[1500];
     embed_word dl0 = make_min_initial(dg0, EMBED_SIZEOF(dg0), ODCID, EMBED_SIZEOF(ODCID));
     feed(dg0, dl0, "192.0.2.10", 40000, 0);
     QuicServer.active_conns(protocore_quic_server_span());
@@ -966,6 +986,155 @@ void test_quic_server_route_header_edges()
     QuicServer.stop(protocore_quic_server_span());
 }
 
+// Starts the server for one case.
+static void server_begin(void (*rng)(embed_u8 *, embed_word))
+{
+    static QuicServerConfig scfg;
+    fill();
+    config(&scfg, rng);
+    QuicServer.begin_args.port = H3_PORT;
+    QuicServer.begin_args.cfg = &scfg;
+    QuicServer.begin_args.on_field = app_field;
+    QuicServer.begin_args.on_request = app_request;
+    QuicServer.begin_args.app = EMBED_NULL;
+    QuicServer.begin(protocore_quic_server_span());
+    TEST_ASSERT_TRUE(QuicServer.ok);
+}
+
+// RFC 9000 sec 14.1: a datagram of less than 1200 octets opens no connection.
+void test_s14_1_a_small_datagram_opens_no_connection()
+{
+    server_begin(test_rng);
+    embed_u8 dg[1500] = {0u};
+    g_small_initial = EMBED_TRUE;
+    TEST_ASSERT_TRUE(make_min_initial(dg, EMBED_SIZEOF(dg), ODCID, EMBED_SIZEOF(ODCID)) < 200u);
+    g_small_initial = EMBED_FALSE;
+    feed(dg, 1199u, "192.0.2.10", 40000, 0);
+    QuicServer.active_conns(protocore_quic_server_span());
+    TEST_ASSERT_EQUAL_UINT8(0, QuicServer.u8);
+    TEST_ASSERT_EQUAL_INT(0, (int)protocore_net_host_udp_sent());
+    feed(dg, 1200u, "192.0.2.10", 40000, 0);
+    QuicServer.active_conns(protocore_quic_server_span());
+    TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);
+    QuicServer.stop(protocore_quic_server_span());
+}
+
+// Sec 6.1: a client with another version learns which one this server has. A small datagram, a Version Negotiation
+// packet and a Handshake packet get no answer.
+void test_s6_1_another_version_gets_a_version_negotiation()
+{
+    server_begin(test_rng);
+    embed_u8 dg[1200] = {0u};
+    (void)QuicPacket.build_long_header(quic_packet_work, dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, 0x0A1A2A3Au, ODCID,
+                                       EMBED_SIZEOF(ODCID), CLIENT_SCID, EMBED_SIZEOF(CLIENT_SCID), 1);
+    feed(dg, 1199u, "192.0.2.10", 40000, 0);
+    TEST_ASSERT_EQUAL_INT(0, (int)protocore_net_host_udp_sent());
+    feed(dg, 1200u, "192.0.2.10", 40000, 0);
+    TEST_ASSERT_EQUAL_INT(1, (int)protocore_net_host_udp_sent());
+    QuicServer.active_conns(protocore_quic_server_span());
+    TEST_ASSERT_EQUAL_UINT8(0, QuicServer.u8);
+    // Sec 17.2.1: the version is 0, the two IDs change places, and the versions follow.
+    QuicLongHeader answer_head;
+    TEST_ASSERT_TRUE(g_out_len[0] > 4u);
+    TEST_ASSERT_TRUE(QuicPacket.parse_long_header(quic_packet_work, g_out[0], g_out_len[0], &answer_head));
+    TEST_ASSERT_EQUAL_HEX32(0u, answer_head.version);
+    TEST_ASSERT_EQUAL_UINT8(EMBED_SIZEOF(CLIENT_SCID), answer_head.dcid_len);
+    TEST_ASSERT_EQUAL_MEMORY(CLIENT_SCID, answer_head.dcid, EMBED_SIZEOF(CLIENT_SCID));
+    TEST_ASSERT_EQUAL_MEMORY(ODCID, answer_head.scid, EMBED_SIZEOF(ODCID));
+    static const embed_u8 ONE[4] = {0x00, 0x00, 0x00, 0x01};
+    TEST_ASSERT_EQUAL_MEMORY(ONE, g_out[0] + g_out_len[0] - 4u, 4u);
+
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = dg + 1, .val = 0u, .bytes = 4u); // sec 6.1: no answer to such a packet
+    feed(dg, 1200u, "192.0.2.10", 40000, 0);
+    TEST_ASSERT_EQUAL_INT(0, (int)protocore_net_host_udp_sent());
+    QuicServer.stop(protocore_quic_server_span());
+}
+
+// RFC 9000 sec 17.2.1: another version has connection IDs of up to 255 octets, and it can use each bit of the first
+// octet but the highest. The answer repeats the two IDs whole.
+void test_s17_2_1_another_version_with_the_longest_ids()
+{
+    server_begin(test_rng);
+    static embed_u8 dg[1200];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = dg, .val = 0u, .bytes = EMBED_SIZEOF(dg));
+    static const embed_u8 HEAD[6] = {0x80, 0x0A, 0x1A, 0x2A, 0x3A, 255u};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dg, .src = HEAD, .bytes = EMBED_SIZEOF(HEAD));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = dg + 6, .val = 0xD1u, .bytes = 255u);
+    dg[261] = 255u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = dg + 262, .val = 0xC2u, .bytes = 255u);
+    feed(dg, EMBED_SIZEOF(dg), "192.0.2.10", 40000, 0);
+    TEST_ASSERT_EQUAL_INT(1, (int)protocore_net_host_udp_sent());
+    TEST_ASSERT_EQUAL_UINT(521u, g_out_len[0]);
+    TEST_ASSERT_EQUAL_UINT8(255u, g_out[0][5]);
+    TEST_ASSERT_EQUAL_MEMORY(dg + 262, g_out[0] + 6, 255u);
+    TEST_ASSERT_EQUAL_UINT8(255u, g_out[0][261]);
+    TEST_ASSERT_EQUAL_MEMORY(dg + 6, g_out[0] + 262, 255u);
+
+    // A 1-RTT packet of no connection, and a packet of version 1 that opens none, get no such answer.
+    dg[0] = 0x40u;
+    feed(dg, EMBED_SIZEOF(dg), "192.0.2.10", 40000, 0);
+    TEST_ASSERT_EQUAL_INT(0, (int)protocore_net_host_udp_sent());
+    static const embed_u8 ONE[5] = {0xE0, 0u, 0u, 0u, 1u};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dg, .src = ONE, .bytes = EMBED_SIZEOF(ONE));
+    feed(dg, EMBED_SIZEOF(dg), "192.0.2.10", 40000, 0);
+    TEST_ASSERT_EQUAL_INT(0, (int)protocore_net_host_udp_sent());
+    QuicServer.stop(protocore_quic_server_span());
+}
+
+// A new client takes the entry of a connection that closed, when no other entry is free.
+void test_a_closed_connection_gives_its_entry_to_a_new_client()
+{
+    server_begin(bulk_rng);
+    embed_u8 dg[1500];
+    embed_word dl = 0u;
+    for (int i = 0; i < PROTOCORE_QUIC_MAX_CONNS; i++)
+    {
+        embed_u8 dcid[8] = {0xA0, (embed_u8)i, 0xB0, 0xB1, 0xB2, 0xB3, 0xB4, 0xB5};
+        dl = make_min_initial(dg, EMBED_SIZEOF(dg), dcid, EMBED_SIZEOF(dcid));
+        deliver(dg, dl, "192.0.2.10", 40000);
+    }
+    run(0);
+    static const embed_u8 LATE[8] = {0xC0, 0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7};
+    embed_u8 late[1500];
+    const embed_word late_len = make_min_initial(late, EMBED_SIZEOF(late), LATE, EMBED_SIZEOF(LATE));
+    feed(late, late_len, "192.0.2.11", 40001, 1);
+    TEST_ASSERT_NULL(protocore_quic_server_h3(PROTOCORE_QUIC_MAX_CONNS + 1u)); // each entry is in use
+
+    // RFC 9000 sec 5.2.2: "it SHOULD send an Initial packet containing a CONNECTION_CLOSE frame with error code
+    // CONNECTION_REFUSED".
+    TEST_ASSERT_EQUAL_INT(1, g_out_n);
+    QuicInitialSecrets refused;
+    static embed_u8 plain[1500];
+    embed_word wire = 0u;
+    embed_u8 type = 0u;
+    QuicFrameHeader close;
+    QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, LATE, EMBED_SIZEOF(LATE), &refused);
+    const embed_word opened = open_long(g_out[0], g_out_len[0], &refused.server, plain, &wire, &type);
+    TEST_ASSERT_NOT_EQUAL(PROTOCORE_WORD_MAX, opened);
+    TEST_ASSERT_EQUAL_UINT8(QUIC_LP_INITIAL, type);
+    TEST_ASSERT_EQUAL_UINT(opened, QuicFrame.parse(quic_frame_work, plain, opened, &close));
+    TEST_ASSERT_EQUAL_HEX64(QUIC_FT_CONNECTION_CLOSE, close.type);
+    TEST_ASSERT_EQUAL_HEX64(PROTOCORE_QUIC_ERR_REFUSED, close.close.error_code);
+
+    // Sec 7.2: a first ID of less than eight octets opens no connection, and it gets no answer.
+    dl = make_min_initial(dg, EMBED_SIZEOF(dg), LATE, 7u);
+    feed(dg, dl, "192.0.2.11", 40001, 1);
+    TEST_ASSERT_EQUAL_INT(0, g_out_n);
+
+    static const embed_u8 FIRST[8] = {0xA0, 0x00, 0xB0, 0xB1, 0xB2, 0xB3, 0xB4, 0xB5};
+    QuicInitialSecrets init;
+    QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, FIRST, EMBED_SIZEOF(FIRST), &init);
+    embed_u8 close_frame[32];
+    const embed_word close_len = QuicFrame.build_connection_close(
+        quic_frame_work, close_frame, EMBED_SIZEOF(close_frame), EMBED_FALSE, 0, 0, EMBED_NULL, 0);
+    dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, FIRST, EMBED_SIZEOF(FIRST), CLIENT_SCID,
+                    EMBED_SIZEOF(CLIENT_SCID), 1, &init.client, close_frame, close_len);
+    feed(dg, dl, "192.0.2.10", 40000, 2);
+    feed(late, late_len, "192.0.2.11", 40001, 3);
+    TEST_ASSERT_NOT_NULL(protocore_quic_server_h3(PROTOCORE_QUIC_MAX_CONNS + 1u));
+    QuicServer.stop(protocore_quic_server_span());
+}
+
 void test_quic_server_close_reaped_before_idle()
 {
     fill();
@@ -987,7 +1156,7 @@ void test_quic_server_close_reaped_before_idle()
     embed_u8 frames0[64];
     embed_word quic_frame_n = QuicFrame.build_padding(quic_frame_work, frames0, EMBED_SIZEOF(frames0), 20);
     embed_word fl0 = quic_frame_n;
-    embed_u8 dg0[256];
+    embed_u8 dg0[1500];
     embed_word dl0 = build_long(dg0, EMBED_SIZEOF(dg0), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                 EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, frames0, fl0);
     feed(dg0, dl0, "192.0.2.20", 40010, now);
@@ -998,11 +1167,19 @@ void test_quic_server_close_reaped_before_idle()
     quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, cc_frames, EMBED_SIZEOF(cc_frames), EMBED_FALSE, 0,
                                                     0, EMBED_NULL, 0);
     embed_word cc_len = quic_frame_n;
-    embed_u8 dg1[256];
+    embed_u8 dg1[1500];
     embed_word dl1 = build_long(dg1, EMBED_SIZEOF(dg1), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                 EMBED_SIZEOF(CLIENT_SCID), 1, &init.client, cc_frames, cc_len);
     now += 5;
     feed(dg1, dl1, "192.0.2.20", 40010, now);
+    // Sec 10.2: the entry stays for three Probe Timeouts. A late copy of the first packet then opens no second
+    // connection.
+    now += 3u * PROTOCORE_QUIC_PTO_MS - 1u;
+    feed(dg0, dl0, "192.0.2.20", 40010, now);
+    QuicServer.active_conns(protocore_quic_server_span());
+    TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);
+    TEST_ASSERT_EQUAL_INT(0, (int)protocore_net_host_udp_sent());
+    run(now + 1u);
     QuicServer.active_conns(protocore_quic_server_span());
     TEST_ASSERT_EQUAL_UINT8(0, QuicServer.u8);
 
@@ -1042,8 +1219,8 @@ void test_quic_server_on_request_null()
     embed_u8 frames[1200];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, EMBED_SIZEOF(frames), 0, ch, chl);
     embed_word fl = quic_frame_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
-    fl = 1100;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1170 - fl));
+    fl = 1170;
     embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, frames, fl);

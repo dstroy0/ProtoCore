@@ -8,6 +8,73 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## A QUIC packet with a very large length reads past its datagram
+
+- **Status:** FIXED 2026-12-29. The audit of the QUIC code against the text of RFC 9000 found it. No report from a device
+  names it.
+- **What happens:** the Length field of a long header has up to 62 bits. With a value near 2^32, the sum of the place and the
+  length was a small number, and the packet passed the check. The code then worked on 4 GB behind the datagram. One packet
+  from any address could stop the device, with no key.
+- **Root cause:** the check cut the length to 32 bits before the compare. The length of a token had the same fault.
+- **Fix:** the check compares each length at its whole width before the sum. `native_quic_conn` covers this.
+
+## The QUIC server does not measure its network path
+
+- **Status:** OPEN. The audit of the QUIC code against the text of RFC 9002 found these on 2026-12-29. No report from a device
+  names one.
+- **RFC 9002 sec 5:** the server does not measure the time of a round trip.
+- **RFC 9002 sec 6.2:** its Probe Timeout is a constant. A Probe Timeout MUST NOT mark the packets in flight as lost, and the
+  server marks each of them.
+- **RFC 9002 sec 7:** the number of its packets in flight is a constant. The RFC has a congestion window.
+- **RFC 9000 sec 5.1.1:** a server SHOULD give its client more connection IDs. This server gives one. Thus a client cannot
+  move to another network with a new ID.
+
+## The QUIC server loses a client that moves, and closes in a wrong way
+
+- **Status:** FIXED 2026-12-29. The audit of the QUIC code against the text of RFC 9000 and RFC 9001 found these. No report from
+  a device names one. `native_quic_conn` and `native_quic_server` have a case for each.
+- **Sec 9.3 and sec 8.2:** the server sent to the first address of a client until the end. It now follows a client to a new
+  address, and it tests each address with PATH_CHALLENGE frames. Where the test fails, it goes back to the last good address.
+- **Sec 8.2.2:** a PATH_RESPONSE frame now goes to the address of the question, in a datagram of 1200 bytes.
+- **Sec 5.1.2:** a client can tell the server to stop its use of a connection ID. The server now uses the new ID, and it sends
+  a RETIRE_CONNECTION_ID frame.
+- **Sec 5.2.2:** a client that finds no free entry now gets CONNECTION_REFUSED.
+- **Sec 7.2:** a first connection ID of less than 8 bytes opens no connection. A later Initial packet with another Source
+  Connection ID goes away.
+- **Sec 10.1:** the idle timeout is now the smaller value of the two ends, and only a packet that opens starts it again.
+- **Sec 10.2:** after its close, the server now answers a later packet with a CONNECTION_CLOSE frame. After the close of the
+  client, it sends nothing.
+- **Sec 10.2.3:** before the end of the handshake, a close now goes out in a packet of each level.
+- **Sec 12.2:** the server ignores a second packet in a datagram that has another connection ID.
+- **Sec 14:** no datagram is larger than the max_udp_payload_size of the client.
+- **Sec 17.2.1:** a client of another version with a connection ID of up to 255 bytes gets its Version Negotiation packet.
+- **RFC 9001 sec 4.1.3 and sec 8.4:** data behind the last TLS message of a level, and a ClientHello with a session ID, now
+  give PROTOCOL_VIOLATION.
+
+## The QUIC server takes packets and frames that RFC 9000 refuses
+
+- **Status:** FIXED 2026-12-29. The audit of the QUIC code against the text of RFC 9000 found these. No report from a device
+  names one. `native_quic_conn` and `native_quic_server` have a case for each.
+- **Sec 14.1:** the server took an Initial packet in a datagram of any size. It now drops one in less than 1200 bytes, and
+  it fills each datagram of its own that has such a packet to 1200 bytes.
+- **Sec 8.1:** before the check of an address, the server could pass three times the bytes of the client by one datagram. The
+  rest of that budget now bounds the datagram.
+- **Sec 4.5:** the final size of a RESET_STREAM frame did not count against the limit of the stream. It does now.
+- **Sec 19.15 and 19.16:** a NEW_CONNECTION_ID frame from a client with an empty ID, and each RETIRE_CONNECTION_ID frame, now
+  close the connection with PROTOCOL_VIOLATION.
+- **Sec 19.5 and RFC 9114 sec 6.2.1:** a STOP_SENDING frame for a control stream of the server had no effect. The connection
+  now closes with H3_CLOSED_CRITICAL_STREAM. A stream that the server did not open gives STREAM_STATE_ERROR.
+- **Sec 6.1:** a client with another version got no answer. It now gets a Version Negotiation packet.
+- **Sec 10.2:** the state of a closed connection went at once, and a late packet opened a second connection. The state now
+  stays for three Probe Timeouts.
+
+## A post-quantum HTTP/3 client waits for its second datagram
+
+- **Status:** FIXED 2026-12-29. A test with packets of the size of a real client found it. No report from a device names it.
+- **What happens:** a ClientHello with a key of ML-KEM-768 takes two packets of 1200 bytes. The receive ring of a UDP port
+  had 2048 bytes, and it dropped the second one. The client sent it again after its timeout.
+- **Fix:** a build with HTTP/3 has a ring of 4096 bytes, with room for three such packets.
+
 ## A server tells that a file is good when its last bytes are lost
 
 - **Status:** FIXED 2026-12-29. The change to our own filesystem found it. No report from a device names it.

@@ -106,10 +106,13 @@ src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c:protocore_h3_fra
 src/network_drivers/presentation/http/http3/h3_server/h3_server.c:rng:1 (len/4+1) each turn takes a whole part, and the last turn takes the rest
 src/network_drivers/presentation/http/http3/qpack/qpack.c:protocore_qpack_decode:1 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:build_app_frames:1 32 each turn clears one bit of the word
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:build_control_frame:1 QUIC_RETIRES the frame is one of these bits
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:in_ranges:1 (left/2+1) each turn takes two octets or more, and a cut item ends the loop
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:path_find:1 QUIC_PATHS the table of the paths has this size
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:path_take:1 QUIC_PATHS two of the paths stay, and the next one is the third
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:process_frames:1 len each turn takes one octet or more of the input
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_highest_sealed_level:1 (QUIC_ENC_APP-QUIC_ENC_INITIAL+1) one turn for each level
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:pto_period:1 30 each turn doubles the time, and 2^30 ends the loop
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:quic_conn_build:2 3 a close has one packet for each level
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:quic_conn_take:1 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:window_end:1 64 each turn clears one bit of the word
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_ack_ranges:1 32 a word of 64 bits has 32 runs or less
@@ -281,10 +284,13 @@ src/server/storage/config_io/config_io.c:protocore_config_io_import:2 len each t
 src/server/storage/config_io/config_io.c:protocore_config_io_import:3 len each turn takes one octet or more of the input
 src/server/storage/flash_fs/flash_fs.c:flash_is_blank:1 ((end-at)/FS_CHUNK+1) each turn takes a whole part, and the last turn takes the rest
 src/server/storage/flash_fs/flash_fs.c:fs_read:1 (n/FS_SECTOR+2) each turn goes to the end of a sector, and the first and the last one can be short
+src/server/storage/flash_fs/flash_fs.c:fs_rename:1 PROTOCORE_FLASH_FS_FILES each turn goes one directory up, and the path came down through them
 src/server/storage/flash_fs/flash_fs.c:fs_write:1 (wanted/EMBED_SIZEOF(ZEROS)+1) each turn takes a whole part, and the last turn takes the rest
 src/server/storage/flash_fs/flash_fs.c:handle_write:1 (count/FS_SECTOR+2) each turn goes to the end of a sector, and the first and the last one can be short
 src/server/storage/flash_fs/flash_fs.c:log_replay:1 (s_flash_fs.bank_sectors*FS_SECTOR/FS_UNIT) each turn takes a head of that size or more
 src/server/storage/flash_fs/flash_fs.c:path_find:1 len each turn takes one octet or more of the input
+src/server/storage/flash_fs/flash_fs.c:pen_copy:1 (FS_SECTOR/FS_CHUNK+1) each turn goes to the end of a page of one sector
+src/server/storage/flash_fs/flash_fs.c:pen_put:1 (count/FS_CHUNK+2) each turn goes to the end of a page, and the first and the last one can be short
 src/server/storage/flash_fs/flash_fs.c:record_put:1 (count/FS_CHUNK+2) each turn fills a step, and the first and the last one can be short
 src/server/web/dashboard/dashboard.c:protocore_dashboard_layout_json:1 PROTOCORE_DASHBOARD_MAX_WIDGETS the count is of the rows of that table
 src/server/web/dashboard/dashboard.c:protocore_dashboard_set:1 PROTOCORE_DASHBOARD_MAX_WIDGETS the count is of the rows of that table
@@ -562,7 +568,11 @@ src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c:protocore_h3_fra
 src/network_drivers/presentation/http/http3/h3_server/h3_server.c:rng caller
 src/network_drivers/presentation/http/http3/qpack/qpack.c:protocore_qpack_decode packet
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:build_packet constant
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:build_path_frames constant
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:in_ranges packet
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:path_answered constant
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:path_speaks constant
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:path_take constant
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:process_frames packet
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:quic_conn_take packet
 src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c:protocore_quic_crypto_header_unprotect constant
@@ -742,6 +752,7 @@ src/server/storage/flash_fs/flash_fs.c:flash_program caller
 src/server/storage/flash_fs/flash_fs.c:fs_open rows
 src/server/storage/flash_fs/flash_fs.c:fs_write caller
 src/server/storage/flash_fs/flash_fs.c:path_find packet
+src/server/storage/flash_fs/flash_fs.c:pen_move constant
 src/server/storage/flash_fs/flash_fs.c:protocore_flash_fs_usage rows
 src/server/storage/flash_fs/flash_fs.c:record_check packet
 src/server/storage/flash_fs/flash_fs.c:replay_data packet

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,6 +18,8 @@
 #include "crypto/rng/rng.h" // protocore_rng_octets
 
 #include "memoria_anularis/memoria_anularis.h" // protocore_atomic
+#include "network_drivers/presentation/http/http3/quic_crypto/quic_crypto.h"
+#include "network_drivers/presentation/http/http3/quic_frame/quic_frame.h"
 #include "network_drivers/presentation/http/http3/quic_packet/quic_packet.h"
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h" // QuicTlsConfig
 #include "network_drivers/presentation/http/http3/quic_tp/quic_tp.h"
@@ -49,21 +51,19 @@ typedef struct
 {
     embed_u8 data[PROTOCORE_QUIC_MAX_DATAGRAM];
     embed_u16 len;
-    char ip[PROTOCORE_IP_STR_MAX];
-    embed_u16 port;
+    QuicPeer peer;
 } QuicIngest;
 
-// One pool slot: a QUIC connection, its HTTP/3 engine, and the peer to reply to.
+// One pool entry: a QUIC connection and its HTTP/3 engine. The connection has the addresses of its client.
 typedef struct
 {
     embed_bool used;
-    embed_u32 id;  ///< stable handle for protocore_quic_server_h3()
-    embed_u8 *qc;  ///< PROTOCORE_QUIC_CONN_CTX_BORROW secure bytes: the QUIC connection
-    embed_u8 *qcb; ///< PROTOCORE_QUIC_CONN_BORROW plaintext bytes it owes its streams
-    embed_u8 *h3;  ///< PROTOCORE_H3_CONN_BORROW plaintext bytes: the HTTP/3 connection
-    char peer_ip[PROTOCORE_IP_STR_MAX];
-    embed_u16 peer_port;
-    embed_u32 last_ms; ///< protocore_millis() of the last datagram: the start of the idle time
+    embed_u32 id;     ///< stable handle for protocore_quic_server_h3()
+    embed_u8 *qc;     ///< PROTOCORE_QUIC_CONN_CTX_BORROW secure bytes: the QUIC connection
+    embed_u8 *qcb;    ///< PROTOCORE_QUIC_CONN_BORROW plaintext bytes it owes its streams
+    embed_u8 *h3;     ///< PROTOCORE_H3_CONN_BORROW plaintext bytes: the HTTP/3 connection
+    embed_bool ended; ///< the connection closed, and the entry waits for the late packets of it
+    embed_u32 end_ms; ///< when it closed
 } QuicSlot;
 
 /**
@@ -79,6 +79,9 @@ typedef struct
  * @var QuicServerCtx::port        the bound UDP port
  * @var QuicServerCtx::running     the server is up
  * @var QuicServerCtx::next_id     set to 1 by begin; never handed out as 0
+ * @var QuicServerCtx::refusal_keys the Initial keys of the client that the server refuses now
+ * @var QuicServerCtx::refusal_work the expansion of those keys
+ * @var QuicServerCtx::out         the datagram that goes out now
  */
 typedef struct
 {
@@ -92,6 +95,9 @@ typedef struct
     embed_u16 port;
     embed_bool running;
     embed_u32 next_id;
+    QuicInitialSecrets refusal_keys;
+    embed_u8 refusal_work[PROTOCORE_QUIC_KEYS_BORROW];
+    embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
 } QuicServerCtx;
 
 // The caller's borrow, split: the control state, then the connection pool, then the ingest ring.
@@ -175,17 +181,17 @@ static void copy_str(char *dst, embed_word cap, const char *src)
     dst[n] = 0;
 }
 
-static void server_send(embed_u8 *work, const char *ip, embed_u16 port, const embed_u8 *data, embed_word len)
+static void server_send(embed_u8 *work, const QuicPeer *peer, const embed_u8 *data, embed_word len)
 {
     protocore_ip dst = {PROTOCORE_IP_NONE, {0}};
-    IpV.args.text = ip;
+    IpV.args.text = peer->ip;
     IpV.args.out = &dst;
     Ip.parse(work);
     if (IpV.ok)
     {
         UdpListenerV.port = QSRV_CTX(work)->port;
         UdpListenerV.send_args.dst = &dst;
-        UdpListenerV.send_args.dst_port = port;
+        UdpListenerV.send_args.dst_port = peer->port;
         UdpListenerV.send_args.data = data;
         UdpListenerV.send_args.len = len;
         UdpListener.sendto(protocore_udp_listener_span());
@@ -214,8 +220,8 @@ static embed_bool ring_push(embed_u8 *work, const embed_u8 *dg, embed_word len, 
     QuicIngest *e = &QSRV_RING(work)[head % PROTOCORE_QUIC_INGEST_RING];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->data, .src = dg, .bytes = len);
     e->len = (embed_u16)len;
-    copy_str(e->ip, EMBED_SIZEOF(e->ip), ip);
-    e->port = port;
+    copy_str(e->peer.ip, EMBED_SIZEOF(e->peer.ip), ip);
+    e->peer.port = port;
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &QSRV_CTX(work)->ring_head,
                .value = (head + 1u) % QUIC_RING_TURNS); // publish after the record is fully written
     return EMBED_TRUE;
@@ -262,9 +268,15 @@ static QuicSlot *slot_by_id(embed_u8 *work, embed_u32 id)
 
 static QuicSlot *alloc_slot(embed_u8 *work)
 {
+    // Where each entry is in use, a new client takes the first one whose connection closed.
+    embed_bool full = EMBED_TRUE;
     for (embed_u8 i = 0; i < PROTOCORE_QUIC_MAX_CONNS; i++)
     {
-        if (!QSRV_POOL(work)[i].used)
+        full = (embed_bool)(full && QSRV_POOL(work)[i].used);
+    }
+    for (embed_u8 i = 0; i < PROTOCORE_QUIC_MAX_CONNS; i++)
+    {
+        if (!QSRV_POOL(work)[i].used || (full && QSRV_POOL(work)[i].ended))
         {
             QuicSlot *s = &QSRV_POOL(work)[i];
             // The borrows of the two engines belong to the entry, and not to its connection. The persistent end takes
@@ -324,8 +336,15 @@ static void protocore_h3_on_request(void *app, embed_u8 *h3, embed_u64 stream_id
     }
 }
 
+// Draw the data of a path test from the generator of the server.
+static embed_bool path_draw(embed_u8 *out, embed_word len)
+{
+    QSRV_CTX(protocore_quic_server_span())->cfg.rng(out, len);
+    return EMBED_TRUE;
+}
+
 // Open a connection for a client's first Initial packet.
-static QuicSlot *open_conn(embed_u8 *work, const QuicLongHeader *lh, const char *ip, embed_u16 port)
+static QuicSlot *open_conn(embed_u8 *work, const QuicLongHeader *lh, const QuicPeer *peer)
 {
     QuicSlot *s = alloc_slot(work);
     if (!s)
@@ -393,6 +412,8 @@ static QuicSlot *open_conn(embed_u8 *work, const QuicLongHeader *lh, const char 
     QuicConnV.init_args.peer_scid_len = lh->scid_len;
     QuicConnV.init_args.our_scid = our_scid;
     QuicConnV.init_args.our_scid_len = PROTOCORE_QUIC_SCID_LEN;
+    QuicConnV.init_args.peer = peer;
+    QuicConnV.init_args.draw = path_draw;
     QuicConn.init(s->qc);
 
     H3ConnV.bind.qc = s->qc;
@@ -402,9 +423,7 @@ static QuicSlot *open_conn(embed_u8 *work, const QuicLongHeader *lh, const char 
     H3ConnV.app_args.app = s;
     H3Conn.init(s->h3);
 
-    copy_str(s->peer_ip, EMBED_SIZEOF(s->peer_ip), ip);
-    s->peer_port = port;
-    return s; // the poll that took this datagram sets last_ms
+    return s;
 }
 
 // Find the connection of a datagram by its Destination Connection ID. An Initial that no connection owns sets
@@ -441,7 +460,8 @@ static QuicSlot *route(embed_u8 *work, const embed_u8 *dg, embed_word len, embed
                 return s; // NOSONAR(c:S3519): a static_assert on QSRV_OFF_RING bounds the pool
             }
         }
-        if (lh_out->version == QUIC_VERSION_1 && lh_out->type == QUIC_LP_INITIAL)
+        // Sec 7.2: the first ID that a client sends to has eight octets at least
+        if (lh_out->version == QUIC_VERSION_1 && lh_out->type == QUIC_LP_INITIAL && lh_out->dcid_len >= 8u)
         {
             *is_initial = EMBED_TRUE;
         }
@@ -471,9 +491,55 @@ static QuicSlot *route(embed_u8 *work, const embed_u8 *dg, embed_word len, embed
     return EMBED_NULL;
 }
 
+// Sec 6.1: tell a client with another version which one this server has. A Version Negotiation packet has the version
+// 0, and it gets no such answer. The fields are the ones that each version has (RFC 9000 sec 17.2.1), and an ID has up
+// to 255 octets there. The datagram has 1200 octets or more. Thus the two IDs are in it, and the answer is smaller.
+static void version_answer(embed_u8 *work, const QuicIngest *ig)
+{
+    static const embed_u32 VERSION = QUIC_VERSION_1;
+    const embed_u8 *const dg = ig->data;
+    const embed_u32 version = ((embed_u32)dg[1] << 24) | ((embed_u32)dg[2] << 16) | ((embed_u32)dg[3] << 8) | dg[4];
+    if ((dg[0] & 0x80u) == 0u || version == 0u || version == QUIC_VERSION_1)
+    {
+        return;
+    }
+    const embed_u8 dcid_len = dg[5];
+    const embed_u8 *const dcid = dg + 6;
+    const embed_u8 scid_len = dcid[dcid_len];
+    const embed_u8 *const scid = dcid + dcid_len + 1u;
+    embed_u8 *const out = QSRV_CTX(work)->out;
+    const embed_word len = QuicPacket.build_version_negotiation(work, out, PROTOCORE_QUIC_MAX_DATAGRAM, scid, scid_len,
+                                                                dcid, dcid_len, &VERSION, 1u);
+    server_send(work, &ig->peer, out, len);
+}
+
+// Sec 5.2.2: tell a client that the server has no entry for it. The packet has the keys of the first ID of the client,
+// and the server keeps nothing of it.
+static void refuse(embed_u8 *work, const QuicLongHeader *lh, const QuicPeer *peer)
+{
+    QuicServerCtx *const ctx = QSRV_CTX(work);
+    embed_u8 *const out = ctx->out;
+    // This end gives the ID that the client sent to. No later packet of it finds an entry.
+    const embed_word token_at =
+        QuicPacket.build_long_header(work, out, PROTOCORE_QUIC_MAX_DATAGRAM, QUIC_LP_INITIAL, QUIC_VERSION_1, lh->scid,
+                                     lh->scid_len, lh->dcid, lh->dcid_len, 1u);
+    const embed_word number_at = token_at + 2u; // the token length and the Length field have one octet each
+    const embed_word frame_len =
+        QuicFrame.build_connection_close(work, out + number_at + 1u, PROTOCORE_QUIC_MAX_DATAGRAM - number_at - 1u,
+                                         EMBED_FALSE, PROTOCORE_QUIC_ERR_REFUSED, 0u, EMBED_NULL, 0u);
+    out[token_at] = 0u;
+    // Explicit cast: the packet number, the frame and the tag have 21 octets
+    out[token_at + 1u] = (embed_u8)(1u + frame_len + IDEMIP_AEAD_TAG_LEN);
+    out[number_at] = 0u;
+    QuicCrypto.derive_initial_secrets(work, ctx->refusal_work, lh->dcid, lh->dcid_len, &ctx->refusal_keys);
+    const embed_word len = QuicCrypto.packet_protect(work, out, PROTOCORE_QUIC_MAX_DATAGRAM, number_at, 1u, 0u,
+                                                     frame_len, &ctx->refusal_keys.server, EMBED_TRUE);
+    server_send(work, peer, out, len);
+}
+
 static void flush_and_reap(embed_u8 *work, embed_u32 now_ms)
 {
-    embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
+    embed_u8 *const out = QSRV_CTX(work)->out;
     for (embed_u8 i = 0; i < PROTOCORE_QUIC_MAX_CONNS; i++)
     {
         QuicSlot *s = &QSRV_POOL(work)[i];
@@ -484,22 +550,30 @@ static void flush_and_reap(embed_u8 *work, embed_u32 now_ms)
         QuicConnV.bind.b = s->qcb;
         QuicConnV.timeout_args.now_ms = now_ms;
         QuicConn.on_timeout(s->qc); // retransmit a lost handshake flight (PTO)
+        const embed_bool idle = QuicConnV.idle;
         // Send until the engine has no datagram left
         for (;;)
         {
             QuicConnV.send_args.out = out;
-            QuicConnV.send_args.cap = EMBED_SIZEOF(out);
+            QuicConnV.send_args.cap = PROTOCORE_QUIC_MAX_DATAGRAM;
             QuicConn.send(s->qc);
             if (QuicConnV.n == 0)
             {
                 break;
             }
-            server_send(work, s->peer_ip, s->peer_port, out, QuicConnV.n);
+            server_send(work, QuicConnV.peer, out, QuicConnV.n);
         }
         // A closed connection gives its entry back, and so does one that is idle past the timeout. Thus a client that
         // does not close cannot fill the pool. The unsigned difference is right across a wrap of the clock.
         QuicConn.is_closed(s->qc);
-        if (QuicConnV.closed || (now_ms - s->last_ms) >= PROTOCORE_QUIC_IDLE_MS)
+        if (QuicConnV.closed && !s->ended)
+        {
+            s->ended = EMBED_TRUE;
+            s->end_ms = now_ms;
+        }
+        // Sec 10.2: the state of a closed connection stays for three Probe Timeouts. A late copy of its first packet
+        // then opens no second connection.
+        if (idle || (s->ended && (now_ms - s->end_ms) >= 3u * PROTOCORE_QUIC_PTO_MS))
         {
             s->used = EMBED_FALSE;
         }
@@ -564,18 +638,28 @@ static void poll(embed_u8 *work)
     for (const QuicIngest *ig = ring_first(work); ig != EMBED_NULL; ig = ring_first(work))
     {
         embed_bool is_initial = EMBED_FALSE;
-        QuicLongHeader lh;
+        QuicLongHeader lh = {0};
         QuicSlot *s = route(work, ig->data, ig->len, &is_initial, &lh);
-        if (!s && is_initial)
+        // Sec 14.1 and sec 6.1: a small datagram opens no connection, and it gets no answer.
+        const embed_bool large = (embed_bool)(ig->len >= PROTOCORE_QUIC_INITIAL_MIN);
+        if (!s && is_initial && large)
         {
-            s = open_conn(work, &lh, ig->ip, ig->port);
+            s = open_conn(work, &lh, &ig->peer);
+            if (!s)
+            {
+                refuse(work, &lh, &ig->peer);
+            }
+        }
+        else if (!s && large)
+        {
+            version_answer(work, ig);
         }
         if (s)
         {
-            s->last_ms = now_ms; // the idle time starts again
             QuicConnV.bind.b = s->qcb;
             QuicConnV.recv_args.datagram = ig->data;
             QuicConnV.recv_args.len = ig->len;
+            QuicConnV.recv_args.peer = &ig->peer;
             QuicConn.recv(s->qc);
         }
         ring_done(work, ig);

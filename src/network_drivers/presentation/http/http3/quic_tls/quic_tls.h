@@ -121,7 +121,7 @@ typedef struct
 
     QuicTransportParams peer; ///< the client's parsed transport parameters
     embed_bool have_peer;
-    embed_bool params_refused; ///< the failure is TRANSPORT_PARAMETER_ERROR (RFC 9000 sec 20.1), and no TLS alert
+    embed_u8 transport_error; ///< the failure is this error of RFC 9000 sec 20.1, and no TLS alert. 0: it is the alert
 } QuicTls;
 
 /** @brief What server_init takes: qt, cfg. */

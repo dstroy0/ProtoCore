@@ -668,6 +668,11 @@ static void on_stream_closed(void *app, embed_u8 *qc, embed_u64 stream_id)
 {
     (void)qc;
     H3ConnCtx *h3 = (H3ConnCtx *)app;
+    if ((stream_id & 3u) == 3u)
+    {
+        h3_fail(h3, H3_CLOSED_CRITICAL_STREAM); // the client asked for the end of a control stream of ours
+        return;
+    }
     H3Stream *const st = protocore_h3_stream_get(h3, stream_id, EMBED_FALSE);
     if (!st)
     {

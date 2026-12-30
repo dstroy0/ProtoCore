@@ -19,7 +19,7 @@
  * stays until the record of the file is in the log. An append goes into the last sector of the file, behind its data.
  * The search for a free sector goes round the data area, and thus the erases spread.
  *
- * **The memory.** A table of the sectors, a table of the names, and one buffer of a sector. All of it is static, and
+ * **The memory.** A table of the sectors, a table of the names, and three pages of 256 octets. All of it is static, and
  * its size comes from PROTOCORE_FLASH_FS_SECTORS and PROTOCORE_FLASH_FS_FILES. A change of
  * PROTOCORE_FLASH_FS_LOG_SECTORS moves the data. Such a build cannot mount the flash of the other one.
  *

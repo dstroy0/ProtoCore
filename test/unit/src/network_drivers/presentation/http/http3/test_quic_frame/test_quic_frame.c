@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for QUIC frame coding (network_drivers/presentation/http/http3/quic_frame.h).
@@ -322,6 +322,10 @@ void test_rfc9000_fixed_width_frames(void)
     embed_word quic_frame_n = QuicFrame.parse(quic_frame_work, buf, EMBED_SIZEOF(buf), &f);
     TEST_ASSERT_EQUAL_UINT(24u, quic_frame_n);
     TEST_ASSERT_EQUAL_HEX64(QUIC_FT_NEW_CONNECTION_ID, f.type);
+    TEST_ASSERT_EQUAL_UINT64(1u, f.new_id.sequence);
+    TEST_ASSERT_EQUAL_UINT64(0u, f.new_id.retire);
+    TEST_ASSERT_EQUAL_UINT8(4u, f.new_id.id_len);
+    TEST_ASSERT_EQUAL_PTR(buf + 4, f.new_id.id);
 
     embed_u8 path[9];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (path), .val = (embed_u8)(0x5a), .bytes = (EMBED_SIZEOF(path)));
@@ -463,6 +467,13 @@ void test_rfc9000_stream_control_frames(void)
     TEST_ASSERT_EQUAL_UINT(9u, QuicFrame.parse(quic_frame_work, PATH, 9, &f));
     TEST_ASSERT_EQUAL_PTR(PATH + 1, f.path.data);
     TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.parse(quic_frame_work, PATH, 8, &f));
+
+    static const embed_u8 ASK[9] = {0x1a, 1, 2, 3, 4, 5, 6, 7, 8};
+    TEST_ASSERT_EQUAL_UINT(9u, QuicFrame.build_path_challenge(quic_frame_work, g_out, EMBED_SIZEOF(g_out), ASK + 1));
+    TEST_ASSERT_EQUAL_MEMORY(ASK, g_out, 9);
+    static const embed_u8 RETIRE[3] = {0x19, 0x40, 0x41};
+    TEST_ASSERT_EQUAL_UINT(3u, QuicFrame.build_retire_id(quic_frame_work, g_out, EMBED_SIZEOF(g_out), 0x41u));
+    TEST_ASSERT_EQUAL_MEMORY(RETIRE, g_out, 3);
 }
 
 // A builder gives 0 when the frame does not fit, and a cut frame does not parse.
@@ -584,7 +595,7 @@ void test_each_builder_is_refused_at_each_smaller_room(void)
     static const embed_u8 path[PROTOCORE_QUIC_PATH_DATA_LEN] = {1, 2, 3, 4, 5, 6, 7, 8};
     enum
     {
-        BUILDERS = 14
+        BUILDERS = 16
     };
     embed_word whole[BUILDERS] = {0};
     for (embed_word room = EMBED_SIZEOF(g_out) + 1u; room > 0u; room--)
@@ -603,6 +614,8 @@ void test_each_builder_is_refused_at_each_smaller_room(void)
             QuicFrame.build_reset_stream(quic_frame_work, g_out, cap, 4u, 1u, 2u),
             QuicFrame.build_stop_sending(quic_frame_work, g_out, cap, 4u, 1u),
             QuicFrame.build_path_response(quic_frame_work, g_out, cap, path),
+            QuicFrame.build_path_challenge(quic_frame_work, g_out, cap, path),
+            QuicFrame.build_retire_id(quic_frame_work, g_out, cap, 5u),
             QuicFrame.build_connection_close(quic_frame_work, g_out, cap, EMBED_FALSE, 7u, 6u, "no", 2u),
             QuicFrame.build_connection_close(quic_frame_work, g_out, cap, EMBED_TRUE, 7u, 0u, EMBED_NULL, 0u)};
         for (embed_word i = 0u; i < BUILDERS; i++)

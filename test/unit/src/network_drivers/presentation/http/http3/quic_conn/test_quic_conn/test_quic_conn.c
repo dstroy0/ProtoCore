@@ -80,8 +80,29 @@ static void assert_ctx_match(embed_u8 *a, embed_u8 *b)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(t1, t2, EMBED_SIZEOF(t1));
 }
 
+// The address of the client, and one more for a client that moves.
+static const QuicPeer HOME = {.ip = "192.0.2.1", .port = 5000u};
+static QuicPeer g_away;
+
+// The data of a path test. Each call gives other octets.
+static embed_u8 g_drawn;
+static embed_bool g_no_random;
+
+static embed_bool draw(embed_u8 *out, embed_word len)
+{
+    g_drawn++;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = g_drawn, .bytes = len);
+    return (embed_bool)!g_no_random;
+}
+
 void setUp()
 {
+    g_away = (QuicPeer){.ip = "192.0.2.7", .port = 6000u};
+    g_drawn = 0u;
+    g_no_random = EMBED_FALSE;
+    QuicConnV.init_args.peer = &HOME;
+    QuicConnV.init_args.draw = draw;
+    QuicConnV.recv_args.peer = &HOME;
 }
 void tearDown()
 {
@@ -204,10 +225,22 @@ static void wr_pn(embed_u8 *o, embed_u64 pn, embed_u8 pn_len)
     }
 }
 
+// RFC 9000 sec 14.1: a client gives a datagram with an Initial packet 1200 octets, with PADDING frames in the packet. A
+// case about small packets sets this.
+static embed_bool g_small_initial;
+
 static embed_word build_long(embed_u8 *out, embed_word cap, embed_u8 type, const embed_u8 *dcid, embed_u8 dcl,
                              const embed_u8 *scid, embed_u8 scl, embed_u64 pn, QuicPacketKeys *keys,
                              const embed_u8 *frames, embed_word frame_len)
 {
+    static embed_u8 padded[1174];
+    if (type == QUIC_LP_INITIAL && !g_small_initial && frame_len < EMBED_SIZEOF(padded) && cap >= 1250u)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = padded, .val = 0u, .bytes = EMBED_SIZEOF(padded));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = padded, .src = frames, .bytes = frame_len);
+        frames = padded;
+        frame_len = EMBED_SIZEOF(padded);
+    }
     embed_u8 quic_packet_u8 = QuicPacket.pn_length(quic_packet_work, pn, -1);
     embed_u8 pn_len = quic_packet_u8;
     embed_word quic_packet_n =
@@ -482,6 +515,13 @@ static QuicStream *entry_of(embed_u64 id)
     return EMBED_NULL;
 }
 
+static void time_is(embed_u32 now_ms)
+{
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.timeout_args.now_ms = now_ms;
+    QuicConn.on_timeout(g_qc_ctx);
+}
+
 static void assert_refused(embed_u64 error)
 {
     TEST_ASSERT_TRUE(g_qc.close_queued);
@@ -525,8 +565,8 @@ void test_full_handshake_and_stream()
     embed_u8 frames[1200];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, EMBED_SIZEOF(frames), 0, ch, ch_len);
     embed_word fl = quic_frame_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
-    fl = 1100;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1170 - fl));
+    fl = 1170;
     embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, frames, fl);
@@ -602,7 +642,7 @@ void test_full_handshake_and_stream()
     embed_u8 ifr[64];
     quic_frame_n = QuicFrame.build_ack(quic_frame_work, ifr, EMBED_SIZEOF(ifr), 0, 0, 0);
     embed_word ifl = quic_frame_n;
-    embed_u8 idg[256];
+    embed_u8 idg[1500];
     embed_word idl = build_long(idg, EMBED_SIZEOF(idg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                 EMBED_SIZEOF(CLIENT_SCID), 1, &init.client, ifr, ifl);
 
@@ -821,8 +861,8 @@ void test_pto_retransmits_flight()
     embed_u8 frames[1200];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, EMBED_SIZEOF(frames), 0, ch, ch_len);
     embed_word fl = quic_frame_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
-    fl = 1100;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1170 - fl));
+    fl = 1170;
     embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, frames, fl);
@@ -923,8 +963,8 @@ static void feed_client_initial(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicInit
     embed_u8 frames[1200];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, EMBED_SIZEOF(frames), 0, ch, *ch_len);
     embed_word fl = quic_frame_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
-    fl = 1100;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1170 - fl));
+    fl = 1170;
     embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &init->client, frames, fl);
@@ -1010,7 +1050,7 @@ void test_connection_close_on_malformed_frame()
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_CLIENT_HS, &hs_client_keys);
 
     embed_u8 bad[4] = {QUIC_FT_CRYPTO, 0x00, 0x7f, 0xff};
-    embed_u8 bdg[256];
+    embed_u8 bdg[1500];
     embed_word bl = build_long(bdg, EMBED_SIZEOF(bdg), QUIC_LP_HANDSHAKE, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &hs_client_keys, bad, EMBED_SIZEOF(bad));
     QuicConnV.bind.b = g_qc_b;
@@ -1100,7 +1140,7 @@ void test_quic_recv_connection_close()
     embed_word quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, fr, EMBED_SIZEOF(fr), EMBED_FALSE,
                                                                QUIC_ERR_NO_ERROR, 0, EMBED_NULL, 0);
     embed_word fl = quic_frame_n;
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, fr, fl);
     QuicConnV.bind.b = g_qc_b;
@@ -1142,7 +1182,7 @@ void test_quic_recv_bad_version()
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
     embed_u8 fr[8] = {QUIC_FT_PING};
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, fr, 1);
     dg[1] = dg[2] = dg[3] = dg[4] = 0xAA;
@@ -1161,7 +1201,7 @@ void test_quic_recv_unsupported_long_type()
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
     embed_u8 fr[8] = {QUIC_FT_PING};
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_0RTT, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, fr, 1);
     QuicConnV.bind.b = g_qc_b;
@@ -1209,7 +1249,7 @@ void test_quic_recv_unprotect_failure()
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
     embed_u8 fr[8] = {QUIC_FT_PING};
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, fr, 1);
     dg[dl - 1] ^= 0xFF;
@@ -1257,7 +1297,7 @@ void test_quic_crypto_out_of_order_and_dup()
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
     embed_u8 data[4] = {0x01, 0x00, 0x00, 0xFF};
-    embed_u8 fr[32], dg[256];
+    embed_u8 fr[32], dg[1500];
 
     embed_word quic_frame_n =
         QuicFrame.build_crypto(quic_frame_work, fr, EMBED_SIZEOF(fr), 100, data, EMBED_SIZEOF(data));
@@ -1281,7 +1321,7 @@ void test_quic_crypto_out_of_order_and_dup()
     QuicConnV.recv_args.len = dl;
     QuicConn.recv(g_qc_ctx);
     TEST_ASSERT_TRUE(QuicConnV.ok);
-    embed_u8 dg2[256];
+    embed_u8 dg2[1500];
     embed_word dl2 = build_long(dg2, EMBED_SIZEOF(dg2), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                 EMBED_SIZEOF(CLIENT_SCID), 2, &init.client, fr, fl);
     QuicConnV.bind.b = g_qc_b;
@@ -1302,7 +1342,7 @@ void test_quic_timeout_when_closed()
     embed_word quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, fr, EMBED_SIZEOF(fr), EMBED_FALSE,
                                                                QUIC_ERR_NO_ERROR, 0, EMBED_NULL, 0);
     embed_word fl = quic_frame_n;
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, fr, fl);
     QuicConnV.bind.b = g_qc_b;
@@ -1394,6 +1434,160 @@ void test_quic_recv_malformed_initial_headers()
     TEST_ASSERT_FALSE(QuicConnV.ok);
 }
 
+// RFC 9000 sec 17.2: the Length field has up to 62 bits. A sum with a length near 2^32 is small in a word of 32 bits.
+// The server must not read past the datagram, and it drops the packet. The same applies to the length of a token.
+void test_quic_recv_lengths_past_a_word()
+{
+    static const embed_u64 LENGTHS[6] = {0xFFFFFFFFull,  0xFFFFFFF0ull,  0xFFFFFFE0ull,
+                                         0x100000000ull, 0x1FFFFFFF0ull, 0x3FFFFFFFFFFFFFFFull};
+    fill();
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
+    init_conn(&g_qc, &cb);
+    embed_u8 dg[1500];
+    const embed_word hn =
+        QuicPacket.build_long_header(quic_packet_work, dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, QUIC_VERSION_1, ODCID,
+                                     EMBED_SIZEOF(ODCID), CLIENT_SCID, EMBED_SIZEOF(CLIENT_SCID), 1);
+    for (embed_word i = 0u; i < 12u; i++)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = dg + hn, .val = 0u, .bytes = EMBED_SIZEOF(dg) - hn);
+        // The first six are in the Length field, behind an empty token. The others are the length of the token.
+        const embed_word at = hn + (i < 6u ? 1u : 0u);
+        (void)QuicVarint.encode(quic_varint_work, dg + at, EMBED_SIZEOF(dg) - at, LENGTHS[i % 6u]);
+        QuicConnV.bind.b = g_qc_b;
+        QuicConnV.recv_args.datagram = dg;
+        QuicConnV.recv_args.len = 1200u;
+        QuicConn.recv(g_qc_ctx);
+        TEST_ASSERT_FALSE(QuicConnV.ok);
+    }
+}
+
+// RFC 9000 sec 14.1: "A server MUST discard an Initial packet that is carried in a UDP datagram with a payload that is
+// smaller than the smallest allowed maximum datagram size of 1200 bytes."
+void test_s14_1_an_initial_in_a_small_datagram_has_no_effect()
+{
+    g_small_initial = EMBED_TRUE;
+    fill();
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
+    init_conn(&g_qc, &cb);
+    QuicInitialSecrets init;
+    QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
+    embed_u8 frames[64];
+    const embed_word fl = QuicFrame.build_connection_close(quic_frame_work, frames, EMBED_SIZEOF(frames), EMBED_FALSE,
+                                                           0, 0, EMBED_NULL, 0);
+    embed_u8 dg[1500] = {0u};
+    const embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
+                                     EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, frames, fl);
+    g_small_initial = EMBED_FALSE;
+    TEST_ASSERT_TRUE(dl < 200u); // zeros follow it in the datagram
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.recv_args.datagram = dg;
+    QuicConnV.recv_args.len = 1199u; // one octet below
+    QuicConn.recv(g_qc_ctx);
+    QuicConn.is_closed(g_qc_ctx);
+    TEST_ASSERT_FALSE(QuicConnV.closed);
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.recv_args.len = 1200u;
+    QuicConn.recv(g_qc_ctx);
+    QuicConn.is_closed(g_qc_ctx);
+    TEST_ASSERT_TRUE(QuicConnV.closed);
+}
+
+// Sends the first flight with datagrams of @p cap octets at most, and gives the count of its octets.
+static embed_word first_flight(embed_word cap)
+{
+    embed_word sent = 0u;
+    static embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
+    embed_bool more = EMBED_TRUE;
+    while (more)
+    {
+        QuicConnV.bind.b = g_qc_b;
+        QuicConnV.send_args.out = out;
+        QuicConnV.send_args.cap = cap;
+        QuicConn.send(g_qc_ctx);
+        more = (embed_bool)(QuicConnV.n != 0u);
+        if (more && (out[0] & 0xF0u) == 0xC0u)
+        {
+            // Sec 14.1: "a server MUST expand the payload of all UDP datagrams carrying ack-eliciting Initial packets"
+            TEST_ASSERT_GREATER_OR_EQUAL_UINT(1200u, QuicConnV.n);
+        }
+        sent += QuicConnV.n;
+    }
+    return sent;
+}
+
+// Sec 14.1 and sec 8.1: each datagram with the ServerHello has 1200 octets, for each size that the caller permits. The
+// flight stays below three times the octets of the client.
+void test_s14_1_the_first_flight_has_whole_datagrams()
+{
+    for (embed_word cap = 1200u; cap <= PROTOCORE_QUIC_MAX_DATAGRAM; cap += 25u)
+    {
+        fill();
+        QuicInitialSecrets init;
+        embed_u8 ch[1024];
+        embed_word ch_len = 0u;
+        feed_client_initial(&g_qc, EMBED_NULL, &init, ch, &ch_len);
+        const embed_u64 came = g_qc.path[0].came;
+        TEST_ASSERT_TRUE(came >= 1200u);
+        TEST_ASSERT_TRUE(first_flight(cap) <= 3u * came);
+    }
+}
+
+// Sec 8.1: a server sends no more than three times the octets that came from an address with no check. The last
+// datagram has the rest of that budget at most.
+void test_s8_1_the_flight_stops_at_three_times_the_octets()
+{
+    fill();
+    QuicInitialSecrets init;
+    embed_u8 ch[1024];
+    embed_word ch_len = 0u;
+    feed_client_initial(&g_qc, EMBED_NULL, &init, ch, &ch_len);
+    g_qc.path[0].came = 100u; // the budget is 300 octets
+    embed_word sent = 0u;
+    static embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
+    for (unsigned turn = 0u; turn < 8u; turn++)
+    {
+        QuicConnV.bind.b = g_qc_b;
+        QuicConnV.send_args.out = out;
+        QuicConnV.send_args.cap = EMBED_SIZEOF(out);
+        QuicConn.send(g_qc_ctx);
+        sent += QuicConnV.n;
+    }
+    TEST_ASSERT_TRUE(sent > 0u);
+    TEST_ASSERT_TRUE(sent <= 300u);
+}
+
+// Sec 19.16: no connection ID of this server can retire. Sec 19.15: a client with an empty ID gives no new one.
+void test_s19_16_a_retired_id_closes_the_connection()
+{
+    static const embed_u8 RETIRE[2] = {QUIC_FT_RETIRE_CONNECTION_ID, 0x00};
+    open_app();
+    recv_app(0, RETIRE, EMBED_SIZEOF(RETIRE));
+    assert_refused(QUIC_ERR_PROTOCOL_VIOLATION);
+}
+
+void test_s19_15_a_new_id_from_a_client_with_an_empty_one()
+{
+    embed_u8 fresh[4 + 8 + 16] = {QUIC_FT_NEW_CONNECTION_ID, 0x01, 0x00, 0x08};
+    open_app();
+    recv_app(0, fresh, EMBED_SIZEOF(fresh)); // the client has an ID, and thus it can give another one
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+    g_qc.dcid_len = 0u;
+    recv_app(1, fresh, EMBED_SIZEOF(fresh));
+    TEST_ASSERT_TRUE(g_qc.close_queued);
+    TEST_ASSERT_EQUAL_UINT64(QUIC_ERR_PROTOCOL_VIOLATION, g_qc.close_error);
+}
+
+// Sec 4.5: the final size of a RESET_STREAM frame counts against the limit of the stream.
+void test_s4_5_a_final_size_past_the_limit_of_the_stream()
+{
+    embed_u8 frame[32];
+    open_app();
+    const embed_word len =
+        QuicFrame.build_reset_stream(quic_frame_work, frame, EMBED_SIZEOF(frame), 0u, 0u, g_qc.rx_bidi_limit + 1u);
+    recv_app(0, frame, len);
+    assert_refused(QUIC_ERR_FLOW_CONTROL);
+}
+
 void test_quic_recv_handshake_done_frame()
 {
     // Only a server sends HANDSHAKE_DONE and NEW_TOKEN (RFC 9000 sec 19.7, 19.20).
@@ -1416,7 +1610,7 @@ void test_quic_conn_app_frame_in_initial()
     init_conn(&g_qc, &cb);
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
-    embed_u8 fr[32], dg[256];
+    embed_u8 fr[32], dg[1500];
     const embed_word fl =
         QuicFrame.build_stream(quic_frame_work, fr, EMBED_SIZEOF(fr), 0, 0, (const embed_u8 *)"GET", 3, EMBED_TRUE);
     const embed_word dl =
@@ -1501,7 +1695,7 @@ void test_quic_conn_crypto_error_close()
     embed_word quic_frame_n =
         QuicFrame.build_crypto(quic_frame_work, fr, EMBED_SIZEOF(fr), 0, bad_ch, EMBED_SIZEOF(bad_ch));
     embed_word fl = quic_frame_n;
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
     embed_word dl =
         build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, 8, CLIENT_SCID, 4, 0, &init.client, fr, fl);
     QuicConnV.bind.b = g_qc_b;
@@ -1528,7 +1722,7 @@ void test_quic_conn_no_keys_build()
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
     embed_u8 fr[32] = {QUIC_FT_PING};
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, 8, CLIENT_SCID, 4, 0, &init.client, fr,
                                EMBED_SIZEOF(fr));
     QuicConnV.bind.b = g_qc_b;
@@ -1633,11 +1827,11 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
     embed_u8 frames[1200];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, EMBED_SIZEOF(frames), 0, ch, ch_len);
     embed_word fl = quic_frame_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
-    fl = 1100;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1170 - fl));
+    fl = 1170;
     embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
-                               EMBED_SIZEOF(CLIENT_SCID), 0, &init->client, frames, fl);
+                               peer_scid_len, 0, &init->client, frames, fl);
     QuicConnV.bind.b = qc_span(qc);
     QuicConnV.recv_args.datagram = dg;
     QuicConnV.recv_args.len = dl;
@@ -1700,9 +1894,9 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
     embed_u8 ifr[64];
     quic_frame_n = QuicFrame.build_ack(quic_frame_work, ifr, EMBED_SIZEOF(ifr), 0, 0, 0);
     embed_word ifl = quic_frame_n;
-    embed_u8 idg[256];
+    embed_u8 idg[1500];
     embed_word idl = build_long(idg, EMBED_SIZEOF(idg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
-                                EMBED_SIZEOF(CLIENT_SCID), 1, &init->client, ifr, ifl);
+                                peer_scid_len, 1, &init->client, ifr, ifl);
     embed_u8 cfin[36] = {TLS_HS_FINISHED, 0x00, 0x00, 0x20};
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.finished_args.base_secret = cks.s + TLS13_KS_CLIENT_HS;
@@ -1716,7 +1910,7 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
         QuicFrame.build_crypto(quic_frame_work, hfr + hfl, EMBED_SIZEOF(hfr) - hfl, 0, cfin, EMBED_SIZEOF(cfin));
     hfl += quic_frame_n;
     embed_word hdl = build_long(idg + idl, EMBED_SIZEOF(idg) - idl, QUIC_LP_HANDSHAKE, ODCID, EMBED_SIZEOF(ODCID),
-                                CLIENT_SCID, EMBED_SIZEOF(CLIENT_SCID), 0, &hs_client_keys, hfr, hfl);
+                                CLIENT_SCID, peer_scid_len, 0, &hs_client_keys, hfr, hfl);
     QuicConnV.bind.b = qc_span(qc);
     QuicConnV.recv_args.datagram = idg;
     QuicConnV.recv_args.len = idl + hdl;
@@ -1787,7 +1981,7 @@ void test_quic_conn_late_initial_has_no_effect()
     complete_handshake(&g_qc, &cb, &init, &apc, &aps, EMBED_SIZEOF(CLIENT_SCID));
 
     embed_u8 bad[20] = {0x06, 0x00, 0x44, 0x00};
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 5, &init.client, bad, EMBED_SIZEOF(bad));
     QuicConnV.bind.b = g_qc_b;
@@ -1835,7 +2029,7 @@ void test_quic_conn_null_callbacks()
     embed_word fl = quic_frame_n;
     quic_frame_n = QuicFrame.build_stream(quic_frame_work, fr + fl, EMBED_SIZEOF(fr) - fl, 0, 3, d, 0, EMBED_TRUE);
     fl += quic_frame_n;
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
     embed_word dl =
         build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, 8, CLIENT_SCID, 4, 0, &init.client, fr, fl);
     QuicConnV.bind.b = g_qc_b;
@@ -2211,22 +2405,24 @@ void test_quic_conn_server_control_streams()
     }
     TEST_ASSERT_TRUE(send_app() > 0);
 
-    // The client must not end a control stream (RFC 9114 sec 6.2.1), and the server does not end it either.
-    embed_u8 fr[32];
-    recv_app(0, fr, QuicFrame.build_stop_sending(quic_frame_work, fr, EMBED_SIZEOF(fr), 3, 1));
-    TEST_ASSERT_FALSE(entry_of(3)->tx_reset);
-
     // The entries are free when the client has the data, and it can then open more requests.
-    recv_ack(1, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0);
+    recv_ack(0, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0);
     TEST_ASSERT_NULL(entry_of(3));
     TEST_ASSERT_NULL(entry_of(7));
     TEST_ASSERT_NULL(entry_of(11));
     TEST_ASSERT_EQUAL_UINT(0, g_closed_count);
     TEST_ASSERT_EQUAL_UINT64(before + 3u, g_qc.bidi.limit);
 
-    // A late frame about one of them has no effect.
-    recv_app(2, fr, QuicFrame.build_stop_sending(quic_frame_work, fr, EMBED_SIZEOF(fr), 3, 1));
+    // RFC 9114 sec 6.2.1: the stream is still open. The application learns that the client ended it.
+    embed_u8 fr[32];
+    recv_app(1, fr, QuicFrame.build_stop_sending(quic_frame_work, fr, EMBED_SIZEOF(fr), 7, 1));
     TEST_ASSERT_FALSE(g_qc.close_queued);
+    TEST_ASSERT_EQUAL_UINT(1, g_closed_count);
+    TEST_ASSERT_EQUAL_UINT64(7, g_closed_id);
+    // RFC 9000 sec 19.5: this server did not open the next one.
+    recv_app(2, fr, QuicFrame.build_stop_sending(quic_frame_work, fr, EMBED_SIZEOF(fr), 15, 1));
+    assert_refused(PROTOCORE_QUIC_ERR_STREAM_STATE);
+    TEST_ASSERT_EQUAL_UINT(1, g_closed_count);
 }
 
 void test_quic_conn_client_ends_control_stream()
@@ -2251,6 +2447,640 @@ void test_quic_conn_path_challenge()
     TEST_ASSERT_TRUE(sent_frame(QUIC_FT_PATH_RESPONSE, &f));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(ask + 1, f.path.data, 8);
     TEST_ASSERT_EQUAL_UINT(0, send_app());
+}
+
+// Give the engine a packet from another address. A large one has 1200 octets or more.
+static void recv_away(embed_u64 pn, const embed_u8 *frames, embed_word len, embed_bool large)
+{
+    static embed_u8 whole[1180];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = whole, .val = 0u, .bytes = EMBED_SIZEOF(whole));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = whole, .src = frames, .bytes = len);
+    QuicConnV.recv_args.peer = &g_away;
+    recv_app(pn, whole, large ? EMBED_SIZEOF(whole) : len);
+    QuicConnV.recv_args.peer = &HOME;
+}
+
+// Take each datagram that waits, and count the ones for the address @p peer. The data of its last question goes to
+// @p asked, and the size of that datagram is the result. 0: no question.
+static embed_word questions(const QuicPeer *peer, embed_u8 asked[8])
+{
+    embed_word size = 0u;
+    QuicFrameHeader f;
+    for (embed_word n = send_app(); n > 0u; n = send_app())
+    {
+        if (QuicConnV.peer->port == peer->port && sent_frame(QUIC_FT_PATH_CHALLENGE, &f))
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = asked, .src = f.path.data, .bytes = 8u);
+            size = n;
+        }
+    }
+    return size;
+}
+
+// Answer a question of the engine, from one of the two addresses.
+static void answer(embed_u64 pn, const embed_u8 asked[8], embed_bool away)
+{
+    embed_u8 frame[9];
+    (void)QuicFrame.build_path_response(quic_frame_work, frame, EMBED_SIZEOF(frame), asked);
+    if (away)
+    {
+        recv_away(pn, frame, EMBED_SIZEOF(frame), EMBED_FALSE);
+        return;
+    }
+    recv_app(pn, frame, EMBED_SIZEOF(frame));
+}
+
+static const embed_u8 PING_ALONE[1] = {QUIC_FT_PING};
+
+// Sec 9.3: "it MUST send subsequent packets to the new peer address and MUST initiate path validation". Sec 9.3.3: the
+// address before it gets a question also. Sec 8.2.1: a datagram with a question has 1200 octets.
+void test_s9_3_the_connection_follows_its_client()
+{
+    embed_u8 here[8];
+    embed_u8 there[8];
+    QuicFrameHeader f;
+    open_app();
+    recv_away(0, PING_ALONE, 1u, EMBED_TRUE);
+
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT(1200u, send_app()); // the question to the address before
+    TEST_ASSERT_EQUAL_UINT16(HOME.port, QuicConnV.peer->port);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_PATH_CHALLENGE, &f));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = here, .src = f.path.data, .bytes = 8u);
+    TEST_ASSERT_FALSE(sent_frame(QUIC_FT_ACK, &f)); // sec 9: only probing frames go there
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT(1200u, questions(&g_away, there));
+    TEST_ASSERT_FALSE(protocore_octets_eq(here, there, 8u));
+    TEST_ASSERT_FALSE(g_qc.path[1].proven);
+
+    answer(1, there, EMBED_TRUE);
+    TEST_ASSERT_TRUE(g_qc.path[1].proven);
+    TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_good);
+    TEST_ASSERT_FALSE(g_qc.path[1].test);
+    TEST_ASSERT_TRUE(g_qc.path[0].test);
+    (void)queue_stream(0, "data", 4u, EMBED_FALSE);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_EQUAL_STRING(g_away.ip, QuicConnV.peer->ip);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_STREAM, &f));
+
+    // The client goes back, and that address has no need of a second test.
+    recv_app(2, PING_ALONE, 1u);
+    TEST_ASSERT_EQUAL_UINT8(0u, g_qc.path_now);
+    TEST_ASSERT_EQUAL_UINT8(0u, g_qc.path_good);
+    TEST_ASSERT_TRUE(g_qc.path[1].test);
+}
+
+// Sec 9.3.1 and sec 8.2.1: an address with no proof gets three times the octets that came from it. Its first question
+// is then small, and the answer brings a second one of 1200 octets.
+void test_s8_2_1_a_small_question_brings_a_large_one()
+{
+    embed_u8 asked[8];
+    open_app();
+    recv_away(0, PING_ALONE, 1u, EMBED_FALSE);
+    const embed_u64 came = g_qc.path[1].came;
+    (void)queue_stream(0, "a text that has more octets than the limit of the address lets out in one datagram", 82u,
+                       EMBED_FALSE);
+    TEST_ASSERT_TRUE(questions(&g_away, asked) > 0u);
+    TEST_ASSERT_TRUE(g_qc.path[1].went <= 3u * came);
+
+    answer(1, asked, EMBED_FALSE); // sec 8.2.3: an answer on another path counts also
+    TEST_ASSERT_TRUE(g_qc.path[1].proven);
+    TEST_ASSERT_EQUAL_UINT8(0u, g_qc.path_good);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT(1200u, questions(&g_away, asked));
+    answer(2, asked, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_good);
+    TEST_ASSERT_FALSE(g_qc.path[1].test);
+}
+
+// Sec 9.3.2: "an endpoint MUST revert to using the last validated peer address when validation of a new peer address
+// fails". The test has two questions with other data, and it ends after three Probe Timeouts.
+void test_s9_3_2_a_false_address_does_not_keep_the_connection()
+{
+    embed_u8 first[8];
+    embed_u8 second[8];
+    open_app();
+    recv_away(0, PING_ALONE, 1u, EMBED_TRUE);
+    TEST_ASSERT_TRUE(questions(&g_away, first) > 0u);
+    time_is(1000u);
+    TEST_ASSERT_EQUAL_UINT(0u, questions(&g_away, second));
+    time_is(1999u);
+    TEST_ASSERT_EQUAL_UINT(0u, questions(&g_away, second));
+    time_is(2000u);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT(1200u, questions(&g_away, second));
+    TEST_ASSERT_FALSE(protocore_octets_eq(first, second, 8u));
+    time_is(3999u);
+    TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_now);
+    time_is(4000u);
+    TEST_ASSERT_EQUAL_UINT8(0u, g_qc.path_now);
+    answer(1, first, EMBED_FALSE); // too late
+    TEST_ASSERT_FALSE(g_qc.path[1].proven);
+    (void)queue_stream(0, "data", 4u, EMBED_FALSE);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_EQUAL_UINT16(HOME.port, QuicConnV.peer->port);
+}
+
+// The answer to the first question counts after the second one went out. Other data does not count.
+void test_s8_2_3_the_answer_to_each_question_counts()
+{
+    static const embed_u8 WRONG[8] = {0xEE};
+    embed_u8 first[8];
+    embed_u8 second[8];
+    open_app();
+    recv_away(0, PING_ALONE, 1u, EMBED_TRUE);
+    TEST_ASSERT_TRUE(questions(&g_away, first) > 0u);
+    time_is(0u);
+    time_is(1000u);
+    TEST_ASSERT_TRUE(questions(&g_away, second) > 0u);
+    answer(1, WRONG, EMBED_TRUE);
+    TEST_ASSERT_FALSE(g_qc.path[1].proven);
+    answer(2, first, EMBED_TRUE);
+    TEST_ASSERT_TRUE(g_qc.path[1].proven);
+}
+
+// Sec 9.1: a packet with probing frames alone does not move the connection. Sec 8.2.2: the answer goes "on the network
+// path where the PATH_CHALLENGE frame was received", in a datagram of 1200 octets.
+void test_s8_2_2_a_probe_gets_its_answer_and_no_more()
+{
+    static const embed_u8 ASK[9] = {QUIC_FT_PATH_CHALLENGE, 1, 2, 3, 4, 5, 6, 7, 8};
+    QuicFrameHeader f;
+    open_app();
+    recv_away(0, ASK, EMBED_SIZEOF(ASK), EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT8(0u, g_qc.path_now);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT(1200u, send_app());
+    TEST_ASSERT_EQUAL_UINT16(g_away.port, QuicConnV.peer->port);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_PATH_RESPONSE, &f));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(ASK + 1, f.path.data, 8);
+    TEST_ASSERT_FALSE(sent_frame(QUIC_FT_ACK, &f));
+    TEST_ASSERT_TRUE(send_app() > 0u); // the ACK goes to the address in use
+    TEST_ASSERT_EQUAL_UINT16(HOME.port, QuicConnV.peer->port);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_ACK, &f));
+
+    // Sec 8.1: the answer to a small datagram stays below three times its octets.
+    g_away.port++;
+    recv_away(1, ASK, EMBED_SIZEOF(ASK), EMBED_FALSE);
+    const embed_word small = send_app();
+    TEST_ASSERT_TRUE(small > 0u && small < 200u);
+    TEST_ASSERT_EQUAL_UINT16(g_away.port, QuicConnV.peer->port);
+
+    // The answer on the path in use has 1200 octets also.
+    recv_app(2, ASK, EMBED_SIZEOF(ASK));
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT(1200u, send_app());
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_PATH_RESPONSE, &f));
+}
+
+// Sec 9.3: "An endpoint only changes the address to which it sends packets in response to the highest-numbered
+// non-probing packet."
+void test_s9_3_a_late_packet_does_not_move_the_connection()
+{
+    open_app();
+    recv_app(5, PING_ALONE, 1u);
+    recv_away(3, PING_ALONE, 1u, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT8(0u, g_qc.path_now);
+    recv_away(6, PING_ALONE, 1u, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_now);
+}
+
+// Sec 9: the address of a client does not change in the handshake. A packet that does not open makes no path.
+void test_s9_no_path_before_its_time()
+{
+    fill();
+    QuicInitialSecrets init;
+    embed_u8 ch[1024];
+    embed_word ch_len = 0u;
+    feed_client_initial(&g_qc, EMBED_NULL, &init, ch, &ch_len);
+    static const embed_u8 NOISE[64] = {0x40, 0x51, 0x52, 0x53, 0x54, 1, 2, 3};
+    QuicConnV.recv_args.peer = &g_away;
+    QuicConnV.recv_args.datagram = NOISE;
+    QuicConnV.recv_args.len = EMBED_SIZEOF(NOISE);
+    const embed_u64 came = g_qc.path[0].came;
+    QuicConn.recv(g_qc_ctx);
+    TEST_ASSERT_FALSE(QuicConnV.ok);
+    TEST_ASSERT_EQUAL_UINT64(came, g_qc.path[0].came);
+
+    QuicConnV.recv_args.peer = &HOME;
+    open_app();
+    QuicConnV.recv_args.peer = &g_away;
+    QuicConnV.recv_args.datagram = NOISE;
+    QuicConnV.recv_args.len = EMBED_SIZEOF(NOISE);
+    QuicConn.recv(g_qc_ctx);
+    TEST_ASSERT_FALSE(g_qc.path[1].used);
+    QuicConnV.recv_args.peer = &HOME;
+}
+
+// Give the engine a NEW_CONNECTION_ID frame. Each octet of the ID is the sequence number.
+static void recv_new_id(embed_u64 pn, embed_u8 sequence, embed_u8 retire)
+{
+    embed_u8 frame[4 + 4 + 16] = {QUIC_FT_NEW_CONNECTION_ID, sequence, retire, 4u};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame + 4, .val = sequence, .bytes = 4u);
+    recv_app(pn, frame, EMBED_SIZEOF(frame));
+}
+
+// Questions of the client on two paths each get their answer on their own path.
+void test_two_probes_on_two_paths()
+{
+    static const embed_u8 HERE[9] = {QUIC_FT_PATH_CHALLENGE, 1, 1, 1, 1, 1, 1, 1, 1};
+    static const embed_u8 THERE[9] = {QUIC_FT_PATH_CHALLENGE, 2, 2, 2, 2, 2, 2, 2, 2};
+    QuicFrameHeader f;
+    open_app();
+    recv_app(0, HERE, EMBED_SIZEOF(HERE));
+    recv_away(1, THERE, EMBED_SIZEOF(THERE), EMBED_TRUE);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_EQUAL_UINT16(g_away.port, QuicConnV.peer->port);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_PATH_RESPONSE, &f));
+    TEST_ASSERT_EQUAL_UINT8(2u, f.path.data[0]);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_EQUAL_UINT16(HOME.port, QuicConnV.peer->port);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_PATH_RESPONSE, &f));
+    TEST_ASSERT_EQUAL_UINT8(1u, f.path.data[0]);
+    TEST_ASSERT_EQUAL_UINT8(0u, g_qc.answers);
+}
+
+// The client goes there and back while the tests run. Each test goes on. The answer from the address before the move
+// ends its test, and it does not make that address the last good one again.
+void test_a_client_that_goes_there_and_back()
+{
+    embed_u8 here[8];
+    embed_u8 there[8];
+    open_app();
+    recv_away(0, PING_ALONE, 1u, EMBED_TRUE);
+    recv_app(1, PING_ALONE, 1u);
+    recv_away(2, PING_ALONE, 1u, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_now);
+    TEST_ASSERT_TRUE(g_qc.path[0].test && g_qc.path[1].test);
+    QuicFrameHeader f;
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_PATH_CHALLENGE, &f));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = here, .src = f.path.data, .bytes = 8u);
+    TEST_ASSERT_TRUE(questions(&g_away, there) > 0u);
+    answer(3, there, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_good);
+    answer(4, here, EMBED_TRUE);
+    TEST_ASSERT_FALSE(g_qc.path[0].test);
+    TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_good);
+}
+
+// A client can have an empty connection ID. It has no sequence number, and it cannot get another one.
+void test_a_client_with_an_empty_id()
+{
+    fill();
+    QuicInitialSecrets init;
+    complete_handshake(&g_qc, EMBED_NULL, &init, &g_apc, &g_aps, 0u);
+    TEST_ASSERT_TRUE(g_qc.established);
+    TEST_ASSERT_EQUAL_UINT8(0u, g_qc.dcid_len);
+    TEST_ASSERT_EQUAL_UINT8(0u, g_qc.ids[0].len);
+    recv_new_id(0, 1u, 0u);
+    assert_refused(QUIC_ERR_PROTOCOL_VIOLATION);
+}
+
+// The client tries more addresses than the engine has entries. The ones in use and the last good one stay, and an
+// answer for an address that went has no use.
+void test_a_new_address_takes_the_entry_of_an_old_one()
+{
+    embed_u8 ask[9] = {QUIC_FT_PATH_CHALLENGE, 1};
+    open_app();
+    recv_away(0, PING_ALONE, 1u, EMBED_TRUE); // it moves, and the last good address is the first one
+    TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_now);
+    recv_app(1, ask, EMBED_SIZEOF(ask));
+    g_away.port = 7000u;
+    recv_away(2, ask, EMBED_SIZEOF(ask), EMBED_TRUE);
+    g_away.ip[8] = '9'; // the port is the same, and the address is not
+    recv_away(3, ask, EMBED_SIZEOF(ask), EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT8(2u, g_qc.answers);
+    TEST_ASSERT_EQUAL_UINT8(0u, g_qc.answer[0].path);
+    TEST_ASSERT_EQUAL_UINT8(2u, g_qc.answer[1].path);
+    TEST_ASSERT_EQUAL_STRING(g_away.ip, g_qc.path[2].peer.ip);
+    TEST_ASSERT_TRUE(g_qc.path[0].used && g_qc.path[1].used);
+
+    // More questions than the engine keeps have no answer.
+    for (embed_u64 pn = 4u; pn < 10u; pn++)
+    {
+        recv_app(pn, ask, EMBED_SIZEOF(ask));
+    }
+    TEST_ASSERT_EQUAL_UINT8(QUIC_PATH_ANSWERS, g_qc.answers);
+}
+
+// No generator, no question. It goes out when the generator works again.
+void test_a_question_needs_the_generator()
+{
+    embed_u8 asked[8];
+    open_app();
+    g_no_random = EMBED_TRUE;
+    recv_away(0, PING_ALONE, 1u, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT(0u, questions(&g_away, asked));
+    TEST_ASSERT_TRUE(g_qc.path[1].ask);
+    g_no_random = EMBED_FALSE;
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT(1200u, questions(&g_away, asked));
+}
+
+// An open needs the address and the generator, and a datagram needs the address that it came from.
+void test_the_entries_need_an_address()
+{
+    open_app();
+    QuicConnV.recv_args.peer = EMBED_NULL;
+    recv_app(0, PING_ALONE, 1u);
+    TEST_ASSERT_FALSE(QuicConnV.ok);
+    QuicConnV.init_args.peer = EMBED_NULL;
+    QuicConn.init(g_qc_ctx);
+    TEST_ASSERT_FALSE(QuicConnV.ok);
+    QuicConnV.init_args.peer = &HOME;
+    QuicConnV.init_args.draw = EMBED_NULL;
+    QuicConn.init(g_qc_ctx);
+    TEST_ASSERT_FALSE(QuicConnV.ok);
+}
+
+// The sequence number in the RETIRE_CONNECTION_ID frame of the last packet, or 255.
+static embed_u8 retired(void)
+{
+    embed_word off = 0u;
+    QuicFrameHeader f;
+    while (off < g_plain_len)
+    {
+        const embed_word n = QuicFrame.parse(quic_frame_work, g_plain + off, g_plain_len - off, &f);
+        TEST_ASSERT_TRUE(n > 0u);
+        if (f.type == QUIC_FT_RETIRE_CONNECTION_ID)
+        {
+            return g_plain[off + 1u];
+        }
+        off += n;
+    }
+    return 255u;
+}
+
+// Sec 5.1.2: "the peer MUST stop using the corresponding connection IDs and retire them with RETIRE_CONNECTION_ID
+// frames". The frame goes out again after a loss, and a copy of the first frame has no effect.
+void test_s5_1_2_the_client_takes_its_id_back()
+{
+    open_app();
+    recv_new_id(0, 1u, 0u);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_EQUAL_UINT8(255u, retired());
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(CLIENT_SCID, g_qc.dcid, 4u);
+
+    recv_new_id(1, 2u, 1u);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_EQUAL_UINT8(0u, retired());
+    static const embed_u8 SECOND[4] = {2u, 2u, 2u, 2u};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(SECOND, QuicConnV.send_args.out + 1, 4u); // the packet goes to the new ID
+    recv_new_id(2, 2u, 1u);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_EQUAL_UINT8(255u, retired());
+
+    // An ACK of a packet that went out three packets later shows the loss of the frame.
+    for (embed_u64 pn = 3u; pn < 5u; pn++)
+    {
+        recv_app(pn, PING_ALONE, 1u);
+        TEST_ASSERT_TRUE(send_app() > 0u);
+    }
+    recv_ack(5, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0u);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_EQUAL_UINT8(0u, retired());
+}
+
+// Sec 19.15: an ID that the client took back before it came must get its RETIRE_CONNECTION_ID frame at once. A smaller
+// value in a later frame has no effect.
+void test_s19_15_an_id_that_comes_too_late()
+{
+    open_app();
+    recv_new_id(0, 3u, 3u);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_EQUAL_UINT8(0u, retired());
+    recv_new_id(1, 1u, 0u);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_EQUAL_UINT8(1u, retired());
+    TEST_ASSERT_EQUAL_UINT8(3u, g_qc.dcid[0]);
+    recv_new_id(2, 4u, 0u);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+    TEST_ASSERT_EQUAL_UINT8(3u, g_qc.dcid[0]);
+}
+
+// Sec 5.1.1: more IDs than the limit are a CONNECTION_ID_LIMIT_ERROR.
+void test_s5_1_1_too_many_ids()
+{
+    open_app();
+    recv_new_id(0, 1u, 0u);
+    recv_new_id(1, 2u, 0u);
+    assert_refused(PROTOCORE_QUIC_ERR_ID_LIMIT);
+}
+
+// Sec 5.1.2: the frames that wait for an ACK have a limit, and it is two times the limit of the IDs.
+void test_s5_1_2_too_many_frames_with_no_ack()
+{
+    open_app();
+    recv_new_id(0, 9u, 9u);
+    for (embed_u8 k = 1u; k < QUIC_RETIRES; k++)
+    {
+        recv_new_id(k, k, 0u);
+        TEST_ASSERT_FALSE(g_qc.close_queued);
+    }
+    recv_new_id(QUIC_RETIRES, QUIC_RETIRES, 0u);
+    assert_refused(PROTOCORE_QUIC_ERR_ID_LIMIT);
+}
+
+// Sec 10.2.2: "an endpoint in the draining state MUST NOT send any packets".
+void test_s10_2_2_nothing_goes_out_after_the_close_of_the_client()
+{
+    embed_u8 frame[16];
+    open_app();
+    (void)queue_stream(0, "data", 4u, EMBED_FALSE);
+    recv_app(0, frame,
+             QuicFrame.build_connection_close(quic_frame_work, frame, EMBED_SIZEOF(frame), EMBED_FALSE, 0u, 0u,
+                                              EMBED_NULL, 0u));
+    TEST_ASSERT_TRUE(g_qc.draining);
+    TEST_ASSERT_EQUAL_UINT(0u, send_app());
+}
+
+// The error of the CONNECTION_CLOSE frame in the last packet of send_app, or -1.
+static int closes_with(embed_u64 want_type)
+{
+    QuicFrameHeader f;
+    return sent_frame(want_type, &f) ? (int)f.close.error_code : -1;
+}
+
+// Sec 10.2.1: "An endpoint in the closing state sends a packet containing a CONNECTION_CLOSE frame in response to any
+// incoming packet that it attributes to the connection." It "SHOULD limit the rate". Here the packets 1, 2, 4 and 8 get
+// it.
+void test_s10_2_1_the_close_answers_a_late_packet()
+{
+    open_app();
+    quic_conn_close_transport(&g_qc, QUIC_ERR_INTERNAL);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_EQUAL_INT(QUIC_ERR_INTERNAL, closes_with(QUIC_FT_CONNECTION_CLOSE));
+    TEST_ASSERT_EQUAL_UINT(0u, send_app());
+    static const embed_bool ANSWER[9] = {EMBED_FALSE, EMBED_TRUE,  EMBED_TRUE,  EMBED_FALSE, EMBED_TRUE,
+                                         EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, EMBED_TRUE};
+    for (embed_u64 pn = 1u; pn < 9u; pn++)
+    {
+        recv_app(pn, PING_ALONE, 1u);
+        TEST_ASSERT_EQUAL(ANSWER[pn], send_app() > 0u);
+        TEST_ASSERT_EQUAL_INT(ANSWER[pn] ? QUIC_ERR_INTERNAL : -1, closes_with(QUIC_FT_CONNECTION_CLOSE));
+    }
+    // Sec 10.2.2: after the close of the client, nothing goes out.
+    embed_u8 frame[16];
+    recv_app(9u, frame,
+             QuicFrame.build_connection_close(quic_frame_work, frame, EMBED_SIZEOF(frame), EMBED_FALSE, 0u, 0u,
+                                              EMBED_NULL, 0u));
+    TEST_ASSERT_TRUE(g_qc.draining);
+    TEST_ASSERT_EQUAL_UINT(0u, send_app());
+    recv_app(10u, PING_ALONE, 1u);
+    TEST_ASSERT_FALSE(QuicConnV.ok);
+}
+
+// Sec 10.2.3: before the end of the handshake, the close is in an Initial packet, a Handshake packet and a 1-RTT
+// packet. A close of the application has its code in the last one alone.
+void test_s10_2_3_the_close_at_each_level()
+{
+    for (embed_word app = 0u; app < 2u; app++)
+    {
+        fill();
+        QuicInitialSecrets init;
+        embed_u8 ch[1024];
+        embed_word ch_len = 0u;
+        feed_client_initial(&g_qc, EMBED_NULL, &init, ch, &ch_len);
+        if (app != 0u)
+        {
+            quic_conn_close_application(&g_qc, 0x77u);
+        }
+        else
+        {
+            quic_conn_close_transport(&g_qc, QUIC_ERR_INTERNAL);
+        }
+        static embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
+        static embed_u8 plain[PROTOCORE_QUIC_MAX_DATAGRAM];
+        QuicConnV.bind.b = g_qc_b;
+        QuicConnV.send_args.out = out;
+        QuicConnV.send_args.cap = EMBED_SIZEOF(out);
+        QuicConn.send(g_qc_ctx);
+        const embed_word n = QuicConnV.n;
+        embed_word off = 0u;
+        QuicPacketKeys *const keys[2] = {&init.server, &g_qc.tls.hs_server};
+        static const embed_u8 TYPE[2] = {QUIC_LP_INITIAL, QUIC_LP_HANDSHAKE};
+        QuicFrameHeader f;
+        for (embed_word i = 0u; i < 2u; i++)
+        {
+            embed_word wire = 0u;
+            embed_u8 type = 0u;
+            const embed_word len = open_long(out + off, n - off, keys[i], plain, &wire, &type);
+            TEST_ASSERT_NOT_EQUAL(PROTOCORE_WORD_MAX, len);
+            TEST_ASSERT_EQUAL_UINT8(TYPE[i], type);
+            TEST_ASSERT_TRUE(QuicFrame.parse(quic_frame_work, plain, len, &f) > 0u);
+            TEST_ASSERT_EQUAL_HEX64(QUIC_FT_CONNECTION_CLOSE, f.type);
+            TEST_ASSERT_EQUAL_HEX64(app != 0u ? QUIC_ERR_APPLICATION : QUIC_ERR_INTERNAL, f.close.error_code);
+            off += wire;
+        }
+        TEST_ASSERT_TRUE(off < n);
+        const embed_word len = open_short(out + off, n - off, EMBED_SIZEOF(CLIENT_SCID), &g_qc.tls.ap_server, plain);
+        TEST_ASSERT_NOT_EQUAL(PROTOCORE_WORD_MAX, len);
+        TEST_ASSERT_TRUE(QuicFrame.parse(quic_frame_work, plain, len, &f) > 0u);
+        TEST_ASSERT_EQUAL_HEX64(app != 0u ? QUIC_FT_CONNECTION_CLOSE_APP : QUIC_FT_CONNECTION_CLOSE, f.type);
+        TEST_ASSERT_EQUAL_HEX64(app != 0u ? 0x77u : QUIC_ERR_INTERNAL, f.close.error_code);
+    }
+}
+
+// Sec 10.1: the idle time is "the minimum of the max_idle_timeout value advertised by both endpoints", and it has three
+// Probe Timeouts at least. A packet that does not open does not start it again.
+void test_s10_1_the_idle_time_of_both_ends()
+{
+    typedef struct
+    {
+        embed_u64 ours;
+        embed_u64 theirs;
+        embed_u32 limit; // 0: none
+    } Case;
+    static const Case EACH[6] = {{30000u, 0u, 30000u}, {30000u, 9000u, 9000u}, {8000u, 9000u, 8000u},
+                                 {0u, 9000u, 9000u},   {30000u, 10u, 3000u},   {0u, 0u, 0u}};
+    for (embed_word i = 0u; i < 6u; i++)
+    {
+        open_app();
+        while (send_app() > 0u)
+        {
+        }
+        recv_ack(0u, g_qc.space[QUIC_ENC_APP].next_pn - 1u, g_qc.space[QUIC_ENC_APP].next_pn - 1u);
+        g_qc.tls.cfg.params.max_idle_timeout = EACH[i].ours;
+        g_qc.tls.peer.max_idle_timeout = EACH[i].theirs;
+        time_is(5000u);
+        TEST_ASSERT_FALSE(QuicConnV.idle);
+        static const embed_u8 NOISE[64] = {0x40, 0x51, 0x52, 0x53, 0x54, 1, 2, 3};
+        QuicConnV.recv_args.datagram = NOISE;
+        QuicConnV.recv_args.len = EMBED_SIZEOF(NOISE);
+        QuicConn.recv(g_qc_ctx);
+        if (EACH[i].limit == 0u)
+        {
+            time_is(4000000000u);
+            TEST_ASSERT_FALSE(QuicConnV.idle);
+            continue;
+        }
+        time_is(5000u + EACH[i].limit - 1u);
+        TEST_ASSERT_FALSE(QuicConnV.idle);
+        time_is(5000u + EACH[i].limit);
+        TEST_ASSERT_TRUE(QuicConnV.idle);
+    }
+}
+
+// Sec 10.1: "An endpoint also restarts its idle timer when sending an ack-eliciting packet if no other ack-eliciting
+// packets have been sent since last receiving and processing a packet."
+void test_s10_1_the_first_packet_starts_the_idle_time_again()
+{
+    open_app();
+    while (send_app() > 0u)
+    {
+    }
+    recv_ack(0u, g_qc.space[QUIC_ENC_APP].next_pn - 1u, g_qc.space[QUIC_ENC_APP].next_pn - 1u);
+    g_qc.tls.cfg.params.max_idle_timeout = 10000u;
+    time_is(0u);
+    time_is(100u);
+    (void)queue_stream(0, "x", 1u, EMBED_FALSE);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_EQUAL_UINT32(100u, g_qc.idle_ms);
+    time_is(200u);
+    (void)queue_stream(0, "y", 1u, EMBED_FALSE);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_EQUAL_UINT32(100u, g_qc.idle_ms);
+}
+
+// Sec 12.2: "Receivers SHOULD ignore any subsequent packets with a different Destination Connection ID than the first
+// packet in the datagram." Sec 7.2: an Initial packet with another Source Connection ID goes away.
+void test_s12_2_one_connection_id_in_a_datagram()
+{
+    static const embed_u8 OTHER[4] = {0xE1, 0xE2, 0xE3, 0xE4};
+    static const embed_u8 PINGS[4] = {QUIC_FT_PING};
+    static embed_u8 dg[1500];
+    for (embed_word i = 0u; i < 3u; i++)
+    {
+        fill();
+        QuicInitialSecrets init;
+        embed_u8 ch[1024];
+        embed_word ch_len = 0u;
+        feed_client_initial(&g_qc, EMBED_NULL, &init, ch, &ch_len);
+        embed_word len = 0u;
+        if (i < 2u)
+        {
+            g_small_initial = EMBED_TRUE;
+            len = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
+                             EMBED_SIZEOF(CLIENT_SCID), 1u, &init.client, PINGS, EMBED_SIZEOF(PINGS));
+            g_small_initial = EMBED_FALSE;
+        }
+        // The second packet: the same ID, the ID of the server, or a first packet from another source.
+        len += build_long(dg + len, EMBED_SIZEOF(dg) - len, QUIC_LP_INITIAL, i == 1u ? SERVER_SCID : ODCID,
+                          i == 1u ? EMBED_SIZEOF(SERVER_SCID) : EMBED_SIZEOF(ODCID), i == 2u ? OTHER : CLIENT_SCID,
+                          EMBED_SIZEOF(CLIENT_SCID), 2u, &init.client, PINGS, EMBED_SIZEOF(PINGS));
+        QuicConnV.bind.b = g_qc_b;
+        QuicConnV.recv_args.datagram = dg;
+        QuicConnV.recv_args.len = len;
+        QuicConn.recv(g_qc_ctx);
+        static const embed_u64 LARGEST[3] = {2u, 1u, 0u};
+        TEST_ASSERT_EQUAL_UINT64(LARGEST[i], g_qc.space[QUIC_ENC_INITIAL].rx.largest);
+    }
+}
+
+// Sec 18.2: no datagram is larger than the max_udp_payload_size of the client.
+void test_s18_2_the_datagram_size_of_the_client()
+{
+    static char big[1400];
+    open_app();
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = big, .val = 'a', .bytes = EMBED_SIZEOF(big));
+    g_qc.tls.peer.max_udp_payload_size = 1200u;
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(big), queue_stream(0, big, EMBED_SIZEOF(big), EMBED_FALSE));
+    TEST_ASSERT_TRUE(send_app() <= 1200u);
+    TEST_ASSERT_TRUE(send_app() > 0u);
 }
 
 void test_quic_conn_packets_in_flight_are_bounded()
@@ -2318,7 +3148,7 @@ void test_quic_recv_zero_version()
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
     embed_u8 fr[8] = {QUIC_FT_PING};
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, fr, 1);
     dg[1] = dg[2] = dg[3] = dg[4] = 0x00;
@@ -2337,7 +3167,7 @@ void test_quic_recv_older_packet_number()
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
     embed_u8 fr[24] = {QUIC_FT_PING};
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
 
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, 8, CLIENT_SCID, 4, 5, &init.client, fr,
                                EMBED_SIZEOF(fr));
@@ -2396,7 +3226,7 @@ void test_quic_conn_crypto_after_handshake_done()
     const embed_u8 frag[2] = {0xFE, 0xFF};
     embed_u8 fr[64] = {0};
     (void)QuicFrame.build_crypto(quic_frame_work, fr, EMBED_SIZEOF(fr), off, frag, EMBED_SIZEOF(frag));
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
     const embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_HANDSHAKE, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                      EMBED_SIZEOF(CLIENT_SCID), 7, &keys, fr, 40);
     QuicConnV.bind.b = g_qc_b;
@@ -2421,7 +3251,7 @@ void test_quic_conn_close_after_peer_close()
     embed_word quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, fr, EMBED_SIZEOF(fr), EMBED_FALSE,
                                                                QUIC_ERR_NO_ERROR, 0, EMBED_NULL, 0);
     embed_word fl = quic_frame_n;
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, fr, fl);
     QuicConnV.bind.b = g_qc_b;
@@ -2452,7 +3282,7 @@ void test_quic_conn_close_queued_then_peer_close()
     embed_word ch_len = 0;
     feed_client_initial(&g_qc, &cb, &init, ch, &ch_len);
 
-    g_qc.address_validated = EMBED_TRUE;
+    g_qc.path[0].proven = EMBED_TRUE;
     embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = out;
@@ -2476,7 +3306,7 @@ void test_quic_conn_close_queued_then_peer_close()
     embed_word quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, fr, EMBED_SIZEOF(fr), EMBED_FALSE,
                                                                QUIC_ERR_NO_ERROR, 0, EMBED_NULL, 0);
     embed_word fl = quic_frame_n;
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 1, &init.client, fr, fl);
     QuicConnV.bind.b = g_qc_b;
@@ -2529,46 +3359,6 @@ void test_quic_conn_close_send_no_room()
     TEST_ASSERT_TRUE(g_qc.close_sent);
 }
 
-void test_quic_conn_close_level_out_of_range()
-{
-    fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
-    QuicInitialSecrets init;
-    embed_u8 ch[512];
-    embed_word ch_len = 0;
-    feed_client_initial(&g_qc, &cb, &init, ch, &ch_len);
-
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.close_args.error_code = QUIC_ERR_NO_ERROR;
-    QuicConn.close(g_qc_ctx);
-    g_qc.close_level = 200;
-    embed_u8 out[512];
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.send_args.out = out;
-    QuicConnV.send_args.cap = EMBED_SIZEOF(out);
-    QuicConn.send(g_qc_ctx);
-    TEST_ASSERT_TRUE(QuicConnV.n > 0);
-    QuicConn.is_closed(g_qc_ctx);
-    TEST_ASSERT_TRUE(QuicConnV.closed);
-}
-
-void test_quic_conn_highest_sealed_level_fallback()
-{
-    fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
-    init_conn(&g_qc, &cb);
-    for (int l = QUIC_ENC_INITIAL; l <= QUIC_ENC_APP; l++)
-    {
-        g_qc.space[l].discarded = EMBED_TRUE;
-    }
-
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.close_args.error_code = QUIC_ERR_NO_ERROR;
-    QuicConn.close(g_qc_ctx);
-    TEST_ASSERT_TRUE(g_qc.close_queued);
-    TEST_ASSERT_EQUAL_UINT8(QUIC_ENC_INITIAL, g_qc.close_level);
-}
-
 void test_quic_conn_crypto_flight_fragmented()
 {
     fill();
@@ -2606,8 +3396,8 @@ void test_quic_conn_crypto_flight_fragmented()
     embed_u8 frames[1200];
     embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, EMBED_SIZEOF(frames), 0, chb, ch_len);
     embed_word fl = quic_frame_n;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
-    fl = 1100;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1170 - fl));
+    fl = 1170;
     embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, frames, fl);
@@ -2637,7 +3427,7 @@ void test_quic_conn_crypto_flight_fragmented()
     TEST_ASSERT_TRUE(sent_after_first > 0);
     TEST_ASSERT_TRUE(sent_after_first < hs_flight_len);
 
-    g_qc.address_validated = EMBED_TRUE;
+    g_qc.path[0].proven = EMBED_TRUE;
     embed_word total = sent_after_first;
     for (int i = 0; i < 8 && total < hs_flight_len; i++)
     {
@@ -2842,7 +3632,7 @@ void test_quic_conn_stream_tx_datagram_full()
     TEST_ASSERT_TRUE(untouched > 0);
     TEST_ASSERT_TRUE(partial > 0);
 
-    g_qc.address_validated = EMBED_TRUE;
+    g_qc.path[0].proven = EMBED_TRUE;
     for (int round = 0; round < 20; round++)
     {
         QuicConnV.bind.b = g_qc_b;
@@ -2946,7 +3736,7 @@ void test_quic_conn_pto_backoff_ceiling()
     QuicConnV.timeout_args.now_ms = now;
     QuicConn.on_timeout(g_qc_ctx);
     TEST_ASSERT_TRUE(g_qc.pto_armed);
-    g_qc.address_validated = EMBED_TRUE;
+    g_qc.path[0].proven = EMBED_TRUE;
 
     for (int i = 0; i < 12; i++)
     {
@@ -3002,7 +3792,7 @@ void test_quic_conn_close_level_without_keys()
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
 
     embed_u8 fr[64] = {QUIC_FT_PING};
-    embed_u8 dg[512];
+    embed_u8 dg[1500];
     embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, fr, EMBED_SIZEOF(fr));
     QuicConnV.bind.b = g_qc_b;
@@ -3016,7 +3806,6 @@ void test_quic_conn_close_level_without_keys()
     QuicConnV.close_args.error_code = QUIC_ERR_NO_ERROR;
     QuicConn.close(g_qc_ctx);
     TEST_ASSERT_TRUE(g_qc.close_queued);
-    g_qc.close_level = QUIC_ENC_APP;
     TEST_ASSERT_FALSE(g_qc.space[QUIC_ENC_APP].discarded);
 
     embed_u8 out[512];
@@ -3286,7 +4075,7 @@ void test_quic_conn_ack_ecn_in_initial()
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
     const embed_u8 fr[20] = {QUIC_FT_ACK_ECN};
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.len = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
                                          EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, fr, EMBED_SIZEOF(fr));
@@ -3325,7 +4114,7 @@ void test_quic_conn_handshake_packet_before_its_keys()
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
     const embed_u8 fr[20] = {QUIC_FT_PING};
-    embed_u8 dg[256];
+    embed_u8 dg[1500];
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.recv_args.len = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_HANDSHAKE, ODCID, EMBED_SIZEOF(ODCID),
                                          CLIENT_SCID, EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, fr, EMBED_SIZEOF(fr));
@@ -3429,12 +4218,12 @@ void test_quic_conn_stream_at_its_limit()
     TEST_ASSERT_EQUAL_UINT(0, send_app());
 }
 
-// A close at a level whose space ended goes out at the highest level with keys.
+// Sec 10.2.3: after the end of the handshake, a close goes out in a 1-RTT packet.
 void test_quic_conn_close_at_a_level_that_ended()
 {
     open_app();
     TEST_ASSERT_TRUE(g_qc.space[QUIC_ENC_INITIAL].discarded);
-    queue_close(&g_qc, QUIC_ERR_PROTOCOL_VIOLATION, 0, QUIC_ENC_INITIAL, EMBED_FALSE);
+    queue_close(&g_qc, QUIC_ERR_PROTOCOL_VIOLATION, 0, EMBED_FALSE);
     TEST_ASSERT_TRUE(send_app() > 0);
     QuicFrameHeader f;
     TEST_ASSERT_TRUE(sent_frame(QUIC_FT_CONNECTION_CLOSE, &f));
@@ -3450,6 +4239,74 @@ void test_quic_conn_handshake_space_waits_for_its_ack()
     TEST_ASSERT_FALSE(g_qc.space[QUIC_ENC_HANDSHAKE].discarded);
     TEST_ASSERT_TRUE(send_small(PROTOCORE_QUIC_MAX_DATAGRAM) > 0);
     TEST_ASSERT_TRUE(g_qc.space[QUIC_ENC_HANDSHAKE].discarded);
+}
+
+// Give the engine a CRYPTO frame in an Initial packet.
+static void recv_initial_crypto(QuicInitialSecrets *init, embed_u64 pn, embed_u64 offset, const embed_u8 *data,
+                                embed_word len)
+{
+    static embed_u8 frame[1100];
+    static embed_u8 dg[1500];
+    const embed_word fl = QuicFrame.build_crypto(quic_frame_work, frame, EMBED_SIZEOF(frame), offset, data, len);
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.recv_args.datagram = dg;
+    QuicConnV.recv_args.len = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
+                                         EMBED_SIZEOF(CLIENT_SCID), pn, &init->client, frame, fl);
+    QuicConn.recv(g_qc_ctx);
+}
+
+// RFC 9001 sec 4.1.3: a packet from an earlier level "MUST NOT contain data that extends past the end of previously
+// received data in that flow". A copy of the data that came has no effect.
+void test_rfc9001_s4_1_3_no_data_after_the_client_hello()
+{
+    static const embed_u8 MORE[1] = {0u};
+    fill();
+    QuicInitialSecrets init;
+    embed_u8 ch[1024];
+    embed_word ch_len = 0u;
+    feed_client_initial(&g_qc, EMBED_NULL, &init, ch, &ch_len);
+    recv_initial_crypto(&init, 1u, 0u, ch, ch_len);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+    recv_initial_crypto(&init, 2u, ch_len, MORE, 1u);
+    assert_refused(QUIC_ERR_PROTOCOL_VIOLATION);
+}
+
+// The same sec: data of the level before "that TLS has not consumed" is a PROTOCOL_VIOLATION when the next keys come.
+// RFC 9001 sec 8.4: so is a ClientHello with a legacy_session_id.
+void test_rfc9001_s4_1_3_data_behind_the_client_hello()
+{
+    embed_u8 ch[1024];
+    embed_u8 part[1024];
+    for (embed_word session = 0u; session < 2u; session++)
+    {
+        fill();
+        QuicInitialSecrets init;
+        embed_word ch_len = 0u;
+        feed_client_initial(&g_qc, EMBED_NULL, &init, ch, &ch_len);
+        QuicConnV.init_args.peer = &HOME;
+        QuicTlsConfig cfg;
+        make_cfg(&cfg);
+        QuicConnV.init_args.cfg = &cfg;
+        QuicConn.init(g_qc_ctx); // a new connection that got no packet
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = part, .src = ch, .bytes = ch_len);
+        embed_word len = ch_len;
+        if (session != 0u)
+        {
+            // The session ID comes behind the header (4), the version (2) and the random (32). It has one octet here.
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = part + 40, .src = ch + 39, .bytes = ch_len - 39u);
+            part[38] = 1u;
+            part[39] = 0x55u;
+            part[2] = (embed_u8)((ch_len - 3u) >> 8); // explicit cast: the message has less than 65536 octets
+            part[3] = (embed_u8)(ch_len - 3u);        // explicit cast: the low octet
+        }
+        else
+        {
+            part[ch_len] = TLS_HS_FINISHED;
+        }
+        len++;
+        recv_initial_crypto(&init, 0u, 0u, part, len);
+        assert_refused(QUIC_ERR_PROTOCOL_VIOLATION);
+    }
 }
 
 // Sec 19.6: a part of a TLS message in a 1-RTT packet changes nothing. The client sends no such message after the
@@ -3816,19 +4673,6 @@ void test_quic_conn_close_of_the_application()
     TEST_ASSERT_FALSE(QuicConnV.ok);
 }
 
-// RFC 9000 sec 10.2.3: before the 1-RTT keys, a close of the application goes as a transport close. It has the code
-// APPLICATION_ERROR, and it does not show the code of the application.
-void test_quic_conn_close_of_the_application_before_the_keys()
-{
-    fill();
-    init_conn(&g_qc, EMBED_NULL);
-    QuicConnV.close_args.error_code = 0x0102;
-    QuicConn.close_app(g_qc_ctx);
-    TEST_ASSERT_TRUE(QuicConnV.ok);
-    assert_refused(QUIC_ERR_APPLICATION);
-    TEST_ASSERT_FALSE(g_qc.close_is_app);
-}
-
 // A connection owns the ID that it chose and the ID that the client used first. An ID of another length or with other
 // octets belongs to another connection.
 void test_quic_conn_owns_its_two_ids()
@@ -3866,13 +4710,6 @@ static void keys_move(embed_u8 *secret, QuicPacketKeys *keys)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = header_key, .src = keys->header_key, .bytes = EMBED_SIZEOF(header_key));
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, next, keys);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = keys->header_key, .src = header_key, .bytes = EMBED_SIZEOF(header_key));
-}
-
-static void time_is(embed_u32 now_ms)
-{
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.timeout_args.now_ms = now_ms;
-    QuicConn.on_timeout(g_qc_ctx);
 }
 
 // The engine answers the PING of packet @p pn with an ACK of it, under the keys of @p phase.

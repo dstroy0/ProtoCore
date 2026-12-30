@@ -3177,7 +3177,6 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_TPM_WAIT_STATES` | `1000u` | How many wait states the TPM driver accepts in one SPI transfer before it stops (PTP sec 7.4.5). |
 | `PROTOCORE_TRUSTED_PROXY_MAX` | `2` | Number of trusted-upstream CIDR rules the forwarded-client resolver holds (BSS table). |
 | `PROTOCORE_UDP_RX_BUF_SIZE` | `1472` | Largest UDP datagram a bound port accepts, in bytes. |
-| `PROTOCORE_UDP_RX_RING` | `2048` | UDP receive ring of each port, in bytes. |
 | `PROTOCORE_UDP_TELEMETRY_BORROW` | `128u` | The collector address of the UDP telemetry sender, and the line that it builds. |
 | `PROTOCORE_UDP_TELEMETRY_BUF` | `256` | Stack buffer for one telemetry line (bytes). |
 | `PROTOCORE_UMATI_NS` | `1` | NamespaceIndex the umati MachineTool nodes live at (default 1). |

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for QUIC packet headers and packet-number coding
@@ -311,9 +311,12 @@ void test_connection_id_bounds(void)
         QuicPacket.parse_long_header(quic_packet_work, OVERLONG_DCID, EMBED_SIZEOF(OVERLONG_DCID), &h);
     TEST_ASSERT_FALSE(quic_packet_ok);
 
+    // Sec 17.2.1: a Version Negotiation packet repeats the IDs of the client, and another version can have longer ones.
     quic_packet_n = QuicPacket.build_version_negotiation(quic_packet_work, g_out, EMBED_SIZEOF(g_out), big, 21, NONE, 0,
                                                          EMBED_NULL, 0);
-    TEST_ASSERT_EQUAL_UINT(0u, quic_packet_n);
+    TEST_ASSERT_EQUAL_UINT(28u, quic_packet_n);
+    TEST_ASSERT_EQUAL_UINT8(21u, g_out[5]);
+    TEST_ASSERT_EQUAL_MEMORY(big, g_out + 6, 21);
     quic_packet_n = QuicPacket.build_version_negotiation(quic_packet_work, g_out, 6, NONE, 0, NONE, 0, EMBED_NULL, 0);
     TEST_ASSERT_EQUAL_UINT(0u, quic_packet_n);
 }

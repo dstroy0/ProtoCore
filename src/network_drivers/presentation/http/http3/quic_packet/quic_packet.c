@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -135,10 +135,7 @@ embed_word protocore_quic_packet_build_version_negotiation(const embed_u8 *work,
 {
     (void)work;
 
-    if (dcid_len > QUIC_MAX_CID_LEN || scid_len > QUIC_MAX_CID_LEN)
-    {
-        return 0;
-    }
+    // Sec 17.2.1: the IDs are the ones of the client, and another version can have IDs of up to 255 octets.
     embed_word need = 7u + (embed_word)dcid_len + (embed_word)scid_len + nversions * 4u;
     if (need > cap)
     {

@@ -67,12 +67,14 @@ EMBED_BEGIN_DECLS
 /** @brief Transport error codes for CONNECTION_CLOSE (RFC 9000 sec 20.1). */
 #define QUIC_ERR_NO_ERROR 0x00
 #define QUIC_ERR_INTERNAL 0x01
+#define PROTOCORE_QUIC_ERR_REFUSED 0x02 ///< the server has no room for the connection
 #define QUIC_ERR_FLOW_CONTROL 0x03
 #define QUIC_ERR_STREAM_LIMIT 0x04
 #define PROTOCORE_QUIC_ERR_STREAM_STATE 0x05 ///< a frame for a stream that cannot take it
 #define PROTOCORE_QUIC_ERR_FINAL_SIZE 0x06   ///< the end of a stream changed
 #define QUIC_ERR_FRAME_ENCODING 0x07         ///< a frame does not decode
 #define PROTOCORE_QUIC_ERR_PARAMETER 0x08    ///< the peer's transport parameters are not valid
+#define PROTOCORE_QUIC_ERR_ID_LIMIT 0x09     ///< the peer gave more connection IDs than the limit
 #define QUIC_ERR_PROTOCOL_VIOLATION 0x0a     ///< a frame/packet violated the protocol
 #define QUIC_ERR_APPLICATION 0x0c            ///< the application abandoned the connection (sec 20.1)
 #define PROTOCORE_QUIC_ERR_CRYPTO_FULL 0x0d  ///< more CRYPTO data than the window has room for
@@ -129,6 +131,15 @@ typedef struct
     const embed_u8 *data; ///< PROTOCORE_QUIC_PATH_DATA_LEN bytes
 } QuicPathFrame;
 
+/** @brief NEW_CONNECTION_ID payload (RFC 9000 sec 19.15). @c id aliases the input buffer. */
+typedef struct
+{
+    embed_u64 sequence; ///< the number of the connection ID
+    embed_u64 retire;   ///< the peer takes back each ID below this number
+    const embed_u8 *id;
+    embed_u8 id_len; ///< 1 to 20
+} QuicNewIdFrame;
+
 /** @brief CONNECTION_CLOSE payload (RFC 9000 sec 19.19). @c reason aliases the input buffer. */
 typedef struct
 {
@@ -151,6 +162,7 @@ typedef struct
         QuicCloseFrame close;
         QuicStreamCtlFrame stream_ctl;
         QuicPathFrame path;
+        QuicNewIdFrame new_id;
     };
 } QuicFrameHeader;
 
@@ -171,12 +183,15 @@ typedef struct
     embed_word (*build_reset_stream)(const embed_u8 *, embed_u8 *, embed_word, embed_u64, embed_u64, embed_u64);
     embed_word (*build_stop_sending)(const embed_u8 *, embed_u8 *, embed_word, embed_u64, embed_u64);
     embed_word (*build_path_response)(const embed_u8 *, embed_u8 *, embed_word, const embed_u8 *);
+    embed_word (*build_path_challenge)(const embed_u8 *, embed_u8 *, embed_word, const embed_u8 *);
+    embed_word (*build_retire_id)(const embed_u8 *, embed_u8 *, embed_word, embed_u64);
     embed_word (*build_connection_close)(const embed_u8 *, embed_u8 *, embed_word, embed_bool, embed_u64, embed_u64,
                                          const char *, embed_word);
 } QuicFrameNs;
 PROTOCORE_NS_LAYOUT(QuicFrameNs, parse, build_padding, build_ping, build_handshake_done, build_ack, build_crypto,
                     build_stream, build_max_data, build_ack_ranges, build_max_streams, build_reset_stream,
-                    build_stop_sending, build_path_response, build_connection_close);
+                    build_stop_sending, build_path_response, build_path_challenge, build_retire_id,
+                    build_connection_close);
 
 /**
  * @brief Parse one frame at buf. bytes consumed, or 0 on malformed / .
@@ -314,6 +329,28 @@ embed_word protocore_quic_frame_build_stop_sending(const embed_u8 *work, embed_u
  */
 embed_word protocore_quic_frame_build_path_response(const embed_u8 *work, embed_u8 *out, embed_word cap,
                                                     const embed_u8 *data);
+
+/**
+ * @brief A PATH_CHALLENGE frame (RFC 9000 sec 19.17).
+ * @param work The borrow of the entry. This function does not read it.
+ * @param out  Where the frame goes.
+ * @param cap  The bytes that @p out has.
+ * @param data The PROTOCORE_QUIC_PATH_DATA_LEN bytes that the peer must send back. No one can predict them.
+ * @return The bytes of the frame, or 0 when it does not fit.
+ */
+embed_word protocore_quic_frame_build_path_challenge(const embed_u8 *work, embed_u8 *out, embed_word cap,
+                                                     const embed_u8 *data);
+
+/**
+ * @brief A RETIRE_CONNECTION_ID frame (RFC 9000 sec 19.16).
+ * @param work     The borrow of the entry. This function does not read it.
+ * @param out      Where the frame goes.
+ * @param cap      The bytes that @p out has.
+ * @param sequence The number of the connection ID that has no more use.
+ * @return The bytes of the frame, or 0 when it does not fit.
+ */
+embed_word protocore_quic_frame_build_retire_id(const embed_u8 *work, embed_u8 *out, embed_word cap,
+                                                embed_u64 sequence);
 /**
  * @brief A CONNECTION_CLOSE with a reason phrase. app selects the .
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -345,6 +382,8 @@ PROTOCORE_NS QuicFrameNs QuicFrame PROTOCORE_UNUSED = {
     .build_reset_stream = protocore_quic_frame_build_reset_stream,
     .build_stop_sending = protocore_quic_frame_build_stop_sending,
     .build_path_response = protocore_quic_frame_build_path_response,
+    .build_path_challenge = protocore_quic_frame_build_path_challenge,
+    .build_retire_id = protocore_quic_frame_build_retire_id,
     .build_connection_close = protocore_quic_frame_build_connection_close};
 
 EMBED_END_DECLS

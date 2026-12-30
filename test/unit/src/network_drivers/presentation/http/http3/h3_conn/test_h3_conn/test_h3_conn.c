@@ -600,7 +600,7 @@ void test_h3_control_only_frames_on_a_request_stream()
     }
 }
 
-void test_h3_error_before_app_keys_falls_back_to_transport()
+void test_h3_error_before_app_keys_closes_the_connection()
 {
     g_qc.b = g_qc_b;
     minimal_qc(&g_qc);
@@ -615,9 +615,10 @@ void test_h3_error_before_app_keys_falls_back_to_transport()
     embed_word rp = h3_frame_n;
     stream_bytes(0, req, rp, EMBED_TRUE);
 
+    // The connection gives the code of the application in a 1-RTT packet alone (RFC 9000 sec 10.2.3).
     TEST_ASSERT_TRUE(g_qc.close_queued);
-    TEST_ASSERT_FALSE(g_qc.close_is_app);
-    TEST_ASSERT_EQUAL_UINT64(QUIC_ERR_APPLICATION, g_qc.close_error);
+    TEST_ASSERT_TRUE(g_qc.close_is_app);
+    TEST_ASSERT_EQUAL_UINT64(H3_FRAME_UNEXPECTED, g_qc.close_error);
 }
 
 void test_h3_data_before_headers()
@@ -1013,6 +1014,15 @@ void test_the_end_of_a_critical_stream_closes_the_connection(void)
             TEST_ASSERT_EQUAL_UINT64(H3_CLOSED_CRITICAL_STREAM, g_qc.close_error);
         }
     }
+}
+
+// RFC 9114 sec 6.2.1: the client asks for the end of a control stream of the server.
+void test_the_end_of_a_control_stream_of_the_server_closes_the_connection(void)
+{
+    fresh_h3();
+    g_qc.cb.on_stream_closed(g_qc.cb.app, g_qc_ctx, 3);
+    TEST_ASSERT_TRUE(g_qc.close_queued);
+    TEST_ASSERT_EQUAL_UINT64(H3_CLOSED_CRITICAL_STREAM, g_qc.close_error);
 }
 
 // A cookie or a user-agent that fills most of the buffer goes to the application whole.
