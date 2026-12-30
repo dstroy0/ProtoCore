@@ -438,6 +438,15 @@
     "ram_bytes": 83248,
     "ram_capacity": 327680
   },
+  "ETAG+FILE_SERVING+MNT+FLASH_FS": {
+    "example": "L7-Application/ETag",
+    "flags": "-DPROTOCORE_ENABLE_ETAG=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DMAX_CONNS=2",
+    "board": "esp32dev",
+    "flash_bytes": 853632,
+    "flash_capacity": 1310720,
+    "ram_bytes": 87480,
+    "ram_capacity": 327680
+  },
   "ETHERNET": {
     "example": "Peripherals/Ethernet",
     "flags": "-DPROTOCORE_ENABLE_ETHERNET=1 -DETH_PHY_TYPE=ETH_PHY_LAN8720 -DETH_PHY_ADDR=1 -DETH_PHY_POWER=-1 -DETH_PHY_MDC=23 -DETH_PHY_MDIO=18 -DETH_CLK_MODE=ETH_CLOCK_GPIO0_IN -DMAX_CONNS=2",
@@ -467,7 +476,7 @@
     "example": "L7-Application/CoreDump",
     "flags": "-DPROTOCORE_ENABLE_EXC_DECODER=1 -DPROTOCORE_ENABLE_FTP=1 -DPROTOCORE_ENABLE_FTP_SESSION=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 935160,
+    "flash_bytes": 935244,
     "flash_capacity": 1310720,
     "ram_bytes": 92288,
     "ram_capacity": 327680
@@ -479,6 +488,24 @@
     "flash_bytes": 890704,
     "flash_capacity": 1310720,
     "ram_bytes": 83184,
+    "ram_capacity": 327680
+  },
+  "FILE_SERVING+MNT+FLASH_FS": {
+    "example": "L7-Application/FileServing",
+    "flags": "-DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DMAX_CONNS=2",
+    "board": "esp32dev",
+    "flash_bytes": 850016,
+    "flash_capacity": 1310720,
+    "ram_bytes": 87416,
+    "ram_capacity": 327680
+  },
+  "FILE_SERVING+MNT+FLASH_FS+UPLOAD": {
+    "example": "L7-Application/FileUpload",
+    "flags": "-DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DPROTOCORE_ENABLE_UPLOAD=1 -DMAX_CONNS=2",
+    "board": "esp32dev",
+    "flash_bytes": 851932,
+    "flash_capacity": 1310720,
+    "ram_bytes": 102152,
     "ram_capacity": 327680
   },
   "FILE_SERVING+MNT+UPLOAD": {
@@ -722,7 +749,7 @@
     "example": "L7-Application/EdgeCache",
     "flags": "-DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_DBM=1 -DPROTOCORE_ENABLE_WAL=1 -DPROTOCORE_ENABLE_EDGE_CACHE=1 -DPROTOCORE_ENABLE_HTTP_CACHE=1 -DPROTOCORE_ENABLE_HTTP_CLIENT=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 926968,
+    "flash_bytes": 927036,
     "flash_capacity": 1310720,
     "ram_bytes": 119320,
     "ram_capacity": 327680
@@ -734,6 +761,24 @@
     "flash_bytes": 928055,
     "flash_capacity": 1310720,
     "ram_bytes": 120864,
+    "ram_capacity": 327680
+  },
+  "MNT+FLASH_FS": {
+    "example": "L7-Application/Mnt",
+    "flags": "-DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DMAX_CONNS=2",
+    "board": "esp32dev",
+    "flash_bytes": 845552,
+    "flash_capacity": 1310720,
+    "ram_bytes": 85720,
+    "ram_capacity": 327680
+  },
+  "MNT+FLASH_FS+RANGE+FILE_SERVING": {
+    "example": "L7-Application/Range",
+    "flags": "-DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DPROTOCORE_ENABLE_RANGE=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DMAX_CONNS=2",
+    "board": "esp32dev",
+    "flash_bytes": 850672,
+    "flash_capacity": 1310720,
+    "ram_bytes": 87224,
     "ram_capacity": 327680
   },
   "MNT+RANGE+FILE_SERVING": {
@@ -853,7 +898,7 @@
     "example": "L7-Application/NtpServer",
     "flags": "-DPROTOCORE_ENABLE_NTP_SERVER=1 -DPROTOCORE_ENABLE_TIME_SOURCE=1 -DPROTOCORE_ENABLE_NMEA0183=1 -DPROTOCORE_ENABLE_NTP=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 839760,
+    "flash_bytes": 839776,
     "flash_capacity": 1310720,
     "ram_bytes": 85784,
     "ram_capacity": 327680
@@ -1336,6 +1381,15 @@
     "ram_bytes": 59624,
     "ram_capacity": 327680
   },
+  "WEBDAV+FILE_SERVING+MNT+FLASH_FS+WEBDAV_MAX_ENTRIES+WEBDAV_BUF_SIZE": {
+    "example": "L7-Application/WebDav",
+    "flags": "-DPROTOCORE_ENABLE_WEBDAV=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DMAX_CONNS=3 -DMAX_WS_CONNS=1 -DMAX_SSE_CONNS=1 -DMAX_ROUTES=8 -DPROTOCORE_WEBDAV_MAX_ENTRIES=8 -DPROTOCORE_WEBDAV_BUF_SIZE=1024",
+    "board": "esp32dev",
+    "flash_bytes": 868052,
+    "flash_capacity": 1310720,
+    "ram_bytes": 118560,
+    "ram_capacity": 327680
+  },
   "WEBDAV+FILE_SERVING+MNT+WEBDAV_MAX_ENTRIES+WEBDAV_BUF_SIZE": {
     "example": "L7-Application/WebDav",
     "flags": "-DPROTOCORE_ENABLE_WEBDAV=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DMAX_CONNS=3 -DMAX_WS_CONNS=1 -DMAX_SSE_CONNS=1 -DMAX_ROUTES=8 -DPROTOCORE_WEBDAV_MAX_ENTRIES=8 -DPROTOCORE_WEBDAV_BUF_SIZE=1024",
@@ -1376,7 +1430,7 @@
     "example": "L7-Application/HttpDelivery",
     "flags": "-DPROTOCORE_ENABLE_WEB_ASSETS=1 -DPROTOCORE_ENABLE_HTTP_DELIVERY=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_RANGE=1 -DPROTOCORE_ENABLE_MNT=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 925912,
+    "flash_bytes": 925992,
     "flash_capacity": 1310720,
     "ram_bytes": 83320,
     "ram_capacity": 327680

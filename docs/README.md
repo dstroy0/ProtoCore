@@ -2437,7 +2437,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `OIDC` | `L7-Application/OidcAuth` | 838,720 | 87,416 |
 | `core/Advanced` | `Foundation/Advanced` | 838,856 | 77,120 |
 | `AUTH+AUTH_LOCKOUT` | `L6-Presentation/AuthLockout` | 839,568 | 81,640 |
-| `NTP_SERVER+TIME_SOURCE+NMEA0183+NTP+UDP` | `L7-Application/NtpServer` | 839,760 | 85,784 |
+| `NTP_SERVER+TIME_SOURCE+NMEA0183+NTP+UDP` | `L7-Application/NtpServer` | 839,776 | 85,784 |
 | `TELEMETRY` | `L7-Application/Telemetry` | 840,536 | 77,288 |
 | `COAP+COAP_BLOCK+COAP_MAX_PAYLOAD+UDP` | `L7-Application/CoapBlock` | 840,656 | 91,432 |
 | `PROVISIONING+UDP+WEB_ASSETS` | `L7-Application/Provisioning` | 841,048 | 85,352 |
@@ -2451,13 +2451,18 @@ workflow makes this table again from `docs/footprints.json`.
 | `DNS_RESOLVER` | `L7-Application/DnsResolver` | 844,744 | 77,544 |
 | `core/Sysadmin` | `Foundation/Sysadmin` | 844,848 | 76,968 |
 | `MDNS+UDP` | `L7-Application/mDNS` | 845,232 | 87,776 |
+| `MNT+FLASH_FS` | `L7-Application/Mnt` | 845,552 | 85,720 |
 | `COAP+UDP` | `L7-Application/CoAP` | 847,148 | 89,384 |
 | `SNMP+UDP` | `L7-Application/SNMP` | 847,196 | 98,408 |
 | `RTC+TIME_SOURCE+NTP+UDP` | `Drivers/Rtc` | 848,872 | 88,808 |
 | `MDNS+UDP+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 849,208 | 88,992 |
 | `HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP+TLS+TLS_RPK+TLS_CLIENT` | `L7-Application/HttpsClient` | 849,928 | 121,768 |
+| `FILE_SERVING+MNT+FLASH_FS` | `L7-Application/FileServing` | 850,016 | 87,416 |
+| `MNT+FLASH_FS+RANGE+FILE_SERVING` | `L7-Application/Range` | 850,672 | 87,224 |
 | `RELAY+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/PortForward` | 850,712 | 120,872 |
 | `SSH` | `L5-Session/SSHHostKey` | 850,760 | 203,024 |
+| `FILE_SERVING+MNT+FLASH_FS+UPLOAD` | `L7-Application/FileUpload` | 851,932 | 102,152 |
+| `ETAG+FILE_SERVING+MNT+FLASH_FS` | `L7-Application/ETag` | 853,632 | 87,480 |
 | `HTTP_CLIENT+WEBHOOK+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/Webhook` | 853,856 | 107,288 |
 | `OPCUA` | `L7-Application/OpcUa` | 857,824 | 96,088 |
 | `OAUTH2+HTTP_CLIENT+JSON+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/OAuth2` | 858,700 | 111,016 |
@@ -2466,6 +2471,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `OPCUA+UMATI` | `L7-Application/Umati` | 861,720 | 96,248 |
 | `OPCUA+ROBOTICS` | `L7-Application/Robotics` | 861,920 | 96,448 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 863,296 | 87,896 |
+| `WEBDAV+FILE_SERVING+MNT+FLASH_FS+WEBDAV_MAX_ENTRIES+WEBDAV_BUF_SIZE` | `L7-Application/WebDav` | 868,052 | 118,560 |
 | `IFACE_BRIDGE` | `L7-Application/InterfaceBridge` | 869,636 | 82,996 |
 | `TPM` | `L7-Application/TpmSigner` | 870,148 | 94,100 |
 | `WEBSOCKET+SSE+DASHBOARD+WEB_ASSETS+JSON` | `L7-Application/Dashboard` | 870,634 | 82,420 |
@@ -2481,8 +2487,8 @@ workflow makes this table again from `docs/footprints.json`.
 | `core/MediaStreaming` | `L7-Application/MediaStreaming` | 906,804 | 161,584 |
 | `WEBDAV+FILE_SERVING+MNT+WEBDAV_MAX_ENTRIES+WEBDAV_BUF_SIZE` | `L7-Application/WebDav` | 908,964 | 115,368 |
 | `HOTSWAP` | `L7-Application/HotSwapStorage` | 909,132 | 77,808 |
-| `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 925,912 | 83,320 |
-| `MNT+DBM+WAL+EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/EdgeCache` | 926,968 | 119,320 |
+| `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 925,992 | 83,320 |
+| `MNT+DBM+WAL+EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/EdgeCache` | 927,036 | 119,320 |
 | `MNT+DBM+WAL+EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/EdgeCache` | 928,055 | 120,864 |
 | `DNC+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/EthernetDnc` | 931,472 | 85,848 |
 | `DNS_RESOLVER+TCP_CLIENT+LSV2` | `L7-Application/HeidenhainLsv2` | 931,556 | 86,488 |
@@ -2491,7 +2497,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `DNS_RESOLVER+TCP_CLIENT+HAAS_MDC` | `L7-Application/HaasMdc` | 933,108 | 85,872 |
 | `DNS_RESOLVER+TCP_CLIENT+VXI11` | `L7-Application/Vxi11` | 933,404 | 86,616 |
 | `DNS_RESOLVER+TCP_CLIENT+GPIB` | `L7-Application/Gpib` | 934,288 | 86,008 |
-| `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+UDP+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 935,160 | 92,288 |
+| `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+UDP+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 935,244 | 92,288 |
 | `HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/HttpClient` | 936,952 | 89,512 |
 | `JWT` | `L6-Presentation/JWTAuth` | 947,216 | 72,596 |
 | `DNS_RESOLVER+TCP_CLIENT+ADS` | `L7-Application/AdsClient` | 951,992 | 86,928 |
