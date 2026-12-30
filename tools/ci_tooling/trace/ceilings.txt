@@ -111,7 +111,6 @@ src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:in_ranges:1 (l
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:path_find:1 QUIC_PATHS the table of the paths has this size
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:path_take:1 QUIC_PATHS two of the paths stay, and the next one is the third
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:process_frames:1 len each turn takes one octet or more of the input
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:pto_period:1 30 each turn doubles the time, and 2^30 ends the loop
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:quic_conn_build:2 3 a close has one packet for each level
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:quic_conn_take:1 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:window_end:1 64 each turn clears one bit of the word
@@ -569,12 +568,16 @@ src/network_drivers/presentation/http/http3/h3_server/h3_server.c:rng caller
 src/network_drivers/presentation/http/http3/qpack/qpack.c:protocore_qpack_decode packet
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:build_packet constant
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:build_path_frames constant
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:drop_copies constant
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:handle_ack constant
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:in_ranges packet
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:path_answered constant
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:path_speaks constant
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:path_take constant
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:process_frames packet
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:quic_conn_take packet
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:route_is_dead constant
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:window_shrink constant
 src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c:protocore_quic_crypto_header_unprotect constant
 src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c:protocore_quic_crypto_packet_protect constant
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_parse packet

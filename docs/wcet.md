@@ -71,12 +71,12 @@ CI does that on each push. A loop that no test enters has no check.
 | Entries of the library       | 2919  |
 | With a formula               | 2894  |
 | Open                         | 25    |
-| Ceilings that a person wrote | 463   |
+| Ceilings that a person wrote | 462   |
 
 | Class of a loop | Loops of `src/` |
 | --------------- | --------------- |
-| `define`        | 430             |
-| `constant`      | 255             |
+| `define`        | 438             |
+| `constant`      | 260             |
 | `clock`         | 10              |
 | `table`         | 19              |
 | `packet`        | 339             |

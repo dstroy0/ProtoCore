@@ -1174,7 +1174,7 @@ void test_quic_server_close_reaped_before_idle()
     feed(dg1, dl1, "192.0.2.20", 40010, now);
     // Sec 10.2: the entry stays for three Probe Timeouts. A late copy of the first packet then opens no second
     // connection.
-    now += 3u * PROTOCORE_QUIC_PTO_MS - 1u;
+    now += 3u * 999u - 1u; // the client gave no parameters, and the path has no measure (RFC 9002 sec 6.2.2)
     feed(dg0, dl0, "192.0.2.20", 40010, now);
     QuicServer.active_conns(protocore_quic_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);

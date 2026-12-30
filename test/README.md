@@ -764,7 +764,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7580 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7592 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -20964,7 +20964,7 @@ A full directory of all **7580 test cases**, in **388** test suite directories. 
     * **Assertions**:
       * `Assert equal message (ROWS[row].gzip, answer_has("Content-Encoding: gzip\r\n"), ROWS[row].value)`
       * `Assert true (answer_has(ROWS[row].gzip ? "the gzip form!" : "the plain text"))`
-      * `Assert true (answer_has(ROWS[row].gzip ? "ETag: \"e-2ebc98a1-gz\"\r\n" : "ETag: \"e-2ebc98a1\"\r\n"))`
+      * `Assert true (answer_has(ROWS[row].gzip ? "ETag: \"e-2ebc98a1-0-gz\"\r\n" : "ETag: \"e-2ebc98a1-0\"\r\n"))`
       * `Assert true (answer_has("Vary: Accept-Encoding\r\n"))`
       * `Assert false (answer_has("Vary"))`
   </details>
@@ -55268,11 +55268,12 @@ A full directory of all **7580 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_quic_conn (139 tests)</b></summary>
+<summary><b>test_quic_conn (151 tests)</b></summary>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_full_handshake_and_stream</b></summary>
+    <summary><b>test_full_handshake_and_stream</b> &mdash; <i>The client has the first 1-RTT packet, which has the HANDSHAKE_DONE frame.</i></summary>
 
+    * **Objective**: The client has the first 1-RTT packet, which has the HANDSHAKE_DONE frame.
     * **Assertions**:
       * `Assert true (QuicConnV.ok)`
       * `Assert true (sl > 0)`
@@ -55296,6 +55297,7 @@ A full directory of all **7580 test cases**, in **388** test suite directories. 
       * `Assert equal uint (2, (embed_word)f.stream.length)`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY("OK", f.stream.data, 2);`
       * `Assert true (got_resp)`
+      * `Assert true (QuicConnV.ok)`
       * `Assert true (sl > 0)`
       * `Assert not equal (PROTOCORE_WORD_MAX, p2)`
       * `Assert true (resent)`
@@ -55313,7 +55315,6 @@ A full directory of all **7580 test cases**, in **388** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(QUIC_LP_INITIAL, type);`
       * `Assert true (sh_len > 0)`
       * `TEST_ASSERT_EQUAL_UINT8(TLS_HS_SERVER_HELLO, sh[0]);`
-      * `Assert false (g_qc.pto_armed)`
       * `Assert equal uint (0, QuicConnV.n)`
   </details>
 
@@ -56309,15 +56310,14 @@ A full directory of all **7580 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_quic_conn_pto_backoff_ceiling</b></summary>
+    <summary><b>test_quic_conn_pto_backoff_ceiling</b> &mdash; <i>RFC 9002 sec 6.2.2: "This results in handshakes starting with a PTO of 1 second".</i></summary>
 
+    * **Objective**: RFC 9002 sec 6.2.2: "This results in handshakes starting with a PTO of 1 second".
     * **Assertions**:
-      * `Assert true (QuicConnV.n > 0)`
-      * `Assert true (g_qc.pto_armed)`
-      * `Assert true (QuicConnV.n > 0)`
+      * `Assert true (send_any() > 0u)`
+      * `Assert equal uint (0u, send_any())`
+      * `Assert true (send_any() > 0u)`
       * `TEST_ASSERT_EQUAL_UINT8(8, g_qc.pto_count);`
-      * `Assert true (g_qc.pto_armed)`
-      * `TEST_ASSERT_EQUAL_UINT32(2097152000u, g_qc.pto_deadline_ms);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -56354,35 +56354,33 @@ A full directory of all **7580 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_quic_conn_pto_outstanding_per_space</b></summary>
+    <summary><b>test_quic_conn_pto_outstanding_per_space</b> &mdash; <i>Sec 6.2.1: "An endpoint MUST NOT set its PTO timer for the Application Data packet number space until the handshake is confirmed."</i></summary>
 
+    * **Objective**: Sec 6.2.1: "An endpoint MUST NOT set its PTO timer for the Application Data packet number space until the handshake is confirmed."
     * **Assertions**:
-      * `Assert true (g_qc.pto_armed)`
-      * `TEST_ASSERT_EQUAL_UINT32(1000 + PROTOCORE_QUIC_PTO_MS, g_qc.pto_deadline_ms);`
-      * `Assert false (g_qc.pto_armed)`
-      * `TEST_ASSERT_EQUAL_UINT8(3, g_qc.pto_count); // only an ACK takes the backoff away`
-      * `Assert false (g_qc.pto_armed)`
+      * `Assert equal (!gone && level != QUIC_ENC_APP, g_qc.space[level].probe)`
+      * `TEST_ASSERT_EQUAL_UINT8(!gone && level != QUIC_ENC_APP ? 1u : 0u, g_qc.pto_count);`
+      * `Assert false (g_qc.space[QUIC_ENC_INITIAL].probe)`
+      * `Assert true (g_qc.space[QUIC_ENC_INITIAL].probe)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_quic_conn_pto_disarms_when_all_acked</b></summary>
 
     * **Assertions**:
-      * `Assert true (g_qc.pto_armed)`
-      * `Assert true (QuicConnV.ok)`
-      * `TEST_ASSERT_EQUAL_INT64(0, g_qc.space[QUIC_ENC_APP].largest_acked);`
-      * `Assert false (g_qc.pto_armed)`
-      * `TEST_ASSERT_EQUAL_UINT8(0, g_qc.pto_count);`
-      * `Assert false (QuicConnV.closed)`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_qc.pto_count); // sec 6.2.1: an ACK takes the backoff away`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_qc.pto_count);`
+      * `Assert equal uint (0u, send_app())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_quic_conn_pto_requeues_handshake_done_once</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0u, g_qc.control_due & CTL_HANDSHAKE_DONE);`
       * `TEST_ASSERT_EQUAL_HEX32(CTL_HANDSHAKE_DONE, g_qc.control_due & CTL_HANDSHAKE_DONE);`
-      * `TEST_ASSERT_EQUAL_HEX32(CTL_HANDSHAKE_DONE, g_qc.control_due & CTL_HANDSHAKE_DONE);`
+      * `Assert true (send_app() > 0u)`
+      * `Assert true (sent_frame(QUIC_FT_HANDSHAKE_DONE, &f))`
+      * `Assert equal uint (0u, send_app())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -56616,11 +56614,15 @@ A full directory of all **7580 test cases**, in **388** test suite directories. 
 
     * **Objective**: The same ACK again removes nothing.
     * **Assertions**:
-      * `Assert true (verdict.progress)`
-      * `TEST_ASSERT_EQUAL_HEX32(0u, verdict.lost.streams);`
+      * `TEST_ASSERT_EQUAL_UINT32(300u, pn_octets(&g_tx));`
+      * `TEST_ASSERT_EQUAL_UINT32(100u, takes(&ack, 0u)); // the packet 0 counts as lost in 100 ms`
+      * `Assert equal uint (1u, g_acked.count)`
+      * `TEST_ASSERT_EQUAL_UINT64(1u, g_acked.out[0].pn);`
+      * `Assert equal uint (0u, g_lost.count)`
       * `TEST_ASSERT_EQUAL_HEX32(1u, pn_waiting(&g_tx).streams);`
       * `TEST_ASSERT_EQUAL_HEX32(4u, pn_waiting(&g_tx).control);`
-      * `Assert false (pn_acked(&g_tx, &ack).progress)`
+      * `TEST_ASSERT_EQUAL_UINT32(200u, pn_octets(&g_tx));`
+      * `Assert equal uint (0u, g_acked.count)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -56628,8 +56630,8 @@ A full directory of all **7580 test cases**, in **388** test suite directories. 
 
     * **Objective**: 8 and 7, then 4, then 2 and 1.
     * **Assertions**:
-      * `Assert true (verdict.progress)`
-      * `TEST_ASSERT_EQUAL_HEX32((1u << 5) | (1u << 3) | (1u << 0), verdict.lost.streams); // three or more before 8`
+      * `Assert equal uint (5u, g_acked.count)`
+      * `TEST_ASSERT_EQUAL_HEX32((1u << 5) | (1u << 3) | (1u << 0), g_lost.has.streams); // three or more before 8`
       * `TEST_ASSERT_EQUAL_HEX32(1u << 6, pn_waiting(&g_tx).streams);`
   </details>
 
@@ -56640,26 +56642,182 @@ A full directory of all **7580 test cases**, in **388** test suite directories. 
       * `Assert true (n > 0u)`
       * `Assert equal uint (n, QuicFrame.parse(quic_frame_work, frame, n, &f))`
       * `TEST_ASSERT_EQUAL_UINT64(2u, f.ack.range_count);`
-      * `Assert equal (came, pn_acked(&g_tx, &f.ack).progress)`
+      * `Assert equal (came, g_acked.count != 0u)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_pn_loss_needs_three_later_packets</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0u, pn_acked(&g_tx, &ack).lost.streams);`
-      * `TEST_ASSERT_EQUAL_HEX32(1u, pn_waiting(&g_tx).streams);`
-      * `TEST_ASSERT_EQUAL_HEX32(1u, pn_acked(&g_tx, &ack).lost.streams);`
+      * `Assert equal uint (0u, g_lost.count)`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, takes(&ack, 0u));`
+      * `TEST_ASSERT_EQUAL_HEX32(1u, g_lost.has.streams);`
       * `TEST_ASSERT_EQUAL_HEX32(0u, pn_waiting(&g_tx).streams);`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_pn_lose_and_forget</b></summary>
+    <summary><b>test_pn_loss_by_time</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(2u, left.streams);`
-      * `TEST_ASSERT_EQUAL_HEX32(1u, left.control);`
-      * `TEST_ASSERT_EQUAL_HEX32(0u, pn_waiting(&g_tx).streams | pn_waiting(&g_tx).control);`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, takes(&ack, 109u));`
+      * `Assert equal uint (0u, g_lost.count)`
+      * `TEST_ASSERT_EQUAL_UINT32(30u, takes(&ack, 110u));`
+      * `TEST_ASSERT_EQUAL_HEX32(1u, g_lost.has.streams);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, takes(&ack, 140u));`
+      * `TEST_ASSERT_EQUAL_HEX32(2u, g_lost.has.streams);`
+      * `TEST_ASSERT_EQUAL_HEX32(8u, pn_waiting(&g_tx).streams);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_pn_forget_keeps_the_packets_in_flight</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (PROTOCORE_QUIC_INFLIGHT, pn_oldest(&g_tx))`
+      * `Assert equal uint (1u, pn_oldest(&g_tx))`
+      * `TEST_ASSERT_EQUAL_HEX32(2u, pn_waiting(&g_tx).streams);`
+      * `TEST_ASSERT_EQUAL_HEX32(1u | CTL_BARE, pn_waiting(&g_tx).control);`
+      * `TEST_ASSERT_EQUAL_UINT32(200u, pn_octets(&g_tx));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9002_s5_3_the_round_trip_time</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(333u, g_qc.route.rtt_8 >> 3);`
+      * `TEST_ASSERT_EQUAL_UINT32(rtt_8 - (rtt_8 >> 3) + 110u, g_qc.route.rtt_8);`
+      * `TEST_ASSERT_EQUAL_UINT32(50u, g_qc.route.rtt_least);`
+      * `TEST_ASSERT_EQUAL_UINT32(QUIC_RTT_MOST_MS, g_qc.route.rtt_last);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9002_s5_1_an_ack_measures_the_path</b> &mdash; <i>An ACK of a number that had its ACK before gives no measure.</i></summary>
+
+    * **Objective**: An ACK of a number that had its ACK before gives no measure.
+    * **Assertions**:
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT32(40u + 80u + 25u, pto_base(&g_qc));`
+      * `Assert true (send_app() > 0u)`
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT32(40u, g_qc.route.rtt_last);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9002_s5_3_the_delay_of_an_ack</b></summary>
+
+    * **Assertions**:
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT32(AFTER[i], g_qc.route.rtt_8);`
+      * `Assert true (send_app() > 0u)`
+      * `Assert false (g_qc.route.known)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9002_s6_2_a_probe_marks_no_packet_as_lost</b></summary>
+
+    * **Assertions**:
+      * `Assert true (send_app() > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT32(out, in_flight(&g_qc));`
+      * `Assert true (send_app() > 0u)`
+      * `Assert true (sent_frame(QUIC_FT_STREAM, &f))`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY("abc", f.stream.data, 3);`
+      * `Assert true (in_flight(&g_qc) > out)`
+      * `TEST_ASSERT_EQUAL_UINT32(window, g_qc.route.window);`
+      * `Assert equal uint (0u, send_app())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9002_s6_2_4_a_probe_with_nothing_to_send</b> &mdash; <i>A full table gives the entry of its oldest packet to the probe, and the content of that packet goes out again.</i></summary>
+
+    * **Objective**: A full table gives the entry of its oldest packet to the probe, and the content of that packet goes out again.
+    * **Assertions**:
+      * `Assert true (send_app() > 0u)`
+      * `Assert true (sent_frame(QUIC_FT_PING, &f))`
+      * `Assert equal uint (0u, send_app())`
+      * `Assert true (send_app() > 0u)`
+      * `Assert true (sent_frame(QUIC_FT_MAX_DATA, &f))`
+      * `Assert not equal (0u, g_qc.space[QUIC_ENC_APP].tx.sent[i].pn)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9002_s6_1_2_the_timer_of_a_loss</b></summary>
+
+    * **Assertions**:
+      * `Assert true (send_app() > 0u)`
+      * `Assert true (send_app() > 0u)`
+      * `Assert true (g_qc.space[QUIC_ENC_APP].loss_armed)`
+      * `Assert equal uint (0u, send_app())`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_qc.pto_count);`
+      * `Assert true (send_app() > 0u)`
+      * `Assert true (sent_frame(QUIC_FT_STREAM, &f))`
+      * `Assert false (g_qc.space[QUIC_ENC_APP].loss_armed)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9002_s7_3_the_window</b> &mdash; <i>Sec 7.3.3: "at most one maximum datagram size for each congestion window that is acknowledged"</i></summary>
+
+    * **Objective**: Sec 7.3.3: "at most one maximum datagram size for each congestion window that is acknowledged"
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(10u * PROTOCORE_QUIC_MAX_DATAGRAM, route->window);`
+      * `TEST_ASSERT_EQUAL_UINT32(4000u, route->window);`
+      * `TEST_ASSERT_EQUAL_UINT32(5000u, route->window);`
+      * `TEST_ASSERT_EQUAL_UINT32(5000u, route->window);`
+      * `TEST_ASSERT_EQUAL_UINT32(4000u, route->window);`
+      * `TEST_ASSERT_EQUAL_UINT32(4000u, route->threshold);`
+      * `TEST_ASSERT_EQUAL_UINT32(4000u, route->window);`
+      * `TEST_ASSERT_EQUAL_UINT32(4000u, route->window);`
+      * `TEST_ASSERT_EQUAL_UINT32(4000u, route->window);`
+      * `TEST_ASSERT_EQUAL_UINT32(4000u + PROTOCORE_QUIC_MAX_DATAGRAM, route->window);`
+      * `TEST_ASSERT_EQUAL_UINT32(2u * PROTOCORE_QUIC_MAX_DATAGRAM, route->window);`
+      * `TEST_ASSERT_EQUAL_UINT32(QUIC_WINDOW_MOST, route->window);`
+      * `TEST_ASSERT_EQUAL_UINT32(QUIC_WINDOW_MOST, route->window);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9002_s7_new_data_waits_for_the_window</b></summary>
+
+    * **Assertions**:
+      * `Assert true (send_app() > 1300u)`
+      * `Assert equal uint (0u, send_app())`
+      * `Assert true (in_flight(&g_qc) <= g_qc.route.window)`
+      * `Assert true (send_app() > 0u)`
+      * `Assert true (sent_frame(QUIC_FT_ACK, &f))`
+      * `Assert false (sent_frame(QUIC_FT_STREAM, &f))`
+      * `Assert true (send_app() > 0u)`
+      * `Assert true (sent_frame(QUIC_FT_STREAM, &f))`
+      * `TEST_ASSERT_EQUAL_UINT64(1300u, f.stream.offset);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9002_s7_6_persistent_congestion</b> &mdash; <i>Sec 7.6.2: "none of the packets sent between the send times of these two packets are acknowledged"</i></summary>
+
+    * **Objective**: Sec 7.6.2: "none of the packets sent between the send times of these two packets are acknowledged"
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(2000u, pto_base(&g_qc));`
+      * `Assert true (route_is_dead(&g_qc, &lost, &acked, EMBED_TRUE, 0u))`
+      * `Assert false (route_is_dead(&g_qc, &lost, &acked, EMBED_TRUE, 0u))`
+      * `Assert false (route_is_dead(&g_qc, &lost, &acked, EMBED_TRUE, 2000u))`
+      * `Assert false (route_is_dead(&g_qc, &lost, &acked, EMBED_FALSE, 0u))`
+      * `Assert false (route_is_dead(&g_qc, &lost, &acked, EMBED_FALSE, 0u))`
+      * `Assert false (route_is_dead(&g_qc, &lost, &acked, EMBED_FALSE, 0u))`
+      * `TEST_ASSERT_EQUAL_UINT32(2u * PROTOCORE_QUIC_MAX_DATAGRAM, g_qc.route.window);`
+      * `TEST_ASSERT_EQUAL_UINT32(700u, g_qc.route.rtt_least);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_long_answer_over_a_path_with_losses</b></summary>
+
+    * **Assertions**:
+      * `Assert true (long_answer(200000u, ONE_IN[i], seed) <= MOST_MS[i])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s9_4_a_new_address_starts_the_measures_again</b></summary>
+
+    * **Assertions**:
+      * `Assert true (questions(&g_away, asked) > 0u)`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_good);`
+      * `TEST_ASSERT_EQUAL_UINT32(same != 0u ? 5000u : QUIC_WINDOW_START, g_qc.route.window);`
+      * `Assert equal (same != 0u, g_qc.route.known)`
   </details>
 
   <details style="margin-left: 20px;">

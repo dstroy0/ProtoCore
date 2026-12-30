@@ -18,16 +18,31 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 - **Root cause:** the check cut the length to 32 bits before the compare. The length of a token had the same fault.
 - **Fix:** the check compares each length at its whole width before the sum. `native_quic_conn` covers this.
 
+## The ETag of a file changes with no change of the file
+
+- **Status:** FIXED 2026-12-29. A host test found it. No report from a device names it.
+- **What happens:** the record of a file has a version, and the ETag has that version in it. A storage backend can have no
+  version. The member then had the bytes that were in memory before. A client thus got a new ETag for the same file, and
+  no 304 answer.
+- **Fix:** the filesystem layer sets the record to zero before each call of a backend. `native_file_serving` has the cases.
+
+## A QUIC client gets one connection ID from the server
+
+- **Status:** OPEN. The audit of the QUIC code against the text of RFC 9000 found this on 2026-12-29. No report from a device
+  names it.
+- **Sec 5.1.1:** a server SHOULD give its client more connection IDs. This server gives one. Thus a client cannot move to
+  another network with a new ID.
+
 ## The QUIC server does not measure its network path
 
-- **Status:** OPEN. The audit of the QUIC code against the text of RFC 9002 found these on 2026-12-29. No report from a device
-  names one.
-- **RFC 9002 sec 5:** the server does not measure the time of a round trip.
-- **RFC 9002 sec 6.2:** its Probe Timeout is a constant. A Probe Timeout MUST NOT mark the packets in flight as lost, and the
-  server marks each of them.
-- **RFC 9002 sec 7:** the number of its packets in flight is a constant. The RFC has a congestion window.
-- **RFC 9000 sec 5.1.1:** a server SHOULD give its client more connection IDs. This server gives one. Thus a client cannot
-  move to another network with a new ID.
+- **Status:** FIXED 2026-12-29. The audit of the QUIC code against the text of RFC 9002 found these. No report from a device
+  names one. `native_quic_conn` has a case for each. It also sends 200000 bytes over a path that loses one packet in four.
+- **RFC 9002 sec 5:** the server now measures the time of a round trip with each new ACK.
+- **RFC 9002 sec 6.1:** a packet now counts as lost by its age also, and not only by three later packets.
+- **RFC 9002 sec 6.2:** the Probe Timeout was a constant, and it marked each packet in flight as lost. It now comes from the
+  measure, and it sends one probe.
+- **RFC 9002 sec 7:** the number of packets in flight was a constant. The server now has a congestion window in bytes. It
+  starts again when the client moves to a new address.
 
 ## The QUIC server loses a client that moves, and closes in a wrong way
 

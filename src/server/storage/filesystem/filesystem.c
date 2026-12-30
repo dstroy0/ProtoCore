@@ -484,6 +484,7 @@ static void fs_stat(embed_u8 *work)
         Fs.ok = EMBED_FALSE;
         return;
     }
+    *out = (protocore_mnt_stat){.size = 0u}; // a backend can leave a member that it does not have
     Fs.ok = b->stat(p, out);
 }
 
@@ -841,6 +842,7 @@ static void fs_readdir(embed_u8 *work)
     const embed_word name_cap = Fs.io.name_cap;
 
     const protocore_mnt_backend *b = store(work, handle_root(handle));
+    *out = (protocore_mnt_stat){.size = 0u}; // a backend can leave a member that it does not have
     Fs.ok = (b == EMBED_NULL) ? EMBED_FALSE : b->readdir(handle_file(handle), out, name, name_cap);
 }
 

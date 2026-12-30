@@ -384,9 +384,9 @@ src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_init	2640	none
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_is_closed	8	none
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_is_established	8	none
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_on_timeout	1800	none
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_on_timeout	1816	none
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_owns	552	none
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_recv	4496	(*on_handshake_done) 496; (*on_stream_closed) 512; (*on_stream_data) 496; pointer 2848
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_recv	4752	(*on_handshake_done) 752; (*on_stream_closed) 768; (*on_stream_data) 752; pointer 3104
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_send	2776	(*draw) 1776
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_stream_reset	408	none
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_stream_room	456	none

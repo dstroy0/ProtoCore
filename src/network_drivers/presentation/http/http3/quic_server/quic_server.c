@@ -551,6 +551,7 @@ static void flush_and_reap(embed_u8 *work, embed_u32 now_ms)
         QuicConnV.timeout_args.now_ms = now_ms;
         QuicConn.on_timeout(s->qc); // retransmit a lost handshake flight (PTO)
         const embed_bool idle = QuicConnV.idle;
+        const embed_u32 pto_ms = QuicConnV.pto_ms;
         // Send until the engine has no datagram left
         for (;;)
         {
@@ -573,7 +574,7 @@ static void flush_and_reap(embed_u8 *work, embed_u32 now_ms)
         }
         // Sec 10.2: the state of a closed connection stays for three Probe Timeouts. A late copy of its first packet
         // then opens no second connection.
-        if (idle || (s->ended && (now_ms - s->end_ms) >= 3u * PROTOCORE_QUIC_PTO_MS))
+        if (idle || (s->ended && (now_ms - s->end_ms) >= 3u * pto_ms))
         {
             s->used = EMBED_FALSE;
         }
@@ -631,6 +632,7 @@ static void begin(embed_u8 *work)
 static void poll(embed_u8 *work)
 {
     const embed_u32 now_ms = QuicServer.now_ms;
+    QuicConnV.timeout_args.now_ms = now_ms; // the time of each datagram of this poll
     if (!QSRV_CTX(work)->running)
     {
         return;

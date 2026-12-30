@@ -80,9 +80,15 @@ static void assert_ctx_match(embed_u8 *a, embed_u8 *b)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(t1, t2, EMBED_SIZEOF(t1));
 }
 
+// A time that is longer than the first Probe Timeout (RFC 9002 sec 6.2.2 gives a second to it).
+#define LONG_MS 1100u
+
 // The address of the client, and one more for a client that moves.
 static const QuicPeer HOME = {.ip = "192.0.2.1", .port = 5000u};
 static QuicPeer g_away;
+
+// The largest packet number of the server that the client has. A packet number has only its low octets on the wire.
+static embed_u64 g_client_largest;
 
 // The data of a path test. Each call gives other octets.
 static embed_u8 g_drawn;
@@ -102,7 +108,9 @@ void setUp()
     g_no_random = EMBED_FALSE;
     QuicConnV.init_args.peer = &HOME;
     QuicConnV.init_args.draw = draw;
+    QuicConnV.timeout_args.now_ms = 0u;
     QuicConnV.recv_args.peer = &HOME;
+    g_client_largest = 0u;
 }
 void tearDown()
 {
@@ -315,8 +323,8 @@ static embed_word open_short(const embed_u8 *dg, embed_word len, embed_u8 dcl, Q
     static embed_u8 work[2048];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work), .src = (dg), .bytes = (len));
     embed_u64 pn = 0;
-    embed_word quic_crypto_n =
-        QuicCrypto.packet_unprotect(quic_crypto_work, work, 1 + dcl, len - (1 + dcl), 0, keys, EMBED_FALSE, plain, &pn);
+    embed_word quic_crypto_n = QuicCrypto.packet_unprotect(quic_crypto_work, work, 1 + dcl, len - (1 + dcl),
+                                                           g_client_largest, keys, EMBED_FALSE, plain, &pn);
     g_phase_seen = (embed_u8)((work[0] >> 2) & 1u);
     return quic_crypto_n;
 }
@@ -515,11 +523,29 @@ static QuicStream *entry_of(embed_u64 id)
     return EMBED_NULL;
 }
 
+// Take one datagram of any level from the engine. Returns its length.
+static embed_word send_any(void)
+{
+    static embed_u8 out[PROTOCORE_QUIC_MAX_DATAGRAM];
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.send_args.out = out;
+    QuicConnV.send_args.cap = EMBED_SIZEOF(out);
+    QuicConn.send(g_qc_ctx);
+    return QuicConnV.n;
+}
+
 static void time_is(embed_u32 now_ms)
 {
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.timeout_args.now_ms = now_ms;
     QuicConn.on_timeout(g_qc_ctx);
+}
+
+// Acknowledge the first 1-RTT packet, which has the HANDSHAKE_DONE frame.
+static void recv_first_ack(embed_u64 pn)
+{
+    recv_ack(pn, 0u, 0u);
+    TEST_ASSERT_TRUE(g_qc.space[QUIC_ENC_APP].largest_acked >= 0);
 }
 
 static void assert_refused(embed_u64 error)
@@ -774,11 +800,20 @@ void test_full_handshake_and_stream()
     }
     TEST_ASSERT_TRUE(got_resp);
 
+    // The client has the first 1-RTT packet, which has the HANDSHAKE_DONE frame. The answer is then the oldest one.
+    quic_frame_n = QuicFrame.build_ack(quic_frame_work, sfr, EMBED_SIZEOF(sfr), 0, 0, 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sfr + quic_frame_n, .val = 0, .bytes = 20);
+    QuicConnV.recv_args.len = build_short(s1, EMBED_SIZEOF(s1), SERVER_SCID, EMBED_SIZEOF(SERVER_SCID), 1,
+                                          &ap_client_keys, sfr, quic_frame_n + 20u);
+    QuicConnV.recv_args.datagram = s1;
+    QuicConn.recv(g_qc_ctx);
+    TEST_ASSERT_TRUE(QuicConnV.ok);
+
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.timeout_args.now_ms = 5000;
     QuicConn.on_timeout(g_qc_ctx);
     QuicConnV.bind.b = g_qc_b;
-    QuicConnV.timeout_args.now_ms = 5000 + PROTOCORE_QUIC_PTO_MS + 1;
+    QuicConnV.timeout_args.now_ms = 5000 + LONG_MS + 1;
     QuicConn.on_timeout(g_qc_ctx);
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = sdg;
@@ -885,7 +920,7 @@ void test_pto_retransmits_flight()
     QuicConn.send(g_qc_ctx);
     TEST_ASSERT_EQUAL_UINT(0, QuicConnV.n);
     QuicConnV.bind.b = g_qc_b;
-    QuicConnV.timeout_args.now_ms = 1000;
+    QuicConnV.timeout_args.now_ms = 998; // the first Probe Timeout is 999 ms
     QuicConn.on_timeout(g_qc_ctx);
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = sdg;
@@ -894,7 +929,7 @@ void test_pto_retransmits_flight()
     TEST_ASSERT_EQUAL_UINT(0, QuicConnV.n);
 
     QuicConnV.bind.b = g_qc_b;
-    QuicConnV.timeout_args.now_ms = 1000 + PROTOCORE_QUIC_PTO_MS + 1;
+    QuicConnV.timeout_args.now_ms = 1000 + LONG_MS + 1;
     QuicConn.on_timeout(g_qc_ctx);
     embed_u8 sdg2[1500];
     QuicConnV.bind.b = g_qc_b;
@@ -913,11 +948,10 @@ void test_pto_retransmits_flight()
     TEST_ASSERT_EQUAL_UINT8(TLS_HS_SERVER_HELLO, sh[0]);
 
     g_qc.space[QUIC_ENC_INITIAL].discarded = EMBED_TRUE;
-    (void)pn_lose(&g_qc.space[QUIC_ENC_HANDSHAKE].tx);
+    g_qc.space[QUIC_ENC_HANDSHAKE].tx = (QuicPnTx){.sent = {{.pn = 0u}}};
     QuicConnV.bind.b = g_qc_b;
-    QuicConnV.timeout_args.now_ms = 1000 + 10 * PROTOCORE_QUIC_PTO_MS;
+    QuicConnV.timeout_args.now_ms = 1000 + 10 * LONG_MS;
     QuicConn.on_timeout(g_qc_ctx);
-    TEST_ASSERT_FALSE(g_qc.pto_armed);
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.send_args.out = sdg2;
     QuicConnV.send_args.cap = EMBED_SIZEOF(sdg2);
@@ -2276,15 +2310,12 @@ void test_quic_conn_client_stops_answer()
     TEST_ASSERT_EQUAL_UINT64(5, f.stream_ctl.size);
 
     // The RESET_STREAM goes out again after a timeout.
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.timeout_args.now_ms = 1000;
-    QuicConn.on_timeout(g_qc_ctx);
-    QuicConnV.timeout_args.now_ms = 1000 + PROTOCORE_QUIC_PTO_MS + 1;
-    QuicConn.on_timeout(g_qc_ctx);
+    recv_first_ack(3);
+    time_is(LONG_MS);
     TEST_ASSERT_TRUE(send_app() > 0);
     TEST_ASSERT_TRUE(sent_frame(QUIC_FT_RESET_STREAM, &f));
     TEST_ASSERT_FALSE(sent_frame(QUIC_FT_STREAM, &f));
-    recv_ack(3, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0);
+    recv_ack(4, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0);
     TEST_ASSERT_EQUAL_UINT(1, g_closed_count);
 }
 
@@ -2561,14 +2592,14 @@ void test_s9_3_2_a_false_address_does_not_keep_the_connection()
     TEST_ASSERT_TRUE(questions(&g_away, first) > 0u);
     time_is(1000u);
     TEST_ASSERT_EQUAL_UINT(0u, questions(&g_away, second));
-    time_is(1999u);
+    time_is(1998u);
     TEST_ASSERT_EQUAL_UINT(0u, questions(&g_away, second));
-    time_is(2000u);
+    time_is(1999u);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(1200u, questions(&g_away, second));
     TEST_ASSERT_FALSE(protocore_octets_eq(first, second, 8u));
-    time_is(3999u);
+    time_is(3996u);
     TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_now);
-    time_is(4000u);
+    time_is(3997u);
     TEST_ASSERT_EQUAL_UINT8(0u, g_qc.path_now);
     answer(1, first, EMBED_FALSE); // too late
     TEST_ASSERT_FALSE(g_qc.path[1].proven);
@@ -2986,7 +3017,7 @@ void test_s10_1_the_idle_time_of_both_ends()
         embed_u32 limit; // 0: none
     } Case;
     static const Case EACH[6] = {{30000u, 0u, 30000u}, {30000u, 9000u, 9000u}, {8000u, 9000u, 8000u},
-                                 {0u, 9000u, 9000u},   {30000u, 10u, 3000u},   {0u, 0u, 0u}};
+                                 {0u, 9000u, 9000u},   {30000u, 10u, 78u},     {0u, 0u, 0u}};
     for (embed_word i = 0u; i < 6u; i++)
     {
         open_app();
@@ -3719,45 +3750,29 @@ void test_quic_conn_stream_send_sentinel_id()
 void test_quic_conn_pto_backoff_ceiling()
 {
     fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
     QuicInitialSecrets init;
     embed_u8 ch[512];
     embed_word ch_len = 0;
-    feed_client_initial(&g_qc, &cb, &init, ch, &ch_len);
-    embed_u8 out[2048];
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.send_args.out = out;
-    QuicConnV.send_args.cap = EMBED_SIZEOF(out);
-    QuicConn.send(g_qc_ctx);
-    TEST_ASSERT_TRUE(QuicConnV.n > 0);
-
-    embed_u32 now = 1000;
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.timeout_args.now_ms = now;
-    QuicConn.on_timeout(g_qc_ctx);
-    TEST_ASSERT_TRUE(g_qc.pto_armed);
+    feed_client_initial(&g_qc, EMBED_NULL, &init, ch, &ch_len);
+    TEST_ASSERT_TRUE(send_any() > 0u);
     g_qc.path[0].proven = EMBED_TRUE;
 
-    for (int i = 0; i < 12; i++)
+    // RFC 9002 sec 6.2.2: "This results in handshakes starting with a PTO of 1 second". Sec 6.2.1: each one is two
+    // times the one before it. The engine stops at 256 times.
+    embed_u32 now = 0u;
+    for (embed_u32 i = 0u; i < 10u; i++)
     {
-        now = g_qc.pto_deadline_ms + 1;
-        QuicConnV.bind.b = g_qc_b;
-        QuicConnV.timeout_args.now_ms = now;
-        QuicConn.on_timeout(g_qc_ctx);
-        QuicConnV.send_args.out = out;
-        QuicConnV.send_args.cap = EMBED_SIZEOF(out);
-        QuicConn.send(g_qc_ctx);
-        TEST_ASSERT_TRUE(QuicConnV.n > 0);
+        const embed_u32 period = 999u << (i < 8u ? i : 8u);
+        time_is(now + period - 1u);
+        TEST_ASSERT_EQUAL_UINT(0u, send_any());
+        now += period;
+        time_is(now);
+        TEST_ASSERT_TRUE(send_any() > 0u);
+        while (send_any() > 0u)
+        {
+        }
     }
     TEST_ASSERT_EQUAL_UINT8(8, g_qc.pto_count);
-
-    g_qc.pto_count = 40;
-    g_qc.pto_armed = EMBED_FALSE;
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.timeout_args.now_ms = 0;
-    QuicConn.on_timeout(g_qc_ctx);
-    TEST_ASSERT_TRUE(g_qc.pto_armed);
-    TEST_ASSERT_EQUAL_UINT32(2097152000u, g_qc.pto_deadline_ms);
 }
 
 void test_quic_conn_ack_owed_without_rx()
@@ -3843,96 +3858,62 @@ void test_quic_conn_is_closed_draining_only()
 
 void test_quic_conn_pto_outstanding_per_space()
 {
-    fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
-    static const int levels[3] = {QUIC_ENC_INITIAL, QUIC_ENC_HANDSHAKE, QUIC_ENC_APP};
-
-    for (int i = 0; i < 3; i++)
+    static const int LEVELS[3] = {QUIC_ENC_INITIAL, QUIC_ENC_HANDSHAKE, QUIC_ENC_APP};
+    static const QuicPnSent PACKET = {.pn = 3u, .has = {.control = CTL_CRYPTO}, .size = 100u};
+    for (embed_word i = 0u; i < 6u; i++)
     {
-        init_conn(&g_qc, &cb);
-
-        pn_sent(&g_qc.space[levels[i]].tx, 3, (QuicPnContent){.control = CTL_CRYPTO});
-        QuicConnV.bind.b = g_qc_b;
-        QuicConnV.timeout_args.now_ms = 1000;
-        QuicConn.on_timeout(g_qc_ctx);
-        TEST_ASSERT_TRUE(g_qc.pto_armed);
-        TEST_ASSERT_EQUAL_UINT32(1000 + PROTOCORE_QUIC_PTO_MS, g_qc.pto_deadline_ms);
+        const int level = LEVELS[i % 3u];
+        const embed_bool gone = (embed_bool)(i >= 3u);
+        init_conn(&g_qc, EMBED_NULL);
+        g_qc.path[0].proven = EMBED_TRUE;
+        pn_sent(&g_qc.space[level].tx, &PACKET);
+        g_qc.space[level].discarded = gone;
+        time_is(LONG_MS);
+        // Sec 6.2.1: "An endpoint MUST NOT set its PTO timer for the Application Data packet number space until the
+        // handshake is confirmed."
+        TEST_ASSERT_EQUAL(!gone && level != QUIC_ENC_APP, g_qc.space[level].probe);
+        TEST_ASSERT_EQUAL_UINT8(!gone && level != QUIC_ENC_APP ? 1u : 0u, g_qc.pto_count);
     }
-
-    init_conn(&g_qc, &cb);
-    g_qc.pto_armed = EMBED_TRUE;
-    g_qc.pto_count = 3;
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.timeout_args.now_ms = 1000;
-    QuicConn.on_timeout(g_qc_ctx);
-    TEST_ASSERT_FALSE(g_qc.pto_armed);
-    TEST_ASSERT_EQUAL_UINT8(3, g_qc.pto_count); // only an ACK takes the backoff away
-
-    init_conn(&g_qc, &cb);
-    pn_sent(&g_qc.space[QUIC_ENC_APP].tx, 3, (QuicPnContent){.control = CTL_CRYPTO});
-    g_qc.space[QUIC_ENC_APP].discarded = EMBED_TRUE;
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.timeout_args.now_ms = 1000;
-    QuicConn.on_timeout(g_qc_ctx);
-    TEST_ASSERT_FALSE(g_qc.pto_armed);
+    // Sec 6.2.2.1: "If no additional data can be sent, the server's PTO timer MUST NOT be armed until datagrams have
+    // been received from the client".
+    init_conn(&g_qc, EMBED_NULL);
+    pn_sent(&g_qc.space[QUIC_ENC_INITIAL].tx, &PACKET);
+    time_is(LONG_MS);
+    TEST_ASSERT_FALSE(g_qc.space[QUIC_ENC_INITIAL].probe);
+    g_qc.path[0].came = 1u;
+    time_is(LONG_MS);
+    TEST_ASSERT_TRUE(g_qc.space[QUIC_ENC_INITIAL].probe);
 }
 
 void test_quic_conn_pto_disarms_when_all_acked()
 {
-    fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
-    QuicInitialSecrets init;
-    QuicPacketKeys apc, aps;
-    complete_handshake(&g_qc, &cb, &init, &apc, &aps, EMBED_SIZEOF(CLIENT_SCID));
-
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.timeout_args.now_ms = 1000;
-    QuicConn.on_timeout(g_qc_ctx);
-    TEST_ASSERT_TRUE(g_qc.pto_armed);
-
-    embed_u8 fr[32];
-    embed_word quic_frame_n = QuicFrame.build_ack(quic_frame_work, fr, EMBED_SIZEOF(fr), 0, 0, 0);
-    embed_word fl = quic_frame_n;
-    embed_u8 dg[256];
-    embed_word dl = build_short(dg, EMBED_SIZEOF(dg), SERVER_SCID, EMBED_SIZEOF(SERVER_SCID), 0, &apc, fr, fl);
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.recv_args.datagram = dg;
-    QuicConnV.recv_args.len = dl;
-    QuicConn.recv(g_qc_ctx);
-    TEST_ASSERT_TRUE(QuicConnV.ok);
-    TEST_ASSERT_EQUAL_INT64(0, g_qc.space[QUIC_ENC_APP].largest_acked);
-
-    g_qc.pto_armed = EMBED_TRUE;
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.timeout_args.now_ms = 2000;
-    QuicConn.on_timeout(g_qc_ctx);
-    TEST_ASSERT_FALSE(g_qc.pto_armed);
-    TEST_ASSERT_EQUAL_UINT8(0, g_qc.pto_count);
-    QuicConn.is_closed(g_qc_ctx);
-    TEST_ASSERT_FALSE(QuicConnV.closed);
+    open_app();
+    while (send_app() > 0u)
+    {
+    }
+    g_qc.pto_count = 3u;
+    recv_ack(0u, g_qc.space[QUIC_ENC_APP].next_pn - 1u, g_qc.space[QUIC_ENC_APP].next_pn - 1u);
+    TEST_ASSERT_EQUAL_UINT8(0u, g_qc.pto_count); // sec 6.2.1: an ACK takes the backoff away
+    time_is(10u * LONG_MS);
+    TEST_ASSERT_EQUAL_UINT8(0u, g_qc.pto_count);
+    TEST_ASSERT_EQUAL_UINT(0u, send_app());
 }
 
 void test_quic_conn_pto_requeues_handshake_done_once()
 {
-    fill();
-    QuicConnCallbacks cb = {on_stream_data, on_hs_done, EMBED_NULL};
-    QuicInitialSecrets init;
-    QuicPacketKeys apc, aps;
-    complete_handshake(&g_qc, &cb, &init, &apc, &aps, EMBED_SIZEOF(CLIENT_SCID));
-    TEST_ASSERT_EQUAL_HEX32(0u, g_qc.control_due & CTL_HANDSHAKE_DONE);
-
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.timeout_args.now_ms = 1000;
-    QuicConn.on_timeout(g_qc_ctx);
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.timeout_args.now_ms = 1000 + PROTOCORE_QUIC_PTO_MS + 1;
-    QuicConn.on_timeout(g_qc_ctx);
-    TEST_ASSERT_EQUAL_HEX32(CTL_HANDSHAKE_DONE, g_qc.control_due & CTL_HANDSHAKE_DONE);
-
-    QuicConnV.bind.b = g_qc_b;
-    QuicConnV.timeout_args.now_ms = g_qc.pto_deadline_ms + 1;
-    QuicConn.on_timeout(g_qc_ctx);
-    TEST_ASSERT_EQUAL_HEX32(CTL_HANDSHAKE_DONE, g_qc.control_due & CTL_HANDSHAKE_DONE);
+    QuicFrameHeader f;
+    open_app();
+    while (send_app() > 0u)
+    {
+    }
+    for (embed_u32 turn = 1u; turn < 4u; turn++)
+    {
+        time_is(turn * LONG_MS);
+        TEST_ASSERT_EQUAL_HEX32(CTL_HANDSHAKE_DONE, g_qc.control_due & CTL_HANDSHAKE_DONE);
+        TEST_ASSERT_TRUE(send_app() > 0u);
+        TEST_ASSERT_TRUE(sent_frame(QUIC_FT_HANDSHAKE_DONE, &f));
+        TEST_ASSERT_EQUAL_UINT(0u, send_app());
+    }
 }
 
 // A send with @p cap octets of room. Returns the length of the datagram.
@@ -4395,34 +4376,56 @@ void test_pn_window_edges()
     TEST_ASSERT_EQUAL_HEX64(1u, g_rx.seen);
 }
 
+// Put a packet of 100 octets into the table.
+static void sends(embed_u64 pn, QuicPnContent has, embed_u32 at_ms)
+{
+    const QuicPnSent packet = {.pn = pn, .has = has, .at_ms = at_ms, .size = 100u};
+    pn_sent(&g_tx, &packet);
+}
+
+// Take the ACK frame, and then the lost packets at the time @p now_ms, where the wait is 100 ms.
+static QuicPnTaken g_acked, g_lost;
+
+static embed_u32 takes(const QuicAckFrame *ack, embed_u32 now_ms)
+{
+    g_acked = (QuicPnTaken){.count = 0u};
+    g_lost = (QuicPnTaken){.count = 0u};
+    pn_acked(&g_tx, ack, &g_acked);
+    return pn_lost(&g_tx, ack->largest, now_ms, 100u, &g_lost);
+}
+
 void test_pn_table_has_room_until_it_is_full()
 {
     space_begin();
     for (embed_u64 pn = 0u; pn < PROTOCORE_QUIC_INFLIGHT; pn++)
     {
         TEST_ASSERT_TRUE(pn_room(&g_tx));
-        pn_sent(&g_tx, pn, stream(0u));
+        sends(pn, stream(0u), 0u);
     }
     TEST_ASSERT_FALSE(pn_room(&g_tx));
-    pn_sent(&g_tx, 99u, stream(7u)); // a full table does not change
+    sends(99u, stream(7u), 0u); // a full table does not change
     TEST_ASSERT_EQUAL_HEX32(1u, pn_waiting(&g_tx).streams);
 }
 
 void test_pn_ack_removes_only_what_it_has()
 {
     space_begin();
-    pn_sent(&g_tx, 0u, stream(0u));
-    pn_sent(&g_tx, 1u, stream(1u));
-    pn_sent(&g_tx, 2u, (QuicPnContent){.control = 4u});
+    sends(0u, stream(0u), 0u);
+    sends(1u, stream(1u), 0u);
+    sends(2u, (QuicPnContent){.control = 4u}, 0u);
+    TEST_ASSERT_EQUAL_UINT32(300u, pn_octets(&g_tx));
     const QuicAckFrame ack = {.largest = 1u};
-    const QuicPnVerdict verdict = pn_acked(&g_tx, &ack);
-    TEST_ASSERT_TRUE(verdict.progress);
-    TEST_ASSERT_EQUAL_HEX32(0u, verdict.lost.streams);
+    TEST_ASSERT_EQUAL_UINT32(100u, takes(&ack, 0u)); // the packet 0 counts as lost in 100 ms
+    TEST_ASSERT_EQUAL_UINT(1u, g_acked.count);
+    TEST_ASSERT_EQUAL_UINT64(1u, g_acked.out[0].pn);
+    TEST_ASSERT_EQUAL_UINT(0u, g_lost.count);
     TEST_ASSERT_EQUAL_HEX32(1u, pn_waiting(&g_tx).streams);
     TEST_ASSERT_EQUAL_HEX32(4u, pn_waiting(&g_tx).control);
+    TEST_ASSERT_EQUAL_UINT32(200u, pn_octets(&g_tx));
 
     // The same ACK again removes nothing.
-    TEST_ASSERT_FALSE(pn_acked(&g_tx, &ack).progress);
+    (void)takes(&ack, 0u);
+    TEST_ASSERT_EQUAL_UINT(0u, g_acked.count);
 }
 
 // Sec 19.3.1: the next range ends at smallest - gap - 2.
@@ -4431,15 +4434,15 @@ void test_pn_ack_ranges()
     space_begin();
     for (embed_u64 pn = 0u; pn < 9u; pn++)
     {
-        pn_sent(&g_tx, pn, stream((embed_u32)pn)); // Explicit cast: nine bits of the mask
+        sends(pn, stream((embed_u32)pn), 0u); // Explicit cast: nine bits of the mask
     }
     // 8 and 7, then 4, then 2 and 1. The packets 6, 5, 3 and 0 are not in a range.
     static const embed_u8 RANGES[4] = {1u, 0u, 0u, 1u};
     const QuicAckFrame ack = {
         .largest = 8u, .range_count = 2u, .first_range = 1u, .ranges = RANGES, .ranges_len = EMBED_SIZEOF(RANGES)};
-    const QuicPnVerdict verdict = pn_acked(&g_tx, &ack);
-    TEST_ASSERT_TRUE(verdict.progress);
-    TEST_ASSERT_EQUAL_HEX32((1u << 5) | (1u << 3) | (1u << 0), verdict.lost.streams); // three or more before 8
+    (void)takes(&ack, 0u);
+    TEST_ASSERT_EQUAL_UINT(5u, g_acked.count);
+    TEST_ASSERT_EQUAL_HEX32((1u << 5) | (1u << 3) | (1u << 0), g_lost.has.streams); // three or more before 8
     TEST_ASSERT_EQUAL_HEX32(1u << 6, pn_waiting(&g_tx).streams);
 }
 
@@ -4462,38 +4465,518 @@ void test_pn_ranges_round_trip()
     for (embed_u64 pn = 0u; pn < 13u; pn++)
     {
         space_begin();
-        pn_sent(&g_tx, pn, stream(0u));
+        sends(pn, stream(0u), 0u);
         embed_bool came = EMBED_FALSE;
         for (embed_word i = 0u; i < 6u; i++)
         {
             came = (embed_bool)(came || CAME[i] == pn);
         }
-        TEST_ASSERT_EQUAL(came, pn_acked(&g_tx, &f.ack).progress);
+        (void)takes(&f.ack, 0u);
+        TEST_ASSERT_EQUAL(came, g_acked.count != 0u);
     }
 }
 
 void test_pn_loss_needs_three_later_packets()
 {
     space_begin();
-    pn_sent(&g_tx, 0u, stream(0u));
+    sends(0u, stream(0u), 0u);
     QuicAckFrame ack = {.largest = 2u};
-    TEST_ASSERT_EQUAL_HEX32(0u, pn_acked(&g_tx, &ack).lost.streams);
-    TEST_ASSERT_EQUAL_HEX32(1u, pn_waiting(&g_tx).streams);
+    (void)takes(&ack, 0u);
+    TEST_ASSERT_EQUAL_UINT(0u, g_lost.count);
     ack.largest = 3u;
-    TEST_ASSERT_EQUAL_HEX32(1u, pn_acked(&g_tx, &ack).lost.streams);
+    TEST_ASSERT_EQUAL_UINT32(0u, takes(&ack, 0u));
+    TEST_ASSERT_EQUAL_HEX32(1u, g_lost.has.streams);
     TEST_ASSERT_EQUAL_HEX32(0u, pn_waiting(&g_tx).streams);
 }
 
-void test_pn_lose_and_forget()
+// RFC 9002 sec 6.1.2: "Once a later packet within the same packet number space has been acknowledged, an endpoint
+// SHOULD declare an earlier packet lost if it was sent a threshold amount of time in the past."
+void test_pn_loss_by_time()
 {
     space_begin();
-    pn_sent(&g_tx, 0u, (QuicPnContent){.streams = 3u, .control = 1u});
-    pn_sent(&g_tx, 1u, (QuicPnContent){.streams = 1u});
-    pn_forget(&g_tx, (QuicPnContent){.streams = 1u});
-    const QuicPnContent left = pn_lose(&g_tx);
-    TEST_ASSERT_EQUAL_HEX32(2u, left.streams);
-    TEST_ASSERT_EQUAL_HEX32(1u, left.control);
-    TEST_ASSERT_EQUAL_HEX32(0u, pn_waiting(&g_tx).streams | pn_waiting(&g_tx).control);
+    sends(0u, stream(0u), 10u);
+    sends(1u, stream(1u), 40u);
+    sends(3u, stream(3u), 0u); // later than the packet with the ACK
+    const QuicAckFrame ack = {.largest = 2u};
+    TEST_ASSERT_EQUAL_UINT32(1u, takes(&ack, 109u));
+    TEST_ASSERT_EQUAL_UINT(0u, g_lost.count);
+    TEST_ASSERT_EQUAL_UINT32(30u, takes(&ack, 110u));
+    TEST_ASSERT_EQUAL_HEX32(1u, g_lost.has.streams);
+    TEST_ASSERT_EQUAL_UINT32(0u, takes(&ack, 140u));
+    TEST_ASSERT_EQUAL_HEX32(2u, g_lost.has.streams);
+    TEST_ASSERT_EQUAL_HEX32(8u, pn_waiting(&g_tx).streams);
+}
+
+void test_pn_forget_keeps_the_packets_in_flight()
+{
+    space_begin();
+    TEST_ASSERT_EQUAL_UINT(PROTOCORE_QUIC_INFLIGHT, pn_oldest(&g_tx));
+    sends(6u, (QuicPnContent){.streams = 3u, .control = 1u}, 0u);
+    sends(5u, stream(0u), 0u);
+    TEST_ASSERT_EQUAL_UINT(1u, pn_oldest(&g_tx));
+    pn_forget(&g_tx, stream(0u));
+    TEST_ASSERT_EQUAL_HEX32(2u, pn_waiting(&g_tx).streams);
+    TEST_ASSERT_EQUAL_HEX32(1u | CTL_BARE, pn_waiting(&g_tx).control);
+    TEST_ASSERT_EQUAL_UINT32(200u, pn_octets(&g_tx));
+}
+
+// ---------------------------------------------------------------------------
+// The path: RFC 9002 sec 5 (its round trip time), sec 6.2 (the Probe Timeout) and sec 7 (its window)
+// ---------------------------------------------------------------------------
+
+static void route_is(embed_u32 rtt_8, embed_u32 var_4, embed_u32 least)
+{
+    TEST_ASSERT_EQUAL_UINT32(rtt_8, g_qc.route.rtt_8);
+    TEST_ASSERT_EQUAL_UINT32(var_4, g_qc.route.var_4);
+    TEST_ASSERT_EQUAL_UINT32(least, g_qc.route.rtt_least);
+}
+
+// Sec 5.3: the first measure sets the two values. The next ones move them by 1/8 and 1/4, without the delay of the
+// client.
+void test_rfc9002_s5_3_the_round_trip_time()
+{
+    open_app();
+    route_begin(&g_qc);
+    TEST_ASSERT_EQUAL_UINT32(333u, g_qc.route.rtt_8 >> 3);
+    route_measure(&g_qc, 100u, 90u);
+    route_is(800u, 200u, 100u);
+    route_measure(&g_qc, 140u, 20u); // 120 without the delay
+    route_is(820u, 168u, 100u);
+    route_measure(&g_qc, 200u,
+                  60u); // sec 5.3: "MUST use the lesser of the acknowledgment delay and the peer's max_ack_delay"
+    route_is(820u - 102u + 175u, 168u - 42u + 64u, 100u);
+    const embed_u32 rtt_8 = g_qc.route.rtt_8;
+    route_measure(&g_qc, 110u, 20u); // sec 5.3: no delay goes off where the value would be below min_rtt
+    TEST_ASSERT_EQUAL_UINT32(rtt_8 - (rtt_8 >> 3) + 110u, g_qc.route.rtt_8);
+    route_measure(&g_qc, 50u, 0u);
+    TEST_ASSERT_EQUAL_UINT32(50u, g_qc.route.rtt_least);
+    route_measure(&g_qc, 0xFFFFFFFFu, 0u);
+    TEST_ASSERT_EQUAL_UINT32(QUIC_RTT_MOST_MS, g_qc.route.rtt_last);
+}
+
+// Sec 5.1: the measure is the time "since the largest acknowledged packet was sent". Sec 6.2.1: PTO = smoothed_rtt +
+// max(4*rttvar, kGranularity) + max_ack_delay.
+void test_rfc9002_s5_1_an_ack_measures_the_path()
+{
+    open_app();
+    route_begin(&g_qc);
+    time_is(1000u);
+    (void)queue_stream(0, "a", 1u, EMBED_FALSE);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    QuicConnV.timeout_args.now_ms = 1040u;
+    recv_ack(0u, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0u);
+    route_is(320u, 80u, 40u);
+    TEST_ASSERT_EQUAL_UINT32(40u + 80u + 25u, pto_base(&g_qc));
+
+    // An ACK of a number that had its ACK before gives no measure.
+    QuicConnV.timeout_args.now_ms = 1900u;
+    recv_ack(1u, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0u);
+    route_is(320u, 80u, 40u);
+
+    // The last packet has only an ACK. Its time counts, because the frame has a new packet that needed an ACK.
+    time_is(2000u);
+    (void)queue_stream(0, "b", 1u, EMBED_FALSE);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    recv_app(2u, PING_ALONE, 1u);
+    QuicConnV.timeout_args.now_ms = 2010u;
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    QuicConnV.timeout_args.now_ms = 2050u;
+    recv_ack(3u, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 1u);
+    TEST_ASSERT_EQUAL_UINT32(40u, g_qc.route.rtt_last);
+}
+
+// Sec 5.3 and RFC 9000 sec 19.3: the delay in the frame has units of 8 microseconds here. A client can give any value,
+// and a value with no sense does not break the sum. RFC 9000 sec 9.4: a packet from the path before gives no measure.
+void test_rfc9002_s5_3_the_delay_of_an_ack()
+{
+    embed_u8 frame[32];
+    open_app();
+    while (send_app() > 0u)
+    {
+    }
+    static const embed_u64 DELAY[2] = {1250u, 0x3FFFFFFFFFFFFFFFull}; // 10 ms, and the largest one
+    static const embed_u32 AFTER[2] = {8u * 100u - 100u + 110u, 8u * 100u - 100u + 95u};
+    for (embed_word i = 0u; i < 2u; i++)
+    {
+        route_begin(&g_qc);
+        route_measure(&g_qc, 100u, 0u);
+        g_qc.route.rtt_least = 50u;
+        const embed_u32 now = 1000u * (embed_u32)(i + 1u); // explicit cast: a small number
+        time_is(now);
+        (void)queue_stream(0, "a", 1u, EMBED_FALSE);
+        TEST_ASSERT_TRUE(send_app() > 0u);
+        QuicConnV.timeout_args.now_ms = now + 120u;
+        const embed_u64 last = g_qc.space[QUIC_ENC_APP].next_pn - 1u;
+        recv_app(i, frame, QuicFrame.build_ack(quic_frame_work, frame, EMBED_SIZEOF(frame), last, DELAY[i], 0u));
+        TEST_ASSERT_EQUAL_UINT32(AFTER[i], g_qc.route.rtt_8);
+    }
+    time_is(5000u);
+    (void)queue_stream(0, "b", 1u, EMBED_FALSE);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    g_qc.now_ms = 5010u;
+    route_begin(&g_qc);
+    QuicConnV.timeout_args.now_ms = 5050u;
+    recv_ack(5u, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0u);
+    TEST_ASSERT_FALSE(g_qc.route.known);
+}
+
+// Sec 6.2: "A PTO timer expiration event does not indicate packet loss and MUST NOT cause prior unacknowledged packets
+// to be marked as lost." The probe has the content of the packet, and the window stays.
+void test_rfc9002_s6_2_a_probe_marks_no_packet_as_lost()
+{
+    QuicFrameHeader f;
+    open_app();
+    recv_first_ack(0u);
+    (void)queue_stream(0, "abc", 3u, EMBED_FALSE);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    const embed_u32 window = g_qc.route.window;
+    const embed_u32 out = in_flight(&g_qc);
+    time_is(LONG_MS);
+    TEST_ASSERT_EQUAL_UINT32(out, in_flight(&g_qc));
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_STREAM, &f));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY("abc", f.stream.data, 3);
+    TEST_ASSERT_TRUE(in_flight(&g_qc) > out);
+    TEST_ASSERT_EQUAL_UINT32(window, g_qc.route.window);
+    TEST_ASSERT_EQUAL_UINT(0u, send_app());
+}
+
+// Sec 6.2.4: "When there is no data to send, the sender SHOULD send a PING". Sec 7.5: "Probe packets MUST NOT be
+// blocked by the congestion controller."
+void test_rfc9002_s6_2_4_a_probe_with_nothing_to_send()
+{
+    QuicFrameHeader f;
+    open_app();
+    while (send_app() > 0u)
+    {
+    }
+    g_qc.space[QUIC_ENC_APP].tx = (QuicPnTx){.sent = {{.pn = 0u}}};
+    g_qc.space[QUIC_ENC_APP].tx.sent[0] = (QuicPnSent){.pn = 0u, .has = {.control = CTL_BARE}, .size = 90000u};
+    time_is(LONG_MS);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_PING, &f));
+    TEST_ASSERT_EQUAL_UINT(0u, send_app());
+
+    // A full table gives the entry of its oldest packet to the probe, and the content of that packet goes out again.
+    for (embed_word i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    {
+        g_qc.space[QUIC_ENC_APP].tx.sent[i] =
+            (QuicPnSent){.pn = i, .has = {.control = i == 0u ? CTL_MAX_DATA : CTL_BARE}, .size = 50u};
+    }
+    time_is(3u * LONG_MS);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_MAX_DATA, &f));
+    for (embed_word i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    {
+        TEST_ASSERT_NOT_EQUAL(0u, g_qc.space[QUIC_ENC_APP].tx.sent[i].pn);
+    }
+}
+
+// Sec 6.1.2: a packet can count as lost by its age, with a timer. The Probe Timeout waits for that timer (sec 6.2.1).
+void test_rfc9002_s6_1_2_the_timer_of_a_loss()
+{
+    QuicFrameHeader f;
+    open_app();
+    while (send_app() > 0u)
+    {
+    }
+    recv_ack(0u, g_qc.space[QUIC_ENC_APP].next_pn - 1u, g_qc.space[QUIC_ENC_APP].next_pn - 1u);
+    route_begin(&g_qc);
+    route_measure(&g_qc, 80u, 0u);
+    time_is(1000u);
+    (void)queue_stream(0, "a", 1u, EMBED_FALSE);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    recv_app(1u, PING_ALONE, 1u);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    QuicConnV.timeout_args.now_ms = 1080u;
+    recv_ack(2u, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0u); // the ACK of the later packet
+    TEST_ASSERT_TRUE(g_qc.space[QUIC_ENC_APP].loss_armed);
+    time_is(1089u);
+    TEST_ASSERT_EQUAL_UINT(0u, send_app());
+    time_is(1090u); // 9/8 of 80 ms
+    TEST_ASSERT_EQUAL_UINT8(0u, g_qc.pto_count);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_STREAM, &f));
+    TEST_ASSERT_FALSE(g_qc.space[QUIC_ENC_APP].loss_armed);
+}
+
+// Sec 7.2: the window starts at ten datagrams, and at 14720 octets at most. Sec 7.3.1: "the congestion window increases
+// by the number of bytes acknowledged". Sec 7.3.2: a loss halves it one time in a recovery period.
+void test_rfc9002_s7_3_the_window()
+{
+    open_app();
+    QuicRoute *const route = &g_qc.route;
+    g_qc.now_ms = 100u;
+    route_begin(&g_qc);
+    TEST_ASSERT_EQUAL_UINT32(10u * PROTOCORE_QUIC_MAX_DATAGRAM, route->window);
+    route->window = 4000u;
+    QuicPnSent packet = {.pn = 1u, .at_ms = 150u, .size = 1000u};
+    window_grow(route, &packet, EMBED_FALSE); // sec 7.8: "When bytes in flight is smaller than the congestion window"
+    TEST_ASSERT_EQUAL_UINT32(4000u, route->window);
+    window_grow(route, &packet, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT32(5000u, route->window);
+    packet.at_ms = 99u; // a packet of the path before
+    window_grow(route, &packet, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT32(5000u, route->window);
+
+    QuicPnTaken lost = {.out = {{.pn = 2u, .at_ms = 160u}}, .count = 1u};
+    g_qc.now_ms = 200u;
+    route->window = 8000u;
+    window_shrink(&g_qc, &lost, EMBED_FALSE);
+    TEST_ASSERT_EQUAL_UINT32(4000u, route->window);
+    TEST_ASSERT_EQUAL_UINT32(4000u, route->threshold);
+    lost.out[0].at_ms = 190u; // it went out before the recovery period
+    window_shrink(&g_qc, &lost, EMBED_FALSE);
+    TEST_ASSERT_EQUAL_UINT32(4000u, route->window);
+    packet.at_ms = 200u;
+    window_grow(route, &packet, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT32(4000u, route->window);
+
+    // Sec 7.3.3: "at most one maximum datagram size for each congestion window that is acknowledged"
+    packet.at_ms = 201u;
+    for (embed_u32 i = 0u; i < 3u; i++)
+    {
+        window_grow(route, &packet, EMBED_TRUE);
+        TEST_ASSERT_EQUAL_UINT32(4000u, route->window);
+    }
+    window_grow(route, &packet, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT32(4000u + PROTOCORE_QUIC_MAX_DATAGRAM, route->window);
+
+    // Sec 7.2: the window has two datagrams at least. The table of the packets gives the largest one.
+    lost.out[0].at_ms = 300u;
+    g_qc.now_ms = 310u;
+    route->window = 3000u;
+    window_shrink(&g_qc, &lost, EMBED_FALSE);
+    TEST_ASSERT_EQUAL_UINT32(2u * PROTOCORE_QUIC_MAX_DATAGRAM, route->window);
+    route->window = QUIC_WINDOW_MOST;
+    route->threshold = 0xFFFFFFFFu;
+    packet.at_ms = 400u;
+    window_grow(route, &packet, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT32(QUIC_WINDOW_MOST, route->window);
+    lost.out[0].at_ms = 50u; // a loss of the path before
+    g_qc.now_ms = 500u;
+    route->recovers = EMBED_FALSE;
+    window_shrink(&g_qc, &lost, EMBED_FALSE);
+    TEST_ASSERT_EQUAL_UINT32(QUIC_WINDOW_MOST, route->window);
+}
+
+// Sec 7: "An endpoint MUST NOT send a packet if it would cause bytes_in_flight to be larger than the congestion
+// window". An ACK alone does not count.
+void test_rfc9002_s7_new_data_waits_for_the_window()
+{
+    static char big[1300];
+    QuicFrameHeader f;
+    open_app();
+    while (send_app() > 0u)
+    {
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = big, .val = 'a', .bytes = EMBED_SIZEOF(big));
+    g_qc.route.window = 2u * PROTOCORE_QUIC_MAX_DATAGRAM;
+    (void)queue_stream(0, big, EMBED_SIZEOF(big), EMBED_FALSE);
+    TEST_ASSERT_TRUE(send_app() > 1300u);
+    (void)queue_stream(0, "b", 1u, EMBED_FALSE);
+    TEST_ASSERT_EQUAL_UINT(0u, send_app());
+    TEST_ASSERT_TRUE(in_flight(&g_qc) <= g_qc.route.window);
+    recv_app(0u, PING_ALONE, 1u);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_ACK, &f));
+    TEST_ASSERT_FALSE(sent_frame(QUIC_FT_STREAM, &f));
+    recv_ack(1u, g_qc.space[QUIC_ENC_APP].next_pn - 1u, g_qc.space[QUIC_ENC_APP].next_pn - 1u);
+    TEST_ASSERT_TRUE(send_app() > 0u);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_STREAM, &f));
+    TEST_ASSERT_EQUAL_UINT64(1300u, f.stream.offset);
+}
+
+// The example of sec 7.6.3: the timeout is 2, and the client got none of the packets from 1 to 8. The time between them
+// is 7, and that is more than 3 times 2.
+void test_rfc9002_s7_6_persistent_congestion()
+{
+    open_app();
+    g_qc.tls.peer.max_ack_delay = 0u;
+    route_begin(&g_qc);
+    g_qc.route.known = EMBED_TRUE;
+    g_qc.route.known_ms = 0u;
+    g_qc.route.rtt_8 = 8000u;
+    g_qc.route.var_4 = 1000u;
+    g_qc.now_ms = 12200u;
+    TEST_ASSERT_EQUAL_UINT32(2000u, pto_base(&g_qc));
+    QuicPnTaken lost = {.out = {{.at_ms = 1000u}, {.at_ms = 5000u}, {.at_ms = 8000u}}, .count = 3u};
+    QuicPnTaken acked = {.out = {{.at_ms = 12000u}}, .count = 1u};
+    TEST_ASSERT_TRUE(route_is_dead(&g_qc, &lost, &acked, EMBED_TRUE, 0u));
+    // Sec 7.6.2: "none of the packets sent between the send times of these two packets are acknowledged"
+    acked.out[0].at_ms = 2000u;
+    TEST_ASSERT_FALSE(route_is_dead(&g_qc, &lost, &acked, EMBED_TRUE, 0u));
+    acked.out[0].at_ms = 12000u;
+    TEST_ASSERT_FALSE(route_is_dead(&g_qc, &lost, &acked, EMBED_TRUE, 2000u));
+    lost.out[2].at_ms = 7000u; // 6 is not more than 6
+    TEST_ASSERT_FALSE(route_is_dead(&g_qc, &lost, &acked, EMBED_FALSE, 0u));
+    lost.out[2].at_ms = 8000u;
+    g_qc.route.known_ms = 1001u; // "a prior RTT sample existed when these two packets were sent"
+    TEST_ASSERT_FALSE(route_is_dead(&g_qc, &lost, &acked, EMBED_FALSE, 0u));
+    lost.count = 0u;
+    TEST_ASSERT_FALSE(route_is_dead(&g_qc, &lost, &acked, EMBED_FALSE, 0u));
+
+    // "the sender's congestion window MUST be reduced to the minimum congestion window"
+    lost.count = 1u;
+    g_qc.route.rtt_least = 5u;
+    g_qc.route.rtt_last = 700u;
+    window_shrink(&g_qc, &lost, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT32(2u * PROTOCORE_QUIC_MAX_DATAGRAM, g_qc.route.window);
+    TEST_ASSERT_EQUAL_UINT32(700u, g_qc.route.rtt_least);
+}
+
+// The octet at the offset @p at of the long answer.
+static char octet_at(embed_u64 at)
+{
+    return (char)('a' + (at * 7u + (at >> 9)) % 26u); // explicit cast: a letter
+}
+
+// One datagram on its way to the client.
+typedef struct
+{
+    embed_u32 due_ms;
+    embed_u8 plain[PROTOCORE_QUIC_MAX_DATAGRAM];
+    embed_word len;
+    embed_u64 pn;
+    embed_bool used;
+} OnTheWay;
+
+// A long answer goes over a path of 40 ms, which loses one packet in @p one_in in each direction. The client takes each
+// octet in its place and acknowledges what came. The result is the time of the transfer, in milliseconds.
+static embed_u32 long_answer(embed_u64 octets, embed_u32 one_in, embed_u32 seed)
+{
+    static OnTheWay way[64];
+    static embed_u8 have[25600]; // one bit for each octet
+    embed_u64 put = 0u;
+    embed_u64 whole = 0u;
+    embed_u64 client_pn = 1u;
+    embed_bool fin = EMBED_FALSE;
+    QuicPnRx came = {.largest = 0u};
+    g_client_largest = 0u;
+    QuicConnV.timeout_args.now_ms = 0u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = way, .val = 0u, .bytes = EMBED_SIZEOF(way));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = have, .val = 0u, .bytes = EMBED_SIZEOF(have));
+    open_app();
+    recv_stream(0u, 0u, 0u, "GET", 3u, EMBED_TRUE);
+    g_qc.tx_limit = octets;
+    entry_of(0u)->tx_limit = octets;
+    for (embed_u32 now = 0u; now < 600000u; now += 5u)
+    {
+        QuicFrameHeader f;
+        embed_bool news = EMBED_FALSE;
+        for (embed_word i = 0u; i < 64u; i++)
+        {
+            if (!way[i].used || way[i].due_ms > now)
+            {
+                continue;
+            }
+            way[i].used = EMBED_FALSE;
+            pn_came(&came, way[i].pn);
+            g_client_largest = came.largest;
+            news = EMBED_TRUE;
+            for (embed_word off = 0u; off < way[i].len;)
+            {
+                const embed_word n = QuicFrame.parse(quic_frame_work, way[i].plain + off, way[i].len - off, &f);
+                TEST_ASSERT_TRUE(n > 0u);
+                off += n;
+                if (f.type < QUIC_FT_STREAM || f.type > QUIC_FT_STREAM + 7u)
+                {
+                    continue;
+                }
+                fin = (embed_bool)(fin || (f.type & 1u) != 0u);
+                for (embed_u64 k = 0u; k < f.stream.length; k++)
+                {
+                    const embed_u64 at = f.stream.offset + k;
+                    TEST_ASSERT_TRUE(at < octets);
+                    TEST_ASSERT_EQUAL_UINT8(octet_at(at), f.stream.data[k]);
+                    whole += (have[at >> 3] >> (at & 7u)) & 1u ? 0u : 1u;
+                    have[at >> 3] |= (embed_u8)(1u << (at & 7u)); // explicit cast: one bit
+                }
+            }
+        }
+        if (whole == octets && fin)
+        {
+            TEST_ASSERT_FALSE(g_qc.close_queued);
+            return now;
+        }
+        time_is(now);
+        seed = seed * 1103515245u + 12345u;
+        if (news && (one_in == 0u || (seed >> 16) % one_in != 0u))
+        {
+            embed_u8 frame[64];
+            recv_app(client_pn, frame,
+                     QuicFrame.build_ack_ranges(quic_frame_work, frame, EMBED_SIZEOF(frame), came.largest, came.seen));
+        }
+        client_pn++;
+        while (put < octets)
+        {
+            char part[512];
+            embed_word n = 0u;
+            for (; n < EMBED_SIZEOF(part) && put + n < octets; n++)
+            {
+                part[n] = octet_at(put + n);
+            }
+            const embed_word took = queue_stream(0u, part, n, (embed_bool)(put + n == octets));
+            put += took;
+            if (took < n)
+            {
+                break;
+            }
+        }
+        for (embed_u64 pn = g_qc.space[QUIC_ENC_APP].next_pn; send_app() > 0u; pn = g_qc.space[QUIC_ENC_APP].next_pn)
+        {
+            TEST_ASSERT_TRUE(in_flight(&g_qc) <= QUIC_WINDOW_MOST);
+            seed = seed * 1103515245u + 12345u;
+            if (one_in != 0u && (seed >> 16) % one_in == 0u)
+            {
+                continue;
+            }
+            embed_word i = 0u;
+            while (way[i].used)
+            {
+                i++;
+                TEST_ASSERT_TRUE(i < 64u);
+            }
+            way[i] = (OnTheWay){.due_ms = now + 40u, .len = g_plain_len, .pn = pn, .used = EMBED_TRUE};
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = way[i].plain, .src = g_plain, .bytes = g_plain_len);
+        }
+    }
+    TEST_FAIL_MESSAGE("the answer did not come to its end");
+    return 0u;
+}
+
+// Each octet of a long answer comes to the client, with no loss, with some, and with one packet in four lost.
+void test_a_long_answer_over_a_path_with_losses()
+{
+    static const embed_u32 ONE_IN[4] = {0u, 50u, 10u, 4u};
+    static const embed_u32 MOST_MS[4] = {4000u, 5000u, 10000u, 60000u};
+    for (embed_word i = 0u; i < 4u; i++)
+    {
+        for (embed_u32 seed = 1u; seed < (i == 0u ? 2u : 6u); seed++)
+        {
+            TEST_ASSERT_TRUE(long_answer(200000u, ONE_IN[i], seed) <= MOST_MS[i]);
+        }
+    }
+}
+
+// RFC 9000 sec 9.4: "an endpoint MUST immediately reset the congestion controller and round-trip time estimator for the
+// new path to initial values [...] unless the only change in the peer's address is its port number."
+void test_s9_4_a_new_address_starts_the_measures_again()
+{
+    for (embed_word same = 0u; same < 2u; same++)
+    {
+        embed_u8 asked[8];
+        open_app();
+        g_away = same != 0u ? HOME : (QuicPeer){.ip = "192.0.2.7", .port = 6000u};
+        g_away.port = 6000u;
+        g_qc.route.window = 5000u;
+        recv_away(0u, PING_ALONE, 1u, EMBED_TRUE);
+        TEST_ASSERT_TRUE(questions(&g_away, asked) > 0u);
+        answer(1u, asked, EMBED_TRUE);
+        TEST_ASSERT_EQUAL_UINT8(1u, g_qc.path_good);
+        TEST_ASSERT_EQUAL_UINT32(same != 0u ? 5000u : QUIC_WINDOW_START, g_qc.route.window);
+        TEST_ASSERT_EQUAL(same != 0u, g_qc.route.known);
+    }
 }
 
 // The bytes that the buffer of stream @p id takes now.
@@ -4565,7 +5048,7 @@ void test_quic_conn_a_loss_after_the_buffer_moved(void)
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.timeout_args.now_ms = 1000;
     QuicConn.on_timeout(g_qc_ctx);
-    QuicConnV.timeout_args.now_ms = 1000 + PROTOCORE_QUIC_PTO_MS + 1;
+    QuicConnV.timeout_args.now_ms = 1000 + LONG_MS + 1;
     QuicConn.on_timeout(g_qc_ctx);
     TEST_ASSERT_TRUE(send_app() > 0);
     TEST_ASSERT_TRUE(sent_frame(QUIC_FT_STREAM, &f));
@@ -4754,11 +5237,11 @@ void test_rfc9001_s6_2_the_server_follows_a_key_update()
             TEST_ASSERT_TRUE(send_app() > 0u);
         }
         time_is(now);
-        time_is(now + 3u * PROTOCORE_QUIC_PTO_MS - 1u);
+        time_is(now + 3u * pto_base(&g_qc) - 1u);
         TEST_ASSERT_TRUE(g_qc.phase_old);
-        time_is(now + 3u * PROTOCORE_QUIC_PTO_MS);
+        time_is(now + 3u * pto_base(&g_qc));
         TEST_ASSERT_FALSE(g_qc.phase_old);
-        now += 10u * PROTOCORE_QUIC_PTO_MS;
+        now += 10u * LONG_MS;
     }
     TEST_ASSERT_FALSE(g_qc.close_queued);
     TEST_ASSERT_EQUAL_UINT64(0u, g_qc.open_failed);
@@ -4802,7 +5285,7 @@ void test_rfc9001_s6_6_the_server_updates_before_the_limit()
     keys_move(g_server_secret, &g_aps);
     ping_gets_ack(13u, 1u); // The client still has the old phase.
     time_is(1000u);
-    time_is(1000u + 100u * PROTOCORE_QUIC_PTO_MS);
+    time_is(1000u + 100u * LONG_MS);
     TEST_ASSERT_TRUE(g_qc.phase_old);
     ping_gets_ack(14u, 1u);
     keys_move(g_client_secret, &g_apc);

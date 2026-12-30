@@ -45,9 +45,6 @@ EMBED_BEGIN_DECLS
 #endif
 /** @brief The octets of a datagram with an Initial packet, at least (RFC 9000 sec 14.1). */
 #define PROTOCORE_QUIC_INITIAL_MIN 1200u
-#ifndef PROTOCORE_QUIC_PTO_MS
-#define PROTOCORE_QUIC_PTO_MS 1000 ///< the first Probe Timeout; each one after it doubles (RFC 9002 sec 6.2)
-#endif
 
 // A connection uses two spans of the caller. protocore_config.h has the size of each, and adds it to an arena. The
 // context takes PROTOCORE_QUIC_CONN_CTX_BORROW secure bytes, because the TLS handshake in it is key material. The
@@ -193,6 +190,8 @@ typedef struct
  *                                      whether the connection closed on this side or on the other
  * @var QuicConnVars::idle
  *                                      after on_timeout: the idle time passed, and the connection ends with no packet
+ * @var QuicConnVars::pto_ms
+ *                                      after on_timeout: the Probe Timeout of the path (RFC 9002 sec 6.2.1)
  * @var QuicConnNs::init
  *                                    open a server connection from the client's first Initial
  * @var QuicConnNs::callbacks
@@ -249,6 +248,7 @@ typedef struct
     embed_bool established;
     embed_bool closed;
     embed_bool idle;
+    embed_u32 pto_ms;
 } QuicConnVars;
 
 /** @brief The operands and the outcome. */

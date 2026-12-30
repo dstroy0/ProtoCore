@@ -843,15 +843,15 @@
 // One for each connection. It comes from the persistent end, and thus it lasts as long as the connection.
 //
 // The first term has the TLS handshake and the packet keys: two sets for the packets of the client, one for each key
-// phase. A stream takes 88 bytes, and each packet in flight takes 16 in each packet number space. The QuicTls inside it
+// phase. A stream takes 88 bytes, and each packet in flight takes 24 in each packet number space. The QuicTls inside it
 // carries ks_store (TLS13_KS_BORROW) and two transcript contexts (TLS13_TRANSCRIPT_BORROW each). Thus it tracks both. A
 // static_assert in quic_conn.c proves it against EMBED_SIZEOF(QuicConnCtx).
 //
 // The key share of ML-KEM-768 makes the context larger by 2288 bytes.
 #ifndef PROTOCORE_QUIC_CONN_CTX_BORROW
 #define PROTOCORE_QUIC_CONN_CTX_BORROW                                                                                 \
-    (14144u + (PROTOCORE_ENABLE_PQC_KEX ? 2304u : 0u) + (embed_word)PROTOCORE_QUIC_MAX_STREAMS * 88u +                 \
-     3u * (embed_word)PROTOCORE_QUIC_INFLIGHT * 16u)
+    (14272u + (PROTOCORE_ENABLE_PQC_KEX ? 2304u : 0u) + (embed_word)PROTOCORE_QUIC_MAX_STREAMS * 88u +                 \
+     3u * (embed_word)PROTOCORE_QUIC_INFLIGHT * 24u)
 #endif
 
 // The load of the RSA host key of SSH: the private exponent for the life of the program, and the DER during its parse.

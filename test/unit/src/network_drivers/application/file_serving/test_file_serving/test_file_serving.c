@@ -595,7 +595,7 @@ void test_serve_static_inm_non_matching_forms()
     feed_and_handle(0, "GET /p.html HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP,
-        .other = ("ETag: \"f-3e8\""), .other_cap = MMGR_CARCER_MAX)));
+        .other = ("ETag: \"f-3e8-0\""), .other_cap = MMGR_CARCER_MAX)));
 
     static const char *misses[] = {
         "\"nope\",",
@@ -605,7 +605,7 @@ void test_serve_static_inm_non_matching_forms()
         "\"unterminated",
         "\"f-3e9\"",
         // The comma and the tag behind it are text of the first tag
-        "\042a, \042f-3e8\042",
+        "\042a, \042f-3e8-0\042",
     };
     for (embed_word i = 0; i < EMBED_SIZEOF(misses) / EMBED_SIZEOF(misses[0]); i++)
     {
@@ -630,7 +630,7 @@ void test_serve_static_inm_non_matching_forms()
     }
 
     rearm(0);
-    feed_and_handle(0, "GET /p.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: W/\"f-3e8\"\r\n\r\n");
+    feed_and_handle(0, "GET /p.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: W/\"f-3e8-0\"\r\n\r\n");
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP,
         .other = ("304 Not Modified"), .other_cap = MMGR_CARCER_MAX)));
@@ -804,7 +804,7 @@ void test_inm_leading_ows_still_matches()
     push_str(0, "GET /p.html HTTP/1.1\r\nHost: x\r\n\r\n");
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
-    inject_header(0, "If-None-Match", " \t\"f-3e8\"");
+    inject_header(0, "If-None-Match", " \t\"f-3e8-0\"");
     handle();
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP,
@@ -820,7 +820,7 @@ void test_inm_list_separators_reach_later_tag()
     FileServingV.serve_static_args.file_sys = g_fs;
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
-    feed_and_handle(0, "GET /p.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: , \"a\" , \"f-3e8\"\r\n\r\n");
+    feed_and_handle(0, "GET /p.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: , \"a\" , \"f-3e8-0\"\r\n\r\n");
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP,
         .other = ("304 Not Modified"), .other_cap = MMGR_CARCER_MAX)));
@@ -836,7 +836,7 @@ void test_rfc9110_a_tag_with_a_comma_is_one_tag()
     FileServingV.serve_static_args.file_sys = g_fs;
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
-    feed_and_handle(0, "GET /p.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"a,b\", \"f-3e8\"\r\n\r\n");
+    feed_and_handle(0, "GET /p.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"a,b\", \"f-3e8-0\"\r\n\r\n");
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP,
         .other = ("304 Not Modified"), .other_cap = MMGR_CARCER_MAX)));
@@ -853,7 +853,7 @@ void test_conditional_304_carries_cors_block()
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
 
-    feed_and_handle(0, "GET /p.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"f-3e8\"\r\n\r\n");
+    feed_and_handle(0, "GET /p.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"f-3e8-0\"\r\n\r\n");
     const char *out = tcp_captured();
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
@@ -863,7 +863,7 @@ void test_conditional_304_carries_cors_block()
         .other = ("Access-Control-Allow-Origin: *\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                           .other = ("ETag: \"f-3e8\""), .other_cap = MMGR_CARCER_MAX)));
+                                           .other = ("ETag: \"f-3e8-0\""), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
                                            .other = ("123456789012345"), .other_cap = MMGR_CARCER_MAX)));
@@ -1027,10 +1027,10 @@ void test_rfc9110_s13_1_5_a_range_is_for_the_file_of_its_if_range(void)
         const char *value;
         const char *status;
     } ROWS[] = {
-        {"\"a-2ebc98a1\"", "206 Partial Content"},
+        {"\"a-2ebc98a1-0\"", "206 Partial Content"},
         {CHANGE_DATE, "206 Partial Content"},
-        {"\"a-2ebc98a2\"", "200 OK"},
-        {"W/\"a-2ebc98a1\"", "200 OK"},
+        {"\"a-2ebc98a2-0\"", "200 OK"},
+        {"W/\"a-2ebc98a1-0\"", "200 OK"},
         {"Sun, 06 Nov 1994 08:49:38 GMT", "200 OK"},
         {"", "200 OK"},
     };
@@ -1047,11 +1047,11 @@ void test_rfc9110_s13_1_5_a_range_is_for_the_file_of_its_if_range(void)
     TEST_ASSERT_TRUE(answer_has("\r\n\r\n456"));
 
     // The tag of a file with no time does not change with the file. Thus no part of it goes out for an If-Range.
-    ask_with("GET /undated.bin HTTP/1.1\r\nRange: bytes=4-6\r\nIf-Range: ", "\"a-0\"");
+    ask_with("GET /undated.bin HTTP/1.1\r\nRange: bytes=4-6\r\nIf-Range: ", "\"a-0-0\"");
     TEST_ASSERT_TRUE(answer_has("200 OK"));
 
     // Sec 13.2.2: the If-None-Match comes before the Range
-    ask_with("GET /part.bin HTTP/1.1\r\nRange: bytes=4-6\r\nIf-None-Match: ", "\"a-2ebc98a1\"");
+    ask_with("GET /part.bin HTTP/1.1\r\nRange: bytes=4-6\r\nIf-None-Match: ", "\"a-2ebc98a1-0\"");
     TEST_ASSERT_TRUE(answer_has("304 Not Modified"));
     TEST_ASSERT_FALSE(answer_has("Content-Range"));
     ask_with("GET /part.bin HTTP/1.1\r\nRange: ", "bytes=90-");
@@ -1123,7 +1123,7 @@ void test_rfc9110_s12_5_3_the_gzip_form_goes_to_a_client_that_takes_it(void)
         ask_with("GET /app.js HTTP/1.1\r\nAccept-Encoding: ", ROWS[row].value);
         TEST_ASSERT_EQUAL_MESSAGE(ROWS[row].gzip, answer_has("Content-Encoding: gzip\r\n"), ROWS[row].value);
         TEST_ASSERT_TRUE(answer_has(ROWS[row].gzip ? "the gzip form!" : "the plain text"));
-        TEST_ASSERT_TRUE(answer_has(ROWS[row].gzip ? "ETag: \"e-2ebc98a1-gz\"\r\n" : "ETag: \"e-2ebc98a1\"\r\n"));
+        TEST_ASSERT_TRUE(answer_has(ROWS[row].gzip ? "ETag: \"e-2ebc98a1-0-gz\"\r\n" : "ETag: \"e-2ebc98a1-0\"\r\n"));
         TEST_ASSERT_TRUE(answer_has("Vary: Accept-Encoding\r\n"));
     }
     // A handler that names its file makes no choice

@@ -51,7 +51,22 @@ enum
 //
 // An endpoint sends the content of a lost packet again (RFC 9000 sec 13.3). QuicPnTx keeps, for each packet that
 // elicits an ACK, what the packet had. An ACK or a loss thus gives the streams and the control frames that it is about.
-// A full table stops new data. That bounds the packets in flight, as a congestion window does (RFC 9002 sec 7).
+// The congestion window of RFC 9002 sec 7 bounds the octets in flight, and the table has room for the largest window.
+
+// The control frames of the connection that go out again after a loss, one bit each in QuicPnContent.
+enum
+{
+    CTL_CRYPTO = 1u << 0,
+    CTL_HANDSHAKE_DONE = 1u << 1,
+    CTL_MAX_DATA = 1u << 2,
+    CTL_MAX_STREAMS_BIDI = 1u << 3,
+    CTL_MAX_STREAMS_UNI = 1u << 4,
+    CTL_RETIRE_ID = 1u << 5 ///< the first of QUIC_RETIRES frames, one bit each
+};
+
+// The packet needs an ACK, and a loss of it has nothing to send again. An enumerator is an int, and it has no room for
+// this bit.
+#define CTL_BARE 0x80000000u
 
 // RFC 9002 sec 6.1.1: an ACK of a packet this much later shows that a packet got lost.
 #define PN_REORDER 3u
@@ -75,6 +90,8 @@ typedef struct
 {
     embed_u64 pn;
     QuicPnContent has; ///< zero in the two members is a free entry
+    embed_u32 at_ms;   ///< when it went out
+    embed_u32 size;    ///< its octets in the datagram
 } QuicPnSent;
 
 // The sent packets of one number space that wait for an ACK. All zero is an empty table.
@@ -83,12 +100,13 @@ typedef struct
     QuicPnSent sent[PROTOCORE_QUIC_INFLIGHT];
 } QuicPnTx;
 
-// What one ACK frame did.
+// The packets that one step took out of the table: the ones with an ACK, or the lost ones.
 typedef struct
 {
-    embed_bool progress; ///< it acknowledged a packet that waited
-    QuicPnContent lost;  ///< what the packets had that it shows as lost
-} QuicPnVerdict;
+    QuicPnSent out[PROTOCORE_QUIC_INFLIGHT];
+    embed_word count;
+    QuicPnContent has; ///< the union of what they had
+} QuicPnTaken;
 
 // The numbers that QuicPnRx keeps: the largest one, and 63 before it.
 #define RX_WINDOW 64u
@@ -147,14 +165,14 @@ static embed_bool pn_room(const QuicPnTx *tx)
     return EMBED_FALSE;
 }
 
-// Note the sent packet @p pn. The build of a packet examines pn_room first.
-static void pn_sent(QuicPnTx *tx, embed_u64 pn, QuicPnContent has)
+// Note a sent packet. The build of a packet makes room for it first.
+static void pn_sent(QuicPnTx *tx, const QuicPnSent *packet)
 {
     for (embed_word i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
     {
         if (!taken(&tx->sent[i]))
         {
-            tx->sent[i] = (QuicPnSent){.pn = pn, .has = has};
+            tx->sent[i] = *packet;
             return;
         }
     }
@@ -189,29 +207,50 @@ static embed_bool in_ranges(const QuicAckFrame *ack, embed_u64 pn)
     return (embed_bool)(pn >= low && pn <= high);
 }
 
-// Take an ACK frame: remove what it acknowledges, and what it shows as lost.
-static QuicPnVerdict pn_acked(QuicPnTx *tx, const QuicAckFrame *ack)
+// Move the entry @p i of the table to the packets that a step took.
+static void pn_take(QuicPnTx *tx, embed_word i, QuicPnTaken *into)
 {
-    QuicPnVerdict verdict = {.progress = EMBED_FALSE};
+    into->out[into->count] = tx->sent[i];
+    into->has = join(into->has, tx->sent[i].has);
+    into->count++;
+    tx->sent[i] = (QuicPnSent){.pn = 0u};
+}
+
+// Take the packets that the ACK frame acknowledges.
+static void pn_acked(QuicPnTx *tx, const QuicAckFrame *ack, QuicPnTaken *acked)
+{
     for (embed_word i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
     {
-        QuicPnSent *const entry = &tx->sent[i];
-        if (!taken(entry))
+        if (taken(&tx->sent[i]) && in_ranges(ack, tx->sent[i].pn))
+        {
+            pn_take(tx, i, acked);
+        }
+    }
+}
+
+// Take the lost packets (RFC 9002 sec 6.1). The packet @p largest has an ACK. A packet counts as lost where it went out
+// three numbers before that one, or where it is @p wait_ms old. The result is the time until the next loss, or 0.
+static embed_u32 pn_lost(QuicPnTx *tx, embed_u64 largest, embed_u32 now_ms, embed_u32 wait_ms, QuicPnTaken *lost)
+{
+    embed_u32 next = 0u;
+    for (embed_word i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    {
+        const QuicPnSent *const entry = &tx->sent[i];
+        if (!taken(entry) || entry->pn > largest)
         {
             continue;
         }
-        if (in_ranges(ack, entry->pn))
+        const embed_u32 age = now_ms - entry->at_ms;
+        if (largest - entry->pn >= PN_REORDER || age >= wait_ms)
         {
-            verdict.progress = EMBED_TRUE;
-            *entry = (QuicPnSent){.pn = 0u};
+            pn_take(tx, i, lost);
         }
-        else if (ack->largest >= PN_REORDER && entry->pn <= ack->largest - PN_REORDER)
+        else
         {
-            verdict.lost = join(verdict.lost, entry->has);
-            *entry = (QuicPnSent){.pn = 0u};
+            next = next == 0u || wait_ms - age < next ? wait_ms - age : next;
         }
     }
-    return verdict;
+    return next;
 }
 
 // The union of what the packets in the table have.
@@ -225,34 +264,60 @@ static QuicPnContent pn_waiting(const QuicPnTx *tx)
     return all;
 }
 
-// Remove every packet as lost, and give the union of what they had.
-static QuicPnContent pn_lose(QuicPnTx *tx)
+// The octets that wait for an ACK.
+static embed_u32 pn_octets(const QuicPnTx *tx)
 {
-    const QuicPnContent all = pn_waiting(tx);
-    *tx = (QuicPnTx){.sent = {{.pn = 0u}}};
+    embed_u32 all = 0u;
+    for (embed_word i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    {
+        all += taken(&tx->sent[i]) ? tx->sent[i].size : 0u;
+    }
     return all;
 }
 
-// Remove the bits of @p has from every packet. A packet with no bit left is free.
+// The entry of the oldest packet, or PROTOCORE_QUIC_INFLIGHT where the table is empty. A packet with content that can
+// go out again comes before one with none.
+static embed_word pn_oldest(const QuicPnTx *tx)
+{
+    embed_word oldest = PROTOCORE_QUIC_INFLIGHT;
+    embed_bool full = EMBED_FALSE;
+    for (embed_word i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    {
+        const QuicPnSent *const entry = &tx->sent[i];
+        const embed_bool has = (embed_bool)((entry->has.streams | (entry->has.control & ~CTL_BARE)) != 0u);
+        if (taken(entry) &&
+            (oldest == PROTOCORE_QUIC_INFLIGHT || (has && !full) || (has == full && entry->pn < tx->sent[oldest].pn)))
+        {
+            oldest = i;
+            full = has;
+        }
+    }
+    return oldest;
+}
+
+// The streams of the packets from the number @p from on.
+static embed_u32 pn_streams_from(const QuicPnTx *tx, embed_u64 from)
+{
+    embed_u32 all = 0u;
+    for (embed_word i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    {
+        all |= tx->sent[i].pn >= from ? tx->sent[i].has.streams : 0u;
+    }
+    return all;
+}
+
+// Remove the bits of @p has from every packet. A packet with no other bit stays in flight (RFC 9002 sec 2).
 static void pn_forget(QuicPnTx *tx, QuicPnContent has)
 {
     for (embed_word i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
     {
-        tx->sent[i].has.streams &= ~has.streams;
-        tx->sent[i].has.control &= ~has.control;
+        QuicPnContent *const entry = &tx->sent[i].has;
+        const embed_bool was = taken(&tx->sent[i]);
+        entry->streams &= ~has.streams;
+        entry->control &= ~has.control;
+        entry->control |= was ? CTL_BARE : 0u; // it stays in the table
     }
 }
-
-// The control frames of the connection that go out again after a loss, one bit each in QuicPnContent.
-enum
-{
-    CTL_CRYPTO = 1u << 0,
-    CTL_HANDSHAKE_DONE = 1u << 1,
-    CTL_MAX_DATA = 1u << 2,
-    CTL_MAX_STREAMS_BIDI = 1u << 3,
-    CTL_MAX_STREAMS_UNI = 1u << 4,
-    CTL_RETIRE_ID = 1u << 5 ///< the first of QUIC_RETIRES frames, one bit each
-};
 
 // The connection IDs of the client that this server keeps: the value of its active_connection_id_limit parameter.
 #define QUIC_PEER_IDS 2u
@@ -264,6 +329,34 @@ enum
 #define QUIC_PATH_ANSWERS 4u
 // The PATH_CHALLENGE frames of one path test. The test ends three Probe Timeouts after its start (sec 8.2.4).
 #define QUIC_PATH_ASKS 2u
+
+// RFC 9002 sec 6.2.2: the round trip time before the first measure.
+#define QUIC_FIRST_RTT_MS 333u
+// RFC 9002 sec 7.2: the congestion window at the start, and the smallest one.
+#define QUIC_WINDOW_START (10u * PROTOCORE_QUIC_MAX_DATAGRAM < 14720u ? 10u * PROTOCORE_QUIC_MAX_DATAGRAM : 14720u)
+#define QUIC_WINDOW_LEAST (2u * PROTOCORE_QUIC_MAX_DATAGRAM)
+// The largest time that a measure can have. The sums of the Probe Timeout then stay below 2^32.
+#define QUIC_RTT_MOST_MS 60000u
+// The table of the packets bounds the window.
+#define QUIC_WINDOW_MOST (PROTOCORE_QUIC_INFLIGHT * PROTOCORE_QUIC_MAX_DATAGRAM)
+EMBED_STATIC_ASSERT(QUIC_WINDOW_MOST >= QUIC_WINDOW_LEAST, "PROTOCORE_QUIC_INFLIGHT must be 2 or more");
+
+// What the engine knows of the path in use (RFC 9002 sec 5 and sec 7).
+typedef struct
+{
+    embed_u32 rtt_8;       ///< smoothed_rtt, in eighths of a millisecond
+    embed_u32 var_4;       ///< rttvar, in quarters of a millisecond
+    embed_u32 rtt_least;   ///< min_rtt
+    embed_u32 rtt_last;    ///< latest_rtt
+    embed_u32 since_ms;    ///< the packets from this time on went to this path
+    embed_u32 known_ms;    ///< the time of the first measure (valid when known)
+    embed_u32 window;      ///< the octets that can be in flight
+    embed_u32 threshold;   ///< the slow start ends at this window
+    embed_u32 grown;       ///< the octets with an ACK that did not make the window larger yet
+    embed_u32 recovery_ms; ///< the start of the recovery period (valid when recovers)
+    embed_bool known;      ///< the path has a measure
+    embed_bool recovers;   ///< a recovery period started on this path
+} QuicRoute;
 
 // One connection ID of the client.
 typedef struct
@@ -330,6 +423,7 @@ typedef struct
     embed_u64 tx_high;      ///< the offset after the last byte that went out; the peer counts these against its limits
     embed_word tx_have;     ///< bytes buffered to send
     embed_word tx_sent;     ///< bytes of tx on the wire in this pass; a loss starts the pass again
+    embed_u64 tx_pass;      ///< the first packet number of this pass
     embed_bool rx_fin;      ///< the peer ended its side, with a FIN or a RESET_STREAM
     embed_bool tx_fin;      ///< a FIN goes out after the buffered tx bytes
     embed_bool tx_fin_sent; ///< the FIN went out in this pass
@@ -360,6 +454,13 @@ typedef struct
     embed_u8 *crypto_rx;         ///< PROTOCORE_QUIC_CRYPTO_RX bytes of the connection's plaintext span
     embed_word crypto_rx_have;   ///< contiguous CRYPTO bytes buffered at crypto_rx_off
     embed_u64 crypto_tx_off;     ///< CRYPTO flight bytes already sent from this level
+    embed_u32 sent_ms;           ///< when the last packet that needs an ACK went out
+    embed_u32 last_ms;           ///< when the last packet of all went out
+    embed_u32 loss_ms;           ///< when the next packet counts as lost (valid when loss_armed)
+    embed_u32 acked_ms;          ///< when the latest packet with an ACK went out (valid when acked_any)
+    embed_bool acked_any;
+    embed_bool loss_armed;
+    embed_bool probe; ///< a Probe Timeout ended, and a packet that needs an ACK must go out
 } QuicPnSpace;
 
 // The one definition, private to this TU. It sits at QUIC_OFF_CTX in the caller's secure span. Thus
@@ -423,9 +524,8 @@ typedef struct
     embed_bool phase_old;        ///< the keys of the last phase are still here
     embed_bool phase_armed;      ///< the time of those keys runs
 
-    embed_bool pto_armed;      ///< a Probe Timeout runs for the handshake flight in flight
-    embed_u8 pto_count;        ///< consecutive PTO expirations (exponential backoff exponent)
-    embed_u32 pto_deadline_ms; ///< when the PTO fires (caller's monotonic ms; valid when pto_armed)
+    QuicRoute route;
+    embed_u8 pto_count; ///< the Probe Timeouts one behind the other. Each one doubles the next
 
     embed_bool close_queued;    ///< we owe the peer a CONNECTION_CLOSE (fatal error hit)
     embed_bool close_is_app;    ///< send the application variant (0x1d)
@@ -716,26 +816,33 @@ static QuicStream *named_stream(QuicConnCtx *qc, embed_u64 id, embed_u64 frame_t
     return window_ended(w, number) ? EMBED_NULL : stream_get(qc, id, EMBED_TRUE);
 }
 
-// Send the content of a lost packet again (sec 13.3). A stream goes out from the first byte in its buffer. The peer
-// drops what it has, and the packets that are still in flight then have no use.
-static void send_again(QuicConnCtx *qc, int level, QuicPnContent lost)
+// Send content again (sec 13.3). A stream goes out from the first byte in its buffer, and the peer drops what it has.
+static void repeat(QuicConnCtx *qc, int level, QuicPnContent lost)
 {
     if ((lost.control & CTL_CRYPTO) != 0u)
     {
         qc->space[level].crypto_tx_off = 0u;
     }
-    qc->control_due |= lost.control & ~(embed_u32)CTL_CRYPTO; // Explicit cast gives the mask the width of the member
+    // Explicit casts give the masks the width of the member
+    qc->control_due |= lost.control & ~((embed_u32)CTL_CRYPTO | (embed_u32)CTL_BARE);
     for (embed_word i = 0u; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         if ((lost.streams & (1u << i)) != 0u)
         {
             QuicStream *const st = &qc->streams[i];
             st->tx_sent = 0u;
+            st->tx_pass = qc->space[level].next_pn;
             st->tx_fin_sent = EMBED_FALSE;
             st->tx_reset_sent = EMBED_FALSE;
             st->stop_sent = EMBED_FALSE;
         }
     }
+}
+
+// Send the content of a lost packet again. The packets that are still in flight then have no use for that content.
+static void send_again(QuicConnCtx *qc, int level, QuicPnContent lost)
+{
+    repeat(qc, level, lost);
     pn_forget(&qc->space[level].tx, lost);
 }
 
@@ -755,6 +862,16 @@ static embed_bool count_received(QuicConnCtx *qc, embed_u64 bytes, embed_u64 fra
         qc->control_due |= CTL_MAX_DATA;
     }
     return EMBED_TRUE;
+}
+
+// Start the measures of a path (RFC 9002 sec 5.3 and sec 7.2).
+static void route_begin(QuicConnCtx *qc)
+{
+    qc->route = (QuicRoute){.rtt_8 = 8u * QUIC_FIRST_RTT_MS,
+                            .var_4 = 2u * QUIC_FIRST_RTT_MS,
+                            .since_ms = qc->now_ms,
+                            .window = QUIC_WINDOW_START,
+                            .threshold = 0xFFFFFFFFu};
 }
 
 static void quic_conn_open(const embed_u8 *work, QuicConnCtx *qc, const QuicTlsConfig *cfg, const embed_u8 *odcid,
@@ -784,6 +901,8 @@ static void quic_conn_open(const embed_u8 *work, QuicConnCtx *qc, const QuicTlsC
     qc->path[0].used = EMBED_TRUE;
     qc->idle_again = EMBED_TRUE;
     qc->path[0].peer = *QuicConnV.init_args.peer;
+    qc->now_ms = QuicConnV.timeout_args.now_ms;
+    route_begin(qc);
     qc->draw = QuicConnV.init_args.draw;
 
     qc->phase_rx_pn = QUIC_NO_PACKET;
@@ -1043,18 +1162,208 @@ static void handle_stream_ctl(QuicConnCtx *qc, embed_u64 type, const QuicStreamC
     reset_stream(qc, st, f->value); // sec 3.5
 }
 
-// End a number space. RFC 9002 sec 6.2.2: the probe timer starts again without a backoff.
+// The Probe Timeout of the 1-RTT packets with no backoff, in milliseconds (RFC 9002 sec 6.2.1).
+static embed_u32 pto_base(const QuicConnCtx *qc)
+{
+    // Explicit cast: the parameter is below 2^14
+    const embed_u32 ack_delay = qc->tls.have_peer ? (embed_u32)qc->tls.peer.max_ack_delay : 0u;
+    const embed_u32 spread = qc->route.var_4 > 0u ? qc->route.var_4 : 1u;
+    return (qc->route.rtt_8 >> 3) + spread + ack_delay;
+}
+
+// The Probe Timeout of a number space, with the backoff. The Initial and the Handshake packets get their ACK at once,
+// and thus have no delay in it.
+static embed_u32 pto_period(const QuicConnCtx *qc, int level)
+{
+    const embed_u32 spread = qc->route.var_4 > 0u ? qc->route.var_4 : 1u;
+    const embed_u32 base = level == QUIC_ENC_APP ? pto_base(qc) : (qc->route.rtt_8 >> 3) + spread;
+    return base << qc->pto_count; // the count stops at 8, and a measure is below 2^20
+}
+
+// Take a measure of the round trip time (RFC 9002 sec 5.3). The first one replaces the value of the start.
+static void route_measure(QuicConnCtx *qc, embed_u32 latest, embed_u32 ack_delay)
+{
+    QuicRoute *const route = &qc->route;
+    latest = latest < QUIC_RTT_MOST_MS ? latest : QUIC_RTT_MOST_MS;
+    route->rtt_last = latest;
+    if (!route->known)
+    {
+        route->known = EMBED_TRUE;
+        route->known_ms = qc->now_ms;
+        route->rtt_least = latest;
+        route->rtt_8 = 8u * latest;
+        route->var_4 = 2u * latest;
+        return;
+    }
+    route->rtt_least = latest < route->rtt_least ? latest : route->rtt_least;
+    const embed_u32 delay = qc->established && ack_delay > qc->tls.peer.max_ack_delay
+                                ? (embed_u32)qc->tls.peer.max_ack_delay // explicit cast: the parameter is below 2^14
+                                : ack_delay;
+    const embed_u32 adjusted = latest >= route->rtt_least + delay ? latest - delay : latest;
+    route->rtt_8 = route->rtt_8 - (route->rtt_8 >> 3) + adjusted;
+    const embed_u32 smooth = route->rtt_8 >> 3;
+    route->var_4 = route->var_4 - (route->var_4 >> 2) + (smooth > adjusted ? smooth - adjusted : adjusted - smooth);
+}
+
+// The octets in flight in all number spaces.
+static embed_u32 in_flight(const QuicConnCtx *qc)
+{
+    embed_u32 all = 0u;
+    for (int level = QUIC_ENC_INITIAL; level <= QUIC_ENC_APP; level++)
+    {
+        all += pn_octets(&qc->space[level].tx);
+    }
+    return all;
+}
+
+// Make the window larger for one packet with an ACK (RFC 9002 sec 7.3.1 and sec 7.3.3). A packet from before the
+// recovery period, or from another path, does not count. Sec 7.8: a window with room to spare does not grow.
+static void window_grow(QuicRoute *route, const QuicPnSent *packet, embed_bool full)
+{
+    if (!full || (embed_i32)(packet->at_ms - route->since_ms) < 0 || // explicit casts: wrap-safe compares
+        (route->recovers && (embed_i32)(packet->at_ms - route->recovery_ms) <= 0))
+    {
+        return;
+    }
+    if (route->window < route->threshold)
+    {
+        route->window += packet->size;
+    }
+    else
+    {
+        route->grown += packet->size;
+        if (route->grown >= route->window)
+        {
+            route->grown -= route->window;
+            route->window += PROTOCORE_QUIC_MAX_DATAGRAM;
+        }
+    }
+    route->window = route->window < QUIC_WINDOW_MOST ? route->window : QUIC_WINDOW_MOST;
+}
+
+// True when the lost packets show persistent congestion (RFC 9002 sec 7.6.2). Two of them are then far apart in time,
+// and no packet between them has an ACK. The last packet with an ACK before them went out at @p clear_ms.
+static embed_bool route_is_dead(const QuicConnCtx *qc, const QuicPnTaken *lost, const QuicPnTaken *acked,
+                                embed_bool any_clear, embed_u32 clear_ms)
+{
+    // Each time is an age here: the larger one is the older one.
+    embed_u32 newest = 0xFFFFFFFFu;
+    embed_u32 oldest = 0u;
+    for (embed_word i = 0u; i < lost->count; i++)
+    {
+        const embed_u32 age = qc->now_ms - lost->out[i].at_ms;
+        newest = age < newest ? age : newest;
+    }
+    embed_u32 stop = qc->now_ms - qc->route.known_ms; // a packet from before the first measure has no say
+    if (any_clear && qc->now_ms - clear_ms < stop)
+    {
+        stop = qc->now_ms - clear_ms;
+    }
+    for (embed_word i = 0u; i < acked->count; i++)
+    {
+        const embed_u32 age = qc->now_ms - acked->out[i].at_ms;
+        stop = age > newest && age < stop ? age : stop;
+    }
+    for (embed_word i = 0u; i < lost->count; i++)
+    {
+        const embed_u32 age = qc->now_ms - lost->out[i].at_ms;
+        oldest = age <= stop && age > oldest ? age : oldest;
+    }
+    return (embed_bool)(qc->route.known && oldest > newest && oldest - newest > 3u * pto_base(qc));
+}
+
+// Take the losses into the window (RFC 9002 sec 7.3.2). One recovery period halves the window one time.
+static void window_shrink(QuicConnCtx *qc, const QuicPnTaken *lost, embed_bool dead)
+{
+    QuicRoute *const route = &qc->route;
+    embed_bool fresh = EMBED_FALSE;
+    for (embed_word i = 0u; i < lost->count; i++)
+    {
+        const embed_u32 at = lost->out[i].at_ms;
+        fresh = (embed_bool)(fresh || ((embed_i32)(at - route->since_ms) >= 0 && // explicit casts: wrap-safe compares
+                                       (!route->recovers || (embed_i32)(at - route->recovery_ms) > 0)));
+    }
+    if (fresh)
+    {
+        route->recovers = EMBED_TRUE;
+        route->recovery_ms = qc->now_ms;
+        route->threshold = route->window / 2u;
+        route->window = route->threshold > QUIC_WINDOW_LEAST ? route->threshold : QUIC_WINDOW_LEAST;
+        route->grown = 0u;
+    }
+    if (dead)
+    {
+        route->window = QUIC_WINDOW_LEAST;
+        route->recovers = EMBED_FALSE;
+        route->rtt_least = route->rtt_last; // sec 5.2
+    }
+}
+
+// End a number space. RFC 9002 sec 6.2.2: its packets are no more in flight, and the probe timer starts again without a
+// backoff.
 static void discard_space(QuicConnCtx *qc, int level)
 {
     if (!qc->space[level].discarded)
     {
         qc->space[level].discarded = EMBED_TRUE;
+        qc->space[level].tx = (QuicPnTx){.sent = {{.pn = 0u}}};
+        qc->space[level].loss_armed = EMBED_FALSE;
         qc->pto_count = 0;
-        qc->pto_armed = EMBED_FALSE;
     }
 }
 
-// Take an ACK frame. It ends the wait for the packets in it, and the content of the lost ones goes out again.
+// Look for lost packets of a number space. Their content goes out again, and the window takes the loss. @p acked has
+// the packets that an ACK took just before.
+static void find_losses(QuicConnCtx *qc, int level, const QuicPnTaken *acked, embed_bool any_clear, embed_u32 clear_ms)
+{
+    QuicPnSpace *const s = &qc->space[level];
+    const embed_u32 smooth = qc->route.rtt_8 >> 3;
+    const embed_u32 longer = smooth > qc->route.rtt_last ? smooth : qc->route.rtt_last;
+    const embed_u32 wait = longer + (longer >> 3); // sec 6.1.2: 9/8 of it, and one millisecond at least
+    QuicPnTaken lost = {.count = 0u};
+    // Explicit cast: a space with an ACK or with an armed timer has a largest number of zero or more
+    const embed_u32 next = pn_lost(&s->tx, (embed_u64)s->largest_acked, qc->now_ms, wait > 0u ? wait : 1u, &lost);
+    s->loss_armed = (embed_bool)(next != 0u);
+    s->loss_ms = qc->now_ms + next;
+    if (lost.count != 0u)
+    {
+        window_shrink(qc, &lost, route_is_dead(qc, &lost, acked, any_clear, clear_ms));
+        send_again(qc, level, lost.has);
+    }
+}
+
+// Sec 13.3: "A sender SHOULD avoid retransmitting information from packets once they are acknowledged." The packets
+// with an ACK can have content that went out before in other packets. Those packets then have no more need of it.
+static void drop_copies(QuicConnCtx *qc, int level, const QuicPnTaken *acked)
+{
+    QuicPnTx *const tx = &qc->space[level].tx;
+    for (embed_word i = 0u; i < acked->count; i++)
+    {
+        const embed_u32 control =
+            acked->out[i].has.control & ~(CTL_BARE | (embed_u32)CTL_CRYPTO); // explicit cast: a flag
+        for (embed_word k = 0u; k < PROTOCORE_QUIC_INFLIGHT; k++)
+        {
+            QuicPnSent *const entry = &tx->sent[k];
+            if (entry->pn < acked->out[i].pn && (entry->has.control & control) != 0u)
+            {
+                entry->has.control = (entry->has.control & ~control) | CTL_BARE;
+            }
+        }
+    }
+    for (embed_word i = 0u; level == QUIC_ENC_APP && i < PROTOCORE_QUIC_MAX_STREAMS; i++)
+    {
+        const embed_u32 bit = 1u << i;
+        const QuicStream *const st = &qc->streams[i];
+        const embed_bool out = (embed_bool)(st->tx_sent > 0u || st->tx_fin_sent || st->tx_reset_sent);
+        if ((acked->has.streams & bit) != 0u && out && (pn_streams_from(tx, st->tx_pass) & bit) == 0u)
+        {
+            pn_forget(tx, (QuicPnContent){.streams = bit}); // each packet of this pass has its ACK
+        }
+    }
+}
+
+// Take an ACK frame. It ends the wait for the packets in it, it can give a measure of the path, and it shows the lost
+// ones.
 static void handle_ack(QuicConnCtx *qc, int level, const QuicFrameHeader *f)
 {
     QuicPnSpace *const s = &qc->space[level];
@@ -1064,18 +1373,52 @@ static void handle_ack(QuicConnCtx *qc, int level, const QuicFrameHeader *f)
         queue_close(qc, QUIC_ERR_PROTOCOL_VIOLATION, f->type, EMBED_FALSE);
         return;
     }
-    if ((embed_i64)f->ack.largest > s->largest_acked) // Explicit cast: a packet number has 62 bits
+    const embed_bool newer =
+        (embed_bool)((embed_i64)f->ack.largest > s->largest_acked); // explicit cast: it has 62 bits
+    const embed_bool full = (embed_bool)(in_flight(qc) + PROTOCORE_QUIC_MAX_DATAGRAM > qc->route.window);
+    const embed_bool any_clear = s->acked_any;
+    const embed_u32 clear_ms = s->acked_ms;
+    QuicPnTaken acked = {.count = 0u};
+    pn_acked(&s->tx, &f->ack, &acked);
+    s->largest_acked = newer ? (embed_i64)f->ack.largest : s->largest_acked; // explicit cast: it has 62 bits
+
+    // RFC 9002 sec 5.1: a measure needs the largest number, new in this frame, and one new packet that needs an ACK.
+    // The last packet of all can be one that needs none, and the space has its time also.
+    embed_bool timed = (embed_bool)(newer && acked.count != 0u && f->ack.largest + 1u == s->next_pn);
+    embed_u32 at_ms = s->last_ms;
+    for (embed_word i = 0u; i < acked.count; i++)
     {
-        s->largest_acked = (embed_i64)f->ack.largest;
+        const QuicPnSent *const packet = &acked.out[i];
+        if (newer && packet->pn == f->ack.largest)
+        {
+            timed = EMBED_TRUE;
+            at_ms = packet->at_ms;
+        }
+        if (!s->acked_any || (embed_i32)(packet->at_ms - s->acked_ms) > 0) // explicit cast: a wrap-safe compare
+        {
+            s->acked_any = EMBED_TRUE;
+            s->acked_ms = packet->at_ms;
+        }
+        window_grow(&qc->route, packet, full);
     }
-    const QuicPnVerdict verdict = pn_acked(&s->tx, &f->ack);
-    if (verdict.progress)
+    if (timed && (embed_i32)(at_ms - qc->route.since_ms) >= 0) // explicit cast: a wrap-safe compare
     {
-        // Forward progress: reset the PTO backoff and re-evaluate the timer (RFC 9002 sec 6.2).
-        qc->pto_count = 0;
-        qc->pto_armed = EMBED_FALSE;
+        // Sec 19.3: the client gives the delay in microseconds, with a scale. The Initial packets get their ACK at
+        // once.
+        const embed_u64 scale = qc->tls.peer.ack_delay_exponent;
+        const embed_u64 units = f->ack.delay < (1ull << 32) ? f->ack.delay : (1ull << 32);
+        const embed_u64 delay = (units << scale) / 1000u;
+        const embed_u32 delay_ms =
+            delay < QUIC_RTT_MOST_MS ? (embed_u32)delay : QUIC_RTT_MOST_MS; // explicit cast: bounded
+        route_measure(qc, qc->now_ms - at_ms, level == QUIC_ENC_INITIAL ? 0u : delay_ms);
     }
-    send_again(qc, level, verdict.lost);
+    if (acked.count != 0u)
+    {
+        qc->pto_count = 0; // sec 6.2.1
+        s->probe = EMBED_FALSE;
+    }
+    drop_copies(qc, level, &acked);
+    find_losses(qc, level, &acked, any_clear, clear_ms);
     for (embed_word i = 0u; level == QUIC_ENC_APP && i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         settle_stream(qc, i);
@@ -1093,19 +1436,6 @@ static embed_bool frame_allowed(int level, embed_u64 type)
     }
     return (embed_bool)(type == QUIC_FT_PING || type == QUIC_FT_ACK || type == QUIC_FT_ACK_ECN ||
                         type == QUIC_FT_CRYPTO || type == QUIC_FT_CONNECTION_CLOSE);
-}
-
-// PTO period with exponential backoff, capped so the shift cannot overflow (RFC 9002 sec 6.2.1).
-static embed_u32 pto_period(embed_u8 count)
-{
-    embed_u32 p = PROTOCORE_QUIC_PTO_MS;
-    embed_u8 i = 0;
-    while (i < count && p < (1u << 30))
-    {
-        p <<= 1;
-        i++;
-    }
-    return p;
 }
 
 // Tell the client that its connection ID @p sequence has no more use here. The frame goes out again until its ACK.
@@ -1242,6 +1572,18 @@ static void path_move(QuicConnCtx *qc)
     path_test(&qc->path[qc->path_now]);
 }
 
+// The path in use passed its test. RFC 9000 sec 9.4: its measures start again, unless only the port is new.
+static void path_settle(QuicConnCtx *qc)
+{
+    const QuicPeer *const before = &qc->path[qc->path_good].peer;
+    const QuicPeer *const after = &qc->path[qc->path_now].peer;
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = before->ip, .other = after->ip, .cap = PROTOCORE_IP_STR_MAX))
+    {
+        route_begin(qc);
+    }
+    qc->path_good = qc->path_now;
+}
+
 // Take the answer of the client to a test. It counts on each path (sec 8.2.3). Where the datagram of the question was
 // small, the path gets one more test with a large one.
 static void path_answered(QuicConnCtx *qc, const embed_u8 *data)
@@ -1264,10 +1606,17 @@ static void path_answered(QuicConnCtx *qc, const embed_u8 *data)
             }
             else if (i == qc->path_now)
             {
-                qc->path_good = i;
+                path_settle(qc);
             }
         }
     }
+}
+
+// The Probe Timeout for a path test: the one of the path in use, or the one of a new path where that is longer.
+static embed_u32 path_period(const QuicConnCtx *qc)
+{
+    const embed_u32 now = pto_base(qc);
+    return now > 3u * QUIC_FIRST_RTT_MS ? now : 3u * QUIC_FIRST_RTT_MS;
 }
 
 // Move the tests of the paths on. A second question goes out after one Probe Timeout. The test ends two later, and the
@@ -1284,7 +1633,7 @@ static void path_timeout(QuicConnCtx *qc, embed_u32 now_ms)
         if (!path->armed)
         {
             path->armed = EMBED_TRUE;
-            path->due_ms = now_ms + pto_period(0u);
+            path->due_ms = now_ms + path_period(qc);
         }
         else if ((embed_i32)(now_ms - path->due_ms) < 0) // explicit cast: a wrap-safe compare
         {
@@ -1294,7 +1643,7 @@ static void path_timeout(QuicConnCtx *qc, embed_u32 now_ms)
         {
             path->late = EMBED_TRUE;
             path->ask = EMBED_TRUE;
-            path->due_ms = now_ms + pto_period(1u);
+            path->due_ms = now_ms + 2u * path_period(qc);
         }
         else
         {
@@ -1684,6 +2033,7 @@ static embed_bool same_id(const QuicConnCtx *qc, const embed_u8 *first, const em
 
 static embed_bool quic_conn_take(QuicConnCtx *qc, const QuicPeer *peer, const embed_u8 *datagram, embed_word len)
 {
+    qc->now_ms = QuicConnV.timeout_args.now_ms;
     // Sec 9: a client has one address until the end of the handshake. Sec 10.2.2: nothing has effect after its close.
     qc->path_in = path_find(qc, peer);
     if (qc->draining || (!qc->established && qc->path_in != qc->path_now))
@@ -1710,6 +2060,30 @@ static embed_bool quic_conn_take(QuicConnCtx *qc, const QuicPeer *peer, const em
 }
 
 // --- Send path -------------------------------------------------------------------------------
+
+// True when a packet that needs an ACK can go out. RFC 9002 sec 7: the octets in flight stay in the window, and the
+// packet counts as a whole datagram. Sec 7.5: the window does not stop a probe.
+static embed_bool window_has_room(const QuicConnCtx *qc, int level)
+{
+    const QuicPnSpace *const s = &qc->space[level];
+    return (embed_bool)(s->probe ||
+                        (pn_room(&s->tx) && in_flight(qc) + PROTOCORE_QUIC_MAX_DATAGRAM <= qc->route.window));
+}
+
+// Prepare a probe (RFC 9002 sec 6.2.4) in a space with packets in flight. It has new data, or the content of the oldest
+// packet where nothing new waits. A full table gives the entry of its oldest packet, and the content of that one goes
+// out again.
+static void probe_prepare(QuicConnCtx *qc, int level)
+{
+    QuicPnSpace *const s = &qc->space[level];
+    const embed_word oldest = pn_oldest(&s->tx);
+    const QuicPnContent has = s->tx.sent[oldest].has;
+    if (!pn_room(&s->tx))
+    {
+        s->tx.sent[oldest] = (QuicPnSent){.pn = 0u};
+    }
+    repeat(qc, level, has);
+}
 
 // Append the owed ACK frame for space @p s (RFC 9000 sec 13.2); returns bytes written.
 static embed_word build_ack_frame(const embed_u8 *work, QuicPnSpace *s, embed_u8 *buf, embed_word cap)
@@ -1945,7 +2319,7 @@ static embed_word build_frames(const embed_u8 *work, QuicConnCtx *qc, int level,
     {
         p += build_path_frames(work, qc, buf + p, cap - p);
     }
-    if (!pn_room(&s->tx))
+    if (!window_has_room(qc, level))
     {
         return p; // new data waits until an ACK or a timeout makes room
     }
@@ -1953,6 +2327,11 @@ static embed_word build_frames(const embed_u8 *work, QuicConnCtx *qc, int level,
     if (level == QUIC_ENC_APP)
     {
         p += build_app_frames(work, qc, buf + p, cap - p, has);
+    }
+    if (s->probe && (has->streams | has->control) == 0u)
+    {
+        p += QuicFrame.build_ping(work, buf + p, cap - p); // sec 6.2.4: a probe always needs an ACK
+        has->control |= CTL_BARE;
     }
     return p;
 }
@@ -2004,7 +2383,7 @@ static embed_bool phase_seals(QuicConnCtx *qc)
 static embed_word flight_left(const embed_u8 *work, const QuicConnCtx *qc, int level)
 {
     embed_word flen = 0u;
-    if (qc->space[level].discarded || !pn_room(&qc->space[level].tx))
+    if (qc->space[level].discarded || !window_has_room(qc, level))
     {
         return 0u;
     }
@@ -2128,11 +2507,16 @@ static embed_word build_packet(const embed_u8 *work, QuicConnCtx *qc, int level,
     embed_word total = quic_crypto_n;
     if ((has.streams | has.control) != 0u)
     {
-        pn_sent(&s->tx, pn, has);
+        // Explicit cast: a packet is smaller than a datagram
+        const QuicPnSent packet = {.pn = pn, .has = has, .at_ms = qc->now_ms, .size = (embed_u32)total};
+        pn_sent(&s->tx, &packet);
+        s->sent_ms = qc->now_ms;
+        s->probe = EMBED_FALSE;
         // Sec 10.1: the first packet that needs an ACK starts the idle time again
         qc->idle_ms = qc->idle_sent ? qc->idle_ms : qc->now_ms;
         qc->idle_sent = EMBED_TRUE;
     }
+    s->last_ms = qc->now_ms;
     s->next_pn++;
     return total;
 }
@@ -2174,6 +2558,7 @@ static void path_sent(QuicConnCtx *qc, embed_u8 asks, embed_word len)
 
 static embed_word quic_conn_build(const embed_u8 *work, QuicConnCtx *qc, embed_u8 *out, embed_word cap)
 {
+    qc->now_ms = QuicConnV.timeout_args.now_ms;
     qc->path_out = qc->path_now;
     if (qc->closed && !(qc->close_queued && !qc->close_sent))
     {
@@ -2288,7 +2673,7 @@ static void phase_timeout(QuicConnCtx *qc, embed_u32 now_ms)
     if (!qc->phase_armed)
     {
         qc->phase_armed = EMBED_TRUE;
-        qc->phase_deadline_ms = now_ms + 3u * pto_period(0u);
+        qc->phase_deadline_ms = now_ms + 3u * pto_base(qc);
         return;
     }
     if ((embed_i32)(now_ms - qc->phase_deadline_ms) < 0) // explicit cast: a wrap-safe compare
@@ -2306,7 +2691,7 @@ static embed_bool idle_passed(QuicConnCtx *qc, embed_u32 now_ms)
 {
     const embed_u64 ours = qc->tls.cfg.params.max_idle_timeout;
     const embed_u64 theirs = qc->tls.have_peer ? qc->tls.peer.max_idle_timeout : 0u;
-    const embed_u64 least = 3u * (embed_u64)pto_period(qc->pto_count);
+    const embed_u64 least = 3u * (embed_u64)pto_period(qc, QUIC_ENC_APP);
     embed_u64 limit = theirs != 0u && (ours == 0u || theirs < ours) ? theirs : ours;
     qc->now_ms = now_ms;
     if (qc->idle_again)
@@ -2318,53 +2703,56 @@ static embed_bool idle_passed(QuicConnCtx *qc, embed_u32 now_ms)
     return (embed_bool)(limit != 0u && now_ms - qc->idle_ms >= limit);
 }
 
+// Look at the timers of loss recovery (RFC 9002 sec 6.1.2 and sec 6.2). A packet can count as lost by its age. Where no
+// packet waits for that, a Probe Timeout sends a probe in each number space with packets in flight. It marks no packet
+// as lost.
+static void recovery_timeout(QuicConnCtx *qc)
+{
+    static const QuicPnTaken NONE = {.count = 0u};
+    embed_bool waits = EMBED_FALSE;
+    embed_bool ends = EMBED_FALSE;
+    for (int level = QUIC_ENC_INITIAL; level <= QUIC_ENC_APP; level++)
+    {
+        QuicPnSpace *const s = &qc->space[level];
+        if (s->loss_armed && (embed_i32)(qc->now_ms - s->loss_ms) >= 0) // explicit cast: a wrap-safe compare
+        {
+            find_losses(qc, level, &NONE, s->acked_any, s->acked_ms);
+        }
+        waits = (embed_bool)(waits || s->loss_armed);
+        // Sec 6.2.1: no Probe Timeout for the 1-RTT packets before the end of the handshake
+        ends = (embed_bool)(ends || (space_outstanding(s) && (level != QUIC_ENC_APP || qc->established) &&
+                                     qc->now_ms - s->sent_ms >= pto_period(qc, level)));
+    }
+    // Sec 6.2.2.1: a server that can send nothing to the address has no timer. A datagram of the client starts it
+    // again.
+    if (waits || !ends || path_room(qc, qc->path_now, PROTOCORE_QUIC_MAX_DATAGRAM) == 0u)
+    {
+        return;
+    }
+    qc->pto_count = (embed_u8)(qc->pto_count + (qc->pto_count < 8u ? 1u : 0u)); // explicit cast: 8 at most
+    for (int level = QUIC_ENC_INITIAL; level <= QUIC_ENC_APP; level++)
+    {
+        QuicPnSpace *const s = &qc->space[level];
+        if (space_outstanding(s) && (level != QUIC_ENC_APP || qc->established))
+        {
+            s->probe = EMBED_TRUE;
+            s->sent_ms = qc->now_ms;
+            probe_prepare(qc, level);
+        }
+    }
+}
+
 static void quic_conn_timeout(QuicConnCtx *qc, embed_u32 now_ms)
 {
     QuicConnV.idle = (embed_bool)(!qc->closed && idle_passed(qc, now_ms));
+    QuicConnV.pto_ms = pto_base(qc);
     if (qc->closed)
     {
         return;
     }
     phase_timeout(qc, now_ms);
     path_timeout(qc, now_ms);
-    // Loss recovery (RFC 9002): a Probe Timeout drives the retransmission, because the peer does not trigger a lost
-    // server packet again. A duplicate ClientHello delivers no CRYPTO again, and the peer never asks again for a lost
-    // 1-RTT response. All data in a live space that the peer did not acknowledge is in flight. That is the handshake
-    // CRYPTO flight, HANDSHAKE_DONE, or the 1-RTT response.
-    embed_bool outstanding = space_outstanding(&qc->space[QUIC_ENC_INITIAL]) ||
-                             space_outstanding(&qc->space[QUIC_ENC_HANDSHAKE]) ||
-                             space_outstanding(&qc->space[QUIC_ENC_APP]);
-    if (!outstanding)
-    {
-        // Nothing is in flight. The backoff stays, because a packet that must wait to go out is not progress.
-        qc->pto_armed = EMBED_FALSE;
-        return;
-    }
-    if (!qc->pto_armed)
-    {
-        qc->pto_armed = EMBED_TRUE;
-        qc->pto_deadline_ms = now_ms + pto_period(qc->pto_count);
-        return;
-    }
-    if ((embed_i32)(now_ms - qc->pto_deadline_ms) < 0)
-    {
-        return; // not yet (wrap-safe compare)
-    }
-
-    // PTO fired: the data in flight of each space counts as lost, and the next QuicConnNs::send sends it again. Then
-    // back the timer off.
-    for (int level = QUIC_ENC_INITIAL; level <= QUIC_ENC_APP; level++)
-    {
-        if (space_outstanding(&qc->space[level]))
-        {
-            send_again(qc, level, pn_lose(&qc->space[level].tx));
-        }
-    }
-    if (qc->pto_count < 8)
-    {
-        qc->pto_count++;
-    }
-    qc->pto_deadline_ms = now_ms + pto_period(qc->pto_count);
+    recovery_timeout(qc);
 }
 
 // The bytes that the buffer of the stream takes now. With no packet of the stream in flight, the peer has each byte
