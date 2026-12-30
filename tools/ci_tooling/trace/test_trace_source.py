@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for matrix.py and quotes.py. Each one puts a small tree under build/, and a defect must have its name in the
 output.
@@ -147,7 +147,11 @@ class TheMatrix(SmallTree):
         code, out = self.matrix("--check")
         self.assertEqual(1, code)
         self.assertIn("RFC800 has no text in the tree, and [document] has no reason", out)
-        put("register.txt", "# the head\n\n[document]\n800 the text is not free\n")
+        reason = "# the head\n\n[document]\n800 the text is not free\n"
+        put("register.txt", reason)
+        self.matrix("--write")
+        self.assertEqual(1, self.matrix("--check")[0])
+        put("register.txt", reason + "\n[text]\nthe text is not free\n")
         self.matrix("--write")
         self.assertEqual(0, self.matrix("--check")[0])
 
