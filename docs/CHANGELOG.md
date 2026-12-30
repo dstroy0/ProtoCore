@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`9a119d6`](https://github.com/dstroy0/ProtoCore/commit/9a119d68187385568448968e70076255ce332f40))
 - update test report + coverage [skip ci] ([`8edea15`](https://github.com/dstroy0/ProtoCore/commit/8edea151619044cba2773af7525b543ddce7e3ab))
 - update CHANGELOG.md [skip ci] ([`df98efd`](https://github.com/dstroy0/ProtoCore/commit/df98efd0bc0884af87274294c99e4211e9f92d37))
 - update test report + coverage [skip ci] ([`f5bf299`](https://github.com/dstroy0/ProtoCore/commit/f5bf29907b7e4f1201266f5f2818d372bbbc4f7d))
@@ -19,6 +20,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The table of the test environments has only the environments of the tree. ([`b30c198`](https://github.com/dstroy0/ProtoCore/commit/b30c198f2f3ec1e46205c1eae6c4e6527ebd4262))
 - The QUIC server follows a client that moves and closes as RFC 9000 tells, and the flash filesystem writes in pages. ([`8322128`](https://github.com/dstroy0/ProtoCore/commit/832212885c1d64b06984551d6f2bd08319eb3219))
 - The library has its own flash filesystem in the place of LittleFS, and a server tells when a file did not reach the store. ([`969be45`](https://github.com/dstroy0/ProtoCore/commit/969be450df8102210a3afab310338d90e102724b))
 - The string functions in the RAM of the classic ESP32 have the code of MMgr in line in each image. ([`8c10c33`](https://github.com/dstroy0/ProtoCore/commit/8c10c3326f154ad7a3868cfd755b6e4c1b3fef7d))
