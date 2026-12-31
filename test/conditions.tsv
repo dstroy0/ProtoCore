@@ -123,7 +123,7 @@ src/ports/esp/esp_stdlib/esp_stdlib.c	74	0
 src/ports/esp/esp_time/esp_time.c	160	12
 src/ports/host/host_little_fs.c	22	0
 src/ports/host/host_nvs.c	64	9
-src/ports/host/host_os.h	26	1
+src/ports/host/host_os.h	28	0
 src/ports/idemip/idemip_answers.h	12	4
 src/ports/idemip/idemip_net.c	1304	186
 src/protocore/protocore.c	80	1
@@ -208,7 +208,7 @@ src/server/storage/partition_monitor/partition_monitor_routes/partition_monitor_
 src/server/storage/wearlevel/wearlevel.c	24	0
 src/server/update/ota_rollback/ota_rollback.c	10	0
 src/server/update/ota_service/ota_service.c	68	0
-src/server/web/dashboard/dashboard.c	86	1
+src/server/web/dashboard/dashboard.c	86	0
 src/server/web/dashboard/dashboard_routes/dashboard_routes.c	10	0
 src/server/web/edge_cache/edge_cache/edge_cache.c	348	0
 src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.c	198	5

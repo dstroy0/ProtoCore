@@ -84,7 +84,6 @@ src/ports/esp/esp_wifi_start.c	none	none	none
 src/ports/esp/physical_esp.c	none	none	none
 src/ports/host/host_heap_info.c	7	6	0
 src/ports/host/host_nvs.c	6	9	9
-src/ports/host/host_os.h	1	3	0
 src/ports/host/linux_start.c	none	none	none
 src/ports/host/tap_link.c	22	15	0
 src/ports/host/win_tap/win_tap_driver.c	none	none	none

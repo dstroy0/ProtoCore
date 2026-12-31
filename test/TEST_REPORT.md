@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-31 16:10:57
+**Generated:** 2026-12-31 17:53:45
 **Command:** `harness.py run` over 431 native envs
-**Result:** ✅ 9457 passed, 0 failed - 4569s
+**Result:** ✅ 9459 passed, 0 failed - 3624s
 
 ---
 
@@ -55,7 +55,7 @@
 | test_x509                  | native_x509                     |    30 |   ✅   |        - |
 | test_x509_verify           | native_x509_verify              |    30 |   ✅   |        - |
 | test_csrf                  | native_csrf                     |    15 |   ✅   |        - |
-| test_dashboard             | native_dashboard                |    25 |   ✅   |        - |
+| test_dashboard             | native_dashboard                |    26 |   ✅   |        - |
 | test_dbm                   | native_dbm                      |    24 |   ✅   |        - |
 | test_dds                   | native_dds_rtps                 |    16 |   ✅   |        - |
 | test_der                   | native_der                      |    35 |   ✅   |        - |
@@ -249,7 +249,7 @@
 | test_presentation          | native_presentation             |    70 |   ✅   |        - |
 | test_presentation          | native_presentation_ws          |    71 |   ✅   |        - |
 | test_crc                   | native_primitives               |    12 |   ✅   |        - |
-| test_host_os               | native_host_os                  |     4 |   ✅   |        - |
+| test_host_os               | native_host_os                  |     5 |   ✅   |        - |
 | test_crc                   | native_crc                      |    12 |   ✅   |        - |
 | test_profibus              | native_profibus                 |    13 |   ✅   |        - |
 | test_profinet              | native_profinet                 |     9 |   ✅   |        - |
@@ -1929,7 +1929,7 @@
 
 ---
 
-## test_dashboard - native_dashboard - ✅ 25 passed
+## test_dashboard - native_dashboard - ✅ 26 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -1937,30 +1937,31 @@
 |   # | Test                                                        | Status | Description                                                                                              |
 | --: | :---------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------- |
 |   1 | `test_layout_is_an_rfc8259_array_of_objects`                |   ✅   |                                                                                                          |
-|   2 | `test_values_is_an_rfc8259_object_of_every_key`             |   ✅   | Negative readings keep their sign, which sec 6's number production carries as a leading minus.           |
-|   3 | `test_a_reading_for_an_undeclared_key_is_refused`           |   ✅   |                                                                                                          |
-|   4 | `test_rebinding_the_table_clears_the_readings`              |   ✅   |                                                                                                          |
-|   5 | `test_every_widget_style_has_a_name`                        |   ✅   |                                                                                                          |
-|   6 | `test_a_label_is_escaped_per_rfc8259_section_7`             |   ✅   | The same key reaches the values document, and has an escape there too.                                   |
-|   7 | `test_a_control_character_in_a_label_is_escaped`            |   ✅   |                                                                                                          |
-|   8 | `test_a_control_message_yields_its_key_and_value`           |   ✅   | A key that begins with the letters that the parser searches for does not match them.                     |
-|   9 | `test_a_malformed_control_message_is_refused`               |   ✅   | The parser refuses a key longer than the destination, and does not silently shorten it into another key. |
-|  10 | `test_dispatch_reaches_the_registered_callback`             |   ✅   | A malformed message never reaches the callback.                                                          |
-|  11 | `test_a_table_past_the_widget_limit_is_clamped`             |   ✅   | One member per widget means one colon per widget.                                                        |
-|  12 | `test_serializing_with_nothing_to_serialize_is_refused`     |   ✅   |                                                                                                          |
-|  13 | `test_a_short_buffer_fails_closed`                          |   ✅   | One byte short of the whole document: the count fits but the terminator does not.                        |
-|  14 | `test_a_member_name_with_no_separator_is_refused`           |   ✅   |                                                                                                          |
-|  15 | `test_the_frame_helper_gives_the_rfc6455_example`           |   ✅   |                                                                                                          |
-|  16 | `test_begin_serves_the_page_and_the_layout`                 |   ✅   | The W3C Server-Sent Events stream at <path>/stream.                                                      |
-|  17 | `test_the_stream_sends_a_seed_and_each_publish`             |   ✅   |                                                                                                          |
-|  18 | `test_a_control_frame_reaches_the_callback`                 |   ✅   | RFC 6455 sec 5.5.1: a masked Close frame with no body ends the connection, and the close callback runs.  |
-|  19 | `test_a_stream_without_a_table_sends_no_seed`               |   ✅   |                                                                                                          |
-|  20 | `test_a_message_from_an_unknown_socket_reaches_no_callback` |   ✅   |                                                                                                          |
-|  21 | `test_a_base_path_too_long_registers_nothing`               |   ✅   |                                                                                                          |
-|  22 | `test_a_layout_past_its_buffer_answers_500`                 |   ✅   | The values document of the same table is also larger than its buffer.                                    |
-|  23 | `test_a_full_pool_fails_closed`                             |   ✅   | A new subscriber with no room for the seed gets the stream and no seed.                                  |
-|  24 | `test_a_control_message_is_a_json_object`                   |   ✅   | A text behind the number, a number past the range, and a value that is no number give no value.          |
-|  25 | `test_a_widget_with_no_key_and_an_empty_path`               |   ✅   |                                                                                                          |
+|   2 | `test_each_bound_of_a_scale_can_be_below_zero`              |   ✅   |                                                                                                          |
+|   3 | `test_values_is_an_rfc8259_object_of_every_key`             |   ✅   | Negative readings keep their sign, which sec 6's number production carries as a leading minus.           |
+|   4 | `test_a_reading_for_an_undeclared_key_is_refused`           |   ✅   |                                                                                                          |
+|   5 | `test_rebinding_the_table_clears_the_readings`              |   ✅   |                                                                                                          |
+|   6 | `test_every_widget_style_has_a_name`                        |   ✅   |                                                                                                          |
+|   7 | `test_a_label_is_escaped_per_rfc8259_section_7`             |   ✅   | The same key reaches the values document, and has an escape there too.                                   |
+|   8 | `test_a_control_character_in_a_label_is_escaped`            |   ✅   |                                                                                                          |
+|   9 | `test_a_control_message_yields_its_key_and_value`           |   ✅   | A key that begins with the letters that the parser searches for does not match them.                     |
+|  10 | `test_a_malformed_control_message_is_refused`               |   ✅   | The parser refuses a key longer than the destination, and does not silently shorten it into another key. |
+|  11 | `test_dispatch_reaches_the_registered_callback`             |   ✅   | A malformed message never reaches the callback.                                                          |
+|  12 | `test_a_table_past_the_widget_limit_is_clamped`             |   ✅   | One member per widget means one colon per widget.                                                        |
+|  13 | `test_serializing_with_nothing_to_serialize_is_refused`     |   ✅   |                                                                                                          |
+|  14 | `test_a_short_buffer_fails_closed`                          |   ✅   | One byte short of the whole document: the count fits but the terminator does not.                        |
+|  15 | `test_a_member_name_with_no_separator_is_refused`           |   ✅   |                                                                                                          |
+|  16 | `test_the_frame_helper_gives_the_rfc6455_example`           |   ✅   |                                                                                                          |
+|  17 | `test_begin_serves_the_page_and_the_layout`                 |   ✅   | The W3C Server-Sent Events stream at <path>/stream.                                                      |
+|  18 | `test_the_stream_sends_a_seed_and_each_publish`             |   ✅   |                                                                                                          |
+|  19 | `test_a_control_frame_reaches_the_callback`                 |   ✅   | RFC 6455 sec 5.5.1: a masked Close frame with no body ends the connection, and the close callback runs.  |
+|  20 | `test_a_stream_without_a_table_sends_no_seed`               |   ✅   |                                                                                                          |
+|  21 | `test_a_message_from_an_unknown_socket_reaches_no_callback` |   ✅   |                                                                                                          |
+|  22 | `test_a_base_path_too_long_registers_nothing`               |   ✅   |                                                                                                          |
+|  23 | `test_a_layout_past_its_buffer_answers_500`                 |   ✅   | The values document of the same table is also larger than its buffer.                                    |
+|  24 | `test_a_full_pool_fails_closed`                             |   ✅   | A new subscriber with no room for the seed gets the stream and no seed.                                  |
+|  25 | `test_a_control_message_is_a_json_object`                   |   ✅   | A text behind the number, a number past the range, and a value that is no number give no value.          |
+|  26 | `test_a_widget_with_no_key_and_an_empty_path`               |   ✅   |                                                                                                          |
 
 </details>
 
@@ -7970,7 +7971,7 @@
 
 ---
 
-## test_host_os - native_host_os - ✅ 4 passed
+## test_host_os - native_host_os - ✅ 5 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -7980,7 +7981,8 @@
 |   1 | `test_a_variable_has_its_whole_name`            |   ✅   |             |
 |   2 | `test_a_small_buffer_does_not_shorten_the_name` |   ✅   |             |
 |   3 | `test_the_environment_of_the_program`           |   ✅   |             |
-|   4 | `test_a_file_of_the_program`                    |   ✅   |             |
+|   4 | `test_the_console_of_the_program`               |   ✅   |             |
+|   5 | `test_a_file_of_the_program`                    |   ✅   |             |
 
 </details>
 
