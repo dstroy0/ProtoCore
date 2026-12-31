@@ -780,7 +780,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7633 test cases**, in **389** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7640 test cases**, in **389** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -15493,7 +15493,7 @@ A full directory of all **7633 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dtls_conn (81 tests)</b></summary>
+<summary><b>test_dtls_conn (82 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_full_handshake</b></summary>
@@ -15996,6 +15996,15 @@ A full directory of all **7633 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(0x02, hello[length - 1u]);`
       * `Assert true (message_to_new_server(&g_dtls, &cfg, hello, length, 1u, out, EMBED_SIZEOF(out)) > 0)`
       * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, hello, length, 1u, out, EMBED_SIZEOF(out)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9001_s8_2_the_parameters_of_quic_end_a_dtls_handshake</b> &mdash; <i>max_idle_timeout (RFC 9000 sec 18.2), with a value of 10</i></summary>
+
+    * **Objective**: max_idle_timeout (RFC 9000 sec 18.2), with a value of 10
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX8(length - extensions_at - 2u, hello[extensions_at + 1u]);`
+      * `Assert equal int (-1, message_to_new_server(&g_dtls, &cfg, hello, length, 0u, out, EMBED_SIZEOF(out)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -31978,6 +31987,7 @@ A full directory of all **7633 test cases**, in **389** test suite directories. 
 
     * **Assertions**:
       * `Assert false (protocore_net_reset())`
+      * `TEST_ASSERT_EQUAL_UINT32(10u, protocore_net_pass_wait()); // the longest wait, because nothing is due`
       * `Assert false (protocore_net_set_addr4(1u, 1u, 1u))`
       * `Assert false (protocore_net_get_addr4(&word, &word, &word))`
       * `Assert false (protocore_net_get_addr6(0u, EMBED_NULL, EMBED_NULL))`
@@ -38244,7 +38254,7 @@ A full directory of all **7633 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_little_fs (24 tests)</b></summary>
+<summary><b>test_little_fs (25 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_file_comes_back_after_a_restart</b></summary>
@@ -38487,6 +38497,15 @@ A full directory of all **7633 test cases**, in **389** test suite directories. 
       * `Assert true (put("/f", PROTOCORE_MNT_WRITE, 1u, 10u))`
       * `Assert true (LittleFsV.ok)`
       * `Assert equal int (-1, fs->open("/f", PROTOCORE_MNT_APPEND))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_path_that_is_no_image</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_little_fs_flash("no/such/directory/image", &device))`
+      * `Assert false (protocore_little_fs_flash("/dev/ptmx", &device))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, device.block_count);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -58374,7 +58393,7 @@ A full directory of all **7633 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_quic_tls (21 tests)</b></summary>
+<summary><b>test_quic_tls (23 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8446_server_flight_order</b> &mdash; <i>sec 4.4.4: verify_data is Hash.length octets, 32 for SHA-256</i></summary>
@@ -58535,9 +58554,37 @@ A full directory of all **7633 test cases**, in **389** test suite directories. 
     <summary><b>test_pqc_a_second_hello_with_no_hybrid_share_fails</b></summary>
 
     * **Assertions**:
-      * `Assert true (g_qt.hrr_sent)`
+      * `TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519MLKEM768, g_qt.hrr_group);`
       * `Assert equal int (QTLS_FAILED, g_qt.state)`
       * `TEST_ASSERT_EQUAL_UINT8(40, g_qt.alert); // handshake_failure`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s4_1_1_a_hello_with_no_share_gets_a_retry_request</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (QTLS_START, g_qt.state)`
+      * `Assert true (hrr_len > 0u && hrr_len <= EMBED_SIZEOF(hrr))`
+      * `Assert true (parsed.is_hrr)`
+      * `TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519, parsed.group);`
+      * `Assert equal int (QTLS_WAIT_FINISHED, g_qt.state)`
+      * `Assert true (stream_len > hrr_len)`
+      * `Assert equal memory (hrr, stream, hrr_len)`
+      * `Assert false (parsed.is_hrr)`
+      * `TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519, parsed.group);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(hash, g_qt.hs_finished_hash, EMBED_SIZEOF(hash));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s4_1_4_a_client_that_strays_from_the_retry_request_fails</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519, g_qt.hrr_group);`
+      * `Assert equal int (QTLS_FAILED, g_qt.state)`
+      * `TEST_ASSERT_EQUAL_UINT8(40, g_qt.alert); // handshake_failure`
+      * `TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519MLKEM768, g_qt.hrr_group);`
+      * `Assert equal int (QTLS_FAILED, g_qt.state)`
+      * `TEST_ASSERT_EQUAL_UINT8(40, g_qt.alert);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -71681,14 +71728,17 @@ A full directory of all **7633 test cases**, in **389** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_handle_and_data_responses</b> &mdash; <i>A zero-length DATA string is the legal way to say "nothing read", not an omitted field.</i></summary>
+    <summary><b>test_handle_and_data_responses</b> &mdash; <i>With no data pointer, the octets are at their place in the answer already.</i></summary>
 
-    * **Objective**: A zero-length DATA string is the legal way to say "nothing read", not an omitted field.
+    * **Objective**: With no data pointer, the octets are at their place in the answer already.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT_H), n);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_H, out, n);`
       * `TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT_D), n);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_D, out, n);`
+      * `TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT_D), SftpV.n);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_D, out, EMBED_SIZEOF(WANT_D));`
+      * `TEST_ASSERT_EQUAL_size_t(0, SftpV.n); // a cut packet is no packet`
       * `TEST_ASSERT_EQUAL_size_t(13, n); // 4 length + 1 type + 4 id + 4 string count`
   </details>
 
@@ -75874,7 +75924,7 @@ A full directory of all **7633 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls13_msg (36 tests)</b></summary>
+<summary><b>test_tls13_msg (37 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8448_server_hello_bytes</b></summary>
@@ -76168,6 +76218,14 @@ A full directory of all **7633 test cases**, in **389** test suite directories. 
       * `Assert false message (Tls13MsgV.ok, "the last extension ran past the extensions block")`
       * `Assert false message (Tls13MsgV.ok, "the extensions block ran past the body")`
       * `Assert false message (Tls13MsgV.ok, "a session ID past the body was accepted")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_client_hello_parse_refuses_a_second_compression_method</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Tls13MsgV.ok)`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_ILLEGAL_PARAMETER, Tls13MsgV.alert);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -76740,7 +76798,7 @@ A full directory of all **7633 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_client (28 tests)</b></summary>
+<summary><b>test_tls_client (29 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_an_https_request_gets_its_answer</b></summary>
@@ -76907,6 +76965,16 @@ A full directory of all **7633 test cases**, in **389** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s5_2_a_record_past_the_longest_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (dial(SERVER, &cid))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, TcpClientV.n);`
+      * `Assert true (TcpClientV.ok)`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_RECORD_OVERFLOW, alert_after_close(cid));`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_a_close_sends_a_close_notify</b></summary>
 
     * **Assertions**:
@@ -77013,7 +77081,7 @@ A full directory of all **7633 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_conn (53 tests)</b></summary>
+<summary><b>test_tls_conn (54 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8446_cert_verify_content_worked_example</b> &mdash; <i>Same section: the context string of the client differs by one word.</i></summary>
@@ -77530,6 +77598,15 @@ A full directory of all **7633 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(0x04, ch[HELLO_LENGTH_AT + 2u + 6u]);`
       * `Assert equal int (-1, feed_plaintext(PROTOCORE_TLS_CT_HANDSHAKE, ch, ch_len, rec, EMBED_SIZEOF(rec)))`
       * `TEST_ASSERT_EQUAL_UINT8(ALERT_PROTOCOL_VERSION, server_alert());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9001_s8_2_the_parameters_of_quic_end_a_tls_handshake</b> &mdash; <i>max_idle_timeout (RFC 9000 sec 18.2), with a value of 10</i></summary>
+
+    * **Objective**: max_idle_timeout (RFC 9000 sec 18.2), with a value of 10
+    * **Assertions**:
+      * `Assert equal int (-1, feed_plaintext(PROTOCORE_TLS_CT_HANDSHAKE, ch, ch_len, rec, EMBED_SIZEOF(rec)))`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_EXTENSION, server_alert());`
   </details>
 
   <details style="margin-left: 20px;">
