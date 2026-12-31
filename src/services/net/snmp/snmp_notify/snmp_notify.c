@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -180,7 +180,7 @@ static void append_pdu(const embed_u8 *work, BerEnc *e)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_SNMP_NOTIFY_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_SNMP_NOTIFY_BORROW persistent bytes
 } SnmpNotifyOwnCtx;
 static SnmpNotifyOwnCtx s_own;
 
@@ -191,14 +191,14 @@ LocusCarcerum(snmp_notify_span_site, MMGR_MAXIMUM_SECURITY(snmp_notify_span_cell
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_snmp_notify_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_secure_persist_from(&snmp_notify_span_site.snmp_notify_span_cells,
-                                                               PROTOCORE_SNMP_NOTIFY_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_secure_persist_from(&snmp_notify_span_site.snmp_notify_span_cells,
+                                                                 PROTOCORE_SNMP_NOTIFY_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
-        SNMP_NOTIFY_CTX(s_own.span)->trap_reqid = 1;
+        SNMP_NOTIFY_CTX(s_own.borrow)->trap_reqid = 1;
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_snmp_notify_build_pdu(const embed_u8 *work)

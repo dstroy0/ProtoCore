@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -60,7 +60,7 @@ EMBED_STATIC_ASSERT(OAUTH2_OFF_CTX + EMBED_SIZEOF(struct Oauth2Storage) <= PROTO
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_OAUTH2_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_OAUTH2_BORROW persistent bytes
 } Oauth2OwnCtx;
 static Oauth2OwnCtx s_own;
 
@@ -71,12 +71,12 @@ LocusCarcerum(oauth2_span_site, MMGR_MAXIMUM_SECURITY(oauth2_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_oauth2_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span =
+        s_own.borrow =
             (embed_u8 *)protocore_secure_persist_from(&oauth2_span_site.oauth2_span_cells, PROTOCORE_OAUTH2_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 #endif

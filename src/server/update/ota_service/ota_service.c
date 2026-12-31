@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -9,18 +9,17 @@
 #include "server/update/ota_service/ota_service.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/codec/base64/base64.h"
+#include "network_drivers/presentation/http/http_parser/http_parser.h"
+#include "protocore.h"
 #include "server/clock/clock.h" // pcdelay
+#include "shared/mime/mime.h"
 #include "shared/octets/octets.h"
 #include "src/common.h" // The compare in constant time (span.eq).
 
 #if PROTOCORE_ENABLE_OTA && PROTOCORE_HAS_VENDOR_OTA
 
 static embed_u8 base64_work[16]; // the borrow an entry takes; Base64 never reads it
-
-#include "network_drivers/presentation/codec/base64/base64.h"
-#include "network_drivers/presentation/http/http_parser/http_parser.h"
-#include "protocore.h"
-#include "shared/mime/mime.h"
 
 EMBED_BEGIN_DECLS
 
@@ -82,7 +81,7 @@ static void ota_image_drop(void)
 // The begin hook of a body: take each POST to the route. The request gets the image when its credentials are right and
 // no other request writes one. The hook takes the body of each other request too, and drops it. Thus the handler can
 // answer.
-static embed_bool ota_stream_begin(HttpReq *req)
+static embed_bool ota_stream_begin(HttpReq *req) // NOSONAR(c:S995): the type of the hook has this parameter
 {
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "POST", .cap = EMBED_SIZEOF("POST"),
                     .ci = EMBED_FALSE) ||
@@ -106,7 +105,8 @@ static embed_bool ota_stream_begin(HttpReq *req)
 }
 
 // The data hook: write one part of the image. Only the request that owns the image writes.
-static void ota_stream_data(HttpReq *req, const embed_u8 *data, embed_word len)
+static void ota_stream_data(HttpReq *req, const embed_u8 *data,
+                            embed_word len) // NOSONAR(c:S995): the type of the hook has this parameter
 {
     if (req == s_ota.writer && !s_ota.error && !protocore_platform_ota_write(data, len))
     {
@@ -115,7 +115,7 @@ static void ota_stream_data(HttpReq *req, const embed_u8 *data, embed_word len)
 }
 
 // The abort hook: the connection of a request ended before its body did.
-static void ota_stream_abort(HttpReq *req)
+static void ota_stream_abort(HttpReq *req) // NOSONAR(c:S995): the type of the hook has this parameter
 {
     if (req == s_ota.writer)
     {
@@ -175,7 +175,7 @@ static embed_bool credential_take(char *out, const char *text)
     return EMBED_TRUE;
 }
 
-void protocore_ota_service_begin(embed_u8 *work)
+void protocore_ota_service_begin(embed_u8 *work) // NOSONAR(c:S995): each entry has this parameter
 {
     (void)work;
     const char *const path = OtaServiceV.args.path;

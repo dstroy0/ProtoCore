@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -38,7 +38,7 @@ EMBED_STATIC_ASSERT(IDEMIP_RSA_VERIFY_BYTES <= PROTOCORE_X509_VERIFY_BORROW &&
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_X509_VERIFY_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_X509_VERIFY_BORROW persistent bytes
 } X509VerifyOwnCtx;
 static X509VerifyOwnCtx s_own;
 
@@ -49,12 +49,12 @@ LocusCarcerum(x509_verify_span_site, MMGR_MINIMUM_SECURITY(x509_verify_span_cell
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_x509_verify_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&x509_verify_span_site.x509_verify_span_cells,
-                                                              PROTOCORE_X509_VERIFY_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&x509_verify_span_site.x509_verify_span_cells,
+                                                                PROTOCORE_X509_VERIFY_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // Report a verdict and the reason for it. Thus a caller that fails knows which condition it was.
@@ -496,8 +496,11 @@ static embed_bool path_extend(embed_u8 *work, const X509PathArgs *args, const X5
     }
     X509Bytes der = {0};
     embed_word next = 0u;
-    for (embed_word at = from; path_entry(args, at, &der, &next); at = next)
+    embed_word following = from;
+    while (path_entry(args, following, &der, &next))
     {
+        const embed_word at = following;
+        following = next;
         if (path_has(at) || !path_read(work, &der, &s_path.issuer) || !path_link(work, args, cert, &s_path.issuer))
         {
             continue;

@@ -36,33 +36,6 @@ static SseConn *sse_find(embed_u8 slot)
     return SseV.conn;
 }
 
-static void sse_free(embed_u8 slot)
-{
-    SseV.slot = slot;
-    Sse.free(protocore_sse_span());
-}
-
-static int sse_format(char *buf, embed_word cap, const char *data, const char *event, const char *event_id)
-{
-    SseV.out.buf = buf;
-    SseV.out.cap = cap;
-    SseV.event_args.data = data;
-    SseV.event_args.event = event;
-    SseV.event_args.event_id = event_id;
-    Sse.format(protocore_sse_span());
-    return SseV.n;
-}
-
-static embed_bool sse_write(SseConn *stream, const char *data, const char *event, const char *event_id)
-{
-    SseV.stream = stream;
-    SseV.event_args.data = data;
-    SseV.event_args.event = event;
-    SseV.event_args.event_id = event_id;
-    Sse.write(protocore_sse_span());
-    return SseV.ok;
-}
-
 static embed_bool handler_called;
 static embed_u8 handler_slot;
 
@@ -1096,7 +1069,7 @@ void test_serve_static_etag_conditional_get(void)
     char etag[40];
     etp += 6;
     embed_word i = 0;
-    while (etp[i] && etp[i] != '\r' && i < EMBED_SIZEOF(etag) - 1)
+    while (i < EMBED_SIZEOF(etag) - 1 && etp[i] && etp[i] != '\r')
     {
         etag[i] = etp[i];
         i++;
@@ -1155,7 +1128,7 @@ void test_serve_static_inm_star_list_weak(void)
     char etag[40];
     etp += 6;
     embed_word i = 0;
-    while (etp[i] && etp[i] != '\r' && i < EMBED_SIZEOF(etag) - 1)
+    while (i < EMBED_SIZEOF(etag) - 1 && etp[i] && etp[i] != '\r')
     {
         etag[i] = etp[i];
         i++;

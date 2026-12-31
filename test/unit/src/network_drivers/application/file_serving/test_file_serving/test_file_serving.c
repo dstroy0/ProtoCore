@@ -641,7 +641,6 @@ void test_serve_static_inm_non_matching_forms()
 void test_file_send_pump_connection_lost_midtransfer()
 {
     mock_mnt_reset();
-    static const embed_word N = 9000;
     static embed_u8 big[BIG_N];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('Z'), .bytes = (BIG_N));
     mock_mnt_add("/www/big.bin", big, BIG_N, 0u);

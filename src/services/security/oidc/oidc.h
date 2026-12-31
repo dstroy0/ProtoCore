@@ -94,7 +94,9 @@ typedef struct
     const char *jwks; ///< the JWK Set document, `{"keys":[ ... ]}` (RFC 7517 sec 5.1)
     const char *kid;  ///< the `kid` a find selects on (RFC 7517 sec 4.5); EMBED_NULL or "" takes the first RSA JWK,
                       ///< and a full verify sets it from the token's JOSE Header
-    protocore_oidc_key rsa; ///< the key: written by a find, read by a verify (RFC 7518 sec 6.3.1)
+    // C keeps the names of members apart from the globals
+    protocore_oidc_key rsa; // NOSONAR(c:S1117)
+                            ///< the key: written by a find, read by a verify (RFC 7518 sec 6.3.1)
 } OidcKeyArgs;
 
 /** @brief OIDC Core sec 3.1.3.7: the values that the Claims of the ID Token must match. */

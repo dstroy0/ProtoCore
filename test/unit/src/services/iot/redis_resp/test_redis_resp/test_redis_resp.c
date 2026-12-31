@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the RESP codec (services/iot/redis_resp/redis_resp.h).
@@ -581,7 +581,8 @@ void test_doubles_in_each_form(void)
     for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         TEST_ASSERT_TRUE_MESSAGE(parse_z(CASES[i].wire), CASES[i].wire);
-        TEST_ASSERT_TRUE_MESSAGE(CASES[i].value == RespV.reply.dval, CASES[i].wire);
+        TEST_ASSERT_EQUAL_MEMORY_MESSAGE(&CASES[i].value, &RespV.reply.dval, EMBED_SIZEOF(RespV.reply.dval),
+                                         CASES[i].wire);
     }
     TEST_ASSERT_TRUE(parse_z(",+INF\r\n"));
     TEST_ASSERT_TRUE(RespV.reply.dval > 1e308);

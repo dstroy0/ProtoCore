@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "network_drivers/presentation/http/http2/h2_server/h2_server.h"
@@ -97,7 +97,7 @@ static int out_count(embed_u8 type, embed_u32 *last_err)
     {
         H2FrameHeader h;
         (H2FrameV.parse_args.buf = g_out + off, H2FrameV.parse_args.len = H2_FRAME_HEADER_LEN,
-         H2Frame.parse_header(EMBED_NULL), *(&h) = H2FrameV.header, H2FrameV.ok);
+         H2Frame.parse_header(EMBED_NULL), h = H2FrameV.header);
         if (off + H2_FRAME_HEADER_LEN + h.length > g_out_len)
         {
             break;

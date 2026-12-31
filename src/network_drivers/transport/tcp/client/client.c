@@ -33,7 +33,7 @@
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_TCP_CLIENT_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_TCP_CLIENT_BORROW persistent bytes
 } TcpClientOwnCtx;
 static TcpClientOwnCtx s_own;
 
@@ -45,12 +45,12 @@ LocusCarcerum(tcp_client_span_site, MMGR_MINIMUM_SECURITY(tcp_client_span_cells)
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_tcp_client_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&tcp_client_span_site.tcp_client_span_cells,
-                                                              PROTOCORE_TCP_CLIENT_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&tcp_client_span_site.tcp_client_span_cells,
+                                                                PROTOCORE_TCP_CLIENT_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 EMBED_BEGIN_DECLS

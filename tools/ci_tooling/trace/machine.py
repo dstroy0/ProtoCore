@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The machine code of the library, from the source through the IR to the instructions, for each compiler.
 
@@ -150,7 +150,7 @@ def add_other_features(ident, names, whole, parts, more, objdump):
     @p parts is what read_objects gave. It gets the IR and the instructions of that compile. @p more has the commands of
     each source, the build and the folder for the objects. Gives what is wrong with the compiles."""
     commands, build, out = more
-    problems, texts, (defined, users), found = parts
+    _, texts, known, found = parts
     wrong = []
     for path in sorted({whole.tree.where[name].rpartition(":")[0] for name in names if name in whole.tree.where}):
         lines = commands.get(path, [])
@@ -167,7 +167,7 @@ def add_other_features(ident, names, whole, parts, more, objdump):
                     for name in names:
                         found[kind].setdefault(name, functions.get(name, []))
                 texts[path] = texts.get(path, "") + ir.get(path, "")
-                defined |= front[0]
+                known[0].update(front[0])
                 return wrong
     return wrong
 

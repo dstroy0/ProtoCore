@@ -216,9 +216,11 @@ def longest(nodes, edges, entries, cost, names, turns):
 
 # --- the loops of the source ------------------------------------------------------------------------------------------
 
+# The source of the known answers
+PLANTED = "src/planted.c"
 LOOP = re.compile(r"\b(for|while|do)\b")
 NAME = r"[A-Za-z_][\w.>\[\]-]*"
-CONSTANT = re.compile(r"^(?:[\s()]*(?:EMBED_SIZEOF|EMBED_ALIGNOF|sizeof)\b.*|[A-Z0-9_xXuUlL()\s*/+-]+)$")
+CONSTANT = re.compile(r"^(?:[\s()]*(?:EMBED_SIZEOF|EMBED_ALIGNOF|sizeof)\b.*|[A-Z0-9_xul()\s*/+-]+)$")
 
 
 def spread(text, mark):
@@ -610,7 +612,7 @@ def host_step(at, word, operand, place, symbol, name):
         if inside and not symbol:
             return Step(at, "jump", int(goes.group(1), 16), None, place)
         return Step(at, "end", None, symbol or (goes.group(2) if goes else None), place)
-    if word.startswith("j") or word.startswith("loop"):
+    if word.startswith(("j", "loop")):
         if inside and not symbol:
             return Step(at, "branch", int(goes.group(1), 16), None, place)
         return Step(at, "call", None, symbol or (goes.group(2) if goes else None), place)
@@ -771,7 +773,7 @@ def steps_of(library, name, operands, span):
             return count if os.WIFEXITED(status) and os.WEXITSTATUS(status) == 0 else 0
 
 
-def counted(target, bodies, costs, root):
+def counted(target, costs, root):
     """The runs that take more instructions than the formula says, or that do not run."""
     library, helper = os.path.join(root, "planted.so"), os.path.join(root, "outside.c")
     with open(helper, "w", encoding="utf-8", newline="\n") as handle:
@@ -782,7 +784,7 @@ def counted(target, bodies, costs, root):
              for m in re.finditer(r"^([0-9a-f]+) ([0-9a-f]+) T (\w+)$", listing, re.M)}  # fmt: skip
     wrong = []
     for name, operands, sizes in RUNS:
-        most_of = value_of(costs.of(name, "src/planted.c"), sizes)
+        most_of = value_of(costs.of(name, PLANTED), sizes)
         ran = steps_of(library, name, operands, spans[name])
         print("          %-14s %-28s %4d instructions ran, and the formula says %4d" % (name, operands, ran, most_of))
         if not 0 < ran <= most_of:
@@ -804,7 +806,7 @@ def prove(out):
         + ["-c", source, "-o", target],
         check=True,
     )
-    bodies = read_host(machine.verify.objdump_name(), target, "src/planted.c", root)
+    bodies = read_host(machine.verify.objdump_name(), target, PLANTED, root)
     bodies.update({("", name): body for (_, name), body in bodies.items()})
     register = {part: {} for part in PARTS}
     register["loop"] = {"src/planted.c:planted_last:1": "PLANTED_MAX", "src/planted.c:planted_last:2": "n"}
@@ -812,15 +814,31 @@ def prove(out):
     wrong = []
     for name, answer in ANSWERS:
         try:
-            said = costs.of(name, "src/planted.c").shown()
+            said = costs.of(name, PLANTED).shown()
         except Missing as why:
             said = "missing %s" % why
         if not re.match(answer, said):
             wrong.append("%s: %s, and the answer is %s" % (name, said, answer))
-    return wrong + counted(target, bodies, costs, root)
+    return wrong + counted(target, costs, root)
 
 
 # --- the register -----------------------------------------------------------------------------------------------------
+
+
+def claim_of(line):
+    """(the loop, its ceiling, the reason) of a line. A ceiling that starts with a bracket ends at the bracket of the same depth."""
+    name, _, rest = line.partition(" ")
+    end = rest.find(" ")
+    if re.match(r"(?:\w+=)?\(", rest):
+        depth = 0
+        for at, letter in enumerate(rest):
+            depth += (letter == "(") - (letter == ")")
+            if depth == 0 and letter == ")":
+                end = at + 1
+                break
+    if end < 0 or rest[end : end + 1] != " ":
+        return name, "", ""
+    return name, rest[:end], rest[end + 1 :].strip()
 
 
 def read_register(text):
@@ -844,13 +862,13 @@ def read_register(text):
                 raise SystemExit("ceilings.txt: [class] %s has no class, or it has two" % line)
             values[part][name] = kind
         else:
-            words = re.match(r"(\S+) ((?:\w+=)?\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\S+) (\S.*)$", line)
-            if not words:
+            words = claim_of(line)
+            if not all(words):
                 raise SystemExit("ceilings.txt: [%s] %s has no ceiling or no reason" % (part, line))
-            if any(words.group(1) in values[other] for other in ("loop", "wait")):
-                raise SystemExit("ceilings.txt has two ceilings for %s" % words.group(1))
-            values[part][words.group(1)] = words.group(2)
-            reasons[(part, words.group(1))] = words.group(3)
+            if any(words[0] in values[other] for other in ("loop", "wait")):
+                raise SystemExit("ceilings.txt has two ceilings for %s" % words[0])
+            values[part][words[0]] = words[1]
+            reasons[(part, words[0])] = words[2]
     return values, reasons, head
 
 
@@ -956,7 +974,7 @@ def sizes_of(out, sized, job):
     return path, {one: found[order] for order, one in enumerate(left) if order in found}
 
 
-def all_sizes(costs, sources, entries, compiles, out):
+def all_sizes(costs, entries, compiles, out):
     """{path: {ceiling: number}} for the ceilings in the formulas of each source."""
     wanted = collections.defaultdict(set)
     for name, path in entries.items():
@@ -1228,7 +1246,7 @@ def main(argv):
             return 1
         bodies = read_program(objects)
     costs = Costs(bodies, sources, values, entries)
-    sizes = all_sizes(costs, sources, entries, compiles, os.path.abspath(args.out))
+    sizes = all_sizes(costs, entries, compiles, os.path.abspath(args.out))
     rows = rows_of(costs, sources, entries, sizes)
     loops = all_loops(sources, values)
     open_rows = [row for row in rows if row.why]

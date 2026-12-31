@@ -1295,7 +1295,7 @@ static embed_bool net_ip_same(const protocore_net_ip *left, const protocore_net_
         return EMBED_FALSE;
     }
     const embed_word len = protocore_net_ip_is_v6(left) ? IDEMIP_IP6_ADDR_LEN : 4u;
-    return (embed_bool)(protocore_octets_eq(left->bytes, right->bytes, len));
+    return protocore_octets_eq(left->bytes, right->bytes, len);
 }
 
 // Gives the datagram of the last Dispatch.input to the callback of its binding.
@@ -1755,7 +1755,7 @@ static const embed_u8 s_net6_unspecified[IDEMIP_IP6_ADDR_LEN] = {0u};
 
 static embed_bool net6_same(const embed_u8 *a, const embed_u8 *b)
 {
-    return (embed_bool)(protocore_octets_eq(a, b, IDEMIP_IP6_ADDR_LEN));
+    return protocore_octets_eq(a, b, IDEMIP_IP6_ADDR_LEN);
 }
 
 static void net6_copy(embed_u8 *dst, const embed_u8 *src)

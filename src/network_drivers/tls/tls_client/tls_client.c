@@ -64,7 +64,7 @@ EMBED_STATIC_ASSERT(TLS_CLIENT_OFF_CTX + EMBED_SIZEOF(struct TlsClientStorage) <
 // The one owned instance, private to this file: the pointer to the bytes that this module took for itself.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_TLS_CLIENT_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_TLS_CLIENT_BORROW persistent bytes
 } TlsClientOwnCtx;
 static TlsClientOwnCtx s_own;
 
@@ -74,12 +74,12 @@ LocusCarcerum(tls_client_site, MMGR_MAXIMUM_SECURITY(tls_client_cells));
 
 embed_u8 *protocore_tls_client_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span =
+        s_own.borrow =
             (embed_u8 *)protocore_secure_persist_from(&tls_client_site.tls_client_cells, PROTOCORE_TLS_CLIENT_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // The row of a connection, or EMBED_NULL. The transport calls the layer only for a connection that a begin took.
@@ -128,7 +128,7 @@ static void random_fill(embed_u8 *out)
 
 // The octets of an address when the dial states one, or 0 for a name. RFC 9110 sec 4.3.5: "An IP version 4 address is 4
 // octets, and an IP version 6 address is 16 octets."
-static embed_word address_length(embed_u8 *work, const char *name, protocore_ip *out)
+static embed_word address_length(const embed_u8 *work, const char *name, protocore_ip *out)
 {
     IpV.args.text = name;
     IpV.args.out = out;
@@ -199,33 +199,36 @@ static void out_bind(void)
     TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(storage->out);
 }
 
+// Give the engine the @p got octets behind its RX region. True when the record is whole.
+static embed_bool record_filled(TlsConn *conn, embed_word got)
+{
+    TlsConnectionV.conn = conn;
+    TlsConnectionV.io.rx_len = got;
+    TlsConnection.record_fill(EMBED_NULL);
+    return TlsConnectionV.ok;
+}
+
 // One record out of the wire ring into the RX region of the engine: its header, then its fragment. The result is the
 // length of the record, or 0 when it is not whole or the connection failed.
 static embed_word record_next(TlsClientSession *session)
 {
     TlsConn *const conn = &session->conn;
-    embed_word got = 0u;
-    for (embed_u8 part = 0u; part < 3u; part++)
+    embed_bool whole = record_filled(conn, 0u);
+    for (embed_u8 part = 0u; part < 2u && !whole; part++)
     {
-        TlsConnectionV.conn = conn;
-        TlsConnectionV.io.rx_len = got;
-        TlsConnection.record_fill(EMBED_NULL);
-        if (TlsConnectionV.ok)
+        if (TlsConnectionV.n == 0u)
         {
-            return TlsConnectionV.n;
+            return 0u;
         }
-        if (part == 2u || TlsConnectionV.n == 0u)
-        {
-            break;
-        }
-        got = protocore_tcp_client_wire_read(session->cid, conn->rx + conn->rx_held + conn->rx_got, TlsConnectionV.n);
+        whole = record_filled(conn, protocore_tcp_client_wire_read(
+                                        session->cid, conn->rx + conn->rx_held + conn->rx_got, TlsConnectionV.n));
     }
-    return 0u;
+    return whole ? TlsConnectionV.n : 0u;
 }
 
 // Take each whole record of the handshake, and send what this end owes for it. The loop stops at the end of the
 // handshake: the next record is under the application keys, and a read opens it.
-static int handshake_step(TlsClientSession *session, embed_u8 *work)
+static int handshake_step(TlsClientSession *session, const embed_u8 *work)
 {
     TlsConn *const conn = &session->conn;
     while (conn->state != TLS_CONN_DONE && conn->state != TLS_CONN_FAILED)
@@ -314,9 +317,10 @@ static embed_bool data_open(TlsClientSession *session)
 // Then the next record counts. This end ignores what comes behind the close_notify (sec 6.1).
 static embed_word data_ready(TlsClientSession *session)
 {
-    TlsConn *const conn = &session->conn;
+    const TlsConn *const conn = &session->conn;
     while (conn->app_left == 0u && conn->state == TLS_CONN_DONE && !conn->read_closed && data_open(session))
     {
+        // Each open takes one record, and the test sees what it left
     }
     return conn->app_left;
 }

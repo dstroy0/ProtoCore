@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // transport/extension.c (RFC 8308): the SSH_MSG_EXT_INFO message and the
@@ -245,8 +245,8 @@ void test_undersized_buffer_is_refused(void)
     for (embed_word cap = 0; cap < full; cap += 8u)
     {
         embed_word len = 0xFFFFu;
-        int extension_n = Extension.build(extension_work, out, &len, cap);
-        TEST_ASSERT_EQUAL_INT(-1, extension_n);
+        int short_n = Extension.build(extension_work, out, &len, cap);
+        TEST_ASSERT_EQUAL_INT(-1, short_n);
     }
     // One byte short still fails; exactly enough succeeds.
     embed_word len = 0;

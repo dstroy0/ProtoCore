@@ -65,7 +65,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_UPLOAD_SERVICE_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_UPLOAD_SERVICE_BORROW persistent bytes
 } UploadServiceOwnCtx;
 static UploadServiceOwnCtx s_own;
 
@@ -76,12 +76,12 @@ LocusCarcerum(upload_service_span_site, MMGR_MINIMUM_SECURITY(upload_service_spa
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_upload_service_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&upload_service_span_site.upload_service_span_cells,
-                                                              PROTOCORE_UPLOAD_SERVICE_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&upload_service_span_site.upload_service_span_cells,
+                                                                PROTOCORE_UPLOAD_SERVICE_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // End the upload that owns the file: close the file, when it is open. A close that fails is an error of the upload.

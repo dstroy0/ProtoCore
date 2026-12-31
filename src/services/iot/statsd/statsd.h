@@ -85,9 +85,9 @@ typedef struct
 /** @brief The value a line carries, in the form the call taking it reads. */
 typedef struct
 {
-    const char *text;   ///< the value already rendered, what a format reads
-    embed_i64 i64;      ///< a counter delta, a gauge's absolute value, or a signed gauge adjustment
-    embed_u32 ms;       ///< a timing in milliseconds
+    const char *text; ///< the value already rendered, what a format reads
+    embed_i64 i64;    ///< a counter delta, a gauge's absolute value, or a signed gauge adjustment
+    embed_u32 ms; ///< a timing in milliseconds // NOSONAR(c:S1117): C keeps the names of members apart from the globals
     const char *member; ///< the set member counted as one unique occurrence; EMBED_NULL writes empty
 } StatsdValueArgs;
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -122,7 +122,7 @@ static void term_ws_close(embed_u8 ws_id)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_WEB_TERMINAL_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_WEB_TERMINAL_BORROW persistent bytes
 } WebTerminalOwnCtx;
 static WebTerminalOwnCtx s_own;
 
@@ -133,12 +133,12 @@ LocusCarcerum(web_terminal_span_site, MMGR_MAXIMUM_SECURITY(web_terminal_span_ce
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_web_terminal_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_secure_persist_from(&web_terminal_span_site.web_terminal_span_cells,
-                                                               PROTOCORE_WEB_TERMINAL_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_secure_persist_from(&web_terminal_span_site.web_terminal_span_cells,
+                                                                 PROTOCORE_WEB_TERMINAL_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_web_terminal_begin(embed_u8 *work)

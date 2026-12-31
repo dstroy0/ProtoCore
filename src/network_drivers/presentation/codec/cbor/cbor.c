@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -250,7 +250,7 @@ static embed_bool protocore_cbor_read_int(mmgr_cspan *r, embed_i64 *out)
         return EMBED_FALSE;
     }
     // Each major type has 64 bits of its own (RFC 8949 sec 3.1). A larger value does not fit in an embed_i64.
-    if (m > 1 || v > (embed_u64)9223372036854775807ll)
+    if (m > 1 || v > (embed_u64)9223372036854775807LL)
     {
         r->err = EMBED_TRUE;
         return EMBED_FALSE;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for check_libc.
 
@@ -202,7 +202,7 @@ class TheObjectsOfAHostBuild(unittest.TestCase):
                 handle.write(text)
         tests = [root + "/test/unit/test_b.c", root + "/deps/other/test/test_c.c", root + "/test/unit/test_gone.c"]
         found = cl.commands_of("".join(BASE + path + "\n" for path in tests))
-        self.assertEqual({root + "/src/b/b.c": BASE + root + "/src/b/b.c"}, found)
+        self.assertEqual(found, {root + "/src/b/b.c": BASE + root + "/src/b/b.c"})
         self.listing = BASE + tests[0] + "\n"
         self.undefined += "                 U memcpy\n"
         self.assertIn("/src/b/b.c calls memcpy", said(["--objects", WORK])[2])

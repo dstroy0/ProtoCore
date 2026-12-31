@@ -108,7 +108,8 @@ ORPHAN_ALLOW = {
         " (examples/L7-Application/PostQuantumUpdateCheck)"
     ),
     "network_drivers/tls/tls_client/tls_client.h": (
-        "a public API that a program includes to state which servers it trusts" " (examples/L7-Application/HttpsClient)"
+        "a public API that a program includes to state which servers it trusts"
+        " (examples/L7-Application/HttpsClient)"
     ),
     "server/peripherals/tpm/tpm.h": (
         "peripheral API that a program includes to drive a TPM 2.0 over SPI or I2C"

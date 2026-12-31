@@ -782,8 +782,8 @@ void test_full_handshake_and_stream()
                 continue;
             }
             QuicFrameHeader f;
-            embed_word quic_frame_n = QuicFrame.parse(quic_frame_work, plain + fo, p2 - fo, &f);
-            embed_word n = quic_frame_n;
+            embed_word parsed_n = QuicFrame.parse(quic_frame_work, plain + fo, p2 - fo, &f);
+            embed_word n = parsed_n;
             if (!n)
             {
                 break;
@@ -845,8 +845,8 @@ void test_full_handshake_and_stream()
                 continue;
             }
             QuicFrameHeader f;
-            embed_word quic_frame_n = QuicFrame.parse(quic_frame_work, plain + fo, p2 - fo, &f);
-            embed_word n = quic_frame_n;
+            embed_word parsed_n = QuicFrame.parse(quic_frame_work, plain + fo, p2 - fo, &f);
+            embed_word n = parsed_n;
             if (!n)
             {
                 break;
@@ -1845,6 +1845,7 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
     QuicConn.init(QUIC_SPAN(qc));
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), init);
 
+    // The Initial packet of the client: the ClientHello with its transport parameters
     QuicTransportParams ctp;
     QuicTp.defaults(quic_tp_work, &ctp);
     own_scid(&ctp, peer_scid_len);
@@ -1871,6 +1872,7 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
     QuicConnV.recv_args.len = dl;
     QuicConn.recv(QUIC_SPAN(qc));
 
+    // The ServerHello comes back in an Initial packet
     embed_u8 sdg[1500];
     QuicConnV.bind.b = qc_span(qc);
     QuicConnV.send_args.out = sdg;
@@ -1883,6 +1885,7 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
     embed_word pt = open_long(sdg, sl, &init->server, plain, &wire, &type);
     embed_word sh_len = extract_crypto(plain, pt, sh);
 
+    // The handshake keys come from the shared secret and the transcript
     embed_u8 server_pub[32], ecdhe[32];
     x25519.public_key(tw, SERVER_PRIV, server_pub);
     (void)x25519.shared(tw, CLIENT_PRIV, server_pub, ecdhe);
@@ -1910,6 +1913,7 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
     QuicPacketKeys hs_server_keys, hs_client_keys;
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_SERVER_HS, &hs_server_keys);
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_CLIENT_HS, &hs_client_keys);
+    // The rest of the flight, under the handshake keys, and the application keys after it
     embed_word hswire = 0;
     embed_u8 hstype = 0;
     embed_word hpt = open_long(sdg + wire, sl - wire, &hs_server_keys, plain, &hswire, &hstype);
@@ -1925,6 +1929,7 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_server_secret, .src = cks.s + TLS13_KS_SERVER_AP, .bytes = 32u);
     g_phase = 0u;
 
+    // The client acknowledges the flight, and it sends its Finished
     embed_u8 ifr[64];
     quic_frame_n = QuicFrame.build_ack(quic_frame_work, ifr, EMBED_SIZEOF(ifr), 0, 0, 0);
     embed_word ifl = quic_frame_n;
@@ -4881,6 +4886,7 @@ static embed_u32 long_answer(embed_u64 octets, embed_u32 one_in, embed_u32 seed)
     entry_of(0u)->tx_limit = octets;
     for (embed_u32 now = 0u; now < 600000u; now += 5u)
     {
+        // What arrives now: each STREAM octet goes in its place, and a new packet is due for an ACK
         QuicFrameHeader f;
         embed_bool news = EMBED_FALSE;
         for (embed_word i = 0u; i < 64u; i++)
@@ -4913,6 +4919,7 @@ static embed_u32 long_answer(embed_u64 octets, embed_u32 one_in, embed_u32 seed)
                 }
             }
         }
+        // The end: each octet came, and the stream ended
         if (whole == octets && fin)
         {
             TEST_ASSERT_FALSE(g_qc.close_queued);
@@ -4920,6 +4927,7 @@ static embed_u32 long_answer(embed_u64 octets, embed_u32 one_in, embed_u32 seed)
         }
         time_is(now);
         seed = seed * 1103515245u + 12345u;
+        // The client sends its ACK, and the path can lose it
         if (news && (one_in == 0u || (seed >> 16) % one_in != 0u))
         {
             embed_u8 frame[64];
@@ -4927,6 +4935,7 @@ static embed_u32 long_answer(embed_u64 octets, embed_u32 one_in, embed_u32 seed)
                      QuicFrame.build_ack_ranges(quic_frame_work, frame, EMBED_SIZEOF(frame), came.largest, came.seen));
         }
         client_pn++;
+        // The application gives the rest of the answer, up to the room of the queue
         while (put < octets)
         {
             char part[512];
@@ -4942,6 +4951,7 @@ static embed_u32 long_answer(embed_u64 octets, embed_u32 one_in, embed_u32 seed)
                 break;
             }
         }
+        // The server sends what its window permits, and the path can lose each datagram
         for (embed_u64 pn = g_qc.space[QUIC_ENC_APP].next_pn; send_app() > 0u; pn = g_qc.space[QUIC_ENC_APP].next_pn)
         {
             TEST_ASSERT_TRUE(in_flight(&g_qc) <= QUIC_WINDOW_MOST);

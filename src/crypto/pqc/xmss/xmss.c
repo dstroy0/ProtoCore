@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -401,7 +401,7 @@ embed_bool protocore_xmss_public_key(embed_u32 key, embed_u8 *pub, embed_word ca
         return EMBED_FALSE;
     }
     embed_u8 scheme = 0u;
-    const embed_word len = protocore_platform_xmss_public_key(key, pub, (embed_word)cap, &scheme);
+    const embed_word len = protocore_platform_xmss_public_key(key, pub, cap, &scheme);
     if (len == 0u || len > cap)
     {
         return EMBED_FALSE;
@@ -430,7 +430,7 @@ embed_bool protocore_xmss_sign(embed_u8 *work, embed_u32 key, const embed_u8 *ms
     {
         return EMBED_FALSE;
     }
-    const embed_word len = protocore_platform_xmss_sign(key, msg, (embed_word)msg_len, sig, (embed_word)sig_cap);
+    const embed_word len = protocore_platform_xmss_sign(key, msg, msg_len, sig, sig_cap);
     if (len == 0u || len > sig_cap)
     {
         return EMBED_FALSE;

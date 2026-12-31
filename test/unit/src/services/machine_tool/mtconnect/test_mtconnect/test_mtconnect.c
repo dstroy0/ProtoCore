@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the MTConnect agent response codec (services/machine_tool/mtconnect/mtconnect.h).
@@ -108,6 +108,7 @@ static int xml_wf(const char *s)
     int depth = 0;
     int rooted = 0;
 
+    // The declaration of the prolog
     if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p), .other = ("<?xml"), .cap = (5), .ci = EMBED_FALSE) <
          (embed_word)(5)) == 0)
     {
@@ -121,6 +122,7 @@ static int xml_wf(const char *s)
     }
     while (*p)
     {
+        // An end-tag closes the element that opened last
         if (*p == '<' && p[1] == '/')
         {
             if (depth == 0)
@@ -147,6 +149,7 @@ static int xml_wf(const char *s)
             p = q + 1;
             continue;
         }
+        // A start-tag: its name, then its attributes up to '>' or '/>'
         if (*p == '<')
         {
             if (depth == 0 && rooted)
@@ -233,6 +236,7 @@ static int xml_wf(const char *s)
             }
             continue;
         }
+        // A reference in the character data
         if (*p == '&')
         {
             const char *r = xml_ref(p);
@@ -243,6 +247,7 @@ static int xml_wf(const char *s)
             p = r;
             continue;
         }
+        // Outside the root there is only space
         if (depth == 0 && !xml_space(*p))
         {
             return 0;
@@ -282,25 +287,28 @@ static int count_tag(const char *doc, const char *name)
     return n;
 }
 
+// The octet behind the one at @p at, or behind the whole quoted value that starts there. A value with no end gives its
+// NUL.
+static const char *behind(const char *at)
+{
+    if (*at != '"')
+    {
+        return at + 1;
+    }
+    const char *end = at + 1;
+    while (*end && *end != '"')
+    {
+        end++;
+    }
+    return *end ? end + 1 : end;
+}
+
 // Whether the start-tag at @p tag carries @p attr, stepping over quoted values.
 static int attr_present(const char *tag, const char *attr)
 {
     const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (attr), .cap = MMGR_CARCER_MAX);
-    for (const char *p = tag + 1; *p && *p != '>'; p++)
+    for (const char *p = tag + 1; *p && *p != '>'; p = behind(p))
     {
-        if (*p == '"')
-        {
-            p++;
-            while (*p && *p != '"')
-            {
-                p++;
-            }
-            if (!*p)
-            {
-                return 0;
-            }
-            continue;
-        }
         if (xml_space(*p) &&
             (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p + 1), .other = (attr), .cap = (n), .ci = EMBED_FALSE) <
              (embed_word)(n)) == 0 &&
@@ -317,21 +325,8 @@ static void attr_value(const char *tag, const char *attr, char *out, embed_word 
 {
     out[0] = '\0';
     const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (attr), .cap = MMGR_CARCER_MAX);
-    for (const char *p = tag + 1; *p && *p != '>'; p++)
+    for (const char *p = tag + 1; *p && *p != '>'; p = behind(p))
     {
-        if (*p == '"')
-        {
-            p++;
-            while (*p && *p != '"')
-            {
-                p++;
-            }
-            if (!*p)
-            {
-                return;
-            }
-            continue;
-        }
         if (!xml_space(*p) ||
             (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p + 1), .other = (attr), .cap = (n), .ci = EMBED_FALSE) <
              (embed_word)(n)) != 0 ||

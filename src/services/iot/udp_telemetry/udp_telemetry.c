@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -143,7 +143,7 @@ static void num_finish(char *num, embed_word cap, embed_word at)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_UDP_TELEMETRY_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_UDP_TELEMETRY_BORROW persistent bytes
 } UdpTelemetryOwnCtx;
 static UdpTelemetryOwnCtx s_own;
 
@@ -154,12 +154,12 @@ LocusCarcerum(udp_telemetry_span_site, MMGR_MINIMUM_SECURITY(udp_telemetry_span_
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_udp_telemetry_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&udp_telemetry_span_site.udp_telemetry_span_cells,
-                                                              PROTOCORE_UDP_TELEMETRY_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&udp_telemetry_span_site.udp_telemetry_span_cells,
+                                                                PROTOCORE_UDP_TELEMETRY_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // Parse the collector address and store it with its port. Without a network stack nothing parses and

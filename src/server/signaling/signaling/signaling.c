@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -42,7 +42,7 @@ EMBED_STATIC_ASSERT(SIGNALING_OFF_CTX + EMBED_SIZEOF(struct SignalingStorage) <=
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_SIGNALING_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_SIGNALING_BORROW persistent bytes
 } SignalOwnCtx;
 static SignalOwnCtx s_own;
 
@@ -53,12 +53,12 @@ LocusCarcerum(signaling_span_site, MMGR_MINIMUM_SECURITY(signaling_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_signaling_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&signaling_span_site.signaling_span_cells,
-                                                              PROTOCORE_SIGNALING_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&signaling_span_site.signaling_span_cells,
+                                                                PROTOCORE_SIGNALING_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_signal_put_response(embed_u8 *work)

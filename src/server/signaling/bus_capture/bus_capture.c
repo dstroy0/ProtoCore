@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -26,7 +26,7 @@ EMBED_BEGIN_DECLS
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_BUS_CAPTURE_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_BUS_CAPTURE_BORROW persistent bytes
 } BusCaptureOwnCtx;
 static BusCaptureOwnCtx s_own;
 
@@ -37,12 +37,12 @@ LocusCarcerum(bus_capture_span_site, MMGR_MINIMUM_SECURITY(bus_capture_span_cell
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_bus_capture_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&bus_capture_span_site.bus_capture_span_cells,
-                                                              PROTOCORE_BUS_CAPTURE_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&bus_capture_span_site.bus_capture_span_cells,
+                                                                PROTOCORE_BUS_CAPTURE_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_bus_capture_can_to_socketcan(const embed_u8 *work)

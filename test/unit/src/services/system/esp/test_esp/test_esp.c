@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the ESP packet transform (services/system/esp/esp.h).
@@ -379,13 +379,13 @@ void test_replay_window_advances_cleanly(void)
     TEST_ASSERT_TRUE(esp_ok); // a large jump forward
     for (embed_u32 s = 5000u - (PROTOCORE_ESP_REPLAY_WINDOW - 1); s < 5000u; s++)
     {
-        embed_bool esp_ok = Esp.replay_check(esp_work, &r, s);
-        TEST_ASSERT_TRUE(esp_ok); // none of these was ever seen
+        embed_bool seen_ok = Esp.replay_check(esp_work, &r, s);
+        TEST_ASSERT_TRUE(seen_ok); // none of these was ever seen
     }
     for (embed_u32 s = 5000u - (PROTOCORE_ESP_REPLAY_WINDOW - 1); s <= 5000u; s++)
     {
-        embed_bool esp_ok = Esp.replay_check(esp_work, &r, s);
-        TEST_ASSERT_FALSE(esp_ok); // now every one is a duplicate
+        embed_bool seen_ok = Esp.replay_check(esp_work, &r, s);
+        TEST_ASSERT_FALSE(seen_ok); // now every one is a duplicate
     }
 }
 

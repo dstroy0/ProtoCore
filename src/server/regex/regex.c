@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -267,9 +267,13 @@ embed_bool regex_match(const char *pattern, const char *path)
         return EMBED_FALSE;
     }
     ReResult result = RE_GOES_ON;
-    for (embed_u32 step = 0u; step < RE_MAX_STEPS && result == RE_GOES_ON; step++)
+    for (embed_u32 step = 0u; step < RE_MAX_STEPS; step++)
     {
         result = re_step(&run);
+        if (result != RE_GOES_ON)
+        {
+            break;
+        }
     }
     protocore_plain_guard()->buf_release(run.kept, protocore_plain_owner());
     return (embed_bool)(result == RE_MATCH);

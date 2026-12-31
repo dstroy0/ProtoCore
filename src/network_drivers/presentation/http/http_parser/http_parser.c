@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -65,7 +65,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_HTTP_PARSER_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_HTTP_PARSER_BORROW persistent bytes
 } HttpParserOwnCtx;
 static HttpParserOwnCtx s_own;
 
@@ -76,12 +76,12 @@ LocusCarcerum(http_parser_span_site, MMGR_MINIMUM_SECURITY(http_parser_span_cell
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_http_parser_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&http_parser_span_site.http_parser_span_cells,
-                                                              PROTOCORE_HTTP_PARSER_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&http_parser_span_site.http_parser_span_cells,
+                                                                PROTOCORE_HTTP_PARSER_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // The entries that this file calls before their definitions.
@@ -375,7 +375,7 @@ static inline embed_bool content_length_read(const char *text, embed_word *value
         return EMBED_FALSE;
     }
     // Explicit cast puts the word, which holds a count of bytes, into the embed_word of the request
-    *value = (embed_word)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = text, .end = EMBED_NULL);
+    *value = EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = text, .end = EMBED_NULL);
     return EMBED_TRUE;
 }
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -278,7 +278,7 @@ static embed_bool pat_args_valid(const FwdMatchArgs *m)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_FORWARD_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_FORWARD_BORROW persistent bytes
 } ForwardOwnCtx;
 static ForwardOwnCtx s_own;
 
@@ -289,15 +289,15 @@ LocusCarcerum(forward_span_site, MMGR_MINIMUM_SECURITY(forward_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_forward_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span =
+        s_own.borrow =
             (embed_u8 *)protocore_plain_persist_from(&forward_span_site.forward_span_cells, PROTOCORE_FORWARD_BORROW);
         // An empty access list passes every frame. The borrow arrives as zeros, which reads as
         // PROTOCORE_FWD_DENY. The carve happens one time. Thus the default goes on here.
-        FORWARD_CTX(s_own.span)->acl_default = PROTOCORE_FWD_ALLOW;
+        FORWARD_CTX(s_own.borrow)->acl_default = PROTOCORE_FWD_ALLOW;
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_forward_reset(embed_u8 *work)

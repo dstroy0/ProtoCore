@@ -89,7 +89,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_FILE_SERVING_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_FILE_SERVING_BORROW persistent bytes
 } FileServingOwnCtx;
 static FileServingOwnCtx s_own;
 
@@ -100,14 +100,14 @@ LocusCarcerum(file_serving_span_site, MMGR_MINIMUM_SECURITY(file_serving_span_ce
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_file_serving_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&file_serving_span_site.file_serving_span_cells,
-                                                              PROTOCORE_FILE_SERVING_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&file_serving_span_site.file_serving_span_cells,
+                                                                PROTOCORE_FILE_SERVING_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
-        FILE_SERVING_CTX(s_own.span)->root = -1;
+        FILE_SERVING_CTX(s_own.borrow)->root = -1;
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // The root of the file service: the whole mount. A static route carries its own subtree as a request-path piece (the

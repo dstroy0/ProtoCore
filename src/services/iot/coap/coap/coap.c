@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -160,7 +160,7 @@ EMBED_STATIC_ASSERT(COAP_OFF_CTX + EMBED_SIZEOF(struct CoapStorage) <= PROTOCORE
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_COAP_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_COAP_BORROW persistent bytes
 } CoapOwnCtx;
 static CoapOwnCtx s_own;
 
@@ -171,11 +171,11 @@ LocusCarcerum(coap_span_site, MMGR_MINIMUM_SECURITY(coap_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_coap_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&coap_span_site.coap_span_cells, PROTOCORE_COAP_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&coap_span_site.coap_span_cells, PROTOCORE_COAP_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // ---------------------------------------------------------------------------

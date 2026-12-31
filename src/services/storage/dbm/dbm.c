@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -207,7 +207,7 @@ embed_bool protocore_dbm_put(struct protocore_dbm *db, const char *key, embed_u1
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rec + DBM_HDR + key_len, .src = val, .bytes = val_len);
     }
     embed_u64 old_head = protocore_wal_store_used(db->wal);
-    if (!protocore_wal_store_append(db->wal, rec, (embed_u32)(DBM_HDR + key_len + val_len)))
+    if (!protocore_wal_store_append(db->wal, rec, DBM_HDR + key_len + val_len))
     {
         return EMBED_FALSE; // WAL full: index unchanged
     }
@@ -338,7 +338,7 @@ embed_bool protocore_dbm_compact(struct protocore_dbm *db, WalStore *dst)
         {
             return EMBED_FALSE;
         }
-        if (!protocore_wal_store_append(dst, rec, (embed_u32)(DBM_HDR + s->key_len + s->val_len)))
+        if (!protocore_wal_store_append(dst, rec, DBM_HDR + s->key_len + s->val_len))
         {
             return EMBED_FALSE; // destination too small
         }

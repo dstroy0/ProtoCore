@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -36,7 +36,7 @@ EMBED_BEGIN_DECLS
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_MDNS_SERVICE_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_MDNS_SERVICE_BORROW persistent bytes
 } MdnsServiceOwnCtx;
 static MdnsServiceOwnCtx s_own;
 
@@ -47,12 +47,12 @@ LocusCarcerum(mdns_service_span_site, MMGR_MINIMUM_SECURITY(mdns_service_span_ce
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_mdns_service_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&mdns_service_span_site.mdns_service_span_cells,
-                                                              PROTOCORE_MDNS_SERVICE_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&mdns_service_span_site.mdns_service_span_cells,
+                                                                PROTOCORE_MDNS_SERVICE_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 #if PROTOCORE_HAS_VENDOR_MDNS
@@ -568,11 +568,15 @@ static embed_word question_read(embed_u8 *work, const embed_u8 *data, embed_word
 static embed_word questions_end(embed_u8 *work, const embed_u8 *data, embed_word len, embed_u16 count)
 {
     embed_word off = MDNS_HEADER_LEN;
-    for (embed_u16 q = 0; q < count && off != 0u; q++)
+    for (embed_u16 q = 0; q < count; q++)
     {
         embed_u16 qtype = 0u;
         embed_u16 qclass = 0u;
         off = question_read(work, data, len, off, &qtype, &qclass);
+        if (off == 0u)
+        {
+            return 0u;
+        }
     }
     return off;
 }

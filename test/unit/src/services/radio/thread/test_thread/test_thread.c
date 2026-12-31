@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Thread spinel / HDLC-lite framing codec (services/radio/thread/thread.h).
@@ -518,8 +518,8 @@ void test_spinel_status_names(void)
     TEST_ASSERT_EQUAL_INT(128, SPINEL_STATUS_RESET_END);
     for (embed_u32 s = SPINEL_STATUS_RESET_POWER_ON; s < SPINEL_STATUS_RESET_END; s++)
     {
-        const char *thread_text = Thread.spinel_status_name(thread_work, s);
-        TEST_ASSERT_EQUAL_STRING("RESET", thread_text);
+        const char *reset_text = Thread.spinel_status_name(thread_work, s);
+        TEST_ASSERT_EQUAL_STRING("RESET", reset_text);
     }
     const char *thread_text4 = Thread.spinel_status_name(thread_work, 114u);
     TEST_ASSERT_EQUAL_STRING("RESET", thread_text4); // RESET_SOFTWARE

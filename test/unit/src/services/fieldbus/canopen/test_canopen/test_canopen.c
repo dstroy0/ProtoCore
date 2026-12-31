@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the CANopen (CiA 301) message codec (services/fieldbus/canopen/canopen.h).
@@ -724,6 +724,7 @@ void test_segment_command_octet_layout(void)
     static const embed_u8 SEVEN[7] = {1, 2, 3, 4, 5, 6, 7};
     CanFrame f;
 
+    // A full segment with toggle 0 that is not the last
     CanopenV.build_sdo_download_segment_args.out = &f;
     CanopenV.build_sdo_download_segment_args.node_id = 2;
     CanopenV.build_sdo_download_segment_args.toggle = EMBED_FALSE;
@@ -735,6 +736,7 @@ void test_segment_command_octet_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0x00u, f.data[0]);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SEVEN, f.data + 1, 7);
 
+    // The next one has toggle 1
     CanopenV.build_sdo_download_segment_args.out = &f;
     CanopenV.build_sdo_download_segment_args.node_id = 2;
     CanopenV.build_sdo_download_segment_args.toggle = EMBED_TRUE;
@@ -745,6 +747,7 @@ void test_segment_command_octet_layout(void)
     TEST_ASSERT_TRUE(CanopenV.ok);
     TEST_ASSERT_EQUAL_HEX8(0x10u, f.data[0]);
 
+    // The last one has 3 octets, and n gives the 4 that are empty
     CanopenV.build_sdo_download_segment_args.out = &f;
     CanopenV.build_sdo_download_segment_args.node_id = 2;
     CanopenV.build_sdo_download_segment_args.toggle = EMBED_FALSE;
@@ -755,6 +758,7 @@ void test_segment_command_octet_layout(void)
     TEST_ASSERT_TRUE(CanopenV.ok);
     TEST_ASSERT_EQUAL_HEX8(0x09u, f.data[0]);
 
+    // The reader takes the same octet apart
     embed_bool toggle = EMBED_TRUE, last = EMBED_FALSE;
     embed_u8 data[7], len = 0;
     CanopenV.parse_sdo_segment_args.f = &f;
@@ -790,6 +794,7 @@ void test_segment_command_octet_layout(void)
     TEST_ASSERT_TRUE(CanopenV.ok);
     TEST_ASSERT_EQUAL_HEX8(0x60u, f.data[0]);
 
+    // A segment with no data is not legal
     CanopenV.build_sdo_download_segment_args.out = &f;
     CanopenV.build_sdo_download_segment_args.node_id = 2;
     CanopenV.build_sdo_download_segment_args.toggle = EMBED_FALSE;

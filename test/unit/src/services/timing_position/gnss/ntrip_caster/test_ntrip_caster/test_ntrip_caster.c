@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NTRIP caster codec (services/timing_position/gnss/ntrip_caster.h).
@@ -222,13 +222,14 @@ static void header_value_of(const char *resp, const char *name, char *out, embed
 {
     out[0] = '\0';
     const embed_word nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX);
-    for (const char *p =
+    for (const char *line_end =
              ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = MMGR_CARCER_MAX,
                                                 .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX));
-         p; p = ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
-                                                   .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX)))
+         line_end; line_end = ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (line_end + 2),
+                                                                 .cap = MMGR_CARCER_MAX, .other = ("\r\n"),
+                                                                 .other_cap = MMGR_CARCER_MAX)))
     {
-        p += 2;
+        const char *const p = line_end + 2;
         if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p), .other = (name), .cap = (nl), .ci = EMBED_FALSE) <
              (embed_word)(nl)) != 0 ||
             p[nl] != ':')

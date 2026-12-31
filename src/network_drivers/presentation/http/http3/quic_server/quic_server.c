@@ -305,8 +305,9 @@ static QuicSlot *alloc_slot(embed_u8 *work)
 }
 
 // The HTTP/3 engine gives each field of a request here. Forward it to the application by conn id.
-static void protocore_h3_on_field(void *app, embed_u8 *h3, embed_u64 stream_id, const char *name, embed_word name_len,
-                                  const char *value, embed_word value_len)
+static void protocore_h3_on_field(void *app, embed_u8 *h3, // NOSONAR(c:S995): the type of the hook has it
+                                  embed_u64 stream_id, const char *name, embed_word name_len, const char *value,
+                                  embed_word value_len)
 {
     (void)h3;
     embed_u8 *work = protocore_quic_server_span();
@@ -325,8 +326,8 @@ static embed_bool protocore_h3_ready(void *app)
     return (embed_bool)(ready == EMBED_NULL || ready());
 }
 
-static void protocore_h3_on_request(void *app, embed_u8 *h3, embed_u64 stream_id, const embed_u8 *body,
-                                    embed_word body_len)
+static void protocore_h3_on_request(void *app, embed_u8 *h3, // NOSONAR(c:S995): the type of the hook has it
+                                    embed_u64 stream_id, const embed_u8 *body, embed_word body_len)
 {
     (void)h3;
     embed_u8 *work = protocore_quic_server_span();

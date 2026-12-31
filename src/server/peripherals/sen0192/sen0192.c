@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -32,7 +32,7 @@
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_SEN0192_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_SEN0192_BORROW persistent bytes
 } Sen0192OwnCtx;
 static Sen0192OwnCtx s_own;
 
@@ -43,12 +43,12 @@ LocusCarcerum(sen0192_span_site, MMGR_MINIMUM_SECURITY(sen0192_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_sen0192_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span =
+        s_own.borrow =
             (embed_u8 *)protocore_plain_persist_from(&sen0192_span_site.sen0192_span_cells, PROTOCORE_SEN0192_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_sen0192_motion_init(const embed_u8 *work, Sen0192Motion *m, embed_u32 hold_ms, embed_bool active_high)

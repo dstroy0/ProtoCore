@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -208,7 +208,7 @@ static embed_i32 add_prop(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_EUROMAP77_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_EUROMAP77_BORROW persistent bytes
 } Euromap77OwnCtx;
 static Euromap77OwnCtx s_own;
 
@@ -219,12 +219,12 @@ LocusCarcerum(euromap77_span_site, MMGR_MINIMUM_SECURITY(euromap77_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_euromap77_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&euromap77_span_site.euromap77_span_cells,
-                                                              PROTOCORE_EUROMAP77_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&euromap77_span_site.euromap77_span_cells,
+                                                                PROTOCORE_EUROMAP77_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_euromap77_bind(embed_u8 *work);

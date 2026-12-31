@@ -106,7 +106,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_SSH_SFTP_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_SSH_SFTP_BORROW persistent bytes
 } SshSftpOwnCtx;
 static SshSftpOwnCtx s_own;
 
@@ -117,14 +117,14 @@ LocusCarcerum(ssh_sftp_span_site, MMGR_MINIMUM_SECURITY(ssh_sftp_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_ssh_sftp_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&ssh_sftp_span_site.ssh_sftp_span_cells,
-                                                              PROTOCORE_SSH_SFTP_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&ssh_sftp_span_site.ssh_sftp_span_cells,
+                                                                PROTOCORE_SSH_SFTP_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
-        SSH_SFTP_CTX(s_own.span)->root = -1;
+        SSH_SFTP_CTX(s_own.borrow)->root = -1;
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // --- handle table ---------------------------------------------------------------------------------

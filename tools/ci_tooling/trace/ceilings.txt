@@ -920,7 +920,7 @@ src/services/iot/mqtt/mqtt/mqtt.c:take_next_id rows
 src/services/iot/nats/nats.c:parse_uint packet
 src/services/iot/nats/nats.c:split_fields packet
 src/services/iot/protobuf/protobuf.c:reader_le constant
-src/services/iot/protobuf/protobuf.c:writer_le constant
+src/services/iot/protobuf/protobuf.c:writer_fixed constant
 src/services/iot/redis_resp/redis_resp.c:parse_int packet
 src/services/iot/redis_resp/redis_resp.c:protocore_resp_encode_command caller
 src/services/iot/senml/senml.c:numbers_finite caller

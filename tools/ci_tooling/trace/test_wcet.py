@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for wcet.py. The proof with a real compiler and a real processor is `wcet BUILD --prove`.
 
@@ -425,7 +425,7 @@ class Compile(Tree):
         with mock.patch.object(
             wcet, "sizes_of", side_effect=lambda out, sized, job: (job[0], dict.fromkeys(job[2], 4))
         ):
-            found = wcet.all_sizes(self.costs(), self.sources, {"run": "src/a.c"}, {"src/a.c": []}, WORK)
+            found = wcet.all_sizes(self.costs(), {"run": "src/a.c"}, {"src/a.c": []}, WORK)
         self.assertEqual({"src/a.c": {"ROWS": 4}}, found)
 
     def test_the_program_of_each_object(self):

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the PID control law (services/system/control/control.h).
@@ -32,6 +32,12 @@ static float absf(float v)
 static void close_to(float want, float got)
 {
     TEST_ASSERT_TRUE(absf(want - got) <= 1e-3f * (1.0f + absf(want)));
+}
+
+// The two values have the same bits. Thus the two steps did the same arithmetic.
+static void same_bits(float want, float got)
+{
+    TEST_ASSERT_EQUAL_MEMORY(&want, &got, EMBED_SIZEOF(want));
 }
 
 // u = kp * error with every other term zeroed: error = 10 - 4 = 6. Thus out = 2 * 6 = 12.
@@ -102,7 +108,7 @@ void test_setpoint_step_produces_no_derivative_kick(void)
     ControlV.pid_init_args.kd = 4.0f;
     Control.pid_init(control_work);
 
-    TEST_ASSERT_TRUE(pid_update(&held, 0.0f, 1.0f, 0.5f) == pid_update(&stepped, 0.0f, 1.0f, 0.5f));
+    same_bits(pid_update(&held, 0.0f, 1.0f, 0.5f), pid_update(&stepped, 0.0f, 1.0f, 0.5f));
 
     float a = pid_update(&held, 0.0f, 2.0f, 0.5f);     // setpoint held
     float b = pid_update(&stepped, 16.0f, 2.0f, 0.5f); // setpoint stepped by 16
@@ -295,7 +301,7 @@ void test_fixed_rate_matches_the_variable_rate_law(void)
     static const float MEAS[5] = {0.0f, 2.0f, 3.0f, 3.0f, 1.0f};
     for (int i = 0; i < 5; i++)
     {
-        TEST_ASSERT_TRUE(pid_update_fixed(&fixed, 8.0f, MEAS[i]) == pid_update(&variable, 8.0f, MEAS[i], 0.5f));
+        same_bits(pid_update_fixed(&fixed, 8.0f, MEAS[i]), pid_update(&variable, 8.0f, MEAS[i], 0.5f));
     }
     TEST_ASSERT_TRUE(pid_update_fixed(EMBED_NULL, 1.0f, 0.0f) == 0.0f);
 }
@@ -338,7 +344,7 @@ void test_reset_clears_only_the_runtime_state(void)
     ControlV.pid_set_output_limits_args.lo = -100.0f;
     ControlV.pid_set_output_limits_args.hi = 100.0f;
     Control.pid_set_output_limits(control_work);
-    TEST_ASSERT_TRUE(pid_update(&p, 8.0f, 0.0f, 0.5f) == pid_update(&fresh, 8.0f, 0.0f, 0.5f));
+    same_bits(pid_update(&p, 8.0f, 0.0f, 0.5f), pid_update(&fresh, 8.0f, 0.0f, 0.5f));
 }
 
 // pid_init leaves the loop unbounded. Thus nothing clamps until limits are set.
@@ -396,7 +402,7 @@ void test_batched_update_matches_the_single_loop(void)
         Control.pid_update_n(control_work);
         for (int i = 0; i < 3; i++)
         {
-            TEST_ASSERT_TRUE(out[i] == pid_update(&one[i], SP[i], meas[i], 0.25f));
+            same_bits(out[i], pid_update(&one[i], SP[i], meas[i], 0.25f));
             meas[i] += 0.5f;
         }
     }

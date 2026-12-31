@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -61,7 +61,7 @@ EMBED_STATIC_ASSERT(SSH_RSA_OFF_CTX % EMBED_ALIGNOF(SshRsaCtx) == 0,
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_SSH_RSA_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_SSH_RSA_BORROW persistent bytes
 } SshRsaOwnCtx;
 static SshRsaOwnCtx s_own;
 
@@ -76,12 +76,12 @@ LocusCarcerum(ssh_rsa_text_site, MMGR_MAXIMUM_SECURITY(ssh_rsa_text_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_ssh_rsa_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span =
+        s_own.borrow =
             (embed_u8 *)protocore_secure_persist_from(&ssh_rsa_span_site.ssh_rsa_span_cells, PROTOCORE_SSH_RSA_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 _Static_assert(PROTOCORE_RSA_KEY_BYTES + SSH_RSA_KEY_DER_MAX <= PROTOCORE_WORK_SSH_HOST_KEY,

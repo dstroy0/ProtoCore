@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -68,7 +68,7 @@ EMBED_STATIC_ASSERT(CONN_POOL_OFF_CTX + EMBED_SIZEOF(struct ConnPoolStorage) <= 
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_CONN_POOL_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_CONN_POOL_BORROW persistent bytes
 } ConnPoolOwnCtx;
 static ConnPoolOwnCtx s_own;
 
@@ -79,14 +79,14 @@ LocusCarcerum(conn_pool_span_site, MMGR_MINIMUM_SECURITY(conn_pool_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_conn_pool_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&conn_pool_span_site.conn_pool_span_cells,
-                                                              PROTOCORE_CONN_POOL_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&conn_pool_span_site.conn_pool_span_cells,
+                                                                PROTOCORE_CONN_POOL_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
-        CONN_POOL_CTX(s_own.span)->conn_timeout_ms = CONN_TIMEOUT_MS;
+        CONN_POOL_CTX(s_own.borrow)->conn_timeout_ms = CONN_TIMEOUT_MS;
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // ---------------------------------------------------------------------------

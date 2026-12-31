@@ -67,7 +67,7 @@ typedef struct
 typedef struct
 {
     SleepAskArgs ask;
-    embed_u32 ms;
+    embed_u32 ms; // NOSONAR(c:S1117): C keeps the names of members apart from the globals
 } SleepSchedVars;
 
 /** @brief The operands and the outcome. */

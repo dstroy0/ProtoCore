@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -23,7 +23,7 @@ EMBED_BEGIN_DECLS
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_DNS_RESOLVER_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_DNS_RESOLVER_BORROW persistent bytes
 } ResolverOwnCtx;
 static ResolverOwnCtx s_own;
 
@@ -34,12 +34,12 @@ LocusCarcerum(dns_resolver_span_site, MMGR_MAXIMUM_SECURITY(dns_resolver_span_ce
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_dns_resolver_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_secure_persist_from(&dns_resolver_span_site.dns_resolver_span_cells,
-                                                               PROTOCORE_DNS_RESOLVER_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_secure_persist_from(&dns_resolver_span_site.dns_resolver_span_cells,
+                                                                 PROTOCORE_DNS_RESOLVER_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // ---------------------------------------------------------------------------

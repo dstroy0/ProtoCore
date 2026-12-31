@@ -122,7 +122,7 @@ typedef struct
     AuditLogFormatArgs format_args;
     AuditLogDumpJsonArgs dump_json_args;
     embed_bool ok;
-    embed_u32 ms;
+    embed_u32 ms; // NOSONAR(c:S1117): C keeps the names of members apart from the globals
     embed_u16 value;
     const protocore_audit_entry *ptr;
     const char *text;

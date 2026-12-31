@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -34,7 +34,7 @@ EMBED_STATIC_ASSERT(IDEMIP_RNG_RESEED_BYTES == PROTOCORE_RAND_RESEED_BYTES,
 // A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_RNG_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_RNG_BORROW persistent bytes
 } RngOwnCtx;
 static RngOwnCtx s_rng;
 
@@ -72,11 +72,11 @@ LocusCarcerum(rng_span_site, MMGR_MAXIMUM_SECURITY(rng_span_cells));
 // separate generator.
 embed_u8 *protocore_rng_span(void)
 {
-    if (s_rng.span == EMBED_NULL)
+    if (s_rng.borrow == EMBED_NULL)
     {
-        s_rng.span = (embed_u8 *)protocore_secure_persist_from(&rng_span_site.rng_span_cells, PROTOCORE_RNG_BORROW);
+        s_rng.borrow = (embed_u8 *)protocore_secure_persist_from(&rng_span_site.rng_span_cells, PROTOCORE_RNG_BORROW);
     }
-    return s_rng.span;
+    return s_rng.borrow;
 }
 
 // --- the entries -----------------------------------------------------------

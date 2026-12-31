@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Tests for gen_rsn_vectors and gen_tls_record_kat: the generators of the vectors of the Wi-Fi key exchange, and of the
@@ -79,12 +79,12 @@ class TheTlsRecordVector(unittest.TestCase):
         prk = bytes.fromhex("077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5")
         okm = gen_tls_record_kat.hkdf_expand(prk, bytes(range(0xF0, 0xFA)), 42)
         self.assertEqual(
-            "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865", okm.hex()
+            okm.hex(), "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"
         )
 
     def test_expand_label_gives_the_rfc8448_iv(self):
         secret = bytes.fromhex("b3eddb126e067f35a780b3abf45e2d8f3b1a950738f52e9600746a0e27a55a21")
-        self.assertEqual("5bd3c71b836e0b76bb73265f", gen_tls_record_kat.expand_label(secret, b"iv", b"", 12).hex())
+        self.assertEqual(gen_tls_record_kat.expand_label(secret, b"iv", b"", 12).hex(), "5bd3c71b836e0b76bb73265f")
 
     def test_the_record_opens_to_the_plaintext(self):
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -93,12 +93,12 @@ class TheTlsRecordVector(unittest.TestCase):
         key = gen_tls_record_kat.expand_label(gen_tls_record_kat.SECRET, b"key", b"", 16)
         nonce = iv[:-1] + bytes([iv[-1] ^ gen_tls_record_kat.SEQ])
         inner = AESGCM(key).decrypt(nonce, wire[5:], wire[:5])
-        self.assertEqual(gen_tls_record_kat.PLAINTEXT + bytes([gen_tls_record_kat.CONTENT_TYPE]), inner)
+        self.assertEqual(inner, gen_tls_record_kat.PLAINTEXT + bytes([gen_tls_record_kat.CONTENT_TYPE]))
         self.assertEqual(bytes([23, 3, 3, 0, len(inner) + 16]), wire[:5])
 
     def test_an_array_takes_twelve_octets_on_a_line(self):
         text = gen_tls_record_kat.emit_array("v", bytes(13))
-        self.assertEqual(4, len(text.splitlines()))
+        self.assertEqual(len(text.splitlines()), 4)
         self.assertTrue(text.startswith("static const embed_u8 v[13] = {"))
 
     def test_the_file_and_its_check(self):

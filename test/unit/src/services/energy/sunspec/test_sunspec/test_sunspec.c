@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SunSpec Modbus device-information-model codec (services/energy/sunspec/sunspec.h).
@@ -41,14 +41,14 @@ void test_sunspec_identifier_is_the_ascii_marker(void)
 // The walk starts just past the 2-register identifier, i.e. at octet 4.
 void test_begin_positions_past_the_two_marker_registers(void)
 {
-    static const embed_u8 MAP[6] = {'S', 'u', 'n', 'S', 0x00, 0x01};
+    static const embed_u8 SHORT_MAP[6] = {'S', 'u', 'n', 'S', 0x00, 0x01};
     embed_word off = 0xDEAD;
-    TEST_ASSERT_TRUE(protocore_sunspec_begin(MAP, EMBED_SIZEOF(MAP), &off));
+    TEST_ASSERT_TRUE(protocore_sunspec_begin(SHORT_MAP, EMBED_SIZEOF(SHORT_MAP), &off));
     TEST_ASSERT_EQUAL_size_t(4u, off);
 
     static const embed_u8 NOT_A_MAP[6] = {'X', 'X', 'X', 'X', 0x00, 0x01};
     TEST_ASSERT_FALSE(protocore_sunspec_begin(NOT_A_MAP, EMBED_SIZEOF(NOT_A_MAP), &off));
-    TEST_ASSERT_FALSE(protocore_sunspec_begin(MAP, EMBED_SIZEOF(MAP), EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_sunspec_begin(SHORT_MAP, EMBED_SIZEOF(SHORT_MAP), EMBED_NULL));
 }
 
 // A hand-laid map with the published layout: marker, common model (ID 1) with a two-register body,

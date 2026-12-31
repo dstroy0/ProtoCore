@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -196,7 +196,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_SSH_TRANSPORT_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_SSH_TRANSPORT_BORROW persistent bytes
 } SshTransportOwnCtx;
 static SshTransportOwnCtx s_own;
 
@@ -207,14 +207,14 @@ LocusCarcerum(ssh_transport_span_site, MMGR_MAXIMUM_SECURITY(ssh_transport_span_
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_ssh_transport_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_secure_persist_from(&ssh_transport_span_site.ssh_transport_span_cells,
-                                                               PROTOCORE_SSH_TRANSPORT_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_secure_persist_from(&ssh_transport_span_site.ssh_transport_span_cells,
+                                                                 PROTOCORE_SSH_TRANSPORT_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
-        SSH_TRANSPORT_CTX(s_own.span)->prefer_rsa = EMBED_TRUE;
+        SSH_TRANSPORT_CTX(s_own.borrow)->prefer_rsa = EMBED_TRUE;
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void ssh_kex_set_prefer_rsa(embed_bool prefer)
@@ -756,7 +756,8 @@ static embed_word kexinit_list_take(SshKexinitRead *r, const embed_u8 *data, emb
         r->length_octets++;
         if (r->length_octets == 4u && r->left == 0u)
         {
-            r->other_guess |= r->field <= KEXINIT_FIELD_HOSTKEY; // a list with no name has no guess
+            r->other_guess =
+                (embed_bool)(r->other_guess || r->field <= KEXINIT_FIELD_HOSTKEY); // a list with no name has no guess
             kexinit_field_next(r);
         }
         return 1u;
@@ -2969,18 +2970,6 @@ embed_bool protocore_ssh_short_form(embed_u8 *out, const embed_u8 *msg, embed_wo
         write_u32_be(out + 1, 0u);
         *out_len = 5u;
         return EMBED_TRUE;
-    case SSH_MSG_IGNORE:
-    case SSH_MSG_DEBUG:
-    case SSH_MSG_UNIMPLEMENTED:
-    case SSH_MSG_DISCONNECT:
-    case SSH_MSG_EXT_INFO:
-    case SSH_MSG_USERAUTH_BANNER:
-    case SSH_MSG_USERAUTH_FAILURE:
-    case SSH_MSG_REQUEST_SUCCESS:
-    case SSH_MSG_REQUEST_FAILURE:
-        out[0] = msg[0];
-        *out_len = 1u;
-        return EMBED_TRUE;
     case SSH_MSG_SERVICE_ACCEPT:
     case SSH_MSG_NEWKEYS:
     case SSH_MSG_KEXDH_INIT:
@@ -2995,8 +2984,17 @@ embed_bool protocore_ssh_short_form(embed_u8 *out, const embed_u8 *msg, embed_wo
     case SSH_MSG_CHANNEL_FAILURE:
         // Each field of these has a fixed length, or the packet size that this end gave bounds them
         return EMBED_FALSE;
+    case SSH_MSG_IGNORE:
+    case SSH_MSG_DEBUG:
+    case SSH_MSG_UNIMPLEMENTED:
+    case SSH_MSG_DISCONNECT:
+    case SSH_MSG_EXT_INFO:
+    case SSH_MSG_USERAUTH_BANNER:
+    case SSH_MSG_USERAUTH_FAILURE:
+    case SSH_MSG_REQUEST_SUCCESS:
+    case SSH_MSG_REQUEST_FAILURE:
     default:
-        // RFC 4253 sec 11.4: an unknown number gets an UNIMPLEMENTED
+        // The number alone is enough for each of these. RFC 4253 sec 11.4: an unknown number gets an UNIMPLEMENTED
         out[0] = msg[0];
         *out_len = 1u;
         return EMBED_TRUE;

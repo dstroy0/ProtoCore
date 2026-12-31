@@ -729,7 +729,10 @@ void chunk_send_pump(embed_u8 slot_id)
     // whole "<hex>\r\n<body>\r\n" is then one send, with no extra copy.
     //
     // FRAME reserves send-window room for that frame. A raw body goes out as it is.
-    static const embed_u16 CHUNK_HDR_RESERVE = 8; // "<hex>\r\n" is <= 6 bytes for a chunk <= 0xFFFF
+    enum
+    {
+        CHUNK_HDR_RESERVE = 8 // "<hex>\r\n" is <= 6 bytes for a chunk <= 0xFFFF
+    };
     const embed_word FRAME = s->raw ? 0u : 12u;
     embed_u8 framed[CHUNK_HDR_RESERVE + CHUNK_BUF_SIZE + 2];
     while (s->active)
@@ -759,7 +762,7 @@ void chunk_send_pump(embed_u8 slot_id)
             cap = CHUNK_BUF_SIZE;
         }
 
-        embed_u8 *body = framed + CHUNK_HDR_RESERVE;
+        embed_u8 *body = &framed[CHUNK_HDR_RESERVE];
         embed_word n = s->source(body, cap, s->ctx);
         if (n == 0)
         {

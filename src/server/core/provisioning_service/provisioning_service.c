@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -40,7 +40,7 @@
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_PROVISIONING_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_PROVISIONING_BORROW persistent bytes
 } ProvOwnCtx;
 static ProvOwnCtx s_own;
 
@@ -51,12 +51,12 @@ LocusCarcerum(provisioning_span_site, MMGR_MAXIMUM_SECURITY(provisioning_span_ce
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_provisioning_service_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_secure_persist_from(&provisioning_span_site.provisioning_span_cells,
-                                                               PROTOCORE_PROVISIONING_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_secure_persist_from(&provisioning_span_site.provisioning_span_cells,
+                                                                 PROTOCORE_PROVISIONING_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 embed_bool protocore_prov_form_field(const embed_u8 *work, const char *body, const char *key, char *out, embed_word cap)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Whether the test of each clause finds a fault: each linked function goes empty, and a linked case must fail.
 
@@ -29,10 +29,10 @@ import sys
 from tools.ci_tooling.trace import matrix
 
 rfc, tracematrix = matrix.rfc, matrix.tracematrix
-import tracemutate  # noqa: E402  idemIP has it, and matrix puts its folder on the path
+import tracemutate  # noqa: E402 - idemIP has it, and matrix puts its folder on the path
 
 sys.path.insert(0, os.path.join(matrix.ROOT, "tools", "ci_tooling", "build"))
-import gen_cmake  # noqa: E402  it writes test/CMakeLists.txt, and thus it has the names of the programs
+import gen_cmake  # noqa: E402 - it writes test/CMakeLists.txt, and thus it has the names of the programs
 
 ENVIRONMENTS = os.path.join(matrix.ROOT, "test", "test_matrix.json")
 LINE = re.compile(r":(\w+):(PASS|FAIL|IGNORE)\b")

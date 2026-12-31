@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -351,6 +351,7 @@ static int mock_send(void *c, const embed_u8 *d, embed_word n)
     const embed_u8 *msg = d + 4;
     embed_word mlen = n - 4;
 
+    // A request in a TRANSFORM_HEADER opens first (MS-SMB2 sec 2.2.41)
     embed_u8 plain[PROTOCORE_SMB_BUF];
     embed_bool req_enc = EMBED_FALSE;
     if (m->enc_keys && mlen >= PROTOCORE_SMB2_TRANSFORM_HDR_LEN && msg[0] == 0xFD && msg[1] == 'S' && msg[2] == 'M' &&
@@ -373,6 +374,7 @@ static int mock_send(void *c, const embed_u8 *d, embed_word n)
         return -1;
     }
 
+    // The hash of the handshake takes each request of it
     if (m->require_311)
     {
         if (h.command == SMB2_NEGOTIATE)
@@ -385,6 +387,7 @@ static int mock_send(void *c, const embed_u8 *d, embed_word n)
         }
     }
 
+    // A request in the clear must have a good signature
     if (m->signing && !req_enc)
     {
         embed_u8 vbuf[PROTOCORE_SMB_BUF];
@@ -398,6 +401,7 @@ static int mock_send(void *c, const embed_u8 *d, embed_word n)
         }
     }
 
+    // The answer to each command
     embed_u8 resp[PROTOCORE_SMB_BUF + 128];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (resp), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(resp)));
     embed_word rlen = 0;
@@ -482,6 +486,7 @@ static int mock_send(void *c, const embed_u8 *d, embed_word n)
         else
         {
 
+            // The keys of the session, for the dialect of the server
             embed_u8 base_key[16];
             if (m->creds && mock_derive_key(msg, mlen, m->creds, base_key))
             {
@@ -623,11 +628,13 @@ static int mock_send(void *c, const embed_u8 *d, embed_word n)
         }
     }
 
+    // The hash of the handshake takes the answers too
     if (m->require_311 && (h.command == SMB2_NEGOTIATE || (h.command == SMB2_SESSION_SETUP && m->ss_round == 1)))
     {
         Smb2.preauth_update(smb2_work, tw, &m->preauth, resp, rlen);
     }
 
+    // An answer in the clear gets its signature, and a fault can make it bad
     if (m->signing && !req_enc)
     {
         mock_sign(m, resp, rlen);

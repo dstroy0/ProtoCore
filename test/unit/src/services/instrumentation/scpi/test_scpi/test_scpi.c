@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SCPI / IEEE 488.2 codec (services/instrumentation/scpi/scpi.h).
@@ -633,7 +633,7 @@ void test_a_number_past_the_mantissa_and_the_exponent(void)
     {
         double v = 12345.0;
         TEST_ASSERT_TRUE_MESSAGE(number_of(CASES[i].s, &v), CASES[i].s);
-        TEST_ASSERT_TRUE_MESSAGE(CASES[i].want == v, CASES[i].s);
+        TEST_ASSERT_EQUAL_MEMORY_MESSAGE(&CASES[i].want, &v, EMBED_SIZEOF(v), CASES[i].s);
     }
     double v = 0.0;
     TEST_ASSERT_TRUE(number_of("1E99999999999", &v));

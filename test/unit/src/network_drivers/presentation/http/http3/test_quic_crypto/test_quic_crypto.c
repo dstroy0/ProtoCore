@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for QUIC packet protection
@@ -26,8 +26,6 @@
 #include <unity.h>
 
 static embed_u8 quic_crypto_work[16]; // the borrow an entry takes; QuicCrypto never reads it
-
-static embed_u8 tw[4096]; // the borrow every namespace call in this suite runs out of
 
 void setUp(void)
 {

@@ -209,7 +209,7 @@ typedef struct
     MdnsAdaptiveContentionSampleArgs contention_sample_args;
     MdnsAdaptiveBeginArgs begin_args;
     embed_bool ok;
-    embed_u32 ms;
+    embed_u32 ms; // NOSONAR(c:S1117): C keeps the names of members apart from the globals
     embed_u16 value;
 } MdnsAdaptiveVars;
 

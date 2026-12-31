@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -208,7 +208,7 @@ static embed_i32 add_var(const UmatiCtx *c, const OpcUaBrowseWindow *window, emb
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_UMATI_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_UMATI_BORROW persistent bytes
 } UmatiOwnCtx;
 static UmatiOwnCtx s_own;
 
@@ -219,12 +219,12 @@ LocusCarcerum(umati_span_site, MMGR_MINIMUM_SECURITY(umati_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_umati_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span =
+        s_own.borrow =
             (embed_u8 *)protocore_plain_persist_from(&umati_span_site.umati_span_cells, PROTOCORE_UMATI_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_umati_bind(embed_u8 *work, const UmatiMachineTool *mt)

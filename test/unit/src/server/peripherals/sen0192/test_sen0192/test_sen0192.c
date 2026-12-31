@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SEN0192 motion-presence tracker (server/peripherals/sen0192/sen0192.h).
@@ -110,10 +110,10 @@ void test_active_samples_extend_one_span(void)
     TEST_ASSERT_TRUE(sen0192_ok);
     for (embed_u32 t = 1500; t <= 15000; t += 1500)
     {
-        embed_bool sen0192_ok = Sen0192.motion_update(protocore_sen0192_span(), &g_m, EMBED_TRUE, t);
-        TEST_ASSERT_FALSE(sen0192_ok);
-        sen0192_ok = Sen0192.motion_present(protocore_sen0192_span(), &g_m);
-        TEST_ASSERT_TRUE(sen0192_ok);
+        embed_bool held_ok = Sen0192.motion_update(protocore_sen0192_span(), &g_m, EMBED_TRUE, t);
+        TEST_ASSERT_FALSE(held_ok);
+        held_ok = Sen0192.motion_present(protocore_sen0192_span(), &g_m);
+        TEST_ASSERT_TRUE(held_ok);
     }
     embed_u32 sen0192_n = Sen0192.motion_events(protocore_sen0192_span(), &g_m);
     TEST_ASSERT_EQUAL_UINT32(1, sen0192_n);
@@ -227,10 +227,10 @@ void test_repeated_timestamps_are_harmless(void)
     TEST_ASSERT_TRUE(sen0192_ok);
     for (int i = 0; i < 5; i++)
     {
-        embed_bool sen0192_ok = Sen0192.motion_update(protocore_sen0192_span(), &g_m, EMBED_TRUE, 5000);
-        TEST_ASSERT_FALSE(sen0192_ok);
-        sen0192_ok = Sen0192.motion_tick(protocore_sen0192_span(), &g_m, 5000);
-        TEST_ASSERT_TRUE(sen0192_ok);
+        embed_bool held_ok = Sen0192.motion_update(protocore_sen0192_span(), &g_m, EMBED_TRUE, 5000);
+        TEST_ASSERT_FALSE(held_ok);
+        held_ok = Sen0192.motion_tick(protocore_sen0192_span(), &g_m, 5000);
+        TEST_ASSERT_TRUE(held_ok);
     }
     sen0192_ok = Sen0192.motion_present(protocore_sen0192_span(), &g_m);
     TEST_ASSERT_TRUE(sen0192_ok);

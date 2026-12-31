@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DTLS 1.3 record layer
@@ -110,8 +110,8 @@ void test_plaintext_parse_bounds(void)
 
     for (embed_word take = 0; take < n; take++)
     {
-        embed_word dtls_record_n = DtlsRecord.plaintext_parse(dtls_record_work, g_out, take, &view);
-        TEST_ASSERT_EQUAL_UINT(0u, dtls_record_n);
+        embed_word parsed_n = DtlsRecord.plaintext_parse(dtls_record_work, g_out, take, &view);
+        TEST_ASSERT_EQUAL_UINT(0u, parsed_n);
     }
     dtls_record_n = DtlsRecord.plaintext_parse(dtls_record_work, g_out, n, &view);
     TEST_ASSERT_EQUAL_UINT(n, dtls_record_n);

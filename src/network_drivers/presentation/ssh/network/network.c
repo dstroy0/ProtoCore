@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -63,7 +63,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_SSH_NETWORK_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_SSH_NETWORK_BORROW persistent bytes
 } SshNetworkOwnCtx;
 static SshNetworkOwnCtx s_own;
 
@@ -74,12 +74,12 @@ LocusCarcerum(ssh_network_span_site, MMGR_MINIMUM_SECURITY(ssh_network_span_cell
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_ssh_network_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&ssh_network_span_site.ssh_network_span_cells,
-                                                              PROTOCORE_SSH_NETWORK_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&ssh_network_span_site.ssh_network_span_cells,
+                                                                PROTOCORE_SSH_NETWORK_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // ---------------------------------------------------------------------------

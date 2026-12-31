@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -70,7 +70,7 @@ EMBED_STATIC_ASSERT(HTTP_OFF_CTX + EMBED_SIZEOF(struct HttpStorage) <= PROTOCORE
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_HTTP_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_HTTP_BORROW persistent bytes
 } HttpOwnCtx;
 static HttpOwnCtx s_own;
 
@@ -81,11 +81,11 @@ LocusCarcerum(http_span_site, MMGR_MINIMUM_SECURITY(http_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_http_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&http_span_site.http_span_cells, PROTOCORE_HTTP_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&http_span_site.http_span_cells, PROTOCORE_HTTP_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_http_set_not_found(embed_u8 *work)
@@ -125,6 +125,7 @@ void protocore_http_status_text(const embed_u8 *work)
     const int code = HttpV.code;
     switch (code)
     {
+    // RFC 9110 sec 15.3: the request succeeded
     case 200:
         HttpV.text = "OK";
         return;
@@ -142,6 +143,7 @@ void protocore_http_status_text(const embed_u8 *work)
         HttpV.text = "Multi-Status";
         return;
 #endif
+    // RFC 9110 sec 15.4: the client has more to do
     case 301:
         HttpV.text = "Moved Permanently";
         return;
@@ -160,6 +162,7 @@ void protocore_http_status_text(const embed_u8 *work)
     case 308:
         HttpV.text = "Permanent Redirect";
         return;
+    // RFC 9110 sec 15.5: the request is at fault
     case 400:
         HttpV.text = "Bad Request";
         return;
@@ -201,6 +204,7 @@ void protocore_http_status_text(const embed_u8 *work)
     case 429:
         HttpV.text = "Too Many Requests";
         return;
+    // RFC 9110 sec 15.6: the server is at fault
     case 500:
         HttpV.text = "Internal Server Error";
         return;

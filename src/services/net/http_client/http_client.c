@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -41,18 +41,18 @@ EMBED_BEGIN_DECLS
 // ---------------------------------------------------------------------------
 
 // Stage tracing at the debug level of the log: where an exchange stalls.
-static const mmgr_field CL_LOG_TARGET[] = {{MMGR_FK_LIT, 0, EMBED_SIZEOF("[hc] host=") - 1, "[hc] host="},
-                                           MMGR_STR,
-                                           {MMGR_FK_LIT, 0, EMBED_SIZEOF(" port=") - 1, " port="},
-                                           MMGR_U32,
-                                           {MMGR_FK_LIT, 0, EMBED_SIZEOF(" https=") - 1, " https="},
-                                           MMGR_U32,
-                                           {MMGR_FK_LIT, 0, EMBED_SIZEOF(" path=") - 1, " path="},
-                                           MMGR_STR,
-                                           MMGR_END};
-static const mmgr_field CL_LOG_OPEN[] = {
+static const mmgr_field CL_LOG_TARGET[] EMBED_UNUSED = {{MMGR_FK_LIT, 0, EMBED_SIZEOF("[hc] host=") - 1, "[hc] host="},
+                                                        MMGR_STR,
+                                                        {MMGR_FK_LIT, 0, EMBED_SIZEOF(" port=") - 1, " port="},
+                                                        MMGR_U32,
+                                                        {MMGR_FK_LIT, 0, EMBED_SIZEOF(" https=") - 1, " https="},
+                                                        MMGR_U32,
+                                                        {MMGR_FK_LIT, 0, EMBED_SIZEOF(" path=") - 1, " path="},
+                                                        MMGR_STR,
+                                                        MMGR_END};
+static const mmgr_field CL_LOG_OPEN[] EMBED_UNUSED = {
     {MMGR_FK_LIT, 0, EMBED_SIZEOF("[hc] open cid=") - 1, "[hc] open cid="}, MMGR_I64, MMGR_END};
-static const mmgr_field CL_LOG_MSG[] = {
+static const mmgr_field CL_LOG_MSG[] EMBED_UNUSED = {
     {MMGR_FK_LIT, 0, EMBED_SIZEOF("[hc] msg_len=") - 1, "[hc] msg_len="}, MMGR_U32, MMGR_END};
 
 // The uri-host, the origin-form request target, and the request message the exchange builds.
@@ -109,7 +109,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_HTTP_CLIENT_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_HTTP_CLIENT_BORROW persistent bytes
 } HttpClientOwnCtx;
 static HttpClientOwnCtx s_own;
 
@@ -120,14 +120,14 @@ LocusCarcerum(http_client_span_site, MMGR_MAXIMUM_SECURITY(http_client_span_cell
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_http_client_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_secure_persist_from(&http_client_span_site.http_client_span_cells,
-                                                               PROTOCORE_HTTP_CLIENT_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_secure_persist_from(&http_client_span_site.http_client_span_cells,
+                                                                 PROTOCORE_HTTP_CLIENT_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
-        HTTP_CLIENT_CTX(s_own.span)->cid = -1;
+        HTTP_CLIENT_CTX(s_own.borrow)->cid = -1;
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // ---------------------------------------------------------------------------
@@ -546,7 +546,7 @@ static embed_bool content_length_read(const char *value, const char *end, embed_
         return EMBED_TRUE;
     }
     // Explicit cast puts the word, which holds a count of octets, into an embed_word
-    *want = (embed_word)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = value, .end = EMBED_NULL);
+    *want = EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = value, .end = EMBED_NULL);
     return EMBED_TRUE;
 }
 

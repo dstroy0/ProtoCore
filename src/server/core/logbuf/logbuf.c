@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -54,7 +54,7 @@ EMBED_STATIC_ASSERT(LOGBUF_OFF_CTX + EMBED_SIZEOF(struct LogbufStorage) <= PROTO
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_LOGBUF_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_LOGBUF_BORROW persistent bytes
 } LogbufOwnCtx;
 static LogbufOwnCtx s_own;
 
@@ -65,12 +65,12 @@ LocusCarcerum(logbuf_span_site, MMGR_MINIMUM_SECURITY(logbuf_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_logbuf_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span =
+        s_own.borrow =
             (embed_u8 *)protocore_plain_persist_from(&logbuf_span_site.logbuf_span_cells, PROTOCORE_LOGBUF_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 static char level_letter(embed_u8 level)

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the umati / OPC UA for Machine Tools model (services/opcua/models/umati/umati.h).
@@ -108,14 +108,6 @@ static void assert_ref_as(embed_i32 i, const char *name, embed_u32 node_class, e
 static void assert_prop(embed_i32 i, const char *name)
 {
     assert_ref_as(i, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_PROPERTY, OPCUA_TYPEDEF_PROPERTY);
-}
-
-// A component leaf, as the `Monitoring` types reach theirs.
-static void assert_ref(embed_i32 i, const char *name, embed_u32 node_class)
-{
-    assert_ref_as(i, name, node_class, OPCUA_REFTYPE_HAS_COMPONENT,
-                  node_class == OPCUA_NODECLASS_VARIABLE ? OPCUA_TYPEDEF_BASE_DATA_VARIABLE
-                                                         : OPCUA_TYPEDEF_BASE_OBJECT);
 }
 
 // Unity's double assertions are off in this build; every value here is exactly representable in

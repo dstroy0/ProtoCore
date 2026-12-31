@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the zero-heap JSON writer and top-level reader
@@ -794,17 +794,18 @@ static embed_bool get_double(const char *doc, double *out)
 }
 
 // RFC 8259 sec 6: number = [ minus ] int [ frac ] [ exp ]. The value is whole or not there at all.
+// A zero with a minus keeps its sign.
 void test_rfc8259_s6_get_double_takes_each_form_of_a_number(void)
 {
     static const char *const DOC[] = {"{\"n\":0}",   "{\"n\":-1.5}",  "{\"n\":1300819380.25,\"m\":1}",
                                       "{\"n\":2e3}", "{\"n\":25E-1}", "{\"n\":1.5e+2 }",
                                       "{\"n\":-0}"};
-    static const double WANT[] = {0.0, -1.5, 1300819380.25, 2000.0, 2.5, 150.0, 0.0};
+    static const double WANT[] = {0.0, -1.5, 1300819380.25, 2000.0, 2.5, 150.0, -0.0};
     for (embed_word row = 0u; row < EMBED_SIZEOF(DOC) / EMBED_SIZEOF(DOC[0]); row++)
     {
         double got = 7.0;
         TEST_ASSERT_TRUE_MESSAGE(get_double(DOC[row], &got), DOC[row]);
-        TEST_ASSERT_TRUE_MESSAGE(got == WANT[row], DOC[row]);
+        TEST_ASSERT_EQUAL_MEMORY_MESSAGE(&WANT[row], &got, EMBED_SIZEOF(got), DOC[row]);
     }
     static const char *const REFUSED[] = {
         "{\"n\":}",   "{\"n\":-}",  "{\"n\":01}", "{\"n\":.5}",    "{\"n\":1.}",   "{\"n\":1e}", "{\"n\":1e+}",

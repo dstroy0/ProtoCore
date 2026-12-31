@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the EUROMAP 77 / OPC 40077 IMM_MES_Interface model
@@ -440,7 +440,8 @@ void test_every_value_comes_from_the_bound_model(void)
         TEST_ASSERT_NOT_NULL_MESSAGE(r, F64[i].name);
         OpcUaVariant v;
         TEST_ASSERT_TRUE_MESSAGE(read_value(r->target_id, &v), F64[i].name);
-        TEST_ASSERT_TRUE_MESSAGE(v.f64 == F64[i].want, F64[i].name); // carried, not converted
+        // The value goes through with no conversion. Thus the bits are equal.
+        TEST_ASSERT_EQUAL_MEMORY_MESSAGE(&F64[i].want, &v.f64, EMBED_SIZEOF(v.f64), F64[i].name);
     }
 
     OpcUaVariant v;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -119,23 +119,6 @@ static embed_bool writer_varint(embed_u8 *work, embed_u64 v)
     return EMBED_TRUE;
 }
 
-// Append the low n octets of v, least significant first, the layout I32 and I64 payloads take. The tag of the record
-// went before it. Thus the row is there and has no error.
-static embed_bool writer_le(embed_u8 *work, embed_u64 v, embed_word n)
-{
-    ProtobufWriterRow *w = writer_row(work);
-    if (n > w->cap - w->pos)
-    {
-        w->error = EMBED_TRUE;
-        return EMBED_FALSE;
-    }
-    for (embed_word i = 0; i < n; i++)
-    {
-        w->buf[w->pos++] = (embed_u8)(v >> (8u * i));
-    }
-    return EMBED_TRUE;
-}
-
 // Append the tag (field_number << 3) | wire_type. The field number comes from ns->tag. A field number out of its range
 // sets the error of the row, because no reader takes the message.
 static embed_bool writer_tag(embed_u8 *work, embed_u8 wire_type)
@@ -148,14 +131,34 @@ static embed_bool writer_tag(embed_u8 *work, embed_u8 wire_type)
     return writer_varint(work, ((embed_u64)ProtobufV.tag.field_number << 3) | (embed_u64)(wire_type & 0x07u));
 }
 
-// Append a LEN record: the tag, the length prefix varint, then len payload octets.
-static embed_bool writer_len(embed_u8 *work, const embed_u8 *data, embed_word len)
+// Append an I32 or I64 record: the tag, then the low n octets of v, least significant first.
+static embed_bool writer_fixed(embed_u8 *work, embed_u8 wire_type, embed_u64 v, embed_word n)
 {
-    if (!writer_tag(work, PROTOCORE_PROTOBUF_WT_LEN) || !writer_varint(work, (embed_u64)len))
+    ProtobufWriterRow *w = writer_row(work);
+    if (w == EMBED_NULL || !writer_tag(work, wire_type))
     {
         return EMBED_FALSE;
     }
-    ProtobufWriterRow *w = writer_row(work); // it took the tag, and so it is there and has no error
+    if (n > w->cap - w->pos)
+    {
+        w->error = EMBED_TRUE;
+        return EMBED_FALSE;
+    }
+    for (embed_word i = 0; i < n; i++)
+    {
+        w->buf[w->pos++] = (embed_u8)(v >> (8u * i));
+    }
+    return EMBED_TRUE;
+}
+
+// Append a LEN record: the tag, the length prefix varint, then len payload octets.
+static embed_bool writer_len(embed_u8 *work, const embed_u8 *data, embed_word len)
+{
+    ProtobufWriterRow *w = writer_row(work);
+    if (w == EMBED_NULL || !writer_tag(work, PROTOCORE_PROTOBUF_WT_LEN) || !writer_varint(work, (embed_u64)len))
+    {
+        return EMBED_FALSE;
+    }
     if (len == 0)
     {
         return EMBED_TRUE;
@@ -203,10 +206,9 @@ static embed_bool reader_varint(embed_u8 *work, embed_u64 *out)
 }
 
 // Take n little-endian octets at the row's cursor into *out and advance the cursor past them. The tag of the record
-// came off the same row. Thus the row is there and has octets.
-static embed_bool reader_le(embed_u8 *work, embed_word n, embed_u64 *out)
+// came off the same row. Thus the row has octets.
+static embed_bool reader_le(ProtobufReaderRow *r, embed_word n, embed_u64 *out)
 {
-    ProtobufReaderRow *r = reader_row(work);
     if (n > r->len - r->pos)
     {
         return EMBED_FALSE;
@@ -227,7 +229,7 @@ static embed_bool reader_le(embed_u8 *work, embed_word n, embed_u64 *out)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_PROTOBUF_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_PROTOBUF_BORROW persistent bytes
 } ProtobufOwnCtx;
 static ProtobufOwnCtx s_own;
 
@@ -238,12 +240,12 @@ LocusCarcerum(protobuf_span_site, MMGR_MINIMUM_SECURITY(protobuf_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_protobuf_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&protobuf_span_site.protobuf_span_cells,
-                                                              PROTOCORE_PROTOBUF_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&protobuf_span_site.protobuf_span_cells,
+                                                                PROTOCORE_PROTOBUF_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // Seat the named encoder row on ns->writer and empty it.
@@ -305,13 +307,13 @@ void protocore_protobuf_write_bool(embed_u8 *work)
 // Append an I32 record with ns->value.u32 in four little-endian octets.
 void protocore_protobuf_write_fixed32(embed_u8 *work)
 {
-    ProtobufV.ok = writer_tag(work, PROTOCORE_PROTOBUF_WT_I32) && writer_le(work, (embed_u64)ProtobufV.value.u32, 4);
+    ProtobufV.ok = writer_fixed(work, PROTOCORE_PROTOBUF_WT_I32, (embed_u64)ProtobufV.value.u32, 4);
 }
 
 // Append an I64 record with ns->value.u64 in eight little-endian octets.
 void protocore_protobuf_write_fixed64(embed_u8 *work)
 {
-    ProtobufV.ok = writer_tag(work, PROTOCORE_PROTOBUF_WT_I64) && writer_le(work, ProtobufV.value.u64, 8);
+    ProtobufV.ok = writer_fixed(work, PROTOCORE_PROTOBUF_WT_I64, ProtobufV.value.u64, 8);
 }
 
 // Append an I32 record with the four octets of ns->value.f32.
@@ -320,7 +322,7 @@ void protocore_protobuf_write_float(embed_u8 *work)
     embed_u32 bits = 0;
     const float v = ProtobufV.value.f32;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &v, .bytes = 4);
-    ProtobufV.ok = writer_tag(work, PROTOCORE_PROTOBUF_WT_I32) && writer_le(work, (embed_u64)bits, 4);
+    ProtobufV.ok = writer_fixed(work, PROTOCORE_PROTOBUF_WT_I32, (embed_u64)bits, 4);
 }
 
 // Append an I64 record with the eight octets of ns->value.f64.
@@ -329,7 +331,7 @@ void protocore_protobuf_write_double(embed_u8 *work)
     embed_u64 bits = 0;
     const double v = ProtobufV.value.f64;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &v, .bytes = 8);
-    ProtobufV.ok = writer_tag(work, PROTOCORE_PROTOBUF_WT_I64) && writer_le(work, bits, 8);
+    ProtobufV.ok = writer_fixed(work, PROTOCORE_PROTOBUF_WT_I64, bits, 8);
 }
 
 // Append a LEN record with ns->value.len octets of ns->value.data.
@@ -430,7 +432,7 @@ void protocore_protobuf_read_record(embed_u8 *work)
     }
     case PROTOCORE_PROTOBUF_WT_I64: {
         embed_u64 v = 0;
-        if (reader_le(work, 8, &v))
+        if (reader_le(r, 8, &v))
         {
             ProtobufV.record.value = v;
             ProtobufV.ok = EMBED_TRUE;
@@ -439,7 +441,7 @@ void protocore_protobuf_read_record(embed_u8 *work)
     }
     case PROTOCORE_PROTOBUF_WT_I32: {
         embed_u64 v = 0;
-        if (reader_le(work, 4, &v))
+        if (reader_le(r, 4, &v))
         {
             ProtobufV.record.value = v;
             ProtobufV.ok = EMBED_TRUE;

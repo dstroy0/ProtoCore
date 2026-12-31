@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -159,11 +159,17 @@ embed_bool protocore_lora_send(const embed_u8 *work, const protocore_lora_bus *b
 {
     (void)work;
 
-    const embed_word frame_max = PROTOCORE_LORA_MAX_PAYLOAD + 4u;
-    if (!bus || !frame || len == 0 || (embed_word)len > frame_max)
+    if (!bus || !frame || len == 0)
     {
         return EMBED_FALSE;
     }
+#if PROTOCORE_LORA_MAX_PAYLOAD + 4 < 255
+    // The type of the length is the bound of a larger payload
+    if (len > PROTOCORE_LORA_MAX_PAYLOAD + 4u)
+    {
+        return EMBED_FALSE;
+    }
+#endif
     wr(bus, REG_OP_MODE, MODE_LORA | MODE_STDBY);
     wr(bus, REG_FIFO_ADDR_PTR, 0x00);
     for (embed_u8 i = 0; i < len; i++)

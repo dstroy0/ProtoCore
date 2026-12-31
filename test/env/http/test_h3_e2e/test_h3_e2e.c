@@ -309,6 +309,7 @@ void test_http3_get_end_to_end()
 {
     fill();
 
+    // The server
     QuicTlsConfig cfg;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(cfg)));
     cfg.cert_der = CERT;
@@ -342,6 +343,7 @@ void test_http3_get_end_to_end()
     H3ConnV.app_args.app = EMBED_NULL;
     H3Conn.init(h3_b);
 
+    // The client: its Initial packet has the ClientHello with the transport parameters
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
 
@@ -371,6 +373,7 @@ void test_http3_get_end_to_end()
     QuicConnV.recv_args.len = dl;
     QuicConn.recv(qc_ctx);
 
+    // The flight of the server: the ServerHello, then the messages under the handshake keys
     embed_u8 sdg[1500], plain[2048], sh[512], hsf[1024];
     QuicConnV.bind.b = qc_b;
     QuicConnV.send_args.out = sdg;
@@ -420,6 +423,7 @@ void test_http3_get_end_to_end()
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_SERVER_AP, &ap_s);
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_CLIENT_AP, &ap_c);
 
+    // The client acknowledges the flight, and it sends its Finished
     embed_u8 ifr[64];
     quic_frame_n = QuicFrame.build_ack(quic_frame_work, ifr, EMBED_SIZEOF(ifr), 0, 0, 0);
     embed_word ifl = quic_frame_n;
@@ -457,6 +461,7 @@ void test_http3_get_end_to_end()
         sl = QuicConnV.n;
     } while (sl > 0);
 
+    // The request: a HEADERS frame on the first stream
     embed_u8 block[128];
     embed_word qpack_n = Qpack.encode_prefix(qpack_work, block, EMBED_SIZEOF(block));
     embed_word bp = qpack_n;
@@ -482,6 +487,7 @@ void test_http3_get_end_to_end()
     TEST_ASSERT_EQUAL_STRING("GET", g_method);
     TEST_ASSERT_EQUAL_STRING("/hello", g_path);
 
+    // The answer: the HEADERS frame and the DATA frame come back
     embed_bool got = EMBED_FALSE;
     QuicConnV.bind.b = qc_b;
     // Send until the engine has no datagram left
@@ -522,8 +528,8 @@ void test_http3_get_end_to_end()
                     continue;
                 }
                 QuicFrameHeader f;
-                embed_word quic_frame_n = QuicFrame.parse(quic_frame_work, plain + fo, p2 - fo, &f);
-                embed_word n = quic_frame_n;
+                embed_word parsed_n = QuicFrame.parse(quic_frame_work, plain + fo, p2 - fo, &f);
+                embed_word n = parsed_n;
                 if (!n)
                 {
                     break;

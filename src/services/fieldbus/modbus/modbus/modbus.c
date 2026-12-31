@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -86,7 +86,7 @@ static void bit_set(embed_u8 *a, embed_u16 i, embed_bool v)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_MODBUS_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_MODBUS_BORROW persistent bytes
 } ModbusOwnCtx;
 static ModbusOwnCtx s_own;
 
@@ -97,12 +97,12 @@ LocusCarcerum(modbus_span_site, MMGR_MINIMUM_SECURITY(modbus_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_modbus_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span =
+        s_own.borrow =
             (embed_u8 *)protocore_plain_persist_from(&modbus_span_site.modbus_span_cells, PROTOCORE_MODBUS_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_modbus_process_adu(embed_u8 *work);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -40,7 +40,7 @@ static inline embed_bool elapsed(embed_u32 now, embed_u32 since, embed_u32 limit
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_RCWL0516_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_RCWL0516_BORROW persistent bytes
 } Rcwl0516OwnCtx;
 static Rcwl0516OwnCtx s_own;
 
@@ -51,12 +51,12 @@ LocusCarcerum(rcwl0516_span_site, MMGR_MINIMUM_SECURITY(rcwl0516_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_rcwl0516_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&rcwl0516_span_site.rcwl0516_span_cells,
-                                                              PROTOCORE_RCWL0516_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&rcwl0516_span_site.rcwl0516_span_cells,
+                                                                PROTOCORE_RCWL0516_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_rcwl0516_presence_init(const embed_u8 *work, PresenceCore *c, embed_u32 debounce_ms, embed_u32 hold_ms,

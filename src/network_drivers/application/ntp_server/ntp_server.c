@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -122,7 +122,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_NTP_SERVER_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_NTP_SERVER_BORROW persistent bytes
 } NtpServerOwnCtx;
 static NtpServerOwnCtx s_own;
 
@@ -133,15 +133,15 @@ LocusCarcerum(ntp_server_span_site, MMGR_MINIMUM_SECURITY(ntp_server_span_cells)
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_ntp_server_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&ntp_server_span_site.ntp_server_span_cells,
-                                                              PROTOCORE_NTP_SERVER_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&ntp_server_span_site.ntp_server_span_cells,
+                                                                PROTOCORE_NTP_SERVER_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
-        NTP_SERVER_CTX(s_own.span)->refid = PROTOCORE_NTP_REFID_LOCL;
-        NTP_SERVER_CTX(s_own.span)->stratum = PROTOCORE_NTP_SERVER_STRATUM;
+        NTP_SERVER_CTX(s_own.borrow)->refid = PROTOCORE_NTP_REFID_LOCL;
+        NTP_SERVER_CTX(s_own.borrow)->stratum = PROTOCORE_NTP_SERVER_STRATUM;
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // UDP handler: answer each request from the current time (silent if we have none).

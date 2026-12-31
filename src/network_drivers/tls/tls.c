@@ -96,7 +96,7 @@ EMBED_STATIC_ASSERT(TLS_OFF_CTX + EMBED_SIZEOF(struct TlsStorage) <= PROTOCORE_T
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_TLS_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_TLS_BORROW persistent bytes
 } TlsOwnCtx;
 static TlsOwnCtx s_own;
 
@@ -107,11 +107,11 @@ LocusCarcerum(tls_span_site, MMGR_MAXIMUM_SECURITY(tls_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_tls_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_secure_persist_from(&tls_span_site.tls_span_cells, PROTOCORE_TLS_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_secure_persist_from(&tls_span_site.tls_span_cells, PROTOCORE_TLS_BORROW);
     }
-    return s_own.span; // the cellblock has the room of this one borrow
+    return s_own.borrow; // the cellblock has the room of this one borrow
 }
 
 TlsConn *protocore_tls_conn_at(embed_u8 slot)

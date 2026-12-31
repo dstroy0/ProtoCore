@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -168,7 +168,7 @@ static embed_word metric_encode(embed_u8 slot, embed_u8 *buf, embed_word cap, co
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_SPARKPLUG_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_SPARKPLUG_BORROW persistent bytes
 } SparkplugOwnCtx;
 static SparkplugOwnCtx s_own;
 
@@ -179,12 +179,12 @@ LocusCarcerum(sparkplug_span_site, MMGR_MINIMUM_SECURITY(sparkplug_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_sparkplug_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&sparkplug_span_site.sparkplug_span_cells,
-                                                              PROTOCORE_SPARKPLUG_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&sparkplug_span_site.sparkplug_span_cells,
+                                                                PROTOCORE_SPARKPLUG_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // Join `spBv1.0/group_id/message_type/edge_node_id[/device_id]` (Sparkplug 3.0.0 sec 4.1) into

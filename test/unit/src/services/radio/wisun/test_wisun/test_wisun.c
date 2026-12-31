@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Wi-SUN FAN border-router connector (services/radio/wisun/wisun.h).
@@ -114,9 +114,9 @@ void test_token_length_and_placement(void)
     for (embed_u8 tkl = 9; tkl < 16; tkl++)
     {
         embed_u8 big[16] = {0};
-        embed_word wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 1, big, tkl, "a", EMBED_NULL,
+        embed_word short_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 1, big, tkl, "a", EMBED_NULL,
                                               0, out, EMBED_SIZEOF(out));
-        TEST_ASSERT_EQUAL_size_t(0, wisun_n);
+        TEST_ASSERT_EQUAL_size_t(0, short_n);
     }
     // A non-zero length with no token is refused and not read from nothing.
     wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 1, EMBED_NULL, 4, "a", EMBED_NULL, 0, out,
@@ -217,9 +217,9 @@ void test_build_refuses_a_short_buffer(void)
     TEST_ASSERT_EQUAL_size_t(16, exact);
     for (embed_word cap = 0; cap < exact; cap++)
     {
-        embed_word wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 0x7d34, EMBED_NULL, 0,
+        embed_word short_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 0x7d34, EMBED_NULL, 0,
                                               "temperature", EMBED_NULL, 0, out, cap);
-        TEST_ASSERT_EQUAL_size_t(0, wisun_n);
+        TEST_ASSERT_EQUAL_size_t(0, short_n);
     }
     wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 0x7d34, EMBED_NULL, 0, "temperature",
                                EMBED_NULL, 0, out, exact);
@@ -350,8 +350,8 @@ void test_nodes_json(void)
     {
         char small[128];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('x'), .bytes = (EMBED_SIZEOF(small)));
-        embed_word wisun_n = Wisun.nodes_json(wisun_work, &fan, small, cap);
-        TEST_ASSERT_EQUAL_size_t(0, wisun_n);
+        embed_word short_n = Wisun.nodes_json(wisun_work, &fan, small, cap);
+        TEST_ASSERT_EQUAL_size_t(0, short_n);
     }
     wisun_n = Wisun.nodes_json(wisun_work, &fan, out, 0);
     TEST_ASSERT_EQUAL_size_t(0, wisun_n);

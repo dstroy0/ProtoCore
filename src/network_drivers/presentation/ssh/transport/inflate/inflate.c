@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -317,6 +317,7 @@ static int do_dynamic(BitIn *b, OutCtx *o, Tables *t)
     Huffman lc = {t->lcount, t->lsym};
     Huffman dc = {t->dcount, t->dsym};
 
+    // The three counts: literal and length codes, distance codes, and code-length codes
     int nlen = getbits(b, 5) + 257;
     int ndist = getbits(b, 5) + 1;
     int ncode = getbits(b, 4) + 4;
@@ -347,6 +348,7 @@ static int do_dynamic(BitIn *b, OutCtx *o, Tables *t)
         return PROTOCORE_BLK_ERR; // the code-length code must be complete
     }
 
+    // The lengths of the two codes are one run. A repeat can go from the first code into the second.
     index = 0;
     while (index < nlen + ndist)
     {
@@ -401,6 +403,7 @@ static int do_dynamic(BitIn *b, OutCtx *o, Tables *t)
         return PROTOCORE_BLK_ERR; // no end-of-block code
     }
 
+    // An incomplete code is legal only when it has one symbol
     int err = construct(&lc, t->lengths, nlen);
     if (err && (err < 0 || nlen != lc.count[0] + lc.count[1]))
     {

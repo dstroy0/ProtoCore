@@ -570,7 +570,7 @@ static void dav_send_status(embed_u8 slot_id, int code, const char *extra_header
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_WEBDAV_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_WEBDAV_BORROW persistent bytes
 } DavOwnCtx;
 static DavOwnCtx s_own;
 
@@ -581,12 +581,12 @@ LocusCarcerum(webdav_span_site, MMGR_MAXIMUM_SECURITY(webdav_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_webdav_handler_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span =
+        s_own.borrow =
             (embed_u8 *)protocore_secure_persist_from(&webdav_span_site.webdav_span_cells, PROTOCORE_WEBDAV_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_dav_try_serve_dav(embed_u8 *work)

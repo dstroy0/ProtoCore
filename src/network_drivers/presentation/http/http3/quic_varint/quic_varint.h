@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_QUIC_VARINT_H
@@ -31,7 +31,7 @@ EMBED_BEGIN_DECLS
 // combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief Largest value a QUIC varint can hold (2^62 - 1). */
-#define QUIC_VARINT_MAX 0x3FFFFFFFFFFFFFFFull
+#define QUIC_VARINT_MAX 0x3FFFFFFFFFFFFFFFULL
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct

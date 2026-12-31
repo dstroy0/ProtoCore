@@ -331,7 +331,7 @@ static protocore_ftp_state ftp_stream_step(embed_u8 *work, protocore_ftp_source 
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_FTP_SESSION_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_FTP_SESSION_BORROW persistent bytes
 } FtpSessionOwnCtx;
 static FtpSessionOwnCtx s_own;
 
@@ -342,15 +342,15 @@ LocusCarcerum(ftp_session_span_site, MMGR_MINIMUM_SECURITY(ftp_session_span_cell
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_ftp_session_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&ftp_session_span_site.ftp_session_span_cells,
-                                                              PROTOCORE_FTP_SESSION_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&ftp_session_span_site.ftp_session_span_cells,
+                                                                PROTOCORE_FTP_SESSION_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
-        FTP_SESSION_CTX(s_own.span)->ctrl = -1;
-        FTP_SESSION_CTX(s_own.span)->data = -1;
+        FTP_SESSION_CTX(s_own.borrow)->ctrl = -1;
+        FTP_SESSION_CTX(s_own.borrow)->data = -1;
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_ftp_session_store(embed_u8 *work)

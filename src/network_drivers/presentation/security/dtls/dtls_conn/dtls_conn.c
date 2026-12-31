@@ -41,7 +41,7 @@ static const embed_u8 ALERT_LEVEL_FATAL = 2;
 // RFC 9147 sec 6.1: epoch 3 has the first application keys, and each KeyUpdate starts the next epoch. Sec 8: a sender
 // does not go past 2^48-1.
 #define DTLS_EPOCH_APP 3u
-#define DTLS_EPOCH_MAX 0xFFFFFFFFFFFFull
+#define DTLS_EPOCH_MAX 0xFFFFFFFFFFFFULL
 
 // The copy of a flight that has smaller records, when no copy before it got an answer (sec 4.4).
 // A default that is not larger than the floor has no such copy.
@@ -73,7 +73,7 @@ EMBED_STATIC_ASSERT(EMBED_SIZEOF(DtlsGreetWork) + PROTOCORE_CELL_COST <= PROTOCO
 // Sec 4.5.3, with sec 5.5 of RFC 8446: 2^23 records under one write key, and 2^36 records that fail under one read key.
 // A KeyUpdate starts at one half of each limit.
 #define DTLS_KEY_RECORDS_MAX 0x800000u
-#define DTLS_KEY_FAILED_MAX 0x1000000000ull
+#define DTLS_KEY_FAILED_MAX 0x1000000000ULL
 
 // HelloRetryRequest cookie freshness window: the client must echo the cookie in this many milliseconds after its
 // creation (RFC 9147 §5.1). protocore_millis() supplies both timestamps.
@@ -628,7 +628,7 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     mmgr_buf_zero(ecdhe, EMBED_SIZEOF(ecdhe)); // every epoch-2 and epoch-3 key derives from these 32 bytes
     DtlsRecord.keys_derive(work, &c->ep2_srv, DTLS_CIPHER_AES_128_GCM_SHA256, 2, c->ks.s + TLS13_KS_SERVER_HS);
     DtlsRecord.keys_derive(work, &c->ep2_cli, DTLS_CIPHER_AES_128_GCM_SHA256, 2, c->ks.s + TLS13_KS_CLIENT_HS);
-    c->ep2_ready = (embed_bool)(c->ep2_srv.ready & c->ep2_cli.ready);
+    c->ep2_ready = (embed_bool)(c->ep2_srv.ready && c->ep2_cli.ready);
 
     // Raw Public Key negotiation (RFC 7250). If the client offered server_certificate_type = RawPublicKey, answer with
     // that type in EncryptedExtensions. Then send our Ed25519 SubjectPublicKeyInfo as the Certificate, in place of the
@@ -730,7 +730,7 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     c->read_epoch = DTLS_EPOCH_APP;
     DtlsRecord.keys_derive(work, &c->app_read[DTLS_EPOCH_APP & 1u].keys, DTLS_CIPHER_AES_128_GCM_SHA256, DTLS_EPOCH_APP,
                            c->ks.s + TLS13_KS_CLIENT_AP);
-    c->app_ready = (embed_bool)(c->ep2_ready & c->app_write.ready & c->app_read[DTLS_EPOCH_APP & 1u].keys.ready);
+    c->app_ready = (embed_bool)(c->ep2_ready && c->app_write.ready && c->app_read[DTLS_EPOCH_APP & 1u].keys.ready);
     if (!c->app_ready)
     {
         return fail(c, ALERT_INTERNAL_ERROR); // the pool had no room for a derivation
@@ -812,14 +812,12 @@ static int drive_handshake(const embed_u8 *work, DtlsConn *c, const embed_u8 *pa
         {
             // The client sends its Finished again when the ACK of it did not arrive (RFC 9147 sec 5.8.3). Another
             // message in its place is an error of the client, because the record has protection.
-            if (hh.msg_seq == c->next_recv_msg_seq)
+            const embed_bool again = (embed_bool)(hh.msg_seq == c->next_recv_msg_seq);
+            if (again && hh.msg_type != TLS_HS_FINISHED)
             {
-                if (hh.msg_type != TLS_HS_FINISHED)
-                {
-                    return fail(c, ALERT_UNEXPECTED_MESSAGE);
-                }
-                c->hs_ack_sent = EMBED_FALSE;
+                return fail(c, ALERT_UNEXPECTED_MESSAGE);
             }
+            c->hs_ack_sent = (embed_bool)(c->hs_ack_sent && !again);
             continue;
         }
         // The cookie exchange needs no state. Thus the first ClientHello and the second one can each start a handshake.
@@ -1084,22 +1082,28 @@ static void app_read_next(const embed_u8 *work, DtlsConn *c)
 }
 
 // The read side for the epoch bits of a record, or EMBED_NULL (RFC 9147 sec 4.2.2).
-static DtlsAppRead *app_read_for(DtlsConn *c, embed_u8 first)
+static int app_read_place(const DtlsConn *c, embed_u8 first)
 {
     const embed_u64 bits = first & 3u;
     if (!is_ciphertext(first) || c->state != DTLS_CONN_STATE_DONE)
     {
-        return EMBED_NULL;
+        return -1;
     }
     if (bits == (c->read_epoch & 3u))
     {
-        return &c->app_read[c->read_epoch & 1u];
+        return (int)(c->read_epoch & 1u); // explicit cast: 0 or 1
     }
     if (c->read_epoch > DTLS_EPOCH_APP && bits == ((c->read_epoch - 1u) & 3u))
     {
-        return &c->app_read[(c->read_epoch - 1u) & 1u];
+        return (int)((c->read_epoch - 1u) & 1u); // explicit cast: 0 or 1
     }
-    return EMBED_NULL;
+    return -1;
+}
+
+static DtlsAppRead *app_read_for(DtlsConn *c, embed_u8 first)
+{
+    const int place = app_read_place(c, first);
+    return place < 0 ? EMBED_NULL : &c->app_read[place];
 }
 
 // Take a NewConnectionId of the client (RFC 9147 sec 9). With cid_immediate, the first ID that has room is in each
@@ -1270,7 +1274,7 @@ static void post_ack_take(const embed_u8 *work, DtlsConn *c, const embed_u8 *bod
             if (number.epoch == c->app_write.epoch && number.seq == c->post_seq[copy])
             {
                 found = EMBED_TRUE;
-                c->probe_acked = (embed_bool)(c->probe_acked | (((c->probe_copies >> copy) & 1u) != 0u));
+                c->probe_acked = (embed_bool)(c->probe_acked || ((c->probe_copies >> copy) & 1u) != 0u);
             }
         }
     }
@@ -1413,7 +1417,7 @@ void protocore_dtls_server_greet(const embed_u8 *work)
     // again.
     const MaxSecurityGuard *const guard = protocore_secure_guard();
     DtlsGreetWork *const room =
-        (DtlsGreetWork *)(void *)guard->temporary_buf_alloc(EMBED_SIZEOF(DtlsGreetWork), protocore_secure_owner());
+        (DtlsGreetWork *)guard->temporary_buf_alloc(EMBED_SIZEOF(DtlsGreetWork), protocore_secure_owner());
     if (room == EMBED_NULL)
     {
         return;
@@ -1623,9 +1627,7 @@ void protocore_dtls_server_open_app(const embed_u8 *work)
 void protocore_dtls_server_is_app(const embed_u8 *work)
 {
     (void)work;
-    // Explicit cast drops const, because the search gives a side that open_app writes. This entry writes nothing.
-    DtlsServerV.ok =
-        (embed_bool)(app_read_for((DtlsConn *)DtlsServerV.is_app_args.c, DtlsServerV.is_app_args.first) != EMBED_NULL);
+    DtlsServerV.ok = (embed_bool)(app_read_place(DtlsServerV.is_app_args.c, DtlsServerV.is_app_args.first) >= 0);
 }
 
 // Write the alert of a connection that failed (RFC 8446 sec 6.2), under the newest keys that the client has.

@@ -33,7 +33,9 @@ HOST_HEADER = re.compile(
 # A suite that has a source of the library in it cannot be in one image with the library.
 HOST_CALL = re.compile(r'\bprotocore_[a-z]+_(host|mock)_\w+\(|\bset_millis\(|^#include "[^"]+\.c"', re.M)
 # A function or an object of a test file that another test file can also have.
-SHARED = re.compile(r"^(?!static|typedef|extern|return|else|struct\b[^=(]*\{)(?:\w+[ *]+)+(\w+)(?:\(|\[| = |;)", re.M)
+SHARED = re.compile(r"^(?!static|typedef|extern|return|else|struct\b[^=(]*\{)(?:\w+[ *]+)+(\w+)(?:[(\[;]| = )", re.M)
+# The end of a section of the linker file
+REGION_END = "    } > dram0_0_seg"
 # The number that the board gives for a bench that has no tests.
 MHZ, NO_TEST = 240, 0xFFFFFFFF
 # A bench compiles the files that it names, and the image compiles the whole library. The library refuses some features
@@ -136,12 +138,12 @@ def overlay_text(names):
         "        _worst_shared_start = ABSOLUTE(.);",
         "        . = . + 16;",
     ]
-    lines += ["    } > dram0_0_seg", "    _worst_shared_end = _worst_shared_start + 16;"]
+    lines += [REGION_END, "    _worst_shared_end = _worst_shared_start + 16;"]
     for at, name in enumerate(names):
         lines += ["    .worst_%d _worst_shared_start (NOLOAD) :" % at, "    {"]
-        lines += ["        *suite_%s.c.obj(.bss .bss.* COMMON)" % name, "        . = ALIGN(16);", "    } > dram0_0_seg"]
+        lines += ["        *suite_%s.c.obj(.bss .bss.* COMMON)" % name, "        . = ALIGN(16);", REGION_END]
         lines += ["    _worst_shared_end = MAX(_worst_shared_end, ADDR(.worst_%d) + SIZEOF(.worst_%d));" % (at, at)]
-    lines += ["    .worst_last _worst_shared_end (NOLOAD) :", "    {", "        . = . + 16;", "    } > dram0_0_seg"]
+    lines += ["    .worst_last _worst_shared_end (NOLOAD) :", "    {", "        . = . + 16;", REGION_END]
     return "\n".join(lines + ["}", "INSERT BEFORE .dram0.bss;", ""])
 
 

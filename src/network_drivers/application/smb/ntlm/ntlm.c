@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -142,7 +142,7 @@ embed_word protocore_ntlm_v2_response(const embed_u8 *work, const embed_u8 *owf,
     md5.take(digest_work, temp, temp_len);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = md5.hmac_finish(digest_work),
                .size = (embed_word)IDEMIP_MD5_LEN);
-    // SessionBaseKey = HMAC-MD5(NTOWFv2, NTProofStr) (MS-NLMP sec 3.3.2)
+    // MS-NLMP sec 3.3.2: the session base key is the HMAC-MD5 of the proof under the key NTOWFv2
     if (session_key)
     {
         md5.hmac_begin(digest_work, owf, IDEMIP_MD5_LEN);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the QPACK field-section codec
@@ -250,11 +250,11 @@ void test_field_section_round_trip(void)
     TEST_ASSERT_EQUAL_UINT(2u, o);
     for (embed_word i = 0; i < 4; i++)
     {
-        embed_word qpack_n = Qpack.encode_header(
+        embed_word line_n = Qpack.encode_header(
             qpack_work, g_out + o, EMBED_SIZEOF(g_out) - o, FIELDS[i].name,
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FIELDS[i].name), .cap = MMGR_CARCER_MAX), FIELDS[i].value,
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FIELDS[i].value), .cap = MMGR_CARCER_MAX));
-        embed_word h = qpack_n;
+        embed_word h = line_n;
         TEST_ASSERT_TRUE(h > 0);
         o += h;
     }

@@ -192,7 +192,6 @@ static embed_word ct_record_len(const embed_u8 *rec, embed_word avail)
 }
 
 static DtlsConn g_dtls;
-static DtlsConn g_dtls2;
 
 static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordKeys *cli_app_read)
 {
@@ -201,6 +200,7 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     embed_u8 server_ed_pub[32];
     ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
 
+    // The server side of the connection
     DtlsServerConfig cfg;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(cfg)));
     cfg.cert_der = server_ed_pub;
@@ -215,6 +215,7 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     DtlsServerV.init_args.peer_addr_len = 0;
     DtlsServer.init(dtls_server_work);
 
+    // The ClientHello, and the flight that the server gives for it
     embed_u8 ch[256];
     embed_word ch_len = build_client_hello(ch, client_pub);
     embed_u8 *tr;
@@ -240,6 +241,7 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     int fl = DtlsServerV.n;
     TEST_ASSERT_TRUE(fl > 0);
 
+    // The ServerHello is in the clear
     embed_word off = 0;
     DtlsPlaintext pt;
     dtls_record_n = DtlsRecord.plaintext_parse(dtls_record_work, flight, (embed_word)fl, &pt);
@@ -253,6 +255,7 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     embed_u8 server_pub[32];
     TEST_ASSERT_TRUE(sh_keyshare(sh, sh_len, server_pub));
 
+    // The handshake keys come from the shared secret and the transcript
     embed_u8 ecdhe[32];
     (void)x25519.shared(tw, CLIENT_X25519_PRIV, server_pub, ecdhe);
     Tls13KeySchedule cks;
@@ -271,6 +274,7 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     DtlsRecordKeys srv_read;
     DtlsRecord.keys_derive(dtls_record_work, &srv_read, DTLS_CIPHER_AES_128_GCM_SHA256, 2, cks.s + TLS13_KS_SERVER_HS);
 
+    // Each protected message of the flight goes into the transcript
     embed_u64 exp_seq = 0;
     while (off < (embed_word)fl)
     {
@@ -289,6 +293,7 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
         sha256.take(tr, msg, mlen);
     }
 
+    // The application secrets, then the Finished of the client
     embed_u8 h_sfin[32];
     EMBED_CALL(proxim.read, ProximusCfg, .dst = h_sfin, .at = sha256.finish(tr), .size = (embed_word)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &cks;
@@ -329,6 +334,7 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     DtlsServer.established(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.ok);
 
+    // The keys of the client for the application data
     DtlsRecord.keys_derive(dtls_record_work, cli_app_read, DTLS_CIPHER_AES_128_GCM_SHA256, 3,
                            cks.s + TLS13_KS_SERVER_AP);
     DtlsRecord.keys_derive(dtls_record_work, cli_app_write, DTLS_CIPHER_AES_128_GCM_SHA256, 3,

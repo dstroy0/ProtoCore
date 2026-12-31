@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the raw Layer-2 Ethernet frame codec (services/fieldbus/rawl2/rawl2.h).
@@ -348,6 +348,7 @@ void test_build_refuses_bad_arguments(void)
     static const embed_u8 PAYLOAD[4] = {1, 2, 3, 4};
     embed_u8 out[64];
 
+    // An output one octet too short, and each shorter one, with no tag and with one
     for (embed_word cap = 0; cap < ETH_HDR_LEN + EMBED_SIZEOF(PAYLOAD); cap++)
     {
         Rawl2V.build_args.dst = DST;
@@ -376,6 +377,7 @@ void test_build_refuses_bad_arguments(void)
         TEST_ASSERT_EQUAL_UINT(0u, Rawl2V.n);
     }
 
+    // One absent argument at a time
     Rawl2V.build_args.dst = EMBED_NULL;
     Rawl2V.build_args.src = SRC;
     Rawl2V.build_args.ethertype = ETHERTYPE_IPV4;

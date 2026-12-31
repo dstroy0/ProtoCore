@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -140,7 +140,7 @@ EMBED_STATIC_ASSERT(WS_CLIENT_OFF_CTX + EMBED_SIZEOF(struct WsClientStorage) <= 
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_WS_CLIENT_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_WS_CLIENT_BORROW persistent bytes
 } WsClientOwnCtx;
 static WsClientOwnCtx s_own;
 
@@ -151,14 +151,14 @@ LocusCarcerum(ws_client_span_site, MMGR_MAXIMUM_SECURITY(ws_client_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_ws_client_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_secure_persist_from(&ws_client_span_site.ws_client_span_cells,
-                                                               PROTOCORE_WS_CLIENT_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_secure_persist_from(&ws_client_span_site.ws_client_span_cells,
+                                                                 PROTOCORE_WS_CLIENT_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
-        WS_CLIENT_CTX(s_own.span)->cid = -1;
+        WS_CLIENT_CTX(s_own.borrow)->cid = -1;
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 #else
 // No storage member: without a network stack there is no connection to own, and the codec below
@@ -381,7 +381,8 @@ static const char *field_value(const char *from, const char *end, const char *na
 {
     const embed_word name_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = WSC_FIELD_NAME_CAP);
     embed_word step = 1u;
-    for (const char *line = from; line < end && step != 0u; line += step)
+    const char *line = from;
+    while (line < end && step != 0u)
     {
         const embed_word left = (embed_word)(end - line);
         const embed_word whole =
@@ -401,6 +402,7 @@ static const char *field_value(const char *from, const char *end, const char *na
         }
         step = whole + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line + whole, .cap = left - whole,
                                   .other = "\r\n", .other_cap = 3u);
+        line += step;
     }
     *length = 0u;
     return EMBED_NULL;
@@ -484,10 +486,11 @@ void protocore_ws_client_check_server_handshake(const embed_u8 *work)
         return;
     }
     embed_bool upgrade = EMBED_FALSE;
-    for (value = field_value(from, end, "Connection", &length); value && !upgrade;
-         value = field_value(value + length, end, "Connection", &length))
+    value = field_value(from, end, "Connection", &length);
+    while (value && !upgrade)
     {
         upgrade = list_has(value, length, "Upgrade", EMBED_SIZEOF("Upgrade") - 1u, EMBED_TRUE);
+        value = field_value(value + length, end, "Connection", &length);
     }
     if (!upgrade || !server_took_the_offer(from, end))
     {
@@ -688,13 +691,9 @@ static embed_bool ws_tx_plain(embed_u8 *work, const embed_u8 *data, embed_word l
 static void ws_pump_plain(embed_u8 *work)
 {
     embed_u8 tmp[WSC_PUMP_CHUNK];
-    for (;;)
+    embed_word room = (WSC_RING_SIZE - 1) - ring_avail(work);
+    while (room != 0u)
     {
-        const embed_word room = (WSC_RING_SIZE - 1) - ring_avail(work);
-        if (room == 0)
-        {
-            break;
-        }
         TcpClientV.cid = WS_CLIENT_CTX(work)->cid;
         TcpClientV.io.buf = tmp;
         TcpClientV.io.cap = room < EMBED_SIZEOF(tmp) ? room : EMBED_SIZEOF(tmp);
@@ -711,6 +710,7 @@ static void ws_pump_plain(embed_u8 *work)
             break;
         }
         ring_write(work, tmp, n);
+        room = (WSC_RING_SIZE - 1) - ring_avail(work);
     }
 }
 
@@ -1133,7 +1133,8 @@ void protocore_ws_client_connect(embed_u8 *work)
     // The open returns before the connection exists: step it until the slot reports the handshake
     // complete, reports itself closed, or the deadline passes.
     embed_bool up = EMBED_FALSE;
-    while (now_ms() - began < WSC_CONNECT_TIMEOUT_MS)
+    embed_bool closed = EMBED_FALSE;
+    while (!closed && now_ms() - began < WSC_CONNECT_TIMEOUT_MS)
     {
         TcpClientV.cid = WS_CLIENT_CTX(work)->cid;
         TcpClient.connected(protocore_tcp_client_span());
@@ -1144,11 +1145,11 @@ void protocore_ws_client_connect(embed_u8 *work)
         }
         TcpClientV.cid = WS_CLIENT_CTX(work)->cid;
         TcpClient.is_closed(protocore_tcp_client_span());
-        if (TcpClientV.ok)
+        closed = TcpClientV.ok;
+        if (!closed)
         {
-            break;
+            pcdelay(WSC_POLL_MS);
         }
-        pcdelay(WSC_POLL_MS);
     }
     if (!up)
     {

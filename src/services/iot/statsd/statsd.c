@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -159,7 +159,7 @@ static inline embed_bool line_append(char *out, embed_word cap, embed_word *pos,
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_STATSD_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_STATSD_BORROW persistent bytes
 } StatsdOwnCtx;
 static StatsdOwnCtx s_own;
 
@@ -170,14 +170,14 @@ LocusCarcerum(statsd_span_site, MMGR_MINIMUM_SECURITY(statsd_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_statsd_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span =
+        s_own.borrow =
             (embed_u8 *)protocore_plain_persist_from(&statsd_span_site.statsd_span_cells, PROTOCORE_STATSD_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
-        STATSD_CTX(s_own.span)->port = PROTOCORE_STATSD_PORT;
+        STATSD_CTX(s_own.borrow)->port = PROTOCORE_STATSD_PORT;
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // Parse the daemon address and store the port and the tag list every later line carries.

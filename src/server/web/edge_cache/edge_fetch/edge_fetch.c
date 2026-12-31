@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -210,7 +210,7 @@ embed_bool protocore_edge_fetcher_edge_resp_complete(const embed_u8 *work, const
         if (digits > 0u)
         {
             // Explicit cast puts the word, which holds at most nine digits, into the embed_word of the body
-            const embed_word cl = (embed_word)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = v, .end = EMBED_NULL);
+            const embed_word cl = EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = v, .end = EMBED_NULL);
             return len - h >= cl;
         }
     }

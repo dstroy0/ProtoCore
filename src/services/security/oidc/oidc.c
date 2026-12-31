@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -464,12 +464,12 @@ static embed_bool get_int64(const char *s, const char *e, const char *name, embe
     embed_u64 val = 0U;
     for (; i < vl; i++)
     {
-        if (val > (embed_u64)9223372036854775807ll / 10U)
+        if (val > (embed_u64)9223372036854775807LL / 10U)
         {
             return EMBED_FALSE;
         }
         val = val * 10U + (embed_u64)(v[i] - '0');
-        if (val > (embed_u64)9223372036854775807ll)
+        if (val > (embed_u64)9223372036854775807LL)
         {
             return EMBED_FALSE;
         }

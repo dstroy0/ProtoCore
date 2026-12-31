@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TPKT + COTP class-0 codec (services/fieldbus/cotp/cotp.h).
@@ -405,6 +405,7 @@ void test_connection_request_with_tsap_parameters(void)
 // server that swaps the two hands the client a connection it cannot match to its request.
 void test_connection_confirm_echoes_the_peer_reference(void)
 {
+    // The octets of a CC: the reference of the peer first, then the own one
     embed_u8 buf[32];
     CotpV.build_cc_args.buf = buf;
     CotpV.build_cc_args.cap = EMBED_SIZEOF(buf);
@@ -419,6 +420,7 @@ void test_connection_confirm_echoes_the_peer_reference(void)
     TEST_ASSERT_EQUAL_size_t(10u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 10);
 
+    // The reader gives the two references back in the same places
     CotpHeader h;
     CotpV.parse_args.buf = buf;
     CotpV.parse_args.len = n;
@@ -461,6 +463,7 @@ void test_connection_confirm_echoes_the_peer_reference(void)
     TEST_ASSERT_TRUE(CotpV.ok);
     TEST_ASSERT_EQUAL_HEX16(req.src_ref, h.dst_ref);
 
+    // An output that is one octet too short, or that is absent, gives nothing
     CotpV.build_cc_args.buf = buf;
     CotpV.build_cc_args.cap = 9;
     CotpV.build_cc_args.dst_ref = 1;

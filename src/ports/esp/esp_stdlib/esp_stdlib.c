@@ -178,11 +178,12 @@ double protocore_esp_floor(double value)
     // Explicit casts: 64 bits hold each whole number below 2^52, and the first cast drops the fraction
     const double whole = (double)(embed_i64)value;
 
-    if (whole == value)
+    if (whole > value)
     {
-        return value;
+        return whole - 1.0;
     }
-    return whole > value ? whole - 1.0 : whole;
+    // A whole number comes back as it is, and thus a zero keeps its sign
+    return whole < value ? whole : value;
 }
 
 EMBED_END_DECLS

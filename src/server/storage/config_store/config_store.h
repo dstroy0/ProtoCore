@@ -107,7 +107,7 @@ typedef struct
     ConfigStoreEraseArgs erase_args;
     embed_bool ok;
     embed_word n;
-    embed_u32 ms;
+    embed_u32 ms; // NOSONAR(c:S1117): C keeps the names of members apart from the globals
 } ConfigStoreVars;
 
 /** @brief The operands and the outcome. */

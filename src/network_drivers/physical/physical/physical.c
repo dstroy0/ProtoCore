@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -90,7 +90,7 @@ EMBED_STATIC_ASSERT(PHYSICAL_OFF_CTX + EMBED_SIZEOF(struct PhysicalStorage) <= P
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_PHYSICAL_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_PHYSICAL_BORROW persistent bytes
 } PhysicalOwnCtx;
 static PhysicalOwnCtx s_own;
 
@@ -101,12 +101,12 @@ LocusCarcerum(physical_span_site, MMGR_MINIMUM_SECURITY(physical_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_physical_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&physical_span_site.physical_span_cells,
-                                                              PROTOCORE_PHYSICAL_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&physical_span_site.physical_span_cells,
+                                                                PROTOCORE_PHYSICAL_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_physical_wifi_init(const embed_u8 *work)

@@ -125,7 +125,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_FILESYSTEM_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_FILESYSTEM_BORROW persistent bytes
 } FilesystemOwnCtx;
 static FilesystemOwnCtx s_own;
 
@@ -136,12 +136,12 @@ LocusCarcerum(filesystem_span_site, MMGR_MINIMUM_SECURITY(filesystem_span_cells)
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_filesystem_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&filesystem_span_site.filesystem_span_cells,
-                                                              PROTOCORE_FILESYSTEM_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&filesystem_span_site.filesystem_span_cells,
+                                                                PROTOCORE_FILESYSTEM_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // The store of the root @p root, or EMBED_NULL. A root with no store of its own has the mounted one.

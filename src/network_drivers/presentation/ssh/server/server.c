@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -57,7 +57,7 @@ EMBED_STATIC_ASSERT(SSH_SERVER_OFF_CTX + EMBED_SIZEOF(struct SshServerStorage) <
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_SSH_SERVER_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_SSH_SERVER_BORROW persistent bytes
 } SshServerOwnCtx;
 static SshServerOwnCtx s_own;
 
@@ -68,12 +68,12 @@ LocusCarcerum(ssh_server_span_site, MMGR_MINIMUM_SECURITY(ssh_server_span_cells)
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_ssh_server_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&ssh_server_span_site.ssh_server_span_cells,
-                                                              PROTOCORE_SSH_SERVER_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&ssh_server_span_site.ssh_server_span_cells,
+                                                                PROTOCORE_SSH_SERVER_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // ssh_pkt_recv handler: dispatch one decrypted message, remember fatal results.

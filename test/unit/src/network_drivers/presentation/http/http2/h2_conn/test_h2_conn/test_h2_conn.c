@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -310,7 +310,7 @@ void test_respond_roundtrip(void)
     {
         H2FrameHeader h;
         (H2FrameV.parse_args.buf = &cap.out[i], H2FrameV.parse_args.len = 9, H2Frame.parse_header(EMBED_NULL),
-         *(&h) = H2FrameV.header, H2FrameV.ok);
+         h = H2FrameV.header);
         const embed_u8 *pl = &cap.out[i + 9];
         if (h.type == H2_HEADERS && h.stream_id == 1)
         {
@@ -885,7 +885,7 @@ void test_h2_frame_too_big(void)
     embed_u8 hh[9];
     (H2FrameV.write_args.buf = hh, H2FrameV.write_args.cap = EMBED_SIZEOF(hh),
      H2FrameV.write_args.length = PROTOCORE_H2_MAX_FRAME + 1, H2FrameV.write_args.type = H2_DATA,
-     H2FrameV.write_args.flags = 0, H2FrameV.write_args.stream_id = 1, H2Frame.write_header(EMBED_NULL), H2FrameV.n);
+     H2FrameV.write_args.flags = 0, H2FrameV.write_args.stream_id = 1, H2Frame.write_header(EMBED_NULL));
     TEST_ASSERT_FALSE((H2ConnV.recv_args.data = hh, H2ConnV.recv_args.len = 9, H2Conn.recv(g_conn), H2ConnV.ok));
 }
 

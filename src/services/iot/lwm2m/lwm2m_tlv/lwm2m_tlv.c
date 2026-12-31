@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -99,7 +99,7 @@ static void store_be(embed_u8 *dst, embed_u64 bits, embed_word n)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_LWM2M_TLV_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_LWM2M_TLV_BORROW persistent bytes
 } Lwm2mTlvOwnCtx;
 static Lwm2mTlvOwnCtx s_own;
 
@@ -110,12 +110,12 @@ LocusCarcerum(lwm2m_tlv_span_site, MMGR_MINIMUM_SECURITY(lwm2m_tlv_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_lwm2m_tlv_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&lwm2m_tlv_span_site.lwm2m_tlv_span_cells,
-                                                              PROTOCORE_LWM2M_TLV_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&lwm2m_tlv_span_site.lwm2m_tlv_span_cells,
+                                                                PROTOCORE_LWM2M_TLV_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // Bind the sink buffer and clear the cursor. A sink with no buffer starts poisoned. Thus every later
@@ -175,7 +175,7 @@ void protocore_lwm2m_tlv_write(embed_u8 *work)
         return;
     }
 
-    embed_word need = 1u + (id16 ? 2u : 1u) + (embed_word)lenbytes + value_len;
+    embed_word need = 1u + (id16 ? 2u : 1u) + lenbytes + value_len;
     if (w->overflow || w->pos + need > w->cap)
     {
         w->overflow = EMBED_TRUE;

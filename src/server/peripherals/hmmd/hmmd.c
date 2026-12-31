@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -85,7 +85,7 @@ static embed_u16 rd16(const embed_u8 *p)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_HMMD_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_HMMD_BORROW persistent bytes
 } HmmdOwnCtx;
 static HmmdOwnCtx s_own;
 
@@ -96,11 +96,11 @@ LocusCarcerum(hmmd_span_site, MMGR_MINIMUM_SECURITY(hmmd_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_hmmd_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&hmmd_span_site.hmmd_span_cells, PROTOCORE_HMMD_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&hmmd_span_site.hmmd_span_cells, PROTOCORE_HMMD_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // The entries that this file calls before their definitions.

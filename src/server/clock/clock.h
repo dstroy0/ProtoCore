@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -94,7 +94,7 @@ typedef struct
 {
     ClockSrcArgs src;
 
-    embed_u32 ms;
+    embed_u32 ms; // NOSONAR(c:S1117): C keeps the names of members apart from the globals
     embed_u32 us;
     embed_u32 cyc;
 

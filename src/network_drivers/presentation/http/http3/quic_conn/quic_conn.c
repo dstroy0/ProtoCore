@@ -413,7 +413,7 @@ EMBED_STATIC_ASSERT(PROTOCORE_QUIC_MAX_STREAMS <= 32u, "QuicPnContent.streams ha
 // that the code cannot derive is here.
 typedef struct
 {
-    embed_u64 id;           ///< stream id (0xFFFFFFFFFFFFFFFFull = free entry)
+    embed_u64 id;           ///< stream id (0xFFFFFFFFFFFFFFFFULL = free entry)
     embed_u64 rx_off;       ///< next in-order byte offset expected; the final size after rx_fin
     embed_u64 tx_limit;     ///< the bytes that the peer lets us send on this stream (MAX_STREAM_DATA)
     embed_u64 reset_error;  ///< the error code of our RESET_STREAM
@@ -617,7 +617,7 @@ static QuicPacketKeys *seal_keys(QuicConnCtx *qc, int level)
     return QuicTlsServerV.pkt_keys;
 }
 
-#define QUIC_NO_PACKET 0xFFFFFFFFFFFFFFFFull // Past each packet number, which has 62 bits.
+#define QUIC_NO_PACKET 0xFFFFFFFFFFFFFFFFULL // Past each packet number, which has 62 bits.
 
 // RFC 9001 sec 6.6: AES-GCM permits 2^23 packets under one key, and 2^52 packets that do not open on one connection.
 // This end asks for new keys at one half of the first limit. It closes a little before the limit, thus the close has
@@ -625,7 +625,7 @@ static QuicPacketKeys *seal_keys(QuicConnCtx *qc, int level)
 #define QUIC_KEY_PACKETS_MAX 0x800000u
 #define QUIC_KEY_PACKETS_UPDATE (QUIC_KEY_PACKETS_MAX / 2u)
 #define QUIC_KEY_PACKETS_CLOSE (QUIC_KEY_PACKETS_MAX - 16u)
-#define QUIC_OPEN_FAILED_MAX 0x10000000000000ull
+#define QUIC_OPEN_FAILED_MAX 0x10000000000000ULL
 
 // Move the 1-RTT keys to the next phase. @p rx_pn is the packet that asked for it, or QUIC_NO_PACKET for an update of
 // this end. The keys of the last phase stay for a time, because an older packet can come late (RFC 9001 sec 6.5).
@@ -677,11 +677,11 @@ static QuicStream *stream_get(QuicConnCtx *qc, embed_u64 id, embed_bool create)
     QuicStream *free_slot = EMBED_NULL;
     for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
-        if (qc->streams[i].id == id && qc->streams[i].id != 0xFFFFFFFFFFFFFFFFull)
+        if (qc->streams[i].id == id && qc->streams[i].id != 0xFFFFFFFFFFFFFFFFULL)
         {
             return &qc->streams[i];
         }
-        if (!free_slot && qc->streams[i].id == 0xFFFFFFFFFFFFFFFFull)
+        if (!free_slot && qc->streams[i].id == 0xFFFFFFFFFFFFFFFFULL)
         {
             free_slot = &qc->streams[i];
         }
@@ -741,7 +741,7 @@ static void grant_streams(QuicConnCtx *qc)
     embed_word ours = 0u;
     for (embed_word i = 0u; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
-        if (qc->streams[i].id != 0xFFFFFFFFFFFFFFFFull && (qc->streams[i].id & 3u) == STREAM_SERVER_UNI)
+        if (qc->streams[i].id != 0xFFFFFFFFFFFFFFFFULL && (qc->streams[i].id & 3u) == STREAM_SERVER_UNI)
         {
             ours++;
         }
@@ -758,7 +758,7 @@ static void settle_stream(QuicConnCtx *qc, embed_word i)
 {
     QuicStream *const st = &qc->streams[i];
     const embed_u64 id = st->id;
-    if (id == 0xFFFFFFFFFFFFFFFFull || (pn_waiting(&qc->space[QUIC_ENC_APP].tx).streams & (1u << i)) != 0u)
+    if (id == 0xFFFFFFFFFFFFFFFFULL || (pn_waiting(&qc->space[QUIC_ENC_APP].tx).streams & (1u << i)) != 0u)
     {
         return;
     }
@@ -767,7 +767,7 @@ static void settle_stream(QuicConnCtx *qc, embed_word i)
     {
         if (st->tx_have > 0u && st->tx_sent == st->tx_have)
         {
-            st->id = 0xFFFFFFFFFFFFFFFFull;
+            st->id = 0xFFFFFFFFFFFFFFFFULL;
             grant_streams(qc);
         }
         return;
@@ -777,7 +777,7 @@ static void settle_stream(QuicConnCtx *qc, embed_word i)
     {
         return;
     }
-    st->id = 0xFFFFFFFFFFFFFFFFull;
+    st->id = 0xFFFFFFFFFFFFFFFFULL;
     window_end(kind == STREAM_CLIENT_UNI ? &qc->uni : &qc->bidi, id >> 2);
     grant_streams(qc);
     if (qc->cb.on_stream_closed)
@@ -914,7 +914,7 @@ static void quic_conn_open(const embed_u8 *work, QuicConnCtx *qc, const QuicTlsC
     }
     for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
-        qc->streams[i].id = 0xFFFFFFFFFFFFFFFFull;
+        qc->streams[i].id = 0xFFFFFFFFFFFFFFFFULL;
     }
 
     // The server's transport parameters carry the connection IDs the handshake must echo.
@@ -1406,7 +1406,7 @@ static void handle_ack(QuicConnCtx *qc, int level, const QuicFrameHeader *f)
         // Sec 19.3: the client gives the delay in microseconds, with a scale. The Initial packets get their ACK at
         // once.
         const embed_u64 scale = qc->tls.peer.ack_delay_exponent;
-        const embed_u64 units = f->ack.delay < (1ull << 32) ? f->ack.delay : (1ull << 32);
+        const embed_u64 units = f->ack.delay < (1ULL << 32) ? f->ack.delay : (1ULL << 32);
         const embed_u64 delay = (units << scale) / 1000u;
         const embed_u32 delay_ms =
             delay < QUIC_RTT_MOST_MS ? (embed_u32)delay : QUIC_RTT_MOST_MS; // explicit cast: bounded
@@ -2224,7 +2224,7 @@ static embed_bool path_speaks(const QuicConnCtx *qc, embed_u8 at)
     embed_bool speaks = qc->path[at].ask;
     for (embed_u8 i = 0u; i < qc->answers; i++)
     {
-        speaks = (embed_bool)(speaks | (qc->answer[i].path == at));
+        speaks = (embed_bool)(speaks || qc->answer[i].path == at);
     }
     return speaks;
 }
@@ -2281,7 +2281,7 @@ static embed_word build_app_frames(const embed_u8 *work, QuicConnCtx *qc, embed_
     }
     for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
-        if (qc->streams[i].id != 0xFFFFFFFFFFFFFFFFull)
+        if (qc->streams[i].id != 0xFFFFFFFFFFFFFFFFULL)
         {
             p += build_stream_frames(work, qc, i, buf + p, cap - p, has);
         }
@@ -2713,12 +2713,12 @@ static void recovery_timeout(QuicConnCtx *qc)
     embed_bool ends = EMBED_FALSE;
     for (int level = QUIC_ENC_INITIAL; level <= QUIC_ENC_APP; level++)
     {
-        QuicPnSpace *const s = &qc->space[level];
+        const QuicPnSpace *const s = &qc->space[level];
         if (s->loss_armed && (embed_i32)(qc->now_ms - s->loss_ms) >= 0) // explicit cast: a wrap-safe compare
         {
             find_losses(qc, level, &NONE, s->acked_any, s->acked_ms);
         }
-        waits = (embed_bool)(waits | s->loss_armed);
+        waits = (embed_bool)(waits || s->loss_armed);
         // Sec 6.2.1: no Probe Timeout for the 1-RTT packets before the end of the handshake
         ends = (embed_bool)(ends || (space_outstanding(s) && (level != QUIC_ENC_APP || qc->established) &&
                                      qc->now_ms - s->sent_ms >= pto_period(qc, level)));

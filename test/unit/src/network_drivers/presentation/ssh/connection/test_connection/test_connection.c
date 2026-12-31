@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // connection/connection.c is the channel multiplexer of RFC 4254 (sec 5.2, 5.3, 6.2, 6.4, 6.5, 6.7, 7.2 and 8).
@@ -2302,11 +2302,13 @@ void test_sec5_1_an_open_with_no_free_channel_fails(void)
 
     open_hook_install(open_hook);
     s_open_answer = 0;
+#if PROTOCORE_SSH_MAX_SESSIONS < PROTOCORE_SSH_MAX_CHANNELS
     for (unsigned k = PROTOCORE_SSH_MAX_SESSIONS; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
     {
         TEST_ASSERT_EQUAL_INT(0, channel_open(0, "direct-tcpip", 99u, out, EMBED_SIZEOF(out)));
         TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, out[0]);
     }
+#endif
     TEST_ASSERT_EQUAL_INT(0, channel_open(0, "direct-tcpip", 99u, out, EMBED_SIZEOF(out)));
     open_hook_install(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);

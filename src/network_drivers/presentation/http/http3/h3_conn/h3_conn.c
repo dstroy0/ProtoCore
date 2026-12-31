@@ -44,7 +44,7 @@ EMBED_ENUM_BYTE(H3StreamRole, H3_ROLE_FREE = 0,
 // not derivable lives here.
 typedef struct
 {
-    embed_u64 id;         ///< stream id (0xFFFFFFFFFFFFFFFFull = free)
+    embed_u64 id;         ///< stream id (0xFFFFFFFFFFFFFFFFULL = free)
     H3StreamRole role;    ///< stream role
     embed_bool type_read; ///< the type varint of a unidirectional stream came
     embed_bool responded; ///< this request stream has its response
@@ -593,8 +593,8 @@ static void protocore_h3_consume_control(H3ConnCtx *h3, H3Stream *st)
     st->buf_len -= off;
 }
 
-static void on_stream_data(void *app, embed_u8 *qc, embed_u64 stream_id, const embed_u8 *data, embed_word len,
-                           embed_bool fin)
+static void on_stream_data(void *app, embed_u8 *qc, // NOSONAR(c:S995): the type of the hook has it
+                           embed_u64 stream_id, const embed_u8 *data, embed_word len, embed_bool fin)
 {
     (void)qc;
     H3ConnCtx *h3 = (H3ConnCtx *)app;
@@ -664,7 +664,8 @@ static void on_stream_data(void *app, embed_u8 *qc, embed_u64 stream_id, const e
 
 // The stream ended, and its entry is free. RFC 9114 sec 6.2.1 and RFC 9204 sec 4.2: a control stream and a QPACK stream
 // stay open for the life of the connection.
-static void on_stream_closed(void *app, embed_u8 *qc, embed_u64 stream_id)
+static void on_stream_closed(void *app, embed_u8 *qc, // NOSONAR(c:S995): the type of the hook has it
+                             embed_u64 stream_id)
 {
     (void)qc;
     H3ConnCtx *h3 = (H3ConnCtx *)app;
@@ -680,7 +681,7 @@ static void on_stream_closed(void *app, embed_u8 *qc, embed_u64 stream_id)
     }
     const H3StreamRole role = st->role;
     st->role = H3_ROLE_FREE;
-    st->id = 0xFFFFFFFFFFFFFFFFull;
+    st->id = 0xFFFFFFFFFFFFFFFFULL;
     if (role == H3_ROLE_CONTROL || role == H3_ROLE_QPACK_ENC || role == H3_ROLE_QPACK_DEC)
     {
         h3_fail(h3, H3_CLOSED_CRITICAL_STREAM);
@@ -750,7 +751,7 @@ static void h3_conn_open(const embed_u8 *work, H3ConnCtx *h3, embed_u8 *qc, cons
     h3->next_uni_id = 3;
     for (embed_word i = 0; i < PROTOCORE_H3_MAX_STREAMS; i++)
     {
-        h3->streams[i].id = 0xFFFFFFFFFFFFFFFFull;
+        h3->streams[i].id = 0xFFFFFFFFFFFFFFFFULL;
     }
     H3Frame.settings_defaults(work, &h3->peer_settings);
 

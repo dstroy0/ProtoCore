@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Z-Wave Serial API frame codec (services/radio/zwave/zwave.h).
@@ -151,8 +151,8 @@ void test_parse_waits_for_the_rest(void)
     TEST_ASSERT_EQUAL_INT(0, zwave_n);
     for (embed_u16 have = 1; have < EMBED_SIZEOF(FRAME); have++)
     {
-        int zwave_n = Zwave.parse_frame(zwave_work, FRAME, have, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
-        TEST_ASSERT_EQUAL_INT(0, zwave_n);
+        int short_n = Zwave.parse_frame(zwave_work, FRAME, have, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
+        TEST_ASSERT_EQUAL_INT(0, short_n);
     }
     zwave_n = Zwave.parse_frame(zwave_work, FRAME, EMBED_SIZEOF(FRAME), EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(5, zwave_n);

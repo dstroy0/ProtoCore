@@ -101,7 +101,7 @@ static embed_bool take_out_for(const char *ip, embed_u16 port, OutDg *dst)
         dst->len = d->len;
         dst->port = port;
         embed_word k = 0;
-        while (ip[k] && k < EMBED_SIZEOF(dst->ip) - 1)
+        while (k < EMBED_SIZEOF(dst->ip) - 1 && ip[k])
         {
             dst->ip[k] = ip[k];
             k++;
@@ -154,7 +154,7 @@ static void out_sink(void *, const embed_u8 *dg, embed_word len, const char *ip,
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (o->buf), .src = (dg), .bytes = (len));
     o->len = len;
     embed_word k = 0;
-    while (ip[k] && k < EMBED_SIZEOF(o->ip) - 1)
+    while (k < EMBED_SIZEOF(o->ip) - 1 && ip[k])
     {
         o->ip[k] = ip[k];
         k++;
@@ -512,6 +512,7 @@ static void client_handshake(const char *ip, embed_u16 port, DtlsRecordKeys *cli
     embed_u8 client_pub[32];
     x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
 
+    // The ClientHello goes to the server, and the flight of the server comes back
     embed_u8 ch[256];
     embed_word ch_len = build_client_hello(ch, client_pub, client_cid, client_cid_len);
     embed_u8 *const tr = tw_tr;
@@ -524,6 +525,7 @@ static void client_handshake(const char *ip, embed_u16 port, DtlsRecordKeys *cli
     const embed_u8 *flight = fldg.buf;
     embed_word fl = fldg.len;
 
+    // The ServerHello is in the clear
     embed_word off = 0;
     DtlsPlaintext pt;
     embed_word dtls_record_n = DtlsRecord.plaintext_parse(dtls_record_work, flight, fl, &pt);
@@ -549,6 +551,7 @@ static void client_handshake(const char *ip, embed_u16 port, DtlsRecordKeys *cli
         *scid_len_out = scid_len;
     }
 
+    // The handshake keys come from the shared secret and the transcript
     embed_u8 ecdhe[32];
     (void)x25519.shared(tw, CLIENT_X25519_PRIV, server_pub, ecdhe);
     Tls13KeySchedule cks;
@@ -567,6 +570,7 @@ static void client_handshake(const char *ip, embed_u16 port, DtlsRecordKeys *cli
     DtlsRecordKeys srv_read;
     DtlsRecord.keys_derive(dtls_record_work, &srv_read, DTLS_CIPHER_AES_128_GCM_SHA256, 2, cks.s + TLS13_KS_SERVER_HS);
 
+    // Each protected message of the flight goes into the transcript
     embed_u64 exp_seq = 0;
     while (off < fl)
     {
@@ -585,6 +589,7 @@ static void client_handshake(const char *ip, embed_u16 port, DtlsRecordKeys *cli
         sha256.take(tr, msg, mlen);
     }
 
+    // The application secrets, then the Finished of the client
     embed_u8 h_sfin[32];
     EMBED_CALL(proxim.read, ProximusCfg, .dst = h_sfin, .at = sha256.finish(tr), .size = (embed_word)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &cks;
@@ -617,6 +622,7 @@ static void client_handshake(const char *ip, embed_u16 port, DtlsRecordKeys *cli
     TEST_ASSERT_TRUE(ingest_dgram(cfin_rec, cfr, ip, port));
     pump();
 
+    // The ACK of the server ends the handshake (RFC 9147 sec 7)
     OutDg ackdg;
     take_out_for(ip, port, &ackdg);
 

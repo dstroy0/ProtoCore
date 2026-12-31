@@ -70,7 +70,6 @@
 "Compressed-Flag -> 0 / 1 ; encoded as 1 byte unsigned integer"
 "Computed Block Check Code for this example"
 "Connect Return code values"
-"Connection: close"
 "Connection: close\r\n"
 "Connection: keep-alive\r\n"
 "Content: B, D, N or a comma separated list of these"

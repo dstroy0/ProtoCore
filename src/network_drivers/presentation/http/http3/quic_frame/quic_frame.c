@@ -16,10 +16,10 @@
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
 
 /** @brief RFC 9000 sec 16: the largest value of a varint, which bounds the end of a stream too (sec 19.8). */
-#define QUIC_VALUE_MAX ((1ull << 62) - 1u)
+#define QUIC_VALUE_MAX ((1ULL << 62) - 1u)
 
 /** @brief RFC 9000 sec 19.11 and sec 19.14: the largest count of streams. */
-#define QUIC_STREAMS_MAX (1ull << 60)
+#define QUIC_STREAMS_MAX (1ULL << 60)
 
 /** @brief RFC 9000 sec 19.15: the longest connection ID. */
 #define QUIC_CID_MAX 20u

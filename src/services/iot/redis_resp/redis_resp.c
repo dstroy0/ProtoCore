@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -51,7 +51,7 @@ static embed_bool put_len_prefix(char *buf, embed_word cap, embed_word *pos, cha
 }
 
 // The largest positive value of an Integer. The largest negative one is one more.
-#define RESP_INT_MAX_MAGNITUDE ((embed_u64)9223372036854775807ll)
+#define RESP_INT_MAX_MAGNITUDE ((embed_u64)9223372036854775807LL)
 
 // Read a base-10 integer, an optional leading sign included, from [buf+from, buf+end). A number past 64 bits is an
 // error, because a length that wraps puts the reader out of step with the server.
@@ -359,7 +359,7 @@ void protocore_resp_parse_reply(const embed_u8 *work)
 
     case '%': { // Maps: N entries. Thus 2N children follow, one per key and one per value
         embed_i64 entries;
-        if (!parse_int(buf, header_from, header_to, &entries) || entries < 0 || entries > 9223372036854775807ll / 2)
+        if (!parse_int(buf, header_from, header_to, &entries) || entries < 0 || entries > 9223372036854775807LL / 2)
         {
             return;
         }

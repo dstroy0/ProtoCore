@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -301,8 +301,8 @@ void test_topic_zero_and_overflow_steps()
     TEST_ASSERT_EQUAL_UINT16(0, gateway_n);
     for (embed_u16 cap = 1; cap <= 6; cap++)
     {
-        embed_u16 gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, cap);
-        TEST_ASSERT_EQUAL_UINT16(0, gateway_n);
+        embed_u16 short_n = Gateway.topic(protocore_gateway_span(), &m, buf, cap);
+        TEST_ASSERT_EQUAL_UINT16(0, short_n);
     }
 }
 

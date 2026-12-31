@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -165,21 +165,6 @@ static void ber_put_raw(BerEnc *e, const embed_u8 *bytes, embed_word len)
     SnmpBer.put_raw(snmp_ber_work);
 }
 
-static void ber_put_uint(BerEnc *e, embed_u8 tag, embed_u32 uval)
-{
-    SnmpBerV.enc = e;
-    SnmpBerV.tlv.tag = tag;
-    SnmpBerV.tlv.uval = uval;
-    SnmpBer.put_uint(snmp_ber_work);
-}
-
-static void ber_put_integer(BerEnc *e, long ival)
-{
-    SnmpBerV.enc = e;
-    SnmpBerV.tlv.ival = ival;
-    SnmpBer.put_integer(snmp_ber_work);
-}
-
 static embed_bool ber_read_header(BerDec *d, embed_u8 *tag, embed_word *vlen)
 {
     SnmpBerV.dec = d;
@@ -219,26 +204,12 @@ static embed_bool ber_read_oid(BerDec *d, embed_u32 *arc_out, embed_word arc_cap
     return SnmpBerV.ok;
 }
 
-static embed_bool ber_skip(BerDec *d, embed_word len)
-{
-    SnmpBerV.dec = d;
-    SnmpBerV.read_args.skip = len;
-    SnmpBer.skip(snmp_ber_work);
-    return SnmpBerV.ok;
-}
-
 // The SNMP agent, reached through its namespace: set the members a call takes, invoke it, read the
 // outcome off the same handle.
 static void snmp_init(const char *ro)
 {
     SnmpAgentV.community.ro = ro;
     SnmpAgent.init(protocore_snmp_agent_span());
-}
-
-static void snmp_set_rw_community(const char *rw)
-{
-    SnmpAgentV.community.rw = rw;
-    SnmpAgent.set_rw_community(protocore_snmp_agent_span());
 }
 
 static void snmp_set_system(const char *descr, const char *contact, const char *name, const char *location,
@@ -252,26 +223,6 @@ static void snmp_set_system(const char *descr, const char *contact, const char *
     SnmpAgent.set_system(protocore_snmp_agent_span());
 }
 
-static embed_bool snmp_add_integer(const embed_u32 *oid, embed_word oid_len, long ival, SnmpSetFn setter)
-{
-    SnmpAgentV.object.oid = oid;
-    SnmpAgentV.object.oid_len = oid_len;
-    SnmpAgentV.object.ival = ival;
-    SnmpAgentV.object.setter = setter;
-    SnmpAgent.add_integer(protocore_snmp_agent_span());
-    return SnmpAgentV.ok;
-}
-
-static embed_bool snmp_add_string(const embed_u32 *oid, embed_word oid_len, const char *text, SnmpSetFn setter)
-{
-    SnmpAgentV.object.oid = oid;
-    SnmpAgentV.object.oid_len = oid_len;
-    SnmpAgentV.object.text = text;
-    SnmpAgentV.object.setter = setter;
-    SnmpAgent.add_string(protocore_snmp_agent_span());
-    return SnmpAgentV.ok;
-}
-
 static embed_bool snmp_add_dynamic(const embed_u32 *oid, embed_word oid_len, embed_u8 type, SnmpGetFn getter)
 {
     SnmpAgentV.object.oid = oid;
@@ -280,13 +231,6 @@ static embed_bool snmp_add_dynamic(const embed_u32 *oid, embed_word oid_len, emb
     SnmpAgentV.object.getter = getter;
     SnmpAgentV.object.setter = EMBED_NULL;
     SnmpAgent.add_dynamic(protocore_snmp_agent_span());
-    return SnmpAgentV.ok;
-}
-
-static embed_bool snmp_listen(embed_u16 port)
-{
-    SnmpAgentV.port = port;
-    SnmpAgent.listen(protocore_snmp_agent_span());
     return SnmpAgentV.ok;
 }
 
@@ -427,6 +371,7 @@ static embed_word build_get(embed_u8 *out, embed_word cap, embed_bool auth, embe
                             const embed_u8 *privkey, long msg_id, long req_id, const embed_u32 *oid, embed_word oid_len)
 {
 
+    // The GetRequest PDU: request-id, two zeros, and one name with no value
     embed_u8 pdu[256];
     BerEnc pe;
     ber_enc_init(&pe, pdu, EMBED_SIZEOF(pdu));
@@ -448,6 +393,7 @@ static embed_word build_get(embed_u8 *out, embed_word cap, embed_bool auth, embe
     ber_seq_end(&pe, vbl);
     ber_seq_end(&pe, pp);
 
+    // The ScopedPDU (RFC 3412 sec 6): the context engine, the context name and the PDU
     embed_u8 scoped[320];
     BerEnc se;
     ber_enc_init(&se, scoped, EMBED_SIZEOF(scoped));
@@ -457,6 +403,7 @@ static embed_word build_get(embed_u8 *out, embed_word cap, embed_bool auth, embe
     ber_put_raw(&se, pdu, pe.len);
     ber_seq_end(&se, ss);
 
+    // Privacy: the ScopedPDU goes out under AES-128 in CFB mode (RFC 3826)
     embed_u8 salt[8] = {0, 0, 0, 0, 0, 0, 0, 7};
     embed_u8 cipher[320];
     const embed_u8 *data = scoped;
@@ -471,6 +418,7 @@ static embed_word build_get(embed_u8 *out, embed_word cap, embed_bool auth, embe
         data = cipher;
     }
 
+    // The security parameters of the user-based model (RFC 3414 sec 2.4)
     embed_u8 secp[128];
     BerEnc se2;
     ber_enc_init(&se2, secp, EMBED_SIZEOF(secp));
@@ -505,6 +453,7 @@ static embed_word build_get(embed_u8 *out, embed_word cap, embed_bool auth, embe
     }
     ber_seq_end(&se2, s2);
 
+    // The whole message: version, header data, security parameters, ScopedPDU
     BerEnc e;
     ber_enc_init(&e, out, cap);
     embed_word msg = ber_seq_begin(&e, (embed_u8)SNMP_TAG_BER_SEQUENCE);
@@ -536,6 +485,7 @@ static embed_word build_get(embed_u8 *out, embed_word cap, embed_bool auth, embe
     }
     ber_seq_end(&e, msg);
 
+    // Authentication: the digest covers the message with zeros in its own place
     if (auth)
     {
         sha256.hmac_begin(tw, authkey, SNMP_USM_KEY_LEN);
@@ -558,6 +508,7 @@ static embed_bool parse_v3(const embed_u8 *buf, embed_word len, const embed_u8 *
     {
         return EMBED_FALSE;
     }
+    // The version and the header data (RFC 3412 sec 6)
     long version;
     if (!ber_read_integer(&d, &version))
     {
@@ -584,6 +535,7 @@ static embed_bool parse_v3(const embed_u8 *buf, embed_word len, const embed_u8 *
         return EMBED_FALSE;
     }
 
+    // The security parameters: engine, boots, time, user, digest and salt (RFC 3414 sec 2.4)
     embed_word seclen;
     if (!ber_read_header(&d, &tag, &seclen) || tag != (embed_u8)SNMP_TAG_BER_OCTET_STRING)
     {
@@ -628,6 +580,7 @@ static embed_bool parse_v3(const embed_u8 *buf, embed_word len, const embed_u8 *
     }
     const embed_u8 *privparm = sd.buf + sd.pos;
 
+    // The ScopedPDU, which the privacy flag puts under AES-128 (RFC 3826)
     const embed_u8 *scoped;
     embed_word scoped_len;
     if (v->flags & 0x02)
@@ -651,6 +604,7 @@ static embed_bool parse_v3(const embed_u8 *buf, embed_word len, const embed_u8 *
         scoped_len = len - d.pos;
     }
 
+    // The PDU of the ScopedPDU: its tag, the request-id, the error status and the first name
     BerDec cd;
     ber_dec_init(&cd, scoped, scoped_len);
     if (!ber_read_header(&cd, &tag, &l) || tag != (embed_u8)SNMP_TAG_BER_SEQUENCE)

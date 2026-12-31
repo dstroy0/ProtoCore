@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -191,7 +191,7 @@ EMBED_STATIC_ASSERT(MQTT_OFF_CTX + EMBED_SIZEOF(struct MqttStorage) <= PROTOCORE
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_MQTT_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_MQTT_BORROW persistent bytes
 } MqttOwnCtx;
 static MqttOwnCtx s_own;
 
@@ -206,20 +206,21 @@ LocusCarcerum(mqtt_text_site, MMGR_MAXIMUM_SECURITY(mqtt_text_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_mqtt_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_secure_persist_from(&mqtt_span_site.mqtt_span_cells, PROTOCORE_MQTT_BORROW);
+        s_own.borrow =
+            (embed_u8 *)protocore_secure_persist_from(&mqtt_span_site.mqtt_span_cells, PROTOCORE_MQTT_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.
-        MQTT_CTX(s_own.span)->cid = -1;
-        MQTT_CTX(s_own.span)->next_packet_id = 1;
+        MQTT_CTX(s_own.borrow)->cid = -1;
+        MQTT_CTX(s_own.borrow)->next_packet_id = 1;
         // The three areas are one borrow, because each borrow has a block header. Its cellblock has their size.
         embed_u8 *const areas =
             (embed_u8 *)protocore_secure_persist_from(&mqtt_text_site.mqtt_text_cells, 3u * PROTOCORE_MQTT_BUF_SIZE);
-        MQTT_CTX(s_own.span)->rx = areas;
-        MQTT_CTX(s_own.span)->tx = areas + PROTOCORE_MQTT_BUF_SIZE;
-        MQTT_CTX(s_own.span)->store = areas + 2u * PROTOCORE_MQTT_BUF_SIZE;
+        MQTT_CTX(s_own.borrow)->rx = areas;
+        MQTT_CTX(s_own.borrow)->tx = areas + PROTOCORE_MQTT_BUF_SIZE;
+        MQTT_CTX(s_own.borrow)->store = areas + 2u * PROTOCORE_MQTT_BUF_SIZE;
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 #endif // PROTOCORE_HAS_NET_STACK
 
@@ -919,7 +920,7 @@ static void inflight_end(struct MqttStorage *ctx, embed_word index)
 // Queue the packet that entry @p index has to send. False when the queue has no room for it.
 static embed_bool inflight_send(struct MqttStorage *ctx, embed_word index)
 {
-    MqttInflight *const entry = &ctx->inflight[index];
+    const MqttInflight *const entry = &ctx->inflight[index];
     if (entry->state == MQTT_INFLIGHT_COMP)
     {
         // MQTT-4.3.3-1: after the PUBREC, the PUBREL goes out again, and never the PUBLISH

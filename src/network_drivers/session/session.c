@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -83,7 +83,7 @@ EMBED_STATIC_ASSERT(SESSION_OFF_CTX + EMBED_SIZEOF(struct SessionStorage) <= PRO
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_SESSION_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_SESSION_BORROW persistent bytes
 } SessionOwnCtx;
 static SessionOwnCtx s_own;
 
@@ -94,12 +94,12 @@ LocusCarcerum(session_span_site, MMGR_MINIMUM_SECURITY(session_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_session_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span =
+        s_own.borrow =
             (embed_u8 *)protocore_plain_persist_from(&session_span_site.session_span_cells, PROTOCORE_SESSION_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_protocols_register_builtins(const embed_u8 *work)

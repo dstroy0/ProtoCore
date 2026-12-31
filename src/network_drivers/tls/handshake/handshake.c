@@ -1999,7 +1999,7 @@ void protocore_tls_connection_seal_app(const embed_u8 *work)
 // the message does not parse.
 static embed_bool client_ticket_keep(const embed_u8 *work, const embed_u8 *message, embed_word message_length)
 {
-    TlsConn *const conn = TlsConnectionV.conn;
+    const TlsConn *const conn = TlsConnectionV.conn;
     Tls13NewSessionTicket new_ticket;
     Tls13MsgV.parse_new_session_ticket_args.msg = message;
     Tls13MsgV.parse_new_session_ticket_args.len = message_length;

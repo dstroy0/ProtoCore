@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -46,7 +46,7 @@ EMBED_STATIC_ASSERT(EMBED_SIZEOF(struct SshForwardStorage) <= PROTOCORE_SSH_FORW
 // The one owned instance, private to this TU.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_SSH_FORWARD_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_SSH_FORWARD_BORROW persistent bytes
 } SshForwardOwnCtx;
 static SshForwardOwnCtx s_own;
 
@@ -57,12 +57,12 @@ LocusCarcerum(ssh_forward_span_site, MMGR_MINIMUM_SECURITY(ssh_forward_span_cell
 // The row of @p channel on SSH connection @p ssh_slot. The channel layer gives only indexes of its table.
 static SshForwardName *forward_name_of(embed_u8 ssh_slot, embed_u32 channel)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&ssh_forward_span_site.ssh_forward_span_cells,
-                                                              PROTOCORE_SSH_FORWARD_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&ssh_forward_span_site.ssh_forward_span_cells,
+                                                                PROTOCORE_SSH_FORWARD_BORROW);
     }
-    return &((struct SshForwardStorage *)(void *)s_own.span)->name[ssh_slot][channel];
+    return &((struct SshForwardStorage *)(void *)s_own.borrow)->name[ssh_slot][channel];
 }
 
 // Ask for the host of the tunnel one time. After its address comes, the connect goes out, and the channel gets the

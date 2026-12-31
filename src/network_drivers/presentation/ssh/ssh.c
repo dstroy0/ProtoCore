@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -49,7 +49,7 @@ EMBED_STATIC_ASSERT(SSH_OFF_CTX % EMBED_ALIGNOF(SshMemCtx) == 0,
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_SSH_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_SSH_BORROW persistent bytes
 } SshOwnCtx;
 static SshOwnCtx s_own;
 
@@ -116,12 +116,12 @@ static const MaxSecurityGuard *const s_conn_cellblock[MAX_SSH_CONNS] = {
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_ssh_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
         protocore_dram2_start();
-        s_own.span = (embed_u8 *)protocore_secure_persist_from(&ssh_span_site.ssh_span_cells, PROTOCORE_SSH_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_secure_persist_from(&ssh_span_site.ssh_span_cells, PROTOCORE_SSH_BORROW);
     }
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
         return EMBED_NULL;
     }
@@ -130,14 +130,14 @@ embed_u8 *protocore_ssh_span(void)
     embed_bool taken = EMBED_TRUE;
     for (embed_u8 i = 0u; i < MAX_SSH_CONNS; i++)
     {
-        if (SSH_CTX(s_own.span)->slot[i] == EMBED_NULL)
+        if (SSH_CTX(s_own.borrow)->slot[i] == EMBED_NULL)
         {
-            SSH_CTX(s_own.span)->slot[i] =
+            SSH_CTX(s_own.borrow)->slot[i] =
                 (embed_u8 *)protocore_secure_persist_from(s_conn_cellblock[i], PROTOCORE_SSH_SLOT_BYTES);
         }
-        taken = taken && SSH_CTX(s_own.span)->slot[i] != EMBED_NULL;
+        taken = taken && SSH_CTX(s_own.borrow)->slot[i] != EMBED_NULL;
     }
-    return taken ? s_own.span : EMBED_NULL;
+    return taken ? s_own.borrow : EMBED_NULL;
 }
 
 embed_u8 *protocore_ssh_conn_slot(embed_u8 *work, embed_u8 i)

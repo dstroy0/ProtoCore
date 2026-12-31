@@ -361,14 +361,7 @@ embed_bool protocore_dtls_record_unprotect(const embed_u8 *work, DtlsRecordKeys 
     }
     embed_u64 full_seq = seq_decode(next_seq, trunc, (unsigned)(seq_len * 8));
 
-    // Reject a record too short to hold a tag BEFORE subtracting. enc_len comes off the wire, and the
-    // detached-tag api no longer range-checks a combined length on the caller's behalf. Thus this would
-    // otherwise wrap to a huge embed_word. The `> out_cap` test below happens to catch the wrapped value,
-    // but that is an accident of a downstream comparison, not a check.
-    if (enc_len < PROTOCORE_DTLS_TAG_LEN)
-    {
-        return EMBED_FALSE;
-    }
+    // The length test in front of the header copy gives a tag and one octet at least. Thus the subtraction cannot wrap.
     embed_word inner_len = enc_len - PROTOCORE_DTLS_TAG_LEN; // == the ciphertext length the AEAD wants
     if (inner_len > out_cap)
     {

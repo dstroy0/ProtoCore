@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the stateless HMAC-signed CSRF token (server/security/csrf/csrf.h).
@@ -18,8 +18,6 @@
 #include "src/sha256.h"
 
 #include <unity.h>
-
-static embed_u8 tw[4096]; // the borrow every namespace call in this suite runs out of
 
 // RFC 4231's first test-case key, used here only as a fixed secret with no structure of its own.
 static const embed_u8 SECRET[20] = {0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b,

@@ -381,6 +381,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
 {
     embed_word off = 0;
 
+    // The ServerHello is in the clear, and it has the key share of the server
     DtlsPlaintext pt;
     embed_word dtls_record_n = DtlsRecord.plaintext_parse(dtls_record_work, flight + off, fl - off, &pt);
     embed_word rl = dtls_record_n;
@@ -401,6 +402,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
         TEST_ASSERT_TRUE(scid_len > 0);
     }
 
+    // The handshake keys come from the shared secret and the transcript
     embed_u8 ecdhe[32];
     (void)x25519.shared(tw, CLIENT_X25519_PRIV, server_pub, ecdhe);
     Tls13KeySchedule cks;
@@ -420,6 +422,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
     DtlsRecordKeys srv_read;
     DtlsRecord.keys_derive(dtls_record_work, &srv_read, DTLS_CIPHER_AES_128_GCM_SHA256, 2, cks.s + TLS13_KS_SERVER_HS);
 
+    // Each protected message of the flight, in its order
     embed_u8 cert_pub[32];
     embed_bool have_cert = EMBED_FALSE;
     embed_u64 exp_seq = first_seq;
@@ -441,6 +444,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
         embed_word mlen = frag_to_tls(inner, info.pt_len, msg);
         TEST_ASSERT_TRUE(mlen > 0);
 
+        // CertificateVerify: the signature covers the transcript up to the Certificate
         if (msg[0] == 15)
         {
             TEST_ASSERT_TRUE(have_cert);
@@ -482,6 +486,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
 
         sha256.take(tr, msg, mlen);
 
+        // Certificate: the raw key of the server, or its certificate
         if (msg[0] == 11)
         {
             const embed_u8 *cert_data = msg + 4 + 1 + 3 + 3;
@@ -502,12 +507,14 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
     }
     TEST_ASSERT_TRUE(seen_fin);
 
+    // The application secrets, from the transcript up to the Finished of the server
     embed_u8 h_sfin[32];
     EMBED_CALL(proxim.read, ProximusCfg, .dst = h_sfin, .at = sha256.finish(tr), .size = (embed_word)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ch_sfin_hash = h_sfin;
     Tls13Ks.master(EMBED_NULL);
 
+    // The Finished of the client, under the handshake keys
     embed_u8 cfin_verify[32];
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.finished_args.base_secret = cks.s + TLS13_KS_CLIENT_HS;
@@ -535,6 +542,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
                                        cfin_rec, EMBED_SIZEOF(cfin_rec), scid_len ? scid : EMBED_NULL, scid_len);
     embed_word cfr = dtls_record_n;
 
+    // The server takes it, and the handshake is complete
     embed_u8 out2[64];
     DtlsServerV.process_args.c = conn;
     DtlsServerV.process_args.dgram = cfin_rec;
@@ -555,6 +563,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
     DtlsRecord.keys_derive(dtls_record_work, &cli_app_write, DTLS_CIPHER_AES_128_GCM_SHA256, 3,
                            cks.s + TLS13_KS_CLIENT_AP);
 
+    // Its answer is an ACK under the application keys
     embed_u8 ack_pt[64];
     DtlsCiphertext ackinfo;
     embed_bool dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &cli_app_read, 0, out2, (embed_word)r2, ack_pt,
@@ -571,11 +580,13 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
     TEST_ASSERT_NOT_NULL(srv_app_write);
     TEST_ASSERT_NOT_NULL(srv_app_read);
 
+    // The two sides have the same application keys
     TEST_ASSERT_EQUAL_MEMORY(cli_app_read.iv, srv_app_write->iv, 12);
     TEST_ASSERT_EQUAL_MEMORY(cli_app_write.iv, srv_app_read->iv, 12);
     assert_ctx_match(cli_app_read.gcm, srv_app_write->gcm);
     assert_ctx_match(cli_app_write.gcm, srv_app_read->gcm);
 
+    // A second copy of the Finished gets an ACK again
     embed_u8 cfin_rec2[128];
     dtls_record_n = DtlsRecord.protect(dtls_record_work, &cli_write, 1, PROTOCORE_DTLS_CT_HANDSHAKE, cfin_frag, cff,
                                        cfin_rec2, EMBED_SIZEOF(cfin_rec2), scid_len ? scid : EMBED_NULL, scid_len);
@@ -772,6 +783,7 @@ void test_hrr_group_renegotiation(void)
     DtlsServerV.init_args.peer_addr_len = EMBED_SIZEOF(TEST_PEER_ADDR);
     DtlsServer.init(dtls_server_work);
 
+    // A ClientHello with no key share that the server takes
     embed_u8 ch1[256];
     embed_word ch1_len = build_client_hello_ex(ch1, client_pub, EMBED_FALSE, EMBED_NULL, 0, EMBED_NULL, 0, EMBED_FALSE,
                                                TLS_GROUP_X25519, TLS_SIG_ED25519);
@@ -784,6 +796,7 @@ void test_hrr_group_renegotiation(void)
         DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, f1, f1l, r1, EMBED_SIZEOF(r1));
     embed_word r1l = dtls_record_n;
 
+    // The answer is a HelloRetryRequest with a cookie
     embed_u8 hrr_flight[512];
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = r1;
@@ -811,6 +824,7 @@ void test_hrr_group_renegotiation(void)
     TEST_ASSERT_TRUE(hrr_cookie(hrr, hrr_len, cookie, &cookie_len));
     TEST_ASSERT_TRUE(cookie_len > 0);
 
+    // The transcript starts with the hash of the first ClientHello (RFC 8446 sec 4.4.1)
     embed_u8 ch1_hash[32];
     embed_u8 *h1;
     h1 = tw_h1;
@@ -832,6 +846,7 @@ void test_hrr_group_renegotiation(void)
     sha256.take(tr, mh, mhl);
     sha256.take(tr, hrr, hrr_len);
 
+    // The second ClientHello has the key share and the cookie
     embed_u8 ch2[320];
     embed_word ch2_len = build_client_hello_ex(ch2, client_pub, EMBED_TRUE, cookie, cookie_len, EMBED_NULL, 0,
                                                EMBED_FALSE, TLS_GROUP_X25519, TLS_SIG_ED25519);
@@ -1205,6 +1220,7 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
     DtlsServerV.init_args.peer_addr_len = 0;
     DtlsServer.init(dtls_server_work);
 
+    // The ClientHello, and the flight that the server gives for it
     embed_u8 ch[256];
     embed_word ch_len = build_client_hello(ch, client_pub);
     embed_u8 *tr;
@@ -1230,6 +1246,7 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
         return EMBED_FALSE;
     }
 
+    // The ServerHello is in the clear
     DtlsPlaintext pt;
     embed_word dtls_record_n = DtlsRecord.plaintext_parse(dtls_record_work, flight, (embed_word)fl, &pt);
     embed_word off = dtls_record_n;
@@ -1250,6 +1267,7 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
         return EMBED_FALSE;
     }
 
+    // The handshake keys come from the shared secret and the transcript
     embed_u8 ecdhe[32];
     (void)x25519.shared(tw, CLIENT_X25519_PRIV, server_pub, ecdhe);
     embed_u8 h[32];
@@ -1269,6 +1287,7 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
     DtlsRecord.keys_derive(dtls_record_work, &st->cli_hs_write, DTLS_CIPHER_AES_128_GCM_SHA256, 2,
                            st->cks.s + TLS13_KS_CLIENT_HS);
 
+    // Each protected message of the flight goes into the transcript
     embed_u64 exp_seq = 0;
     while (off < (embed_word)fl)
     {
@@ -1296,6 +1315,7 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
         sha256.take(tr, msg, mlen);
     }
 
+    // The application secrets, from the transcript up to the Finished of the server
     embed_u8 h_sfin[32];
     EMBED_CALL(proxim.read, ProximusCfg, .dst = h_sfin, .at = sha256.finish(tr), .size = (embed_word)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &st->cks;
@@ -1306,6 +1326,7 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
     DtlsRecord.keys_derive(dtls_record_work, &st->cli_app_read, DTLS_CIPHER_AES_128_GCM_SHA256, 3,
                            st->cks.s + TLS13_KS_SERVER_AP);
 
+    // The Finished of the client, which the caller sends
     embed_u8 verify[32];
     Tls13KsV.bind.ks = &st->cks;
     Tls13KsV.finished_args.base_secret = st->cks.s + TLS13_KS_CLIENT_HS;
@@ -2141,6 +2162,7 @@ void test_app_records_before_and_after_established(void)
     embed_u8 plain[64];
     embed_word plen = 0;
 
+    // Before the handshake, no call gives data, keys or a connection ID
     DtlsServerV.init_args.c = &g_dtls;
     DtlsServerV.init_args.cfg = &cfg;
     DtlsServerV.init_args.peer_addr = EMBED_NULL;
@@ -2176,6 +2198,7 @@ void test_app_records_before_and_after_established(void)
     DtlsServer.local_cid(dtls_server_work);
     TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)DtlsServerV.n);
 
+    // After the handshake, the keys are there
     ClientSession st;
     TEST_ASSERT_TRUE(run_to_finished(&g_dtls2, &cfg, &st));
     embed_u8 out[256];
@@ -2187,6 +2210,7 @@ void test_app_records_before_and_after_established(void)
     DtlsServer.app_write_keys(dtls_server_work);
     TEST_ASSERT_NOT_NULL(DtlsServerV.ptr);
 
+    // A record that no key protects does not open
     embed_u8 junk[48];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (junk), .val = (embed_u8)(0xA5), .bytes = (EMBED_SIZEOF(junk)));
     junk[0] = 0x2F;
@@ -2201,6 +2225,7 @@ void test_app_records_before_and_after_established(void)
     DtlsServer.open_app(dtls_server_work);
     TEST_ASSERT_FALSE(DtlsServerV.ok);
 
+    // An ACK opens, and it is no application data
     embed_u8 ackrec[64];
     embed_word dtls_record_n =
         DtlsRecord.protect(dtls_record_work, &st.cli_app_write, 0, PROTOCORE_DTLS_CT_ACK, payload,
@@ -2216,6 +2241,7 @@ void test_app_records_before_and_after_established(void)
     DtlsServer.open_app(dtls_server_work);
     TEST_ASSERT_FALSE(DtlsServerV.ok);
 
+    // Application data opens one time, and its copy does not
     embed_u8 apprec[64];
     dtls_record_n = DtlsRecord.protect(dtls_record_work, &st.cli_app_write, 1, PROTOCORE_DTLS_CT_APPLICATION_DATA,
                                        payload, EMBED_SIZEOF(payload), apprec, EMBED_SIZEOF(apprec), EMBED_NULL, 0);
@@ -2240,6 +2266,7 @@ void test_app_records_before_and_after_established(void)
     DtlsServer.open_app(dtls_server_work);
     TEST_ASSERT_FALSE(DtlsServerV.ok);
 
+    // A record of the server opens at the client
     embed_u8 srec[64];
     DtlsServerV.seal_app_args.c = &g_dtls2;
     DtlsServerV.seal_app_args.data = payload;

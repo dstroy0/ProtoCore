@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -147,7 +147,7 @@ static embed_bool bind_used(embed_u8 *work, embed_word idx)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_UDP_LISTENER_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_UDP_LISTENER_BORROW persistent bytes
 } UdpListenerOwnCtx;
 static UdpListenerOwnCtx s_own;
 
@@ -158,12 +158,12 @@ LocusCarcerum(udp_listener_span_site, MMGR_MINIMUM_SECURITY(udp_listener_span_ce
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_udp_listener_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&udp_listener_span_site.udp_listener_span_cells,
-                                                              PROTOCORE_UDP_LISTENER_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&udp_listener_span_site.udp_listener_span_cells,
+                                                                PROTOCORE_UDP_LISTENER_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 /** @brief Point `UDP_LISTENER_CTX(work)->slot` at the bound entry for ns->port, or EMBED_NULL. */

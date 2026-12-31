@@ -52,7 +52,7 @@ def expression_of(ceiling):
 def with_counters(path, sources, claims, plant=None):
     """(the text of a source with its counters, the loops that have one, the loops that cannot have one)."""
     text = matrix.rfc.read(os.path.join(sources.root, *path.split("/")))
-    items, _, heads = sources.of(path)
+    _, _, heads = sources.of(path)
     edits, done, left = [], [], []
     order = {}
     for spot, stated in zip(wcet.spots_in(text), heads):

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -74,7 +74,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_FLOW_EXPORT_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_FLOW_EXPORT_BORROW persistent bytes
 } FlowExportOwnCtx;
 static FlowExportOwnCtx s_own;
 
@@ -85,12 +85,12 @@ LocusCarcerum(flow_export_span_site, MMGR_MINIMUM_SECURITY(flow_export_span_cell
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_flow_export_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&flow_export_span_site.flow_export_span_cells,
-                                                              PROTOCORE_FLOW_EXPORT_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&flow_export_span_site.flow_export_span_cells,
+                                                                PROTOCORE_FLOW_EXPORT_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // Closes the Set that template_set, data_set_begin and message_finish find open, above its

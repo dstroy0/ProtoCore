@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -91,7 +91,7 @@ static void sign_nonce(embed_u8 *work, const embed_u8 *nonce, embed_word nlen, c
 // A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_CSRF_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_CSRF_BORROW persistent bytes
 } CsrfOwnCtx;
 static CsrfOwnCtx s_csrf;
 
@@ -104,11 +104,12 @@ LocusCarcerum(csrf_span_site, MMGR_MAXIMUM_SECURITY(csrf_span_cells));
 // - args in, ok out, every entry over the caller's bytes - and storage stays off it.
 embed_u8 *protocore_csrf_span(void)
 {
-    if (s_csrf.span == EMBED_NULL)
+    if (s_csrf.borrow == EMBED_NULL)
     {
-        s_csrf.span = (embed_u8 *)protocore_secure_persist_from(&csrf_span_site.csrf_span_cells, PROTOCORE_CSRF_BORROW);
+        s_csrf.borrow =
+            (embed_u8 *)protocore_secure_persist_from(&csrf_span_site.csrf_span_cells, PROTOCORE_CSRF_BORROW);
     }
-    return s_csrf.span;
+    return s_csrf.borrow;
 }
 
 // --- the entries -----------------------------------------------------------

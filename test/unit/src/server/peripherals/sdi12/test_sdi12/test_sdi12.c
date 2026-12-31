@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SDI-12 sensor-bus codec (server/peripherals/sdi12/sdi12.h).
@@ -233,6 +233,7 @@ void test_spec_indexed_commands(void)
 {
     char buf[16];
 
+    // aD0! to aD9!
     for (embed_u8 d = 0; d <= 9; d++)
     {
         char want[5] = {'0', 'D', (char)('0' + d), '!', '\0'};
@@ -252,6 +253,7 @@ void test_spec_indexed_commands(void)
     Sdi12.build_data(sdi12_work);
     TEST_ASSERT_EQUAL_size_t(0, Sdi12V.n);
 
+    // aM1! and its form with a CRC
     Sdi12V.build_measure_additional_args.buf = buf;
     Sdi12V.build_measure_additional_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_measure_additional_args.addr = '0';
@@ -274,6 +276,7 @@ void test_spec_indexed_commands(void)
     Sdi12.build_measure_additional(sdi12_work);
     TEST_ASSERT_EQUAL_STRING("1MC2!", buf);
 
+    // aC1! and its form with a CRC
     Sdi12V.build_concurrent_additional_args.buf = buf;
     Sdi12V.build_concurrent_additional_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_concurrent_additional_args.addr = '0';
@@ -289,6 +292,7 @@ void test_spec_indexed_commands(void)
     Sdi12.build_concurrent_additional(sdi12_work);
     TEST_ASSERT_EQUAL_STRING("2CC4!", buf);
 
+    // aR0! and its form with a CRC
     Sdi12V.build_continuous_args.buf = buf;
     Sdi12V.build_continuous_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_continuous_args.addr = '0';

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -35,7 +35,7 @@ EMBED_BEGIN_DECLS
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_MPR121_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_MPR121_BORROW persistent bytes
 } Mpr121OwnCtx;
 static Mpr121OwnCtx s_own;
 
@@ -46,12 +46,12 @@ LocusCarcerum(mpr121_span_site, MMGR_MINIMUM_SECURITY(mpr121_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_mpr121_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span =
+        s_own.borrow =
             (embed_u8 *)protocore_plain_persist_from(&mpr121_span_site.mpr121_span_cells, PROTOCORE_MPR121_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_mpr121_build_init(const embed_u8 *work);

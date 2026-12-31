@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -121,7 +121,7 @@ static const embed_u8 s_i2c_address[4] = {0x04u, 0x18u, 0x24u, 0x48u};
 // gives its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_TPM_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_TPM_BORROW persistent bytes
 } TpmOwnCtx;
 static TpmOwnCtx s_own;
 
@@ -132,11 +132,11 @@ LocusCarcerum(tpm_span_site, MMGR_MINIMUM_SECURITY(tpm_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_tpm_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&tpm_span_site.tpm_span_cells, PROTOCORE_TPM_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&tpm_span_site.tpm_span_cells, PROTOCORE_TPM_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // The state in the borrow. The block holds the command bytes that the TPM did not get yet. It also holds the

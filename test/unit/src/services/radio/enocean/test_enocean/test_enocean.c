@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the EnOcean ESP3 serial codec (services/radio/enocean/enocean.h).
@@ -143,11 +143,10 @@ void test_esp3_build_parse_round_trip(void)
                                                 ESP3_REMOTE_MAN, ESP3_RADIO_ERP2};
     for (embed_word i = 0; i < EMBED_SIZEOF(TYPES) / EMBED_SIZEOF(TYPES[0]); i++)
     {
-        embed_u16 enocean_u16 =
-            Enocean.esp3_build(enocean_work, TYPES[i], DATA, 1, EMBED_NULL, 0, wire, EMBED_SIZEOF(wire));
-        const embed_u16 m = enocean_u16;
-        int enocean_n = Enocean.esp3_parse(enocean_work, wire, m, &p);
-        TEST_ASSERT_EQUAL_INT((int)m, enocean_n);
+        embed_u16 wire_n = Enocean.esp3_build(enocean_work, TYPES[i], DATA, 1, EMBED_NULL, 0, wire, EMBED_SIZEOF(wire));
+        const embed_u16 m = wire_n;
+        int parsed_n = Enocean.esp3_parse(enocean_work, wire, m, &p);
+        TEST_ASSERT_EQUAL_INT((int)m, parsed_n);
         TEST_ASSERT_EQUAL_HEX8((embed_u8)TYPES[i], (embed_u8)p.type);
     }
 }

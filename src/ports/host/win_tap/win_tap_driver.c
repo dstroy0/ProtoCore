@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -44,7 +44,7 @@
 #define WIN_TAP_MULTICAST_MAX 32u
 
 /** @brief The speed of the link in bits per second, the speed that tap_link.c gives the stack. */
-#define WIN_TAP_LINK_SPEED 100000000ull
+#define WIN_TAP_LINK_SPEED 100000000ULL
 
 /** @brief The packet filters of the adapter. */
 #define WIN_TAP_FILTERS                                                                                                \

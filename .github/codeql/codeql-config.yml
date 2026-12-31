@@ -16,3 +16,17 @@ paths-ignore:
 query-filters:
   - exclude:
       id: cpp/stack-address-escape
+  # This query reports static functions that their own file calls. GCC and clang report an unused static function
+  # exactly, and the warnings job of CI fails on one (tools/ci_tooling/check/check_warnings.py).
+  - exclude:
+      id: cpp/unused-static-function
+  # A state machine of a protocol stays in one function, with each state in its place. A split hides the order of the
+  # states. Thus a long case is the form that this library wants.
+  - exclude:
+      id: cpp/long-switch
+  # The name of a module is the name of its protocol: Dns, Tcp, Udp, Fs. Each program that uses the library has it.
+  - exclude:
+      id: cpp/short-global-name
+  # A suite that tests the static functions of a source includes that source.
+  - exclude:
+      id: cpp/include-non-header

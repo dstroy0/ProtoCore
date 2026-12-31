@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -102,7 +102,7 @@ EMBED_STATIC_ASSERT(SSH_AUTH_OFF_CTX + EMBED_SIZEOF(struct SshAuthStorage) <= PR
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_SSH_AUTH_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_SSH_AUTH_BORROW persistent bytes
 } SshAuthOwnCtx;
 static SshAuthOwnCtx s_own;
 
@@ -113,12 +113,12 @@ LocusCarcerum(ssh_auth_span_site, MMGR_MAXIMUM_SECURITY(ssh_auth_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_ssh_auth_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_secure_persist_from(&ssh_auth_span_site.ssh_auth_span_cells,
-                                                               PROTOCORE_SSH_AUTH_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_secure_persist_from(&ssh_auth_span_site.ssh_auth_span_cells,
+                                                                 PROTOCORE_SSH_AUTH_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 // Count one failure for connection @p i. At the threshold, write the sec 4 DISCONNECT into @p out, and report that the

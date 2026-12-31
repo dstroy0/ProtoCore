@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -43,7 +43,7 @@ static inline embed_u16 rd_u16(const embed_u8 *p)
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span; ///< PROTOCORE_SIMATIC_BORROW persistent bytes
+    embed_u8 *borrow; ///< PROTOCORE_SIMATIC_BORROW persistent bytes
 } SimaticOwnCtx;
 static SimaticOwnCtx s_own;
 
@@ -54,12 +54,12 @@ LocusCarcerum(simatic_span_site, MMGR_MINIMUM_SECURITY(simatic_span_cells));
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_simatic_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span =
+        s_own.borrow =
             (embed_u8 *)protocore_plain_persist_from(&simatic_span_site.simatic_span_cells, PROTOCORE_SIMATIC_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 void protocore_simatic_bcc_3964r(const embed_u8 *work);

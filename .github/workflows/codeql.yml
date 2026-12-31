@@ -97,3 +97,16 @@ jobs:
         uses: github/codeql-action/analyze@v4.39.7
         with:
           category: "/language:c-cpp"
+          upload: never
+          output: build/codeql-report
+
+      # CodeQL applies paths-ignore only to a language that needs no build. This step drops the findings of the
+      # dependencies and of the files that the build writes.
+      - name: Keep the findings in our own files
+        run: python3 tools/ci_tooling/check/own_findings.py build/codeql-report
+
+      - name: Upload the report
+        uses: github/codeql-action/upload-sarif@v4.39.7
+        with:
+          sarif_file: build/codeql-report
+          category: "/language:c-cpp"

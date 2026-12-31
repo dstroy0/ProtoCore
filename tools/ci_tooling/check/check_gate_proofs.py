@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Each gate of CI has a test that puts a defect in front of it, and that expects a refusal.
 
@@ -65,6 +65,7 @@ PROOFS = {
         "check/test_check_web_assets.py",
         "test_the_version_line_of_a_different_release_fails",
     ),
+    "check.own_findings": ("check/test_own_findings.py", "test_a_finding_of_another_file_goes"),
     "check.stamp_version": (GUARDS, "test_the_modes"),
     "coverage.cov_gate": ("coverage/test_cov_gate.py", "test_a_line_loses_its_test"),
     "generate.gen_arduino_shims": (
