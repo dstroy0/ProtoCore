@@ -781,7 +781,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7648 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7650 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -10842,7 +10842,7 @@ A full directory of all **7648 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dashboard (25 tests)</b></summary>
+<summary><b>test_dashboard (26 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_layout_is_an_rfc8259_array_of_objects</b></summary>
@@ -10850,6 +10850,13 @@ A full directory of all **7648 test cases**, in **390** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_STRING("["`
       * `TEST_ASSERT_EQUAL_INT32((embed_i32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX),`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_bound_of_a_scale_can_be_below_zero</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_STRING("[{\"type\":\"bar\",\"label\":\"Freezer\",\"key\":\"f\","`
   </details>
 
   <details style="margin-left: 20px;">
@@ -27916,7 +27923,7 @@ A full directory of all **7648 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_host_os (4 tests)</b></summary>
+<summary><b>test_host_os (5 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_variable_has_its_whole_name</b></summary>
@@ -27953,6 +27960,15 @@ A full directory of all **7648 test cases**, in **390** test suite directories. 
       * `Assert false (protocore_platform_env_get("PROTOCORE_NO_SUCH_VARIABLE", out, EMBED_SIZEOF(out)))`
       * `Assert true (protocore_platform_env_get("PATH", out, EMBED_SIZEOF(out)))`
       * `Assert false (protocore_platform_env_get("PATH", out, 2u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_console_of_the_program</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (1, protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, "\n", 1u))`
+      * `Assert equal int (1, protocore_platform_console_write(PROTOCORE_CONSOLE_ERR, "\n", 1u))`
+      * `Assert equal int (-1, protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, nowhere, 1u))`
   </details>
 
   <details style="margin-left: 20px;">
