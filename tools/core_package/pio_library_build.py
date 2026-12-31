@@ -126,6 +126,11 @@ class Step(object):
         self.goes = int(goes[1], 16) if goes and self.word != "l32r" else None
 
 
+def plain_name(symbol):
+    """The name of a function without the prefix of the port and without the suffix that the compiler adds."""
+    return symbol.removeprefix("protocore_esp_").partition(".")[0]
+
+
 def steps_of(listing):
     """Each instruction of @p listing by its address."""
     lines = []
@@ -133,7 +138,7 @@ def steps_of(listing):
     for line in listing.splitlines():
         start = re.match(r"([0-9a-f]+)(?: <([^>]+)>:$|:\t)", line)
         if start and start[2] and not start[2].startswith(STEP_NAME):
-            inside = re.sub(r"(?:^protocore_esp_)|(?:\..*$)", "", start[2])
+            inside = plain_name(start[2])
         if start:
             lines.append((int(start[1], 16), None if start[2] else line, inside))
     ends = [at for at, _, _ in lines[1:]] + [lines[-1][0] + 4 if lines else 0]
@@ -210,7 +215,7 @@ def flash_uses(sections, steps):
     found = []
     for _, step in sorted(steps.items()):
         for address, name in re.findall(r"\b([0-9a-f]+) <([^>]+)>", step.line):
-            called = re.sub(r"(?:^protocore_esp_)|(?:\..*$)", "", name)
+            called = plain_name(name)
             if step.inside in STRING_FUNCTIONS or called in STRING_FUNCTIONS:
                 if any(int(address, 16) in part for part in flash):
                     found.append("%s: %s" % (step.inside, " ".join(step.line.split())))

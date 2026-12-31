@@ -62,6 +62,15 @@ void test_the_environment_of_the_program(void)
 #endif
 }
 
+// Each console stream takes its octets. The kernel refuses octets at an address that no program has.
+void test_the_console_of_the_program(void)
+{
+    const void *const nowhere = (const void *)~(embed_word)0xFFFu;
+    TEST_ASSERT_EQUAL_INT(1, protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, "\n", 1u));
+    TEST_ASSERT_EQUAL_INT(1, protocore_platform_console_write(PROTOCORE_CONSOLE_ERR, "\n", 1u));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, nowhere, 1u));
+}
+
 // A file that a program writes has its octets and its size, and a read starts at the place of the last seek.
 void test_a_file_of_the_program(void)
 {

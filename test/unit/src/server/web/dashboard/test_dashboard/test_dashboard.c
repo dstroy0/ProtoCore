@@ -98,6 +98,19 @@ void test_layout_is_an_rfc8259_array_of_objects(void)
                             n);
 }
 
+// RFC 8259 sec 6: a minus sign is in front of the digits. Both bounds of a scale can be below zero, and a bound between
+// -1 and 0 keeps its sign.
+void test_each_bound_of_a_scale_can_be_below_zero(void)
+{
+    static const protocore_widget COLD[] = {{PROTOCORE_WIDGET_BAR, "Freezer", "f", -30500, -250, "C"}};
+    DashboardV.configure_args.widgets = COLD;
+    DashboardV.configure_args.count = 1u;
+    Dashboard.configure(protocore_dashboard_span());
+    TEST_ASSERT_EQUAL_STRING("[{\"type\":\"bar\",\"label\":\"Freezer\",\"key\":\"f\","
+                             "\"min\":-30.500,\"max\":-0.250,\"unit\":\"C\"}]",
+                             layout());
+}
+
 // RFC 8259 sec 4: the values document is one flat object of key/number members. Every configured widget appears, with
 // or without a value from the application. Thus the page never has to guess whether an absent key means zero or means
 // no reading.

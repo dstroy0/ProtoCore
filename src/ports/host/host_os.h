@@ -235,13 +235,10 @@ extern "C"
     // macOS has no /proc, and thus no block to read
     return EMBED_FALSE;
 #else
-    // The environment of the process, as NAME=VALUE texts, each with its terminator.
+    // The environment of the process, as NAME=VALUE texts, each with its terminator. Where the open fails, the first
+    // read fails too, and the block stays empty.
     char block[16384];
     const int fd = protocore_linux_open("/proc/self/environ", O_RDONLY, 0);
-    if (fd < 0)
-    {
-        return EMBED_FALSE;
-    }
     embed_word used = 0u;
     for (;;)
     {
