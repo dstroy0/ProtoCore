@@ -856,13 +856,6 @@
      3u * (embed_word)PROTOCORE_QUIC_INFLIGHT * 24u)
 #endif
 
-// The load of the RSA host key of SSH: the private exponent for the life of the program, and the DER during its parse.
-#if PROTOCORE_ENABLE_SSH_RSA && (PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT)
-#define PROTOCORE_SECURE_WORK_HOST_KEY PROTOCORE_WORK_SSH_HOST_KEY
-#else
-#define PROTOCORE_SECURE_WORK_HOST_KEY 0
-#endif
-
 // The network port: the key of the interface identifiers for the life of the program. Then the two keys of a start, or
 // the key of the source ports. Static_asserts in idemip_net.c prove it.
 #define PROTOCORE_SECURE_WORK_NET 64u
@@ -911,9 +904,9 @@
 #define PROTOCORE_SECURE_WORK_SSHCONN 0
 #endif
 
-// One operation with a key of SSH: an exchange, a signature or its check. They run one at a time. Thus the term is the
-// widest working set: the RSA signature of the host key, sntrup761 or group 14. The asserts in transport.c prove it for
-// the others.
+// One operation with a key of SSH: an exchange, a signature or its check, or the load of the host key. They run one at
+// a time. Thus the term is the widest working set: the RSA signature of the host key, sntrup761 or group 14. The
+// asserts in transport.c and ssh_rsa.c prove it for the others.
 #if PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT
 #define PROTOCORE_SSH_KEX_WORK                                                                                         \
     (IDEMIP_SNTRUP761_WORK_BYTES > IDEMIP_DH_GROUP14_WORK_BYTES ? IDEMIP_SNTRUP761_WORK_BYTES                          \
@@ -924,6 +917,8 @@
 #else
 #define PROTOCORE_SECURE_WORK_SSH_KEY PROTOCORE_SSH_KEX_WORK
 #endif
+#elif PROTOCORE_ENABLE_SSH_RSA
+#define PROTOCORE_SECURE_WORK_SSH_KEY IDEMIP_RSA_SIGN_BYTES // the RSA module alone, with no SSH beside it
 #else
 #define PROTOCORE_SECURE_WORK_SSH_KEY 0
 #endif
@@ -1129,13 +1124,12 @@
 
 #ifndef PROTOCORE_SECURE_ARENA_SIZE
 #define PROTOCORE_SECURE_ARENA_SIZE                                                                                    \
-    (PROTOCORE_SECURE_WORK_HOST_KEY + PROTOCORE_SECURE_WORK_NET + PROTOCORE_SECURE_WORK_AEAD +                         \
-     PROTOCORE_SECURE_WORK_SMB + PROTOCORE_SECURE_WORK_SSHCONN + PROTOCORE_SECURE_WORK_SSH_KEY +                       \
-     PROTOCORE_SECURE_WORK_JWT + PROTOCORE_SECURE_WORK_SHA1 + PROTOCORE_SECURE_WORK_SHA256 +                           \
-     PROTOCORE_SECURE_WORK_CURVE25519 + PROTOCORE_SECURE_WORK_RSA + PROTOCORE_SECURE_WORK_AES128GCM +                  \
-     PROTOCORE_SECURE_WORK_TLS_RECORD + PROTOCORE_SECURE_WORK_DTLS_RECORD + PROTOCORE_SECURE_WORK_WIFI +               \
-     PROTOCORE_SECURE_WORK_DTLS + PROTOCORE_SECURE_APP_ROOM +                                                          \
-     256) // + 256: alignment round-up across the individual borrows
+    (PROTOCORE_SECURE_WORK_NET + PROTOCORE_SECURE_WORK_AEAD + PROTOCORE_SECURE_WORK_SMB +                              \
+     PROTOCORE_SECURE_WORK_SSHCONN + PROTOCORE_SECURE_WORK_SSH_KEY + PROTOCORE_SECURE_WORK_JWT +                       \
+     PROTOCORE_SECURE_WORK_SHA1 + PROTOCORE_SECURE_WORK_SHA256 + PROTOCORE_SECURE_WORK_CURVE25519 +                    \
+     PROTOCORE_SECURE_WORK_RSA + PROTOCORE_SECURE_WORK_AES128GCM + PROTOCORE_SECURE_WORK_TLS_RECORD +                  \
+     PROTOCORE_SECURE_WORK_DTLS_RECORD + PROTOCORE_SECURE_WORK_WIFI + PROTOCORE_SECURE_WORK_DTLS +                     \
+     PROTOCORE_SECURE_APP_ROOM + 256) // + 256: alignment round-up across the individual borrows
 #endif
 
 // Both of these are struct members (TcpConn::proto, TcpConn::iface, Listener::proto, and a route's interface gate).

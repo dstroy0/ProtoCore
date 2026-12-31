@@ -1500,42 +1500,42 @@ src/server/storage/hotswap/hotswap.c:protocore_hotswap_set_event_cb	8	none
 src/server/storage/hotswap/hotswap.c:protocore_hotswap_span	56	(*persistent_buf_alloc) 48
 src/server/storage/hotswap/hotswap.c:protocore_hotswap_state	8	none
 src/server/storage/hotswap/hotswap.c:protocore_hotswap_state_name	8	none
-src/server/storage/little_fs/little_fs.c:protocore_little_fs_begin	1032	(*buf_release) 160; (*erase) 336; (*program) 336; (*read) 656; (*temporary_buf_alloc) 144
-src/server/storage/little_fs/little_fs.c:protocore_little_fs_format	1000	(*buf_release) 128; (*erase) 304; (*program) 304; (*read) 624; (*temporary_buf_alloc) 112
-src/server/storage/little_fs/little_fs.c:protocore_little_fs_mount	744	(*buf_release) 128; (*read) 576; (*temporary_buf_alloc) 112
-src/server/storage/little_fs/little_fs.c:protocore_little_fs_unmount	2008	(*buf_release) 176; (*erase) 1312; (*program) 1312; (*read) 1712; (*temporary_buf_alloc) 160; (*unix_time) 144
-src/server/storage/little_fs/little_fs.c:protocore_little_fs_usage	1808	(*buf_release) 224; (*erase) 1112; (*program) 1112; (*read) 1512; (*temporary_buf_alloc) 208
+src/server/storage/little_fs/little_fs.c:protocore_little_fs_begin	1032	(*buf_release) 160; (*erase) 336; (*program) 336; (*read) 672; (*temporary_buf_alloc) 144
+src/server/storage/little_fs/little_fs.c:protocore_little_fs_format	1000	(*buf_release) 128; (*erase) 304; (*program) 304; (*read) 640; (*temporary_buf_alloc) 112
+src/server/storage/little_fs/little_fs.c:protocore_little_fs_mount	760	(*buf_release) 128; (*read) 592; (*temporary_buf_alloc) 112
+src/server/storage/little_fs/little_fs.c:protocore_little_fs_unmount	2024	(*buf_release) 176; (*erase) 1328; (*program) 1328; (*read) 1744; (*temporary_buf_alloc) 160; (*unix_time) 144
+src/server/storage/little_fs/little_fs.c:protocore_little_fs_usage	1824	(*buf_release) 224; (*erase) 1128; (*program) 1128; (*read) 1544; (*temporary_buf_alloc) 208
 src/server/storage/little_fs/little_fs_commit/little_fs_commit.c:protocore_little_fs_commit_add	520	none
 src/server/storage/little_fs/little_fs_commit/little_fs_commit.c:protocore_little_fs_commit_append	360	(*program) 144; (*read) 144
 src/server/storage/little_fs/little_fs_commit/little_fs_commit.c:protocore_little_fs_commit_gather	712	none
 src/server/storage/little_fs/little_fs_commit/little_fs_commit.c:protocore_little_fs_commit_measure	744	none
 src/server/storage/little_fs/little_fs_commit/little_fs_commit.c:protocore_little_fs_commit_replay	648	none
 src/server/storage/little_fs/little_fs_commit/little_fs_commit.c:protocore_little_fs_commit_rewrite	792	(*erase) 96; (*program) 96; (*read) 96
-src/server/storage/little_fs/little_fs_file/little_fs_file.c:protocore_little_fs_file_open	1944	(*erase) 1248; (*program) 1248; (*read) 1648
-src/server/storage/little_fs/little_fs_file/little_fs_file.c:protocore_little_fs_file_read	1520	(*erase) 784; (*program) 784; (*read) 1352
+src/server/storage/little_fs/little_fs_file/little_fs_file.c:protocore_little_fs_file_open	1960	(*erase) 1264; (*program) 1264; (*read) 1680
+src/server/storage/little_fs/little_fs_file/little_fs_file.c:protocore_little_fs_file_read	1536	(*erase) 784; (*program) 784; (*read) 1368
 src/server/storage/little_fs/little_fs_file/little_fs_file.c:protocore_little_fs_file_size	8	none
-src/server/storage/little_fs/little_fs_file/little_fs_file.c:protocore_little_fs_file_sync	1864	(*erase) 1168; (*program) 1168; (*read) 1568
-src/server/storage/little_fs/little_fs_file/little_fs_file.c:protocore_little_fs_file_write	1824	(*erase) 1128; (*program) 1128; (*read) 1528
+src/server/storage/little_fs/little_fs_file/little_fs_file.c:protocore_little_fs_file_sync	1880	(*erase) 1184; (*program) 1184; (*read) 1600
+src/server/storage/little_fs/little_fs_file/little_fs_file.c:protocore_little_fs_file_write	1840	(*erase) 1144; (*program) 1144; (*read) 1560
 src/server/storage/little_fs/little_fs_list/little_fs_list.c:protocore_little_fs_list_first	16	none
 src/server/storage/little_fs/little_fs_list/little_fs_list.c:protocore_little_fs_list_number	40	none
 src/server/storage/little_fs/little_fs_list/little_fs_list.c:protocore_little_fs_list_read	264	(*read) 176
-src/server/storage/little_fs/little_fs_pair/little_fs_pair.c:protocore_little_fs_pair_fetch	344	(*read) 176
+src/server/storage/little_fs/little_fs_pair/little_fs_pair.c:protocore_little_fs_pair_fetch	360	(*read) 192
 src/server/storage/little_fs/little_fs_pair/little_fs_pair.c:protocore_little_fs_pair_named	360	none
 src/server/storage/little_fs/little_fs_pair/little_fs_pair.c:protocore_little_fs_pair_newest	152	none
 src/server/storage/little_fs/little_fs_pair/little_fs_pair.c:protocore_little_fs_tag_apply	184	none
-src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_allocate	736	(*read) 568
-src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_begin	1616	(*erase) 920; (*program) 920; (*read) 1320
-src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_format	904	(*erase) 208; (*program) 208; (*read) 528
-src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_mkdir	1720	(*erase) 1024; (*program) 1024; (*read) 1424
-src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_mount	648	(*read) 480
-src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_put	1720	(*erase) 1024; (*program) 1024; (*read) 1424
-src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_remove	1704	(*erase) 1008; (*program) 1008; (*read) 1408
-src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_rename	1896	(*erase) 1200; (*program) 1200; (*read) 1600
-src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:protocore_little_fs_tree_after	632	(*read) 464
-src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:protocore_little_fs_tree_find	840	(*read) 672
-src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:protocore_little_fs_tree_mount	568	(*read) 400
-src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:protocore_little_fs_tree_number	472	(*read) 304
-src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:protocore_little_fs_tree_read	536	(*read) 368
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_allocate	752	(*read) 584
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_begin	1632	(*erase) 936; (*program) 936; (*read) 1352
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_format	904	(*erase) 208; (*program) 208; (*read) 544
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_mkdir	1736	(*erase) 1040; (*program) 1040; (*read) 1456
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_mount	664	(*read) 496
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_put	1736	(*erase) 1040; (*program) 1040; (*read) 1456
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_remove	1720	(*erase) 1024; (*program) 1024; (*read) 1440
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_rename	1912	(*erase) 1216; (*program) 1216; (*read) 1632
+src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:protocore_little_fs_tree_after	648	(*read) 480
+src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:protocore_little_fs_tree_find	856	(*read) 688
+src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:protocore_little_fs_tree_mount	584	(*read) 416
+src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:protocore_little_fs_tree_number	488	(*read) 320
+src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:protocore_little_fs_tree_read	552	(*read) 384
 src/server/storage/mnt/mnt.c:protocore_mnt_active	8	none
 src/server/storage/mnt/mnt.c:protocore_mnt_mount	8	none
 src/server/storage/mnt/mnt.c:protocore_mnt_point_add	8	none

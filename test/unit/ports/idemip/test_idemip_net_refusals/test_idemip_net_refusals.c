@@ -57,6 +57,7 @@ void test_each_call_refuses_before_the_stack_starts(void)
     const protocore_net_ip group6 = ip6(0xFFu, 0x05u, 0x42u);
     embed_u32 word = 0u;
     TEST_ASSERT_FALSE(protocore_net_reset());
+    TEST_ASSERT_EQUAL_UINT32(10u, protocore_net_pass_wait()); // the longest wait, because nothing is due
     protocore_net_pass();
     TEST_ASSERT_FALSE(protocore_net_set_addr4(1u, 1u, 1u));
     TEST_ASSERT_FALSE(protocore_net_get_addr4(&word, &word, &word));

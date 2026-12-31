@@ -459,7 +459,7 @@ static void root_leaves(LittleFsStore *store, embed_u32 *end)
 // The pair after it goes to @p to. The flag @p moved tells if one of its blocks is new.
 static embed_bool pair_rewrite(LittleFsStore *store, LittleFsPlace *to, embed_bool *moved)
 {
-    LittleFsPair *const pair = &store->tree.pair;
+    const LittleFsPair *const pair = &store->tree.pair;
     const embed_bool is_super = (embed_bool)(pair->block[0] < 2u);
     const embed_u32 revision = pair->revision + 1u;
     embed_bool tired = (embed_bool)(!store->follows && revision % PROTOCORE_LITTLE_FS_CYCLES == 0u);
@@ -600,7 +600,7 @@ static embed_bool change_begin_drop(LittleFsStore *store, const embed_u32 *gone,
     }
     return (embed_bool)(pair_before(store, gone, &front) == STORE_FOUND && change_begin(store, front.block) &&
                         change_ends_move(store, &none) &&
-                        change_add_pair(store, (embed_u32)PROTOCORE_LITTLE_FS_TAIL + last->split,
+                        change_add_pair(store, PROTOCORE_LITTLE_FS_TAIL + (last->split ? 1u : 0u),
                                         PROTOCORE_LITTLE_FS_NO_ID, last->tail));
 }
 
@@ -677,8 +677,12 @@ static embed_bool change_end(LittleFsStore *store)
     const embed_bool followed = store->follows;
     embed_bool ok = change_write(store, &from, &to, &moved);
     store->follows = EMBED_TRUE;
-    for (embed_u32 left = store->tree.device->block_count; ok && moved && left != 0u; left--)
+    for (embed_u32 left = store->tree.device->block_count; left != 0u; left--)
     {
+        if (!ok || !moved)
+        {
+            break;
+        }
         LittleFsPlace parent = {0};
         LittleFsPlace named = {0};
         LittleFsPlace after = {0};
@@ -717,7 +721,7 @@ static embed_bool change_end(LittleFsStore *store)
             embed_u32 none = 0u;
             store->want &= half ? 0xFFFFFFFFu : ~STATE_ORPHAN | store->open;
             ok = (embed_bool)(change_begin(store, front.block) && change_ends_move(store, &none) &&
-                              change_add_pair(store, (embed_u32)PROTOCORE_LITTLE_FS_TAIL + store->tree.pair.split,
+                              change_add_pair(store, PROTOCORE_LITTLE_FS_TAIL + (store->tree.pair.split ? 1u : 0u),
                                               PROTOCORE_LITTLE_FS_NO_ID, to.block) &&
                               change_write(store, &from, &after, &moved));
             to = after;
@@ -850,8 +854,12 @@ static embed_bool call_begin(LittleFsStore *store)
     }
     embed_bool alone = EMBED_FALSE;
     embed_bool done = (embed_bool)((store->want & STATE_ORPHAN) == 0u);
-    for (embed_u32 left = store->tree.device->block_count; !done && left != 0u; left--)
+    for (embed_u32 left = store->tree.device->block_count; left != 0u; left--)
     {
+        if (done)
+        {
+            break;
+        }
         embed_bool wrong = EMBED_FALSE;
         if (!repair_chain(store, alone, &wrong))
         {
@@ -1080,6 +1088,22 @@ embed_bool protocore_little_fs_store_remove(const LittleFsStoreCfg *args)
     return EMBED_TRUE;
 }
 
+// Tell if @p entry can have the name of @p target. A name with no file is free. A name with a file is free for a file,
+// and the name of an empty directory is free for a directory.
+static embed_bool name_is_free(LittleFsStore *store, const LittleFsEntry *entry, const LittleFsEntry *target,
+                               embed_bool there)
+{
+    if (!there)
+    {
+        return (embed_bool)(target->is_absent && (!target->wants_dir || entry->is_dir));
+    }
+    if (target->id == PROTOCORE_LITTLE_FS_NO_ID || target->is_dir != entry->is_dir)
+    {
+        return EMBED_FALSE;
+    }
+    return (embed_bool)(!target->is_dir || dir_is_empty(store, target));
+}
+
 embed_bool protocore_little_fs_store_rename(const LittleFsStoreCfg *args)
 {
     LittleFsStore *const store = args->store;
@@ -1099,10 +1123,7 @@ embed_bool protocore_little_fs_store_rename(const LittleFsStoreCfg *args)
     {
         return EMBED_TRUE;
     }
-    if ((!there && (!target.is_absent || (target.wants_dir && !entry.is_dir))) ||
-        (there && (target.id == PROTOCORE_LITTLE_FS_NO_ID || target.is_dir != entry.is_dir ||
-                   (target.is_dir && !dir_is_empty(store, &target)))) ||
-        !change_begin(store, entry.block) ||
+    if (!name_is_free(store, &entry, &target, there) || !change_begin(store, entry.block) ||
         !EMBED_CALL(LittleFsCommits.gather, LittleFsCommitCfg, .commit = &store->commit, .id = entry.id,
                     .bytes = &bytes) ||
         !change_begin(store, target.block))

@@ -780,7 +780,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7630 test cases**, in **389** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7633 test cases**, in **389** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -23977,7 +23977,7 @@ A full directory of all **7630 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_graphql (27 tests)</b></summary>
+<summary><b>test_graphql (29 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_spec_example_3_produces_example_4</b> &mdash; <i>sec 6.4.2 hands the resolver the field, reached here as the dotted path from the root.</i></summary>
@@ -24031,8 +24031,9 @@ A full directory of all **7630 test cases**, in **389** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_argument_accessors_are_named_and_typed</b></summary>
+    <summary><b>test_argument_accessors_are_named_and_typed</b> &mdash; <i>The resolver gives a value that is null, thus there is no error</i></summary>
 
+    * **Objective**: The resolver gives a value that is null, thus there is no error
     * **Assertions**:
       * `Assert equal string ("{\"data\":{\"probe\":null}}", g_out)`
       * `Assert true (g_probe.int_ok)`
@@ -24051,17 +24052,17 @@ A full directory of all **7630 test cases**, in **389** test suite directories. 
 
     * **Assertions**:
       * `Assert true (GraphQLV.ok)`
-      * `Assert equal string ("{\"data\":{\"user\":{\"name\":null},\"id\":null}}", g_out)`
+      * `TEST_ASSERT_EQUAL_STRING(`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_scalar_serialization_forms</b> &mdash; <i>The value -9007199254740993 is the negative of 2^53 + 1.</i></summary>
+    <summary><b>test_scalar_serialization_forms</b> &mdash; <i>The smallest Int (sec 3.5.1)</i></summary>
 
-    * **Objective**: The value -9007199254740993 is the negative of 2^53 + 1.
+    * **Objective**: The smallest Int (sec 3.5.1)
     * **Assertions**:
       * `Assert equal string ("{\"data\":{\"aTrue\":true,\"aFalse\":false}}", run("{ aTrue aFalse }"))`
       * `Assert equal string ("{\"data\":{\"aNull\":null}}", run("{ aNull }"))`
-      * `Assert equal string ("{\"data\":{\"anInt\":-9007199254740993}}", run("{ anInt }"))`
+      * `Assert equal string ("{\"data\":{\"anInt\":-2147483648}}", run("{ anInt }"))`
       * `Assert equal string ("{\"data\":{\"aFloat\":1.5}}", run("{ aFloat }"))`
   </details>
 
@@ -24102,7 +24103,15 @@ A full directory of all **7630 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_NULL_MESSAGE(`
       * `TEST_ASSERT_EQUAL_STRING("{\"data\":{\"id\":4,\"firstName\":\"Mark\",\"lastName\":\"Zuckerberg\"}}",`
       * `Assert equal string ("{\"data\":{\"picture\":2000100}}", run("{ picture(width: 200 height: 100) } # tail"))`
-      * `Assert equal string ("{\"data\":{\"id\":4,\"unknownField\":null}}", run("{ id unknownField }"))`
+      * `TEST_ASSERT_EQUAL_STRING("{\"data\":{\"id\":4,\"unknownField\":null},\"errors\":[{\"message\":\"the field has no "`
+      * `Assert true (GraphQLV.ok)`
+      * `Assert true (GraphQLV.ok)`
+      * `TEST_ASSERT_EQUAL_STRING("{\"data\":{\"a\":{\"b\":null}},\"errors\":[{\"message\":\"the field has no "`
+      * `Assert equal memory (CASE[i].text, g_out + EMBED_SIZEOF("{\"data\":{\"a\":{\"b\":") - 1u, n)`
+      * `Assert equal string ("}}}", g_out + EMBED_SIZEOF("{\"data\":{\"a\":{\"b\":") - 1u + n)`
+      * `TEST_ASSERT_EQUAL_STRING(`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert equal int (PROTOCORE_GQL_ERR_OVERFLOW, GraphQLV.result)`
       * `Assert true (GraphQLV.ok)`
       * `Assert true message (GraphQLV.ok, deep)`
       * `Assert false message (GraphQLV.ok, deep)`
@@ -24132,8 +24141,10 @@ A full directory of all **7630 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_INT64(0, g_probe.i);`
       * `Assert true message (probe_run(FLOATS[i]), FLOATS[i])`
       * `Assert false message (g_probe.int_ok, FLOATS[i])`
-      * `Assert false (probe_run("{ probe(count: -) }"))`
-      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert true message (probe_run(INTS[i].doc), INTS[i].doc)`
+      * `TEST_ASSERT_EQUAL_INT64(INTS[i].value, g_probe.i);`
+      * `Assert false message (probe_run(REFUSED[i]), REFUSED[i])`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result, REFUSED[i])`
       * `Assert true (probe_run("{ probe(flag: false) }"))`
       * `Assert true (g_probe.bool_ok)`
       * `Assert false (g_probe.b)`
@@ -24180,7 +24191,15 @@ A full directory of all **7630 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_NULL_MESSAGE(`
       * `TEST_ASSERT_EQUAL_STRING("{\"data\":{\"id\":4,\"firstName\":\"Mark\",\"lastName\":\"Zuckerberg\"}}",`
       * `Assert equal string ("{\"data\":{\"picture\":2000100}}", run("{ picture(width: 200 height: 100) } # tail"))`
-      * `Assert equal string ("{\"data\":{\"id\":4,\"unknownField\":null}}", run("{ id unknownField }"))`
+      * `TEST_ASSERT_EQUAL_STRING("{\"data\":{\"id\":4,\"unknownField\":null},\"errors\":[{\"message\":\"the field has no "`
+      * `Assert true (GraphQLV.ok)`
+      * `Assert true (GraphQLV.ok)`
+      * `TEST_ASSERT_EQUAL_STRING("{\"data\":{\"a\":{\"b\":null}},\"errors\":[{\"message\":\"the field has no "`
+      * `Assert equal memory (CASE[i].text, g_out + EMBED_SIZEOF("{\"data\":{\"a\":{\"b\":") - 1u, n)`
+      * `Assert equal string ("}}}", g_out + EMBED_SIZEOF("{\"data\":{\"a\":{\"b\":") - 1u + n)`
+      * `TEST_ASSERT_EQUAL_STRING(`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert equal int (PROTOCORE_GQL_ERR_OVERFLOW, GraphQLV.result)`
       * `Assert true (GraphQLV.ok)`
       * `Assert true message (GraphQLV.ok, deep)`
       * `Assert false message (GraphQLV.ok, deep)`
@@ -24210,8 +24229,10 @@ A full directory of all **7630 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_INT64(0, g_probe.i);`
       * `Assert true message (probe_run(FLOATS[i]), FLOATS[i])`
       * `Assert false message (g_probe.int_ok, FLOATS[i])`
-      * `Assert false (probe_run("{ probe(count: -) }"))`
-      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert true message (probe_run(INTS[i].doc), INTS[i].doc)`
+      * `TEST_ASSERT_EQUAL_INT64(INTS[i].value, g_probe.i);`
+      * `Assert false message (probe_run(REFUSED[i]), REFUSED[i])`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result, REFUSED[i])`
       * `Assert true (probe_run("{ probe(flag: false) }"))`
       * `Assert true (g_probe.bool_ok)`
       * `Assert false (g_probe.b)`
@@ -24264,7 +24285,93 @@ A full directory of all **7630 test cases**, in **389** test suite directories. 
     <summary><b>test_unresolved_leaf_completes_as_null</b></summary>
 
     * **Assertions**:
-      * `Assert equal string ("{\"data\":{\"id\":4,\"unknownField\":null}}", run("{ id unknownField }"))`
+      * `TEST_ASSERT_EQUAL_STRING("{\"data\":{\"id\":4,\"unknownField\":null},\"errors\":[{\"message\":\"the field has no "`
+      * `Assert true (GraphQLV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_value_with_no_form_in_its_type_is_a_field_error</b> &mdash; <i>Each capacity below the whole answer gives nothing, also where the errors list gets cut.</i></summary>
+
+    * **Objective**: Each capacity below the whole answer gives nothing, also where the errors list gets cut.
+    * **Assertions**:
+      * `Assert true (GraphQLV.ok)`
+      * `TEST_ASSERT_EQUAL_STRING("{\"data\":{\"a\":{\"b\":null}},\"errors\":[{\"message\":\"the field has no "`
+      * `Assert equal memory (CASE[i].text, g_out + EMBED_SIZEOF("{\"data\":{\"a\":{\"b\":") - 1u, n)`
+      * `Assert equal string ("}}}", g_out + EMBED_SIZEOF("{\"data\":{\"a\":{\"b\":") - 1u + n)`
+      * `TEST_ASSERT_EQUAL_STRING(`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert equal int (PROTOCORE_GQL_ERR_OVERFLOW, GraphQLV.result)`
+      * `Assert true (GraphQLV.ok)`
+      * `Assert true message (GraphQLV.ok, deep)`
+      * `Assert false message (GraphQLV.ok, deep)`
+      * `Assert equal int (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result)`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert equal int (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result)`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert equal int (PROTOCORE_GQL_ERR_OVERFLOW, GraphQLV.result)`
+      * `Assert equal uint (0u, GraphQLV.n)`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert false (GraphQLV.ok)`
+      * `TEST_ASSERT_EQUAL_INT64(0, GraphQLV.i64);`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert null (GraphQLV.text)`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert false (GraphQLV.b)`
+      * `Assert true (g_doc_n + n < EMBED_SIZEOF(g_doc))`
+      * `Assert true (g_doc_n + count < EMBED_SIZEOF(g_doc))`
+      * `Assert true (probe_run("{ probe(count: -7) }"))`
+      * `Assert true (g_probe.int_ok)`
+      * `TEST_ASSERT_EQUAL_INT64(-7, g_probe.i);`
+      * `Assert true (probe_run("{ probe(count: 0) }"))`
+      * `Assert true (g_probe.int_ok)`
+      * `TEST_ASSERT_EQUAL_INT64(0, g_probe.i);`
+      * `Assert true message (probe_run(FLOATS[i]), FLOATS[i])`
+      * `Assert false message (g_probe.int_ok, FLOATS[i])`
+      * `Assert true message (probe_run(INTS[i].doc), INTS[i].doc)`
+      * `TEST_ASSERT_EQUAL_INT64(INTS[i].value, g_probe.i);`
+      * `Assert false message (probe_run(REFUSED[i]), REFUSED[i])`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result, REFUSED[i])`
+      * `Assert true (probe_run("{ probe(flag: false) }"))`
+      * `Assert true (g_probe.bool_ok)`
+      * `Assert false (g_probe.b)`
+      * `Assert true (probe_run("{ probe(flag: null) }"))`
+      * `Assert false (g_probe.bool_ok)`
+      * `Assert false (probe_run("{ probe(flag: RED) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (probe_run("{ probe(flag: MOBILE_WEB) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (probe_run("{ probe(1count: 7) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (probe_run("query 1Q { id }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert true message (probe_run(g_doc), g_doc)`
+      * `Assert false (probe_run(g_doc))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result)`
+      * `Assert false (probe_run(g_doc))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result)`
+      * `Assert true (probe_run(g_doc))`
+      * `Assert true (g_probe.str_ok)`
+      * `TEST_ASSERT_EQUAL_UINT(PROTOCORE_GQL_STRBUF - 1,`
+      * `Assert false message (probe_run(g_doc), TAILS[i])`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result, TAILS[i])`
+      * `Assert equal string ("{\"data\":{\"aControl\":\"a\\rb\\u0001c\\u001f\\\\\"}}", run("{ aControl }"))`
+      * `Assert equal string ("{\"data\":{\"aNullString\":\"\"}}", run("{ aNullString }"))`
+      * `Assert true (third + 1 <= name)`
+      * `Assert false message (GraphQLV.ok, g_doc)`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_OVERFLOW, GraphQLV.result, g_doc)`
+      * `Assert equal uint (0u, GraphQLV.n)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_errors_list_fits_whole_or_not_at_all</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_STRING(`
+      * `Assert false (GraphQLV.ok)`
+      * `Assert equal int (PROTOCORE_GQL_ERR_OVERFLOW, GraphQLV.result)`
       * `Assert true (GraphQLV.ok)`
   </details>
 
@@ -24312,8 +24419,9 @@ A full directory of all **7630 test cases**, in **389** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_number_values_follow_sec_2_9_1_and_2_9_2</b></summary>
+    <summary><b>test_number_values_follow_sec_2_9_1_and_2_9_2</b> &mdash; <i>A number has no leading zero, no part with no digit, and no letter or point behind it.</i></summary>
 
+    * **Objective**: A number has no leading zero, no part with no digit, and no letter or point behind it.
     * **Assertions**:
       * `Assert true (probe_run("{ probe(count: -7) }"))`
       * `Assert true (g_probe.int_ok)`
@@ -24323,8 +24431,39 @@ A full directory of all **7630 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_INT64(0, g_probe.i);`
       * `Assert true message (probe_run(FLOATS[i]), FLOATS[i])`
       * `Assert false message (g_probe.int_ok, FLOATS[i])`
-      * `Assert false (probe_run("{ probe(count: -) }"))`
+      * `Assert true message (probe_run(INTS[i].doc), INTS[i].doc)`
+      * `TEST_ASSERT_EQUAL_INT64(INTS[i].value, g_probe.i);`
+      * `Assert false message (probe_run(REFUSED[i]), REFUSED[i])`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result, REFUSED[i])`
+      * `Assert true (probe_run("{ probe(flag: false) }"))`
+      * `Assert true (g_probe.bool_ok)`
+      * `Assert false (g_probe.b)`
+      * `Assert true (probe_run("{ probe(flag: null) }"))`
+      * `Assert false (g_probe.bool_ok)`
+      * `Assert false (probe_run("{ probe(flag: RED) }"))`
       * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (probe_run("{ probe(flag: MOBILE_WEB) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (probe_run("{ probe(1count: 7) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (probe_run("query 1Q { id }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert true message (probe_run(g_doc), g_doc)`
+      * `Assert false (probe_run(g_doc))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result)`
+      * `Assert false (probe_run(g_doc))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result)`
+      * `Assert true (probe_run(g_doc))`
+      * `Assert true (g_probe.str_ok)`
+      * `TEST_ASSERT_EQUAL_UINT(PROTOCORE_GQL_STRBUF - 1,`
+      * `Assert false message (probe_run(g_doc), TAILS[i])`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result, TAILS[i])`
+      * `Assert equal string ("{\"data\":{\"aControl\":\"a\\rb\\u0001c\\u001f\\\\\"}}", run("{ aControl }"))`
+      * `Assert equal string ("{\"data\":{\"aNullString\":\"\"}}", run("{ aNullString }"))`
+      * `Assert true (third + 1 <= name)`
+      * `Assert false message (GraphQLV.ok, g_doc)`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_OVERFLOW, GraphQLV.result, g_doc)`
+      * `Assert equal uint (0u, GraphQLV.n)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -75735,7 +75874,7 @@ A full directory of all **7630 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls13_msg (35 tests)</b></summary>
+<summary><b>test_tls13_msg (36 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8448_server_hello_bytes</b></summary>
@@ -76097,6 +76236,14 @@ A full directory of all **7630 test cases**, in **389** test suite directories. 
       * `Assert equal uint (11u, ch.sni_len)`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY("example.com", ch.sni, 11);`
       * `Assert true (ch.has_server_cert_type)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_built_client_hello_has_one_compression_method</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Tls13MsgV.n > 4u + 2u + 32u + EMBED_SIZEOF(WANT))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out + 4u + 2u + 32u, EMBED_SIZEOF(WANT));`
   </details>
 
   <details style="margin-left: 20px;">

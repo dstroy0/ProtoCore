@@ -29,10 +29,12 @@ import sys
 from tools.ci_tooling.trace import matrix
 
 rfc, tracematrix = matrix.rfc, matrix.tracematrix
-import tracemutate  # noqa: E402 - idemIP has it, and matrix puts its folder on the path
+# idemIP has tracemutate, and matrix puts its folder on the path
+import tracemutate  # noqa: E402
 
 sys.path.insert(0, os.path.join(matrix.ROOT, "tools", "ci_tooling", "build"))
-import gen_cmake  # noqa: E402 - it writes test/CMakeLists.txt, and thus it has the names of the programs
+# gen_cmake writes test/CMakeLists.txt, and thus it has the names of the programs
+import gen_cmake  # noqa: E402
 
 ENVIRONMENTS = os.path.join(matrix.ROOT, "test", "test_matrix.json")
 LINE = re.compile(r":(\w+):(PASS|FAIL|IGNORE)\b")

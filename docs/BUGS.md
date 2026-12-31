@@ -8,6 +8,24 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## An HTTP/3 client that sends no key share gets an alert
+
+- **Status:** FIXED 2026-12-31. The audit of the TLS code against the text of RFC 8446 found it. No report from a device
+  names it.
+- **What happens:** a QUIC client can offer X25519 with an empty `key_share`. The server ended the handshake.
+- **The rule:** sec 4.1.1 wants a HelloRetryRequest for such a client. The server sent one for X25519MLKEM768 alone.
+- **Fix:** the server sends one HelloRetryRequest for the group that it takes, in each build. The second ClientHello must
+  have a share for that group. `native_quic_tls_rfc` and `native_quic_tls_pqc` cover this.
+
+## A host program takes a file that did not open as a LittleFS image
+
+- **Status:** FIXED 2026-12-31. The code shows it. It has an effect in a host program on Linux, and none on a board.
+- **What happens:** an open for reads and writes that fails passed as a file that is open. A file with no size, such as a
+  terminal, passed as an image of the default size. The mount then failed at its first read.
+- **Root cause:** the open gave the error number of the kernel, and not the -1 that its contract names. The caller did not
+  look at a size below zero.
+- **Fix:** each open that fails gives -1, and a file with no size is no image. `native_little_fs` covers this.
+
 ## A GraphQL request takes numbers that the language does not have
 
 - **Status:** FIXED 2026-12-31. A read of the code against the October 2021 text found it. No report from a device names it.
@@ -229,8 +247,6 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 - **Sec 9.2:** the server does not read the `signature_algorithms_cert` extension, which is mandatory.
 - **Appendix D.4:** a client with a session ID that is not empty must get a `change_cipher_spec` record. The server never
   sends one.
-- **Sec 4.1.4, for HTTP/3:** a QUIC client whose `key_share` has no key gets an alert. In a build with no post-quantum key
-  exchange, the QUIC server sends no HelloRetryRequest.
 
 ## The TLS server gives a wrong alert for a bad ClientHello
 

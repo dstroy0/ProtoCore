@@ -272,7 +272,11 @@ typedef struct
     embed_word cap;
 } SftpBuildAttrsArgs;
 
-/** @brief What build_data takes: id, data, dlen, out, cap. */
+/** @brief The octets of a DATA packet in front of its data: the length, the type, the id and the count. */
+#define PROTOCORE_SFTP_DATA_HEAD 13u
+
+/** @brief What build_data takes: id, data, dlen, out, cap. With no @c data, the octets are in @c out already, behind
+ * PROTOCORE_SFTP_DATA_HEAD octets. */
 typedef struct
 {
     embed_u32 id;

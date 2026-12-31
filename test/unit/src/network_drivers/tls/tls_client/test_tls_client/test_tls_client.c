@@ -727,6 +727,26 @@ void test_a_record_that_does_not_open_ends_the_connection(void)
     TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_BAD_RECORD_MAC, alert_after_close(cid));
 }
 
+// RFC 8446 sec 5.2: "The length MUST NOT exceed 2^14 + 256 bytes. An endpoint that receives a record that exceeds this
+// length MUST terminate the connection with a "record_overflow" alert."
+void test_rfc8446_s5_2_a_record_past_the_longest_ends_the_connection(void)
+{
+    static const embed_u8 HEADER[5] = {PROTOCORE_TLS_CT_APPLICATION_DATA, 3u, 3u, 0x41u, 0x01u}; // 2^14 + 257
+    int cid = -1;
+    g_answer = EMBED_NULL;
+    TEST_ASSERT_TRUE(dial(SERVER, &cid));
+    server_turn();
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_queue + g_queue_length, .src = HEADER, .bytes = EMBED_SIZEOF(HEADER));
+    g_queue_length += EMBED_SIZEOF(HEADER);
+    server_turn();
+    TcpClientV.cid = cid;
+    TcpClient.available(protocore_tcp_client_span());
+    TEST_ASSERT_EQUAL_size_t(0u, TcpClientV.n);
+    TcpClient.is_closed(protocore_tcp_client_span());
+    TEST_ASSERT_TRUE(TcpClientV.ok);
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_RECORD_OVERFLOW, alert_after_close(cid));
+}
+
 // RFC 9112 sec 9.8: "Clients MUST send a closure alert before closing the connection."
 void test_a_close_sends_a_close_notify(void)
 {

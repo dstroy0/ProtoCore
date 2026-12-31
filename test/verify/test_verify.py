@@ -138,9 +138,9 @@ class TheCompare(unittest.TestCase):
     def test_each_style_has_the_flags_of_the_env(self):
         unit = verify.Unit("n", "s", [], [], ["-DA=1"], ["-Isrc"], ["b.h"])
         gnu = verify.Toolchain("gcc", "gcc", "gnu", ["-x"]).command(unit, "a.c", "a.o")
-        self.assertTrue({"-DA=1", "-Isrc", "-include", "b.h", "-x"} <= set(gnu))
+        self.assertLessEqual({"-DA=1", "-Isrc", "-include", "b.h", "-x"}, set(gnu))
         cl = verify.Toolchain("msvc", "cl", "msvc", ["/x"]).command(unit, "a.c", "a.obj")
-        self.assertTrue({"/DA=1", "/Isrc", "/FIb.h", "/x", "/Foa.obj"} <= set(cl))
+        self.assertLessEqual({"/DA=1", "/Isrc", "/FIb.h", "/x", "/Foa.obj"}, set(cl))
 
     def test_a_program_that_does_not_end_is_stopped(self):
         ended = verify.run_tool([sys.executable, "-c", "import time; time.sleep(20)"], limit=1)

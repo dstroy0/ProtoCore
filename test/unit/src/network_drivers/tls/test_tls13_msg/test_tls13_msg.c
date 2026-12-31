@@ -916,6 +916,28 @@ void test_client_hello_parse_refuses_extensions_that_do_not_end_the_body(void)
     TEST_ASSERT_FALSE_MESSAGE(Tls13MsgV.ok, "a session ID past the body was accepted");
 }
 
+// RFC 8446 sec 4.1.2: a TLS 1.3 hello has one compression method, the null method. A second one ends the handshake with
+// illegal_parameter, and that one is a null method too.
+void test_client_hello_parse_refuses_a_second_compression_method(void)
+{
+    embed_u8 buf[EMBED_SIZEOF(RFC8448_CLIENT_HELLO) + 1u];
+    const embed_word methods_at = CH_EXTS_LEN_AT - 2u; // the count, and one method behind it
+    Tls13ClientHello ch;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = RFC8448_CLIENT_HELLO, .bytes = methods_at);
+    buf[methods_at] = 2u;
+    buf[methods_at + 1u] = 0u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + methods_at + 2u, .src = RFC8448_CLIENT_HELLO + methods_at + 1u,
+               .bytes = EMBED_SIZEOF(RFC8448_CLIENT_HELLO) - methods_at - 1u);
+    put_u24(buf + 1, EMBED_SIZEOF(buf) - 4u);
+    Tls13MsgV.parse_client_hello_args.msg = buf;
+    Tls13MsgV.parse_client_hello_args.len = EMBED_SIZEOF(buf);
+    Tls13MsgV.parse_client_hello_args.out = &ch;
+    Tls13MsgV.parse_client_hello_args.dtls = EMBED_FALSE;
+    Tls13Msg.parse_client_hello(tls13_msg_work);
+    TEST_ASSERT_FALSE(Tls13MsgV.ok);
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_ILLEGAL_PARAMETER, Tls13MsgV.alert);
+}
+
 // The field of Tls13ClientHello that one extension sets.
 typedef enum
 {
@@ -975,6 +997,7 @@ static const BadExtension BAD_EXTENSIONS[] = {
     {51u, {0x00, 0x10, 0x00, 0x1d}, 4u, CH_FIELD_KEY_SHARE, "key_share with a list past the body"},
     {51u, {0x00, 0x06, 0x00, 0x1d, 0x00, 0x20, 0xAA, 0xBB}, 8u, CH_FIELD_KEY_SHARE, "key_share entry past the list"},
     {51u, {0x00, 0x05, 0x00, 0x1d, 0x00, 0x01, 0xAA}, 7u, CH_FIELD_KEY_SHARE, "x25519 key_share of one octet"},
+    {51u, {0x00, 0x06, 0x00, 0x1d, 0x00, 0x00, 0xAA, 0xBB}, 8u, CH_FIELD_KEY_SHARE, "key_share of no octets"},
     {16u, {0}, 1u, CH_FIELD_ALPN, "ALPN with a cut list length"},
     {16u, {0x00, 0x09, 0x02, 'h', '3'}, 5u, CH_FIELD_ALPN, "ALPN with a list past the body"},
     {16u, {0x00, 0x03, 0x05, 'h', '3'}, 5u, CH_FIELD_ALPN, "ALPN name past the list"},
@@ -1195,6 +1218,29 @@ void test_client_hello_round_trips_through_the_server_parser(void)
     TEST_ASSERT_EQUAL_UINT(11u, ch.sni_len);
     TEST_ASSERT_EQUAL_UINT8_ARRAY("example.com", ch.sni, 11);
     TEST_ASSERT_TRUE(ch.has_server_cert_type);
+}
+
+// RFC 8446 sec 4.1.2: "For every TLS 1.3 ClientHello, this vector MUST contain exactly one byte, set to zero, which
+// corresponds to the "null" compression method in prior versions of TLS."
+//
+// Here a header of 4 octets, the version, the Random, an empty session ID and one suite are in front of that vector.
+void test_a_built_client_hello_has_one_compression_method(void)
+{
+    static const embed_u8 RANDOM[32] = {0x31};
+    static const embed_u8 SHARE[32] = {0x32};
+    static const embed_u8 WANT[7] = {0x00, 0x00, 0x02, 0x13, 0x01, 0x01, 0x00};
+    embed_u8 out[512];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0xEEu, .bytes = EMBED_SIZEOF(out));
+    Tls13MsgV.build_client_hello_args = (Tls13MsgBuildClientHelloArgs){.out = out,
+                                                                       .cap = EMBED_SIZEOF(out),
+                                                                       .random = RANDOM,
+                                                                       .share = SHARE,
+                                                                       .share_len = EMBED_SIZEOF(SHARE),
+                                                                       .group = TLS_GROUP_X25519,
+                                                                       .suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256};
+    Tls13Msg.build_client_hello(tls13_msg_work);
+    TEST_ASSERT_TRUE(Tls13MsgV.n > 4u + 2u + 32u + EMBED_SIZEOF(WANT));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out + 4u + 2u + 32u, EMBED_SIZEOF(WANT));
 }
 
 // The server reads back the ALPN that the builder writes.

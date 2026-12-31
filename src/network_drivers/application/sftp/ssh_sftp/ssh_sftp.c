@@ -61,8 +61,7 @@ typedef struct
     // The root that this server works through, bound once in begin(). It is a handle, and not a path. This file cannot
     // name where storage begins. The handle lets SCP land on a card while SFTP serves a RAM pool.
     int root;
-    embed_u8 out[SSH_PKT_BUF_SIZE];         ///< response-build scratch (sends are synchronous, one at a time)
-    embed_u8 rbuf[PROTOCORE_SFTP_MAX_READ]; ///< The READ scratch.
+    embed_u8 out[SSH_PKT_BUF_SIZE]; ///< response-build scratch (sends are synchronous, one at a time)
 
     // Two request paths, because two operations need two at once: RENAME (source and destination) and
     // REALPATH (the client's path and its canonical form). Each is one byte over the accepted request
@@ -617,7 +616,7 @@ static void handle_packet(embed_u8 *work, SftpSession *s, const embed_u8 *buf, e
         }
         embed_u32 want = rlen < PROTOCORE_SFTP_MAX_READ ? rlen : PROTOCORE_SFTP_MAX_READ;
         Fs.io.handle = s->handles[hi].fh;
-        Fs.io.buf = SSH_SFTP_CTX(work)->rbuf;
+        Fs.io.buf = SSH_SFTP_CTX(work)->out + PROTOCORE_SFTP_DATA_HEAD; // the data goes to its place in the answer
         Fs.io.n = want;
         Fs.read(protocore_filesystem_span());
         int got = Fs.i32;
@@ -627,7 +626,7 @@ static void handle_packet(embed_u8 *work, SftpSession *s, const embed_u8 *buf, e
             return;
         }
         SftpV.build_data_args.id = id;
-        SftpV.build_data_args.data = SSH_SFTP_CTX(work)->rbuf;
+        SftpV.build_data_args.data = EMBED_NULL;
         SftpV.build_data_args.dlen = (embed_u32)got;
         SftpV.build_data_args.out = SSH_SFTP_CTX(work)->out;
         SftpV.build_data_args.cap = PROTOCORE_SFTP_RESP_CAP;

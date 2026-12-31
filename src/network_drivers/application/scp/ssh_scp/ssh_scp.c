@@ -30,7 +30,8 @@
 #include "network_drivers/application/scp/scp/scp.h"
 #include "network_drivers/presentation/ssh/connection/connection.h"
 #include "network_drivers/presentation/ssh/network/network.h"
-#include "network_drivers/session/session.h" // scp_conns: the transfer the connection carries
+#include "network_drivers/session/session.h"  // scp_conns: the transfer the connection carries
+#include "ports/board_profiles/dram2_pools.h" // protocore_dram2_start: the zero of the cellblock
 #include "server/storage/filesystem/filesystem.h"
 
 // One owner with internal linkage holds all SCP state, the work buffer too. The fixed-footprint count cannot see a
@@ -597,7 +598,7 @@ typedef struct
 static SshScpOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-PROTOCORE_POOL_STORAGE(ssh_scp_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_SCP_BORROW));
+PROTOCORE_POOL_STORAGE_LARGE(ssh_scp_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_SCP_BORROW));
 LocusCarcerum(ssh_scp_span_site, MMGR_MINIMUM_SECURITY(ssh_scp_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -605,6 +606,7 @@ embed_u8 *protocore_ssh_scp_span(void)
 {
     if (s_own.borrow == EMBED_NULL)
     {
+        protocore_dram2_start();
         s_own.borrow =
             (embed_u8 *)protocore_plain_persist_from(&ssh_scp_span_site.ssh_scp_span_cells, PROTOCORE_SSH_SCP_BORROW);
         // A borrow arrives zeroed, and these do not start at zero.

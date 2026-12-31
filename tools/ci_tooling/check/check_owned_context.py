@@ -133,7 +133,7 @@ def is_definition_line(line: str):
     if "(" in head:
         return None
     # A placement macro can stand behind the name: `static FooCtx s_foo PROTOCORE_POOL_PLACEMENT;`.
-    m = DEF_RE.match(re.sub(r"\s+PROTOCORE_\w*PLACEMENT\b", "", s))
+    m = DEF_RE.match(re.sub(r"\sPROTOCORE_[A-Z0-9_]{0,40}PLACEMENT\b", "", s))
     if not m:
         return None
     decl = (m.group("pre") + m.group("decl")).strip()

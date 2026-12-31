@@ -3426,15 +3426,13 @@
 #define PROTOCORE_SSH_COMP_BORROW ((embed_word)MAX_SSH_CONNS * PROTOCORE_SSH_COMP_SLOT_BYTES)
 #endif
 
-// The bound root and the registration flag of the SFTP server, and its single response-build buffer. Also the READ
-// scratch, two request paths, and one serialized READDIR entry with its longname and its own name. Also a handle on its
-// way into a HANDLE response. Measured at 5072 bytes for the default SSH_PKT_BUF_SIZE, PROTOCORE_SFTP_MAX_READ and
-// PROTOCORE_FILESYSTEM_PATH_MAX, and scales with all three. File bytes and paths, no key material. Thus the plaintext
-// end.
+// The bound root and the registration flag of the SFTP server, and its single response-build buffer. Also two request
+// paths, and one serialized READDIR entry with its longname and its own name. Also a handle on its way into a HANDLE
+// response. It scales with SSH_PKT_BUF_SIZE and PROTOCORE_FILESYSTEM_PATH_MAX. File bytes and paths, no key material.
+// Thus the plaintext end.
 #ifndef PROTOCORE_SSH_SFTP_BORROW
 #define PROTOCORE_SSH_SFTP_BORROW                                                                                      \
-    ((embed_word)SSH_PKT_BUF_SIZE + PROTOCORE_SFTP_MAX_READ + 2u * PROTOCORE_SFTP_ENTRY_MAX +                          \
-     3u * PROTOCORE_FILESYSTEM_PATH_MAX + 32u)
+    ((embed_word)SSH_PKT_BUF_SIZE + 2u * PROTOCORE_SFTP_ENTRY_MAX + 3u * PROTOCORE_FILESYSTEM_PATH_MAX + 32u)
 #endif
 
 // The bound accessor root of the static file server. Measured at 4 bytes. The per-connection transfer state, which this
@@ -3895,11 +3893,6 @@
 
 #ifndef PROTOCORE_WORK_AUTH_TABLE
 #define PROTOCORE_WORK_AUTH_TABLE (MAX_ROUTES * (3 * MAX_AUTH_LEN + 8) + 32) // AuthCred is 3*MAX_AUTH_LEN + 1
-#endif
-// The SSH host key on the software RSA backend. The private exponent comes from the persistent end, for the life of the
-// program. The PKCS#8 DER is a borrow while protocore_ssh_rsa_load_pubkey walks it.
-#ifndef PROTOCORE_WORK_SSH_HOST_KEY
-#define PROTOCORE_WORK_SSH_HOST_KEY (256 + 1700 + 16) // PROTOCORE_RSA_KEY_BYTES + SSH_RSA_KEY_DER_MAX + alignment
 #endif
 
 #ifndef PROTOCORE_H2_SERVER_BORROW

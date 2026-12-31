@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -71,7 +71,7 @@ EMBED_STATIC_ASSERT(
 // itself. A caller that hands in its own borrow never reaches it.
 typedef struct
 {
-    embed_u8 *span;                          ///< PROTOCORE_PREEMPT_QUEUE_BORROW persistent bytes
+    embed_u8 *borrow;                        ///< PROTOCORE_PREEMPT_QUEUE_BORROW persistent bytes
     embed_u8 *item[PROTOCORE_PQ_LANE_COUNT]; ///< the receive item of each lane, taken once by its first task
 } PreemptQueueOwnCtx;
 static PreemptQueueOwnCtx s_own;
@@ -88,12 +88,12 @@ LocusCarcerum(preempt_queue_text_site, MMGR_MAXIMUM_SECURITY(preempt_queue_text_
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 embed_u8 *protocore_preempt_queue_span(void)
 {
-    if (s_own.span == EMBED_NULL)
+    if (s_own.borrow == EMBED_NULL)
     {
-        s_own.span = (embed_u8 *)protocore_plain_persist_from(&preempt_queue_span_site.preempt_queue_span_cells,
-                                                              PROTOCORE_PREEMPT_QUEUE_BORROW);
+        s_own.borrow = (embed_u8 *)protocore_plain_persist_from(&preempt_queue_span_site.preempt_queue_span_cells,
+                                                                PROTOCORE_PREEMPT_QUEUE_BORROW);
     }
-    return s_own.span;
+    return s_own.borrow;
 }
 
 static const char *lane_name(protocore_pq_lane queue_lane)

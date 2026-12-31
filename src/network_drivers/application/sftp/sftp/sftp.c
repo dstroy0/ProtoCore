@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -552,10 +552,20 @@ void protocore_sftp_build_data(const embed_u8 *work)
     SftpV.wr_u32_args.w = &w;
     SftpV.wr_u32_args.v = id;
     protocore_sftp_wr_u32(work);
-    SftpV.wr_string_args.w = &w;
-    SftpV.wr_string_args.s = data;
-    SftpV.wr_string_args.n = dlen;
-    protocore_sftp_wr_string(work);
+    if (data == EMBED_NULL)
+    {
+        SftpV.wr_u32_args.v = dlen;
+        protocore_sftp_wr_u32(work);
+        w.ovf = (embed_bool)(w.ovf || dlen > w.cap - w.off);
+        w.off += w.ovf ? 0u : dlen;
+    }
+    else
+    {
+        SftpV.wr_string_args.w = &w;
+        SftpV.wr_string_args.s = data;
+        SftpV.wr_string_args.n = dlen;
+        protocore_sftp_wr_string(work);
+    }
     SftpV.wr_finish_args.w = &w;
     protocore_sftp_wr_finish(work);
     SftpV.wr_finish_args.w = EMBED_NULL;

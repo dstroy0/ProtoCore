@@ -35,12 +35,15 @@ static embed_u8 quic_varint_work[16]; // the borrow an entry takes; QuicVarint n
 // plain storage here. The other has the bytes that it owes its streams.
 static embed_u8 g_qc_ctx[PROTOCORE_QUIC_CONN_CTX_BORROW];
 static embed_u8 g_qc_b[PROTOCORE_QUIC_CONN_BORROW];
-static embed_u8 g_qc2_ctx[PROTOCORE_QUIC_CONN_CTX_BORROW];
+static struct
+{
+    EMBED_ALIGN(MMGR_ALIGN_BYTES) embed_u8 ctx[PROTOCORE_QUIC_CONN_CTX_BORROW];
+} g_second;
 static embed_u8 g_qc2_b[PROTOCORE_QUIC_CONN_BORROW];
 
 // The connection each span holds, named as the suite already names it.
 #define g_qc (*QUIC_CTX(g_qc_ctx))
-#define g_qc2 (*QUIC_CTX(g_qc2_ctx))
+#define g_qc2 (*QUIC_CTX(g_second.ctx))
 
 // The outcome of the last call of the AEAD.
 static embed_bool g_aead_ok;
@@ -48,7 +51,7 @@ static embed_bool g_aead_ok;
 // The byte span that goes with the context span of a connection. A helper gets the context, and it must bind both.
 static embed_u8 *qc_span(const QuicConnCtx *qc)
 {
-    return (qc == QUIC_CTX(g_qc2_ctx)) ? g_qc2_b : g_qc_b;
+    return (qc == QUIC_CTX(g_second.ctx)) ? g_qc2_b : g_qc_b;
 }
 
 static embed_u8 tw[4096];
@@ -2083,7 +2086,7 @@ void test_quic_conn_null_callbacks()
     QuicPacketKeys apc, aps;
     QuicInitialSecrets init2;
     complete_handshake(&g_qc2, EMBED_NULL, &init2, &apc, &aps, EMBED_SIZEOF(CLIENT_SCID));
-    QuicConn.is_established(g_qc2_ctx);
+    QuicConn.is_established(g_second.ctx);
     TEST_ASSERT_TRUE(QuicConnV.established);
     TEST_ASSERT_FALSE(g_hs_done);
 }
@@ -3974,11 +3977,11 @@ void test_quic_conn_entries_refuse_a_missing_operand()
     TEST_ASSERT_FALSE(QuicConnV.ok);
 
     // A context that no init opened has no octets, and thus no stream.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_qc2_ctx, .val = 0, .bytes = EMBED_SIZEOF(g_qc2_ctx));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_second.ctx, .val = 0, .bytes = EMBED_SIZEOF(g_second.ctx));
     QuicConnV.stream_send_args.stream_id = 0;
     QuicConnV.stream_send_args.data = (const embed_u8 *)"x";
     QuicConnV.stream_send_args.len = 1;
-    QuicConn.stream_send(g_qc2_ctx);
+    QuicConn.stream_send(g_second.ctx);
     TEST_ASSERT_EQUAL_UINT(0, QuicConnV.n);
 }
 

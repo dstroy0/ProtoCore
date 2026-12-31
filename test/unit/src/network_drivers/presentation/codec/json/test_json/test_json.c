@@ -829,9 +829,10 @@ void test_rfc8259_s6_get_ceiling_reads_the_digits(void)
         TEST_ASSERT_TRUE_MESSAGE(got == ROW[row].ceiling, ROW[row].doc);
     }
     static const char *const REFUSED[] = {
-        "{\"n\":\"1\"}", "{\"n\":01}", "{\"n\":1.}", "{\"n\":.5}",   "{\"n\":1e}",   "{\"n\":+1}",
-        "{\"n\":-}",     "{\"n\":1x}", "{\"m\":1}",  "{\"n\":null}", "{\"n\":1e19}", "{\"n\":99999999999999999999}",
-        "{\"n\":1E400}",
+        "{\"n\":\"1\"}", "{\"n\":01}",    "{\"n\":1.}",    "{\"n\":.5}",
+        "{\"n\":1e}",    "{\"n\":+1}",    "{\"n\":-}",     "{\"n\":1x}",
+        "{\"m\":1}",     "{\"n\":null}",  "{\"n\":1e19}",  "{\"n\":99999999999999999999}",
+        "{\"n\":1E400}", "{\"n\":10e18}", "{\"n\":95e17}",
     };
     for (embed_word row = 0u; row < EMBED_SIZEOF(REFUSED) / EMBED_SIZEOF(REFUSED[0]); row++)
     {

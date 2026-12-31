@@ -214,11 +214,11 @@ static embed_word record_next(TlsClientSession *session)
 {
     TlsConn *const conn = &session->conn;
     embed_bool whole = record_filled(conn, 0u);
-    for (embed_u8 part = 0u; part < 2u && !whole; part++)
+    for (embed_u8 part = 0u; part < 2u; part++)
     {
-        if (TlsConnectionV.n == 0u)
+        if (whole || TlsConnectionV.n == 0u)
         {
-            return 0u;
+            break;
         }
         whole = record_filled(conn, protocore_tcp_client_wire_read(
                                         session->cid, conn->rx + conn->rx_held + conn->rx_got, TlsConnectionV.n));

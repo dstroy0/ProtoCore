@@ -71,6 +71,10 @@ embed_bool protocore_little_fs_flash(const char *where, LittleFsDevice *device)
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_image.erased, .bytes = IMAGE_BLOCK, .val = 0xFFu);
     const embed_i64 size = protocore_platform_file_size(s_image.file);
+    if (size < 0)
+    {
+        return EMBED_FALSE; // a terminal or a pipe has no place to move to, and it is no image
+    }
     for (embed_u32 block = 0u; size == 0 && block < PROTOCORE_LITTLE_FS_HOST_BLOCKS; block++)
     {
         if (!image_erase(EMBED_NULL, block))

@@ -8,6 +8,7 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "ports/little_fs_flash.h"
 #include "server/core/worker/worker.h"
 #include "server/storage/little_fs/little_fs.h"
 #include "shared/octets/octets.h"
@@ -631,6 +632,15 @@ void test_a_program_that_is_larger_than_the_buffer()
     has("/f", 1u, 10u);
     TEST_ASSERT_EQUAL_INT(-1, fs->open("/f", PROTOCORE_MNT_APPEND));
     has("/f", 1u, 10u);
+}
+
+// A path that does not open is no flash, and a terminal is none. Its read position does not move.
+void test_a_path_that_is_no_image()
+{
+    LittleFsDevice device = {0};
+    TEST_ASSERT_FALSE(protocore_little_fs_flash("no/such/directory/image", &device));
+    TEST_ASSERT_FALSE(protocore_little_fs_flash("/dev/ptmx", &device));
+    TEST_ASSERT_EQUAL_UINT32(0u, device.block_count);
 }
 
 // The flash of a host is an image file

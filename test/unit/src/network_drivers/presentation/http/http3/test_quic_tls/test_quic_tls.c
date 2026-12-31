@@ -100,6 +100,7 @@ typedef struct
     embed_bool short_scid;   ///< the initial_source_connection_id has one octet less
     embed_bool other_scid;   ///< the initial_source_connection_id has another first octet
     embed_bool server_param; ///< the parameters have a retry_source_connection_id, which only a server sends
+    embed_bool empty_share;  ///< key_share is there, and its list has no entry
 #if PROTOCORE_ENABLE_PQC_KEX
     embed_bool pqc_group;    ///< supported_groups carries X25519MLKEM768 before x25519
     embed_bool pqc_share;    ///< key_share carries an X25519MLKEM768 entry before the x25519 one
@@ -190,7 +191,7 @@ static embed_word build_client_hello(embed_u8 *out, const ChOpts *o)
     // draft-ietf-tls-ecdhe-mlkem sec 4.1: the X25519MLKEM768 share of the client is the ML-KEM-768 encapsulation key,
     // then the X25519 public key.
     const embed_u16 pqc_entry = pqc_share ? (embed_u16)(4u + 1184u + 32u) : 0u;
-    if (o->share || pqc_share)
+    if (o->share || pqc_share || o->empty_share)
     {
         const embed_u16 x_entry = o->share ? 36u : 0u;
         w16(&w, 0x0033); // key_share
@@ -712,7 +713,6 @@ void test_malformed_client_hello(void)
     TEST_ASSERT_EQUAL_UINT(4u, QuicTlsServerV.n);
 }
 
-#if PROTOCORE_ENABLE_PQC_KEX
 static embed_u8 tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never reads it
 
 // The bytes that the server owes at @p level, and their count in @p len.
@@ -737,6 +737,7 @@ static void parse_server_hello(const embed_u8 *sh, embed_word len, Tls13ServerHe
     TEST_ASSERT_TRUE_MESSAGE(Tls13MsgV.ok, "the server sent a ServerHello that does not parse");
 }
 
+#if PROTOCORE_ENABLE_PQC_KEX
 // The client side of the X25519MLKEM768 share in @p sh: decapsulate the ciphertext, and run X25519 on the public
 // key after it (draft-ietf-tls-ecdhe-mlkem sec 4.2). The shared secret is the ML-KEM secret, then the X25519 one.
 // Then check that the client and the server derive the same Handshake keys from the transcript hash @p hash.
@@ -906,7 +907,7 @@ void test_pqc_a_second_hello_with_no_hybrid_share_fails(void)
     ChOpts o = CH_FULL;
     o.pqc_group = EMBED_TRUE;
     (void)feed_client_hello(&o);
-    TEST_ASSERT_TRUE(g_qt.hrr_sent);
+    TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519MLKEM768, g_qt.hrr_group);
     QuicTlsServerV.recv_crypto_args.qt = &g_qt;
     QuicTlsServerV.recv_crypto_args.level = QUIC_ENC_INITIAL;
     QuicTlsServerV.recv_crypto_args.data = g_ch;
@@ -916,6 +917,89 @@ void test_pqc_a_second_hello_with_no_hybrid_share_fails(void)
     TEST_ASSERT_EQUAL_UINT8(40, g_qt.alert); // handshake_failure
 #else
     TEST_IGNORE_MESSAGE("the build has no X25519MLKEM768");
+#endif
+}
+
+// Give the server one more ClientHello with the options @p o, after a HelloRetryRequest.
+static void second_client_hello(const ChOpts *o)
+{
+    g_ch_len = build_client_hello(g_ch, o);
+    QuicTlsServerV.recv_crypto_args.qt = &g_qt;
+    QuicTlsServerV.recv_crypto_args.level = QUIC_ENC_INITIAL;
+    QuicTlsServerV.recv_crypto_args.data = g_ch;
+    QuicTlsServerV.recv_crypto_args.len = g_ch_len;
+    QuicTlsServer.recv_crypto(quic_tls_work);
+}
+
+// RFC 8446 sec 4.1.1: "If the server selects an (EC)DHE group and the client did not offer a compatible "key_share"
+// extension in the initial ClientHello, the server MUST respond with a HelloRetryRequest". Sec 4.4.1: the transcript
+// then starts with message_hash, the hash of the first ClientHello.
+void test_rfc8446_s4_1_1_a_hello_with_no_share_gets_a_retry_request(void)
+{
+    static embed_u8 hash_work[IDEMIP_SHA256_STREAM_BYTES];
+    embed_u8 mh[4u + 32u] = {254u, 0u, 0u, 32u}; // message_hash (sec 4.4.1), and the length of a hash
+    embed_u8 hrr[128];
+    embed_u8 hash[32];
+    embed_word hrr_len = 0u;
+    embed_word stream_len = 0u;
+    embed_word hs_len = 0u;
+    Tls13ServerHello parsed;
+    ChOpts o = CH_FULL;
+    o.share = EMBED_FALSE;
+    o.empty_share = EMBED_TRUE;
+    (void)feed_client_hello(&o);
+    TEST_ASSERT_EQUAL_INT(QTLS_START, g_qt.state);
+    sha256.begin(hash_work);
+    sha256.take(hash_work, g_ch, g_ch_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = mh + 4, .at = sha256.finish(hash_work),
+               .size = (embed_word)IDEMIP_SHA256_LEN);
+    const embed_u8 *const first = server_flight(QUIC_ENC_INITIAL, &hrr_len);
+    TEST_ASSERT_TRUE(hrr_len > 0u && hrr_len <= EMBED_SIZEOF(hrr));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hrr, .src = first, .bytes = hrr_len);
+    parse_server_hello(hrr, hrr_len, &parsed);
+    TEST_ASSERT_TRUE(parsed.is_hrr);
+    TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519, parsed.group);
+
+    second_client_hello(&CH_FULL);
+    TEST_ASSERT_EQUAL_INT(QTLS_WAIT_FINISHED, g_qt.state);
+    const embed_u8 *const stream = server_flight(QUIC_ENC_INITIAL, &stream_len);
+    TEST_ASSERT_TRUE(stream_len > hrr_len);
+    TEST_ASSERT_EQUAL_MEMORY(hrr, stream, hrr_len);
+    parse_server_hello(stream + hrr_len, stream_len - hrr_len, &parsed);
+    TEST_ASSERT_FALSE(parsed.is_hrr);
+    TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519, parsed.group);
+    sha256.begin(hash_work);
+    sha256.take(hash_work, mh, EMBED_SIZEOF(mh));
+    sha256.take(hash_work, hrr, hrr_len);
+    sha256.take(hash_work, g_ch, g_ch_len);
+    sha256.take(hash_work, stream + hrr_len, stream_len - hrr_len);
+    const embed_u8 *const handshake = server_flight(QUIC_ENC_HANDSHAKE, &hs_len);
+    sha256.take(hash_work, handshake, hs_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(hash_work),
+               .size = (embed_word)IDEMIP_SHA256_LEN);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(hash, g_qt.hs_finished_hash, EMBED_SIZEOF(hash));
+}
+
+// RFC 8446 sec 4.1.4: a client answers the one HelloRetryRequest with a share for its group. A second ClientHello that
+// has no such share, or that has another group, ends the handshake.
+void test_rfc8446_s4_1_4_a_client_that_strays_from_the_retry_request_fails(void)
+{
+    ChOpts o = CH_FULL;
+    o.share = EMBED_FALSE;
+    o.empty_share = EMBED_TRUE;
+    (void)feed_client_hello(&o);
+    TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519, g_qt.hrr_group);
+    second_client_hello(&o);
+    TEST_ASSERT_EQUAL_INT(QTLS_FAILED, g_qt.state);
+    TEST_ASSERT_EQUAL_UINT8(40, g_qt.alert); // handshake_failure
+#if PROTOCORE_ENABLE_PQC_KEX
+    o = CH_FULL;
+    o.pqc_group = EMBED_TRUE;
+    (void)feed_client_hello(&o);
+    TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519MLKEM768, g_qt.hrr_group);
+    second_client_hello(&CH_FULL);
+    TEST_ASSERT_EQUAL_INT(QTLS_FAILED, g_qt.state);
+    TEST_ASSERT_EQUAL_UINT8(40, g_qt.alert);
 #endif
 }
 

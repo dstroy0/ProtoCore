@@ -2224,7 +2224,7 @@ static embed_bool path_speaks(const QuicConnCtx *qc, embed_u8 at)
     embed_bool speaks = qc->path[at].ask;
     for (embed_u8 i = 0u; i < qc->answers; i++)
     {
-        speaks = (embed_bool)(speaks || qc->answer[i].path == at);
+        speaks = (embed_bool)(((embed_u32)speaks | (embed_u32)(qc->answer[i].path == at)) != 0u);
     }
     return speaks;
 }
@@ -2718,7 +2718,7 @@ static void recovery_timeout(QuicConnCtx *qc)
         {
             find_losses(qc, level, &NONE, s->acked_any, s->acked_ms);
         }
-        waits = (embed_bool)(waits || s->loss_armed);
+        waits = (embed_bool)(((embed_u32)waits | (embed_u32)s->loss_armed) != 0u);
         // Sec 6.2.1: no Probe Timeout for the 1-RTT packets before the end of the handshake
         ends = (embed_bool)(ends || (space_outstanding(s) && (level != QUIC_ENC_APP || qc->established) &&
                                      qc->now_ms - s->sent_ms >= pto_period(qc, level)));

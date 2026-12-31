@@ -83,7 +83,9 @@ typedef struct
     const embed_u32 first;  ///< one block of the pair to fetch
     const embed_u32 second; ///< the other one
     const embed_u16 type;   ///< the type that a search wants
-    const embed_u16 mask;   ///< the bits of the type that count
+    // C keeps the names of members apart from the globals
+    const embed_u16 mask;   // NOSONAR(c:S1117)
+                            ///< the bits of the type that count
     const embed_u16 id;     ///< the file, or PROTOCORE_LITTLE_FS_NO_ID
     const char *const name; ///< a name, readable up to a whole word [BORROWS]
     const embed_word name_len;

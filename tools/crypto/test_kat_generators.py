@@ -106,7 +106,7 @@ class TheTlsRecordVector(unittest.TestCase):
 
     def test_the_script_checks_the_tree(self):
         status, text = run_as_main(gen_tls_record_kat.__file__, "--check")
-        self.assertEqual(0, status, text)
+        self.assertEqual(status, 0, text)
 
 
 class TheVectorsOfTheWiFiKeyExchange(unittest.TestCase):

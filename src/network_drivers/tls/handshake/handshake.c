@@ -590,8 +590,7 @@ static void server_flight(const embed_u8 *work)
 
 // The first configured protocol that also appears in the ProtocolNameList of the client, or EMBED_NULL. The list is
 // name(1) then that many bytes, after a 2-byte total length (RFC 7301 sec 3.1). Server preference decides. Thus the
-// walk goes through the configured order first. The parse of the hello gives no list, or a list with one whole name or
-// more.
+// walk goes through the configured order first. The parse of the hello refuses a list that has a name past its end.
 static const char *alpn_select(const TlsConnConfig *cfg, const embed_u8 *list, embed_word list_len)
 {
     if (!cfg->alpn || !list)
@@ -607,10 +606,6 @@ static const char *alpn_select(const TlsConnConfig *cfg, const embed_u8 *list, e
         while (i < list_len)
         {
             const embed_word nl = list[i++];
-            if (i + nl > list_len)
-            {
-                return EMBED_NULL; // malformed list: nothing selectable
-            }
             if (nl == want_len && protocore_octets_eq(list + i, want, nl))
             {
                 return want;

@@ -45,14 +45,16 @@ EMBED_STATIC_ASSERT(PROTOCORE_H3_CRYPTO_BUF >= PROTOCORE_QUIC_TLS_EE_MAX,
 /// The octets of a HelloRetryRequest with no cookie. Its key_share names a group (6) and has no key.
 #define PROTOCORE_QUIC_TLS_HRR_MAX (PROTOCORE_QUIC_TLS_SH_FIXED - 2)
 
+/// The octets of the largest key share of the server.
 #if PROTOCORE_ENABLE_PQC_KEX
-EMBED_STATIC_ASSERT(EMBED_SIZEOF(((QuicTls *)0)->flight_initial) >=
-                        PROTOCORE_QUIC_TLS_HRR_MAX + PROTOCORE_QUIC_TLS_SH_FIXED + IDEMIP_ML_KEM_CIPHER_LEN + 32,
-                    "QuicTls.flight_initial must hold a HelloRetryRequest and a ServerHello with the hybrid share");
+#define PROTOCORE_QUIC_TLS_SHARE_MAX (IDEMIP_ML_KEM_CIPHER_LEN + 32)
 #else
-EMBED_STATIC_ASSERT(EMBED_SIZEOF(((QuicTls *)0)->flight_initial) >= PROTOCORE_QUIC_TLS_SH_FIXED + 32,
-                    "QuicTls.flight_initial must hold a ServerHello with the X25519 share");
+#define PROTOCORE_QUIC_TLS_SHARE_MAX 32
 #endif
+
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(((QuicTls *)0)->flight_initial) >=
+                        PROTOCORE_QUIC_TLS_HRR_MAX + PROTOCORE_QUIC_TLS_SH_FIXED + PROTOCORE_QUIC_TLS_SHARE_MAX,
+                    "QuicTls.flight_initial must hold a HelloRetryRequest and a ServerHello with the largest share");
 
 static void fail(QuicTls *qt, embed_u8 alert)
 {
@@ -132,13 +134,38 @@ static embed_bool take_or_fail(QuicTls *qt, embed_word written)
     return EMBED_TRUE;
 }
 
+// The group that the server takes from the offer of the client: the hybrid first, then X25519. 0 is no group.
+static embed_u16 group_wanted(const Tls13ClientHello *ch)
+{
 #if PROTOCORE_ENABLE_PQC_KEX
-// Emit a HelloRetryRequest (RFC 8446 sec 4.1.4) that tells the client to retry with an X25519MLKEM768 key_share.
+    if (ch->offers_x25519mlkem768)
+    {
+        return TLS_GROUP_X25519MLKEM768;
+    }
+#endif
+    return ch->offers_x25519 ? TLS_GROUP_X25519 : 0u;
+}
+
+// If the client sent a share for the group @p wanted.
+static embed_bool share_there(const Tls13ClientHello *ch, embed_u16 wanted)
+{
+#if PROTOCORE_ENABLE_PQC_KEX
+    if (wanted == TLS_GROUP_X25519MLKEM768)
+    {
+        return ch->has_hybrid_share;
+    }
+#else
+    (void)wanted; // the build has one group
+#endif
+    return ch->has_key_share;
+}
+
+// Emit a HelloRetryRequest (RFC 8446 sec 4.1.4) that tells the client to retry with a key_share for @p wanted.
 // Then restart the transcript as sec 4.4.1 gives it: message_hash(Hash(ClientHello1)) || HRR. Thus the transcript
 // becomes message_hash || HRR || ClientHello2 || ServerHello || ... QUIC has its own return-routability (Retry
 // tokens). Thus the HRR carries no cookie. @p msg is ClientHello1.
 static void send_hello_retry(const embed_u8 *work, QuicTls *qt, const embed_u8 *msg, embed_word msg_len,
-                             const Tls13ClientHello *ch)
+                             const Tls13ClientHello *ch, embed_u16 wanted)
 {
     embed_u8 ch1_hash[TLS13_SECRET_MAX];
     {
@@ -162,16 +189,15 @@ static void send_hello_retry(const embed_u8 *work, QuicTls *qt, const embed_u8 *
     Tls13MsgV.build_hello_retry_request_args.cap = EMBED_SIZEOF(qt->flight_initial);
     Tls13MsgV.build_hello_retry_request_args.session_id = ch->session_id;
     Tls13MsgV.build_hello_retry_request_args.session_id_len = ch->session_id_len;
-    Tls13MsgV.build_hello_retry_request_args.selected_group = TLS_GROUP_X25519MLKEM768;
+    Tls13MsgV.build_hello_retry_request_args.selected_group = wanted;
     Tls13MsgV.build_hello_retry_request_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
     Tls13MsgV.build_hello_retry_request_args.cookie = EMBED_NULL;
     Tls13MsgV.build_hello_retry_request_args.cookie_len = 0;
     Tls13MsgV.build_hello_retry_request_args.dtls = /*dtls=*/EMBED_FALSE;
     Tls13Msg.build_hello_retry_request(work);
     take_message(qt, qt->flight_initial, &qt->flight_initial_len, Tls13MsgV.n);
-    qt->hrr_sent = EMBED_TRUE; // the state stays QTLS_START, and ClientHello2 comes at the Initial level
+    qt->hrr_group = wanted; // the state stays QTLS_START, and ClientHello2 comes at the Initial level
 }
-#endif
 
 // RFC 9000 sec 18.2: a client sends none of the parameters of a server. Sec 7.3: its initial_source_connection_id is
 // there, and it is the Source Connection ID of its Initial packets. Thus nobody between the two can change that ID.
@@ -222,28 +248,21 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
         fail(qt, TLS_ALERT_HANDSHAKE_FAILURE);
         return EMBED_FALSE;
     }
-    embed_bool use_hybrid = EMBED_FALSE;
-#if PROTOCORE_ENABLE_PQC_KEX
-    // Prefer the PQ/T hybrid whenever the client sent a usable X25519MLKEM768 key_share.
-    use_hybrid = ch.has_hybrid_share && ch.offers_x25519mlkem768;
-    // The client offered X25519MLKEM768 but sent only a classical key_share. Tell it once to retry with the hybrid
-    // share, and do not fall back to X25519 without a sign (RFC 8446 sec 4.1.4).
-    if (ch.offers_x25519mlkem768 && !ch.has_hybrid_share && !qt->hrr_sent)
+    // RFC 8446 sec 4.1.1: "If the server selects an (EC)DHE group and the client did not offer a compatible "key_share"
+    // extension in the initial ClientHello, the server MUST respond with a HelloRetryRequest". Sec 4.1.4: there is one
+    // such request, and the second ClientHello has the share of its group. Thus a client cannot loop this end.
+    const embed_u16 wanted = group_wanted(&ch);
+    const embed_bool ready = share_there(&ch, wanted);
+    const embed_bool strays = (embed_bool)(qt->hrr_group != 0u && (wanted != qt->hrr_group || !ready));
+    if (!ch.offers_ed25519 || wanted == 0u || strays)
     {
-        send_hello_retry(work, qt, msg, msg_len, &ch);
+        fail(qt, TLS_ALERT_HANDSHAKE_FAILURE);
+        return EMBED_FALSE;
+    }
+    if (!ready)
+    {
+        send_hello_retry(work, qt, msg, msg_len, &ch, wanted);
         return EMBED_TRUE;
-    }
-    // A retry that still lacks the hybrid share is fatal - one HRR only. Thus a client cannot loop us.
-    if (qt->hrr_sent && !use_hybrid)
-    {
-        fail(qt, TLS_ALERT_HANDSHAKE_FAILURE);
-        return EMBED_FALSE;
-    }
-#endif
-    if (!ch.offers_ed25519 || (!use_hybrid && (!ch.has_key_share || !ch.offers_x25519)))
-    {
-        fail(qt, TLS_ALERT_HANDSHAKE_FAILURE);
-        return EMBED_FALSE;
     }
     if (!ch.offers_h3_alpn)
     {
@@ -271,7 +290,7 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
     embed_word share_len;
 #if PROTOCORE_ENABLE_PQC_KEX
     embed_u8 server_share[IDEMIP_ML_KEM_CIPHER_LEN + 32]; // S_CT2(1088) || Q_S(32) for the hybrid
-    if (use_hybrid)
+    if (wanted == TLS_GROUP_X25519MLKEM768)
     {
         embed_u8 ml_ss[32];
         const embed_bool sealed = ml_kem.encaps(qt->sign_work, qt->cfg.draw, ch.client_mlkem_ek,

@@ -206,13 +206,10 @@ static embed_u8 extension_refusal(embed_u16 type)
 // ---------------------------------------------------------------------------
 // ClientHello parsing
 // ---------------------------------------------------------------------------
-// Scan a list of 2-byte values for a target (used for versions/groups/sig algs).
-static embed_bool list16_contains(const embed_u8 *body, embed_word body_len, embed_word list_len, embed_u16 target)
+// Scan a list of 2-byte values for a target (used for versions/groups/sig algs). The caller checked that @p list_len
+// is even and in the message.
+static embed_bool list16_contains(const embed_u8 *body, embed_word list_len, embed_u16 target)
 {
-    if (list_len > body_len || (list_len % 2) != 0)
-    {
-        return EMBED_FALSE;
-    }
     for (embed_word i = 0; i + 1 < list_len; i += 2)
     {
         if (((body[i] << 8) | body[i + 1]) == target)
@@ -428,21 +425,21 @@ static embed_u8 parse_extension(embed_u16 type, const embed_u8 *body, embed_word
         // 1-byte list length, then 2-byte versions. DTLS 1.3 advertises 0xFEFC, TLS 1.3 advertises 0x0304.
         good = numbers_whole(body, blen, 1u);
         out->offers_tls13 =
-            (embed_bool)(good && list16_contains(body + 1, blen - 1u, blen - 1u,
-                                                 dtls ? PROTOCORE_TLS_VERSION_DTLS_1_3 : TLS_VERSION_1_3));
+            (embed_bool)(good &&
+                         list16_contains(body + 1, blen - 1u, dtls ? PROTOCORE_TLS_VERSION_DTLS_1_3 : TLS_VERSION_1_3));
         break;
     case TLS_EXT_SUPPORTED_GROUPS:
         good = numbers_whole(body, blen, 2u);
-        out->offers_x25519 = (embed_bool)(good && list16_contains(body + 2, blen - 2u, blen - 2u, TLS_GROUP_X25519));
+        out->offers_x25519 = (embed_bool)(good && list16_contains(body + 2, blen - 2u, TLS_GROUP_X25519));
 #if PROTOCORE_ENABLE_PQC_KEX
         out->offers_x25519mlkem768 =
-            (embed_bool)(good && list16_contains(body + 2, blen - 2u, blen - 2u, TLS_GROUP_X25519MLKEM768));
+            (embed_bool)(good && list16_contains(body + 2, blen - 2u, TLS_GROUP_X25519MLKEM768));
 #endif
         break;
     case TLS_EXT_SIGNATURE_ALGORITHMS:
         good = numbers_whole(body, blen, 2u);
         out->has_signature_algorithms = EMBED_TRUE;
-        out->offers_ed25519 = (embed_bool)(good && list16_contains(body + 2, blen - 2u, blen - 2u, TLS_SIG_ED25519));
+        out->offers_ed25519 = (embed_bool)(good && list16_contains(body + 2, blen - 2u, TLS_SIG_ED25519));
         break;
     case TLS_EXT_KEY_SHARE:
         return parse_key_share(body, blen, out);
@@ -509,7 +506,7 @@ static embed_u8 missing_extension(embed_u64 seen)
     const embed_bool groups = (embed_bool)((seen >> TLS_EXT_SUPPORTED_GROUPS) & 1u);
     const embed_bool shares = (embed_bool)((seen >> TLS_EXT_KEY_SHARE) & 1u);
     const embed_bool signatures = (embed_bool)((seen >> TLS_EXT_SIGNATURE_ALGORITHMS) & 1u);
-    const embed_bool whole = psk ? modes : (embed_bool)(signatures & groups);
+    const embed_bool whole = psk ? modes : (embed_bool)(((embed_u32)signatures & (embed_u32)groups) != 0u);
     return whole && groups == shares ? 0u : TLS_ALERT_MISSING_EXTENSION;
 }
 
@@ -578,8 +575,8 @@ void protocore_tls13_msg_parse_client_hello(const embed_u8 *work)
     }
     // RFC 8446 sec 4.1.3: the server selects its suite "from the list in ClientHello.cipher_suites".
     // Thus the offer of the client must get to the caller. The parse must not step over it.
-    out->offers_aes128gcm_sha256 = list16_contains(cs, cs_len, cs_len, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
-    out->offers_aes256gcm_sha384 = list16_contains(cs, cs_len, cs_len, PROTOCORE_TLS_SUITE_AES_256_GCM_SHA384);
+    out->offers_aes128gcm_sha256 = list16_contains(cs, cs_len, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
+    out->offers_aes256gcm_sha384 = list16_contains(cs, cs_len, PROTOCORE_TLS_SUITE_AES_256_GCM_SHA384);
 
     // RFC 8446 sec 4.1.2: a message of an older version can end here. If not, the extensions are the last field, and
     // the block ends at the end of the body.

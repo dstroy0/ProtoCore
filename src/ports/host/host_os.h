@@ -96,12 +96,16 @@ extern "C"
     return (embed_i64)((mode == PROTOCORE_FILE_WRITE) ? open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600)
                                                       : open(path, O_RDONLY));
 #else
+    int flags = O_RDONLY;
     if (mode == PROTOCORE_FILE_UPDATE)
     {
-        return (embed_i64)protocore_linux_open(path, O_RDWR | O_CREAT, 0600);
+        flags = O_RDWR | O_CREAT;
     }
-    const int file = (mode == PROTOCORE_FILE_WRITE) ? protocore_linux_open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600)
-                                                    : protocore_linux_open(path, O_RDONLY, 0);
+    else if (mode == PROTOCORE_FILE_WRITE)
+    {
+        flags = O_WRONLY | O_CREAT | O_TRUNC;
+    }
+    const int file = protocore_linux_open(path, flags, 0600); // a read makes no file, and the rights have no effect
     return file < 0 ? -1 : (embed_i64)file;
 #endif
     }
@@ -149,13 +153,13 @@ extern "C"
     const off_t at = lseek((int)handle, 0, SEEK_CUR);
     const off_t end = lseek((int)handle, 0, SEEK_END);
     (void)lseek((int)handle, at, SEEK_SET);
-    return (at < 0 || end < 0) ? -1 : (embed_i64)end;
+    return (embed_i64)end;
 #else
     // The origins of the kernel: 0 is the start, 1 is the position, and 2 is the end
     const long at = protocore_linux_call(__NR_lseek, (long)handle, 0, 1, 0);
     const long end = protocore_linux_call(__NR_lseek, (long)handle, 0, 2, 0);
     (void)protocore_linux_call(__NR_lseek, (long)handle, at, 0, 0);
-    return (at < 0 || end < 0) ? -1 : (embed_i64)end;
+    return end < 0 ? -1 : (embed_i64)end;
 #endif
     }
 

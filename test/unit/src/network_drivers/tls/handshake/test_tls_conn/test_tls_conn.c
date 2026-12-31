@@ -2400,6 +2400,22 @@ void test_rfc8446_d2_a_client_with_no_tls_13_gets_protocol_version(void)
     TEST_ASSERT_EQUAL_UINT8(ALERT_PROTOCOL_VERSION, server_alert());
 }
 
+// RFC 9001 sec 8.2: "A fatal unsupported_extension alert MUST be sent by an implementation that supports this extension
+// if the extension is received when the transport is not QUIC."
+void test_rfc9001_s8_2_the_parameters_of_quic_end_a_tls_handshake(void)
+{
+    // max_idle_timeout (RFC 9000 sec 18.2), with a value of 10
+    static const embed_u8 QUIC_PARAMETERS[] = {0x00, 0x39, 0x00, 0x03, 0x01, 0x01, 0x0A};
+    embed_u8 ch[512];
+    embed_u8 rec[1024];
+    init_server();
+    embed_word ch_len =
+        build_client_hello(ch, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
+    ch_len = hello_append(ch, ch_len, QUIC_PARAMETERS, EMBED_SIZEOF(QUIC_PARAMETERS));
+    TEST_ASSERT_EQUAL_INT(-1, feed_plaintext(PROTOCORE_TLS_CT_HANDSHAKE, ch, ch_len, rec, EMBED_SIZEOF(rec)));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_EXTENSION, server_alert());
+}
+
 // RFC 7301 sec 3.1 and sec 3.2: the server compares whole names, and it reads no name past the end of the list. A
 // client with no ALPN gets no protocol, and its handshake goes on.
 void test_rfc7301_s3_2_the_server_reads_each_name_of_the_offer(void)

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SFTP version 3 wire codec (network_drivers/application/sftp/sftp.h).
@@ -184,6 +184,19 @@ void test_handle_and_data_responses(void)
                                         0x02, 0x00, 0x00, 0x00, 0x03, 0x61, 0x62, 0x63};
     TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT_D), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_D, out, n);
+
+    // With no data pointer, the octets are at their place in the answer already. The packet is the same.
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0xEEu, .bytes = PROTOCORE_SFTP_DATA_HEAD);
+    SftpV.build_data_args.data = EMBED_NULL;
+    Sftp.build_data(sftp_work);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT_D), SftpV.n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_D, out, EMBED_SIZEOF(WANT_D));
+    for (embed_word cap = PROTOCORE_SFTP_DATA_HEAD - 1u; cap < EMBED_SIZEOF(WANT_D); cap++)
+    {
+        SftpV.build_data_args.cap = cap;
+        Sftp.build_data(sftp_work);
+        TEST_ASSERT_EQUAL_size_t(0, SftpV.n); // a cut packet is no packet
+    }
 
     // A zero-length DATA string is the legal way to say "nothing read", not an omitted field.
     SftpV.build_data_args.id = 2;

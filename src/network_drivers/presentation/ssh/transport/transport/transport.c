@@ -757,7 +757,8 @@ static embed_word kexinit_list_take(SshKexinitRead *r, const embed_u8 *data, emb
         if (r->length_octets == 4u && r->left == 0u)
         {
             r->other_guess =
-                (embed_bool)(r->other_guess || r->field <= KEXINIT_FIELD_HOSTKEY); // a list with no name has no guess
+                (embed_bool)(((embed_u32)r->other_guess | (embed_u32)(r->field <= KEXINIT_FIELD_HOSTKEY)) !=
+                             0u); // a list with no name has no guess
             kexinit_field_next(r);
         }
         return 1u;

@@ -84,8 +84,9 @@ embed_u8 *protocore_ssh_rsa_span(void)
     return s_own.borrow;
 }
 
-_Static_assert(PROTOCORE_RSA_KEY_BYTES + SSH_RSA_KEY_DER_MAX <= PROTOCORE_WORK_SSH_HOST_KEY,
-               "PROTOCORE_WORK_SSH_HOST_KEY must cover the private exponent and the DER walked over it");
+EMBED_STATIC_ASSERT(
+    SSH_RSA_KEY_DER_MAX <= PROTOCORE_SECURE_WORK_SSH_KEY,
+    "PROTOCORE_SECURE_WORK_SSH_KEY is short of the DER of the host key: raise it in feature_en_error.h");
 
 // Step over the DER element at *off. Writes the value's offset and length, and advances *off past
 // the element. False if the header or the value runs past len.

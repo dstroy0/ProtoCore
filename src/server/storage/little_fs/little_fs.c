@@ -109,7 +109,7 @@ static embed_u32 time_now(void)
 }
 
 // Fill the facts of an entry. The cell has its pair.
-static void stat_fill(LittleFsEntry *entry, protocore_mnt_stat *out)
+static void stat_fill(const LittleFsEntry *entry, protocore_mnt_stat *out)
 {
     *out = (protocore_mnt_stat){.is_dir = entry->is_dir, .size = entry->size};
     if (entry->id == PROTOCORE_LITTLE_FS_NO_ID)

@@ -246,7 +246,7 @@ embed_bool protocore_little_fs_tree_after(LittleFsTree *tree, const LittleFsEntr
             (embed_bool)(bytes != 0u &&
                          EMBED_CALL(LittleFsPairs.named, LittleFsPairCfg, .cell = tree->cell, .pair = &tree->pair,
                                     .name = name, .name_len = bytes, .found = &found));
-        for (embed_u16 id = (embed_u16)(found.id + there); id < tree->pair.count;
+        for (embed_u16 id = (embed_u16)(found.id + (there ? 1u : 0u)); id < tree->pair.count;
              id++) // explicit cast: an id has 10 bits
         {
             LittleFsTag tag = {0};

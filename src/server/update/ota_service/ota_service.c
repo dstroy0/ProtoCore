@@ -105,8 +105,8 @@ static embed_bool ota_stream_begin(HttpReq *req) // NOSONAR(c:S995): the type of
 }
 
 // The data hook: write one part of the image. Only the request that owns the image writes.
-static void ota_stream_data(HttpReq *req, const embed_u8 *data,
-                            embed_word len) // NOSONAR(c:S995): the type of the hook has this parameter
+static void ota_stream_data(HttpReq *req, // NOSONAR(c:S995): the type of the hook has it
+                            const embed_u8 *data, embed_word len)
 {
     if (req == s_ota.writer && !s_ota.error && !protocore_platform_ota_write(data, len))
     {

@@ -17,10 +17,11 @@
  * can give it a captured ClientHello, and then read the flight and the derived keys.
  *
  * Profile: TLS_AES_128_GCM_SHA256, X25519 (or the X25519MLKEM768 PQ/T hybrid when PROTOCORE_ENABLE_PQC_KEX),
- * Ed25519 certificate, no PSK / 0-RTT / client authentication. A client can offer X25519MLKEM768 and send only a
- * classical key_share. The server then sends a HelloRetryRequest (RFC 8446 sec 4.1.4). The client then retries with the
- * hybrid share, and the server does not fall back to X25519. The config holds the ephemeral X25519 private key and the
- * ServerHello random. The caller draws them from its RNG, or a test fixes them.
+ * Ed25519 certificate, no PSK / 0-RTT / client authentication. A client can offer a group of the server and send no
+ * key_share for it. The server then sends one HelloRetryRequest (RFC 8446 sec 4.1.4), and the client retries with that
+ * share. A client that offers X25519MLKEM768 gets that group, and the server does not fall back to X25519. The config
+ * holds the ephemeral X25519 private key and the ServerHello random. The caller draws them from its RNG, or a test
+ * fixes them.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -92,10 +93,8 @@ typedef struct
     embed_u8 keys_work[PROTOCORE_QUIC_KEYS_BORROW]; ///< the packet-key expansion at each encryption level
 
     QtlsState state;
-    embed_u8 alert; ///< TLS alert code (RFC 8446 sec 6) when state == QTLS_FAILED
-#if PROTOCORE_ENABLE_PQC_KEX
-    embed_bool hrr_sent; ///< the server sent a HelloRetryRequest (X25519MLKEM768), and a retry ClientHello follows
-#endif
+    embed_u8 alert;           ///< TLS alert code (RFC 8446 sec 6) when state == QTLS_FAILED
+    embed_u16 hrr_group;      ///< the group of the HelloRetryRequest that the server sent, or 0 for none
     embed_bool hs_keys_ready; ///< Handshake-level keys derived (after ServerHello)
     embed_bool ap_keys_ready; ///< 1-RTT keys derived (after the server Finished)
     embed_bool complete;      ///< client Finished verified

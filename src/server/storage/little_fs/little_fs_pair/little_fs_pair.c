@@ -30,13 +30,13 @@ embed_bool protocore_little_fs_tag_apply(const embed_u8 *cell, embed_u32 tag, em
     if (type == PROTOCORE_LITTLE_FS_DELETE)
     {
         const embed_bool there = (embed_bool)(little_fs_tag_id(tag) < pair->count);
-        pair->count -= there;
+        pair->count = (embed_u16)(pair->count - (there ? 1u : 0u)); // explicit cast: a count has 10 bits
         return there;
     }
     if (type == PROTOCORE_LITTLE_FS_CREATE)
     {
         const embed_bool in_order = (embed_bool)(little_fs_tag_id(tag) <= pair->count);
-        pair->count += in_order;
+        pair->count = (embed_u16)(pair->count + (in_order ? 1u : 0u)); // explicit cast: a count has 10 bits
         return in_order;
     }
     if ((type & PROTOCORE_LITTLE_FS_GROUP) == PROTOCORE_LITTLE_FS_NAME && little_fs_tag_id(tag) >= pair->count)
@@ -67,19 +67,18 @@ static void log_walk(const LittleFsPairCfg *args)
         const embed_u32 tag = little_fs_tag_read(cell, at, before);
         const embed_u32 data = at + PROTOCORE_LITTLE_FS_TAG;
         const embed_u32 type = little_fs_tag_type(tag);
-        if ((tag & PROTOCORE_LITTLE_FS_INVALID) != 0u || data + little_fs_tag_length(tag) > size)
+        const embed_bool is_crc = (embed_bool)((type & CRC_GROUP) == PROTOCORE_LITTLE_FS_CRC);
+        // The log ends at a tag that no writer made, and at a commit with no good CRC
+        if ((tag & PROTOCORE_LITTLE_FS_INVALID) != 0u || data + little_fs_tag_length(tag) > size ||
+            (is_crc && (little_fs_tag_length(tag) < PROTOCORE_LITTLE_FS_CRC_BYTES ||
+                        little_fs_crc(cell + start, data - start) != little_fs_number_read(cell, data))))
         {
             break;
         }
         before = tag;
         at = data + little_fs_tag_length(tag);
-        if ((type & CRC_GROUP) == PROTOCORE_LITTLE_FS_CRC)
+        if (is_crc)
         {
-            if (little_fs_tag_length(tag) < PROTOCORE_LITTLE_FS_CRC_BYTES ||
-                little_fs_crc(cell + start, data - start) != little_fs_number_read(cell, data))
-            {
-                break;
-            }
             // A commit that lost its power has no good CRC, and its octets mean nothing. This one is whole, and it is
             // bad.
             if (!sound)
@@ -136,7 +135,7 @@ embed_bool protocore_little_fs_pair_fetch(const LittleFsPairCfg *args)
     const embed_bool newer = (embed_bool)((embed_i32)(little_fs_number_read(args->cell, 0u) - revision) > 0);
     for (embed_u32 turn = 0u; turn < 2u; turn++)
     {
-        const embed_bool second = (embed_bool)(newer ^ turn); // explicit cast: both are 0 or 1
+        const embed_bool second = turn == 0u ? newer : (embed_bool)!newer;
         *args->pair = (LittleFsPair){
             .block = {second ? args->second : args->first, second ? args->first : args->second},
             .tail = {PROTOCORE_LITTLE_FS_NO_BLOCK, PROTOCORE_LITTLE_FS_NO_BLOCK},

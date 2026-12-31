@@ -628,7 +628,8 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     mmgr_buf_zero(ecdhe, EMBED_SIZEOF(ecdhe)); // every epoch-2 and epoch-3 key derives from these 32 bytes
     DtlsRecord.keys_derive(work, &c->ep2_srv, DTLS_CIPHER_AES_128_GCM_SHA256, 2, c->ks.s + TLS13_KS_SERVER_HS);
     DtlsRecord.keys_derive(work, &c->ep2_cli, DTLS_CIPHER_AES_128_GCM_SHA256, 2, c->ks.s + TLS13_KS_CLIENT_HS);
-    c->ep2_ready = (embed_bool)(c->ep2_srv.ready && c->ep2_cli.ready);
+    // Explicit casts: each flag is 0 or 1, and the word of them all has no branch
+    c->ep2_ready = (embed_bool)(((embed_u32)c->ep2_srv.ready & (embed_u32)c->ep2_cli.ready) != 0u);
 
     // Raw Public Key negotiation (RFC 7250). If the client offered server_certificate_type = RawPublicKey, answer with
     // that type in EncryptedExtensions. Then send our Ed25519 SubjectPublicKeyInfo as the Certificate, in place of the
@@ -730,7 +731,8 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     c->read_epoch = DTLS_EPOCH_APP;
     DtlsRecord.keys_derive(work, &c->app_read[DTLS_EPOCH_APP & 1u].keys, DTLS_CIPHER_AES_128_GCM_SHA256, DTLS_EPOCH_APP,
                            c->ks.s + TLS13_KS_CLIENT_AP);
-    c->app_ready = (embed_bool)(c->ep2_ready && c->app_write.ready && c->app_read[DTLS_EPOCH_APP & 1u].keys.ready);
+    c->app_ready = (embed_bool)(((embed_u32)c->ep2_ready & (embed_u32)c->app_write.ready &
+                                 (embed_u32)c->app_read[DTLS_EPOCH_APP & 1u].keys.ready) != 0u);
     if (!c->app_ready)
     {
         return fail(c, ALERT_INTERNAL_ERROR); // the pool had no room for a derivation
@@ -812,12 +814,14 @@ static int drive_handshake(const embed_u8 *work, DtlsConn *c, const embed_u8 *pa
         {
             // The client sends its Finished again when the ACK of it did not arrive (RFC 9147 sec 5.8.3). Another
             // message in its place is an error of the client, because the record has protection.
-            const embed_bool again = (embed_bool)(hh.msg_seq == c->next_recv_msg_seq);
-            if (again && hh.msg_type != TLS_HS_FINISHED)
+            if (hh.msg_seq == c->next_recv_msg_seq)
             {
-                return fail(c, ALERT_UNEXPECTED_MESSAGE);
+                if (hh.msg_type != TLS_HS_FINISHED)
+                {
+                    return fail(c, ALERT_UNEXPECTED_MESSAGE);
+                }
+                c->hs_ack_sent = EMBED_FALSE;
             }
-            c->hs_ack_sent = (embed_bool)(c->hs_ack_sent && !again);
             continue;
         }
         // The cookie exchange needs no state. Thus the first ClientHello and the second one can each start a handshake.
@@ -1274,7 +1278,7 @@ static void post_ack_take(const embed_u8 *work, DtlsConn *c, const embed_u8 *bod
             if (number.epoch == c->app_write.epoch && number.seq == c->post_seq[copy])
             {
                 found = EMBED_TRUE;
-                c->probe_acked = (embed_bool)(c->probe_acked || ((c->probe_copies >> copy) & 1u) != 0u);
+                c->probe_acked = (embed_bool)(((embed_u32)c->probe_acked | ((c->probe_copies >> copy) & 1u)) != 0u);
             }
         }
     }

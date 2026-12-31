@@ -227,8 +227,8 @@ embed_bool protocore_little_fs_commit_rewrite(const LittleFsCommitCfg *args)
     files_put(args, &end);
     if (commit->pair->tail[0] != PROTOCORE_LITTLE_FS_NO_BLOCK)
     {
-        const embed_u32 tag = little_fs_tag(PROTOCORE_LITTLE_FS_TAIL + commit->pair->split, PROTOCORE_LITTLE_FS_NO_ID,
-                                            PROTOCORE_LITTLE_FS_PAIR_BYTES);
+        const embed_u32 tag = little_fs_tag(PROTOCORE_LITTLE_FS_TAIL + (commit->pair->split ? 1u : 0u),
+                                            PROTOCORE_LITTLE_FS_NO_ID, PROTOCORE_LITTLE_FS_PAIR_BYTES);
         const embed_u32 data = end.at + PROTOCORE_LITTLE_FS_TAG;
         if (data + PROTOCORE_LITTLE_FS_PAIR_BYTES > end.limit)
         {

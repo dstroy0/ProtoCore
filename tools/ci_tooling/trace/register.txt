@@ -184,11 +184,25 @@ src/network_drivers/presentation/http/http2/h2_frame/h2_frame.c:h2_parse_setting
 src/network_drivers/presentation/http/http2/h2_frame/h2_frame.c:rd32 b241d8a2dd9e 73810489f72a
 src/network_drivers/presentation/http/http2/h2_server/h2_server.c:data 41991e8d44c6 2917c644819a
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:drop_copies 9ba9d003113f -
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:parse_packet_header 73957f5360ad 9b4256668ad8
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:parse_packet_header 73957f5360ad 9e9674004ab3
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:pn_forget 331a24c5d3d8 -
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:pn_streams_from ed8dcafffc52 -
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:skip_initial_token 90c5e53d5da6 9b4256668ad8
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:skip_initial_token 90c5e53d5da6 9e9674004ab3
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:taken 6af5771f46b0 -
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:client_keys_next ceabb9696ec8 5afece10732e
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:client_params_ok aa289c783036 5afece10732e
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:fail c4f1c39da680 5afece10732e
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:group_wanted 69c863742e15 5afece10732e
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:ks_bind 00e17629360b 5afece10732e
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:ks_finished 90e35cd9e677 5afece10732e
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:process_client_hello 5ae4174e6903 5afece10732e
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:send_hello_retry af154111e023 5afece10732e
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:share_there aafcfcb0c351 5afece10732e
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:snapshot_hash f722b0b4a9a2 5afece10732e
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:take_message 16374ff82ade 5afece10732e
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:take_or_fail 14e1b4df3737 5afece10732e
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:transcript_add fa0b54212ec7 5afece10732e
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:transcript_start 434f1b9d8ea8 5afece10732e
 src/network_drivers/presentation/http/http_parser/http_parser.c:body_end 71f00f58c4cc 873870c6d3cb
 src/network_drivers/presentation/http/http_parser/http_parser.c:body_store 0cea27b11011 873870c6d3cb
 src/network_drivers/presentation/http/http_parser/http_parser.c:body_stream_byte f7828a8d12dd 873870c6d3cb
@@ -252,7 +266,7 @@ src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_rese
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_send 5ee49df7ccf1 e3ef55877a94
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:fragment_count dfe7bfe93835 e46b92bdb81f
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:fragment_room c1aabd52d52e e46b92bdb81f
-src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:handle_client_hello 57bd2afb9f96 5b21e4a706cb
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:handle_client_hello 525577207f1a 5b21e4a706cb
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:hello_read b52e24c4e36d 5b21e4a706cb
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:hello_retry 03bcc679be94 5b21e4a706cb
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:post_begin 86fde0ce2f6c b665c8401d2e
@@ -288,30 +302,30 @@ src/network_drivers/tls/handshake/handshake.c:transcript_add 6018b767b53d 6b706c
 src/network_drivers/tls/tls.c:same_name ed50f9f66869 f4299524229b
 src/network_drivers/tls/tls.c:tls_chain_is_good 850b363a3fbe f4299524229b
 src/network_drivers/tls/tls13_msg/tls13_msg.c:der_certificate_length 96ae8d555787 f4299524229b
-src/network_drivers/tls/tls13_msg/tls13_msg.c:list16_contains 87471b0b5a80 5c0fb15c1cf3
+src/network_drivers/tls/tls13_msg/tls13_msg.c:list16_contains fa86ee405e8d 5c0fb15c1cf3
 src/network_drivers/tls/tls13_msg/tls13_msg.c:list_whole 7c14615c63f1 5c0fb15c1cf3
-src/network_drivers/tls/tls13_msg/tls13_msg.c:missing_extension cba4785550e5 6d38cbe44cd0
+src/network_drivers/tls/tls13_msg/tls13_msg.c:missing_extension c75432bf68d0 6d38cbe44cd0
 src/network_drivers/tls/tls13_msg/tls13_msg.c:numbers_whole 099e63a20487 5c0fb15c1cf3
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_alpn f8768880ce63 5c0fb15c1cf3
-src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_extension e2a47b6dc142 5c0fb15c1cf3
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_extension 5f214695ea55 5c0fb15c1cf3
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_key_share e5adb047bfe5 5c0fb15c1cf3
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_pre_shared_key a933d3cd878b 5c0fb15c1cf3
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_server_name 2fab27c2aff1 5c0fb15c1cf3
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_certificate 220aab0cf55c f4299524229b
-src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_client_hello 8129edb9e4a4 39539ffd3e1a
-src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_client_hello 80a164b7a208 5c0fb15c1cf3
+src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_client_hello 8129edb9e4a4 af09bb96ee93
+src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_client_hello 3becc742efcc 5c0fb15c1cf3
 src/network_drivers/tls/tls13_msg/tls13_msg.c:r_extension 46a767e5283c 5c0fb15c1cf3
 src/network_drivers/tls/tls13_msg/tls13_msg.c:r_take 94e94a61bbe8 5c0fb15c1cf3
 src/network_drivers/tls/tls13_msg/tls13_msg.c:r_u16 9cfc52969e39 5c0fb15c1cf3
 src/network_drivers/tls/tls13_msg/tls13_msg.c:r_u24 cb97d1444061 5c0fb15c1cf3
 src/network_drivers/tls/tls13_msg/tls13_msg.c:r_u8 1afacd759995 5c0fb15c1cf3
-src/network_drivers/tls/tls13_msg/tls13_msg.c:w_bytes f4a6abb4b24a ca6844521dd0
-src/network_drivers/tls/tls13_msg/tls13_msg.c:w_mark e9e8b55ecd95 ca6844521dd0
-src/network_drivers/tls/tls13_msg/tls13_msg.c:w_patch16 620405176296 39539ffd3e1a
-src/network_drivers/tls/tls13_msg/tls13_msg.c:w_patch24 6c9d59d84cd8 ca6844521dd0
-src/network_drivers/tls/tls13_msg/tls13_msg.c:w_u16 eb39fe323f73 ca6844521dd0
+src/network_drivers/tls/tls13_msg/tls13_msg.c:w_bytes f4a6abb4b24a ac428b54291b
+src/network_drivers/tls/tls13_msg/tls13_msg.c:w_mark e9e8b55ecd95 ac428b54291b
+src/network_drivers/tls/tls13_msg/tls13_msg.c:w_patch16 620405176296 af09bb96ee93
+src/network_drivers/tls/tls13_msg/tls13_msg.c:w_patch24 6c9d59d84cd8 ac428b54291b
+src/network_drivers/tls/tls13_msg/tls13_msg.c:w_u16 eb39fe323f73 ac428b54291b
 src/network_drivers/tls/tls13_msg/tls13_msg.c:w_u24 dc67fd802ad8 f4299524229b
-src/network_drivers/tls/tls13_msg/tls13_msg.c:w_u8 39121a9b9d78 ca6844521dd0
+src/network_drivers/tls/tls13_msg/tls13_msg.c:w_u8 39121a9b9d78 ac428b54291b
 src/network_drivers/tls/tls_client/tls_client.c:flight_send eea5e6230ba9 b9df7ee38303
 src/network_drivers/tls/tls_client/tls_client.c:keys_wipe 242f9317d18a b9df7ee38303
 src/network_drivers/tls/tls_client/tls_client.c:layer_end b1c11dbe625d b9df7ee38303
@@ -3940,6 +3954,7 @@ test_little_fs.test_a_gap_reads_as_zero
 test_little_fs.test_a_mount_with_no_room_is_not_blank
 test_little_fs.test_a_name_that_does_not_fit_the_buffer_ends_the_list
 test_little_fs.test_a_partition_of_the_library
+test_little_fs.test_a_path_that_is_no_image
 test_little_fs.test_a_program_that_is_larger_than_the_buffer
 test_little_fs.test_a_write_in_the_middle_keeps_the_rest
 test_little_fs.test_an_image_file
@@ -5564,6 +5579,7 @@ test_quic_tls.test_pqc_a_second_hello_with_no_hybrid_share_fails
 test_quic_tls.test_pqc_a_wrong_hybrid_share
 test_quic_tls.test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends
 test_quic_tls.test_pqc_the_hybrid_takes_its_own_x25519_key
+test_quic_tls.test_rfc8446_s4_1_4_a_client_that_strays_from_the_retry_request_fails
 test_quic_tls.test_rfc8446_server_flight_order
 test_quic_tls.test_rfc8446_server_hello_fields
 test_quic_tls.test_rfc9001_peer_transport_parameters
@@ -7170,6 +7186,7 @@ test_tls13_msg.test_certificate_parse_refuses_a_body_that_ends_in_a_field
 test_tls13_msg.test_client_hello_echoes_a_cookie
 test_tls13_msg.test_client_hello_offers_the_alpn_it_was_given
 test_tls13_msg.test_client_hello_parse_refuses_a_body_that_ends_in_a_field
+test_tls13_msg.test_client_hello_parse_refuses_a_second_compression_method
 test_tls13_msg.test_client_hello_parse_refuses_an_extension_with_a_bad_body
 test_tls13_msg.test_client_hello_parse_refuses_extensions_that_do_not_end_the_body
 test_tls13_msg.test_client_hello_refuses_a_short_buffer
@@ -15024,7 +15041,6 @@ RFC8446-4-MUST-1 83c0f1dd
 RFC8446-4-MUST-2 bd9055ac
 RFC8446-4.1.1-MUST-1 d158e782
 RFC8446-4.1.1-MUST-2 062a3711
-RFC8446-4.1.1-MUST-3 a3df5080
 RFC8446-4.1.1-MUST-4 38a2804f
 RFC8446-4.1.2-MUST-1 96845899
 RFC8446-4.1.2-MUST-2 bbe92213

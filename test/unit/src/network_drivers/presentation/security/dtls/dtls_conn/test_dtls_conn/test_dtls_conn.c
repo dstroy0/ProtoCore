@@ -2981,6 +2981,33 @@ void test_a_client_hello_that_the_server_cannot_take(void)
     assert_alert(&g_dtls, 43);
 }
 
+// RFC 9001 sec 8.2: "A fatal unsupported_extension alert MUST be sent by an implementation that supports this extension
+// if the extension is received when the transport is not QUIC."
+void test_rfc9001_s8_2_the_parameters_of_quic_end_a_dtls_handshake(void)
+{
+    // max_idle_timeout (RFC 9000 sec 18.2), with a value of 10
+    static const embed_u8 QUIC_PARAMETERS[] = {0x00, 0x39, 0x00, 0x03, 0x01, 0x01, 0x0A};
+    const embed_word extensions_at = 46u; // behind the header of 4 octets, and 42 octets of the body
+    embed_u8 client_pub[32];
+    embed_u8 server_ed_pub[32];
+    embed_u8 out[2048];
+    embed_u8 hello[256];
+    DtlsServerConfig cfg;
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
+    server_cfg(&cfg, server_ed_pub);
+    embed_word length = build_client_hello(hello, client_pub);
+    TEST_ASSERT_EQUAL_HEX8(length - extensions_at - 2u, hello[extensions_at + 1u]);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hello + length, .src = QUIC_PARAMETERS,
+               .bytes = EMBED_SIZEOF(QUIC_PARAMETERS));
+    length += EMBED_SIZEOF(QUIC_PARAMETERS);
+    // Explicit casts: the hello has less than 256 octets
+    hello[extensions_at + 1u] = (embed_u8)(length - extensions_at - 2u);
+    hello[3] = (embed_u8)(length - 4u);
+    TEST_ASSERT_EQUAL_INT(-1, message_to_new_server(&g_dtls, &cfg, hello, length, 0u, out, EMBED_SIZEOF(out)));
+    assert_alert(&g_dtls, 110);
+}
+
 // RFC 9147 sec 4.5.2: the server discards a record that is not whole, and the association stays.
 void test_a_plaintext_record_that_ends_early(void)
 {

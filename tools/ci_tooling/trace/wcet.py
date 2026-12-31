@@ -528,7 +528,7 @@ class Costs:
 
 HEAD = re.compile(r"^([0-9a-f]+) <([^>]+)>:\s*$")
 PLACE = re.compile(r"^; ((?:[A-Za-z]:)?/.*):(\d+)(?: \(discriminator \d+\))?\s*$")
-CODE = re.compile(r"^\s*([0-9a-f]+):\s+(\S+)(.*)$")
+CODE = re.compile(r"^\s{0,99}([0-9a-f]{1,16}):\s{1,99}(\S{1,99})(.*)")
 RELOC = re.compile(r"^\s*([0-9a-f]+):\s+R_X86_64_(\S+)\s+(\S+?)(?:([+-])(0x[0-9a-f]+))?\s*$")
 WHERE = re.compile(r"(?:0x)?([0-9a-f]{1,16})(?:\s{1,9}<([^>+]{1,999})(?:\+0x[0-9a-f]{1,16})?>)?$")
 STOPS = ("ud2", "hlt", "int3")

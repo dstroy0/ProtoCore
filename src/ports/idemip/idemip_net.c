@@ -2823,13 +2823,14 @@ void protocore_net_pass(void)
 embed_u32 protocore_net_pass_wait(void)
 {
     struct IdemipNetStorage *const n = s_net;
-    if (n == EMBED_NULL || !n->started)
+    if (n == EMBED_NULL)
     {
         return PROTOCORE_NET_PASS_TICKS;
     }
-    TickIo *const ti = IDEMIP_TICK_IO(n->u.tick);
+    const TickIo *const ti = IDEMIP_TICK_IO(n->u.tick);
     Tick.wait(n->u.tick);
-    if (ti->status != IDEMIP_OK || ti->until_ms >= PROTOCORE_NET_PASS_TICKS)
+    // A unit that does not run gives IDEMIP_TIMEOUT_FOREVER, and that is above the limit too
+    if (ti->until_ms >= PROTOCORE_NET_PASS_TICKS)
     {
         return PROTOCORE_NET_PASS_TICKS;
     }
