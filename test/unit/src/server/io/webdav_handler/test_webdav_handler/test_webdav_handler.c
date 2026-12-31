@@ -1670,7 +1670,7 @@ void test_put_stream_error_latches_for_later_chunks()
     protocore_mnt_stat hst;
     if (flash_mock()->stat("/dav/huge.txt", &hst))
     {
-        TEST_ASSERT_LESS_OR_EQUAL_UINT64((embed_u64)(PROTOCORE_FLASH_FS_SECTOR * FLASH_MOCK_SECTORS), hst.size);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT64((embed_u64)(FLASH_MOCK_BLOCK * FLASH_MOCK_BLOCKS), hst.size);
         TEST_ASSERT_LESS_THAN_UINT64((embed_u64)EMBED_SIZEOF(big), hst.size);
     }
 }

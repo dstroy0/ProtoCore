@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The traceability matrix of ProtoCore: each clause of an RFC to its code and its test, and each test to its clause.
 
@@ -43,7 +43,7 @@ RFC_TEXTS = (("docs", "learn", "rfc", "text"), ("deps", "idemIP", "docs", "learn
 NIST_TEXTS = ("deps", "idemIP", "docs", "learn", "NIST")
 SOURCES = ("src", "test/unit", "test/env")
 FORWARDS = "src/ports/arduino"
-RFC_NAME = re.compile(r"^rfc0*(\d+)\.txt$")
+RFC_NAME = re.compile(r"^rfc0*([1-9]\d*)\.txt$")
 
 # The headings that section_names of idemIP does not read, each one as its document prints it. A heading stands here
 # only while that reader does not find it. The gate reports an entry that has no more use.

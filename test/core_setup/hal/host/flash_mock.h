@@ -4,8 +4,8 @@
 // The filesystem of the device, on a flash in RAM.
 //
 // A test that walks a tree needs a real one: real directories, a real order, and a store that can be full. This header
-// gives the filesystem of server/storage/flash_fs three calls over an array. Thus the code of the device answers on the
-// host.
+// gives the filesystem of server/storage/little_fs three calls over an array. Thus the code of the device answers on
+// the host.
 //
 // A test causes a failure as the device has it, and no call has a mark for it. A flash that takes no program makes a
 // write fail. Handles that are all open make the next open fail.
@@ -15,17 +15,18 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include "server/storage/flash_fs/flash_fs.h"
+#include "server/storage/little_fs/little_fs.h"
 
-#define FLASH_MOCK_SECTORS 96u
+#define FLASH_MOCK_BLOCK 4096u
+#define FLASH_MOCK_BLOCKS 96u
 #define FLASH_MOCK_NO_FAILURE (-1)
 
 typedef struct
 {
-    embed_u8 cell[FLASH_MOCK_SECTORS * PROTOCORE_FLASH_FS_SECTOR];
+    embed_u8 cell[FLASH_MOCK_BLOCKS * FLASH_MOCK_BLOCK];
     int programs_left;                   ///< the programs that still work, or FLASH_MOCK_NO_FAILURE
     int handles[PROTOCORE_MNT_MAX_OPEN]; ///< the ones that a test keeps open
-    FlashFsDevice device;
+    LittleFsDevice device;
     embed_u32 time; ///< the time for the next change, or 0 where the device has no clock
 } FlashMock;
 static FlashMock g_flash_mock;
@@ -35,14 +36,14 @@ static inline embed_u32 flash_mock_time(void)
     return g_flash_mock.time;
 }
 
-static inline embed_bool flash_mock_read(void *ctx, embed_u32 at, void *dst, embed_word bytes)
+static inline embed_bool flash_mock_read(void *ctx, embed_u32 block, embed_u32 at, void *dst, embed_word bytes)
 {
     const FlashMock *const mock = (const FlashMock *)ctx;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = mock->cell + at, .bytes = bytes);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = mock->cell + block * FLASH_MOCK_BLOCK + at, .bytes = bytes);
     return EMBED_TRUE;
 }
 
-static inline embed_bool flash_mock_program(void *ctx, embed_u32 at, const void *src, embed_word bytes)
+static inline embed_bool flash_mock_program(void *ctx, embed_u32 block, embed_u32 at, const void *src, embed_word bytes)
 {
     FlashMock *const mock = (FlashMock *)ctx;
     const embed_u8 *const from = (const embed_u8 *)src;
@@ -56,42 +57,45 @@ static inline embed_bool flash_mock_program(void *ctx, embed_u32 at, const void 
     }
     for (embed_word i = 0u; i < bytes; i++)
     {
-        mock->cell[at + i] &= from[i]; // a program of a NOR flash clears bits, and it sets none
+        mock->cell[block * FLASH_MOCK_BLOCK + at + i] &=
+            from[i]; // a program of a NOR flash clears bits, and it sets none
     }
     return EMBED_TRUE;
 }
 
-static inline embed_bool flash_mock_erase(void *ctx, embed_u32 at)
+static inline embed_bool flash_mock_erase(void *ctx, embed_u32 block)
 {
     FlashMock *const mock = (FlashMock *)ctx;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = mock->cell + at, .val = 0xFFu, .bytes = PROTOCORE_FLASH_FS_SECTOR);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = mock->cell + block * FLASH_MOCK_BLOCK, .val = 0xFFu,
+               .bytes = FLASH_MOCK_BLOCK);
     return EMBED_TRUE;
 }
 
 /** @brief The mount backend of the device. */
 static inline const protocore_mnt_backend *flash_mock(void)
 {
-    return FlashFsV.backend;
+    return LittleFsV.backend;
 }
 
 /** @brief Make an empty filesystem, and close each handle of the case before. */
 static inline void flash_mock_format(void)
 {
     g_flash_mock.programs_left = FLASH_MOCK_NO_FAILURE;
-    g_flash_mock.device = (FlashFsDevice){.read = flash_mock_read,
-                                          .program = flash_mock_program,
-                                          .erase = flash_mock_erase,
-                                          .ctx = &g_flash_mock,
-                                          .sectors = FLASH_MOCK_SECTORS,
-                                          .unit = 1u};
+    g_flash_mock.device = (LittleFsDevice){.read = flash_mock_read,
+                                           .program = flash_mock_program,
+                                           .erase = flash_mock_erase,
+                                           .ctx = &g_flash_mock,
+                                           .block_size = FLASH_MOCK_BLOCK,
+                                           .block_count = FLASH_MOCK_BLOCKS,
+                                           .program_size = 128u};
     for (int i = 0; i < PROTOCORE_MNT_MAX_OPEN; i++)
     {
         g_flash_mock.handles[i] = -1;
     }
-    FlashFsV.args.device = &g_flash_mock.device;
+    LittleFsV.args.device = &g_flash_mock.device;
     g_flash_mock.time = 0u;
-    FlashFsV.args.unix_time = flash_mock_time;
-    FlashFs.format(EMBED_NULL);
+    LittleFsV.args.unix_time = flash_mock_time;
+    LittleFs.format(EMBED_NULL);
 }
 
 /** @brief Make a directory. One that exists is good also. */

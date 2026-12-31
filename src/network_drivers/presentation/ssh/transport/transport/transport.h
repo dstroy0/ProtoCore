@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -343,7 +343,7 @@ void protocore_ssh_transport_begin_rekey(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `SshTransport.recv_ident(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const SshTransportNs SshTransport __attribute__((unused)) = {
+static const SshTransportNs SshTransport EMBED_UNUSED = {
     .recv_ident = protocore_ssh_transport_recv_ident,
     .send_ident = protocore_ssh_transport_send_ident,
     .kexinit_build = protocore_ssh_transport_kexinit_build,

@@ -15,7 +15,7 @@
  *
  * NOTE: optional services are gated by a compile flag the *library* sources must
  * also see; for PlatformIO enable it for the whole build, e.g.:
- *     build_flags = -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DPROTOCORE_ENABLE_UPLOAD=1
+ *     build_flags = -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_LITTLE_FS=1 -DPROTOCORE_ENABLE_UPLOAD=1
  * (Arduino IDE: they are already set for you in the build_opt.h beside this sketch. Thus it builds as-is.) The upload
  * sink shares the parser streaming hook with OTA - enable one or the other, not both.
  *
@@ -27,13 +27,13 @@
 
 #define PROTOCORE_ENABLE_UPLOAD 1
 #define PROTOCORE_ENABLE_MNT 1
-#define PROTOCORE_ENABLE_FLASH_FS 1
+#define PROTOCORE_ENABLE_LITTLE_FS 1
 #define PROTOCORE_ENABLE_FILE_SERVING 1
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/application/upload_service/upload_service.h"
-#include "ports/esp/esp_flash_fs.h"
+#include "server/storage/little_fs/little_fs.h"
 #include "server/storage/mnt/mnt.h"            // Mnt.mount
 #include "network_drivers/application/file_serving/file_serving.h"
 
@@ -52,7 +52,7 @@ void setup()
 {
     Serial.begin(115200);
 
-    store = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE); // a partition with no filesystem gets a new one
+    store = protocore_little_fs_begin("spiffs", EMBED_FALSE); // an empty partition gets a new filesystem
     if (store == EMBED_NULL)
     {
         Serial.println("no data partition with the name spiffs");

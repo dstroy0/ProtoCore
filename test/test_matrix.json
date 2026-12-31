@@ -106,11 +106,19 @@
         "-DPROTOCORE_ENABLE_WEBSOCKET=1",
         "-DPROTOCORE_ENABLE_SSE=1",
         "-DPROTOCORE_ENABLE_MNT=1",
-        "-DPROTOCORE_ENABLE_FLASH_FS=1"
+        "-DPROTOCORE_ENABLE_LITTLE_FS=1"
       ],
       "src": [
         "+<server/io/http_clock/http_clock.c>",
-        "+<server/storage/flash_fs/flash_fs.c>"
+        "+<server/storage/little_fs/little_fs.c>",
+        "+<server/storage/little_fs/little_fs_commit/little_fs_commit.c>",
+        "+<server/storage/little_fs/little_fs_file/little_fs_file.c>",
+        "+<server/storage/little_fs/little_fs_list/little_fs_list.c>",
+        "+<server/storage/little_fs/little_fs_pair/little_fs_pair.c>",
+        "+<server/storage/little_fs/little_fs_store/little_fs_store.c>",
+        "+<server/storage/little_fs/little_fs_tree/little_fs_tree.c>",
+        "+<shared/crc/crc.c>",
+        "+<ports/host/host_little_fs.c>"
       ]
     },
     "native_atc": {
@@ -3387,21 +3395,48 @@
       ]
     },
     
-    "native_flash_fs": {
-      "desc": "The filesystem for NOR flash (server/storage/flash_fs) on a model of such a flash. The power goes off at each program and each erase, and each time the files are those before the change or after it.",
+    "native_little_fs": {
+      "desc": "A LittleFS partition as a mount backend (server/storage/little_fs) on a model of a NOR flash. The power goes off at each program and each erase, and each time the files are those before the change or after it. A partition of the LittleFS library, version 2.11.3, mounts with its files.",
       "flags": [
         "-DPROTOCORE_ENABLE_MNT=1",
-        "-DPROTOCORE_ENABLE_FLASH_FS=1",
-        "-DPROTOCORE_FLASH_FS_FILES=16u",
-        "-DPROTOCORE_FLASH_FS_LOG_SECTORS=1u",
-        "-DPROTOCORE_FLASH_FS_SECTORS=96u",
-        "-DPROTOCORE_FLASH_FS_NAME_MAX=48u"
+        "-DPROTOCORE_ENABLE_LITTLE_FS=1"
       ],
       "src": [
-        "+<server/storage/flash_fs/flash_fs.c>"
+        "+<server/storage/little_fs/little_fs.c>",
+        "+<server/storage/little_fs/little_fs_commit/little_fs_commit.c>",
+        "+<server/storage/little_fs/little_fs_file/little_fs_file.c>",
+        "+<server/storage/little_fs/little_fs_list/little_fs_list.c>",
+        "+<server/storage/little_fs/little_fs_pair/little_fs_pair.c>",
+        "+<server/storage/little_fs/little_fs_store/little_fs_store.c>",
+        "+<server/storage/little_fs/little_fs_tree/little_fs_tree.c>",
+        "+<ports/host/host_little_fs.c>",
+        "+<shared/crc/crc.c>"
       ],
       "tests": [
-        "unit/src/server/storage/flash_fs/test_flash_fs"
+        "unit/src/server/storage/little_fs/test_little_fs"
+      ]
+    },
+    "native_little_fs_wear": {
+      "desc": "The same filesystem on a small flash, where a pair goes to new blocks after 7 rewrites. For each change, the power goes off at each step and again in the repair, and single reads fail. The files are those before the change or after it, and no block is lost.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_MNT=1",
+        "-DPROTOCORE_ENABLE_LITTLE_FS=1",
+        "-DPROTOCORE_LITTLE_FS_CYCLES=7u",
+        "-DPROTOCORE_MNT_MAX_OPEN=12"
+      ],
+      "src": [
+        "+<server/storage/little_fs/little_fs.c>",
+        "+<server/storage/little_fs/little_fs_commit/little_fs_commit.c>",
+        "+<server/storage/little_fs/little_fs_file/little_fs_file.c>",
+        "+<server/storage/little_fs/little_fs_list/little_fs_list.c>",
+        "+<server/storage/little_fs/little_fs_pair/little_fs_pair.c>",
+        "+<server/storage/little_fs/little_fs_store/little_fs_store.c>",
+        "+<server/storage/little_fs/little_fs_tree/little_fs_tree.c>",
+        "+<ports/host/host_little_fs.c>",
+        "+<shared/crc/crc.c>"
+      ],
+      "tests": [
+        "unit/src/server/storage/little_fs/test_little_fs_wear"
       ]
     },
     
@@ -4981,7 +5016,7 @@
         "-DPROTOCORE_ENABLE_DNS=1",
         "-DPROTOCORE_ENABLE_TCP=1",
         "-DPROTOCORE_ENABLE_MNT=1",
-        "-DPROTOCORE_ENABLE_FLASH_FS=1"
+        "-DPROTOCORE_ENABLE_LITTLE_FS=1"
       ],
       "src": [
         "+<shared/ip/ip.c>",
@@ -5033,7 +5068,15 @@
         "+<test/core_setup/hal/host/host_peer_conn.c>",
         "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>",
-        "+<server/storage/flash_fs/flash_fs.c>"
+        "+<server/storage/little_fs/little_fs.c>",
+        "+<server/storage/little_fs/little_fs_commit/little_fs_commit.c>",
+        "+<server/storage/little_fs/little_fs_file/little_fs_file.c>",
+        "+<server/storage/little_fs/little_fs_list/little_fs_list.c>",
+        "+<server/storage/little_fs/little_fs_pair/little_fs_pair.c>",
+        "+<server/storage/little_fs/little_fs_store/little_fs_store.c>",
+        "+<server/storage/little_fs/little_fs_tree/little_fs_tree.c>",
+        "+<shared/crc/crc.c>",
+        "+<ports/host/host_little_fs.c>"
       ],
       "tests": [
         "env/server/test_range"
@@ -9196,7 +9239,7 @@
         "-DMAX_VAL_LEN=64",
         "-DRX_BUF_SIZE=8192",
         "-DPROTOCORE_ENABLE_MNT=1",
-        "-DPROTOCORE_ENABLE_FLASH_FS=1",
+        "-DPROTOCORE_ENABLE_LITTLE_FS=1",
         "-DPROTOCORE_MNT_MAX_OPEN=8"
       ],
       "src": [
@@ -9253,7 +9296,15 @@
         "+<test/core_setup/hal/host/host_peer_conn.c>",
         "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>",
-        "+<server/storage/flash_fs/flash_fs.c>"
+        "+<server/storage/little_fs/little_fs.c>",
+        "+<server/storage/little_fs/little_fs_commit/little_fs_commit.c>",
+        "+<server/storage/little_fs/little_fs_file/little_fs_file.c>",
+        "+<server/storage/little_fs/little_fs_list/little_fs_list.c>",
+        "+<server/storage/little_fs/little_fs_pair/little_fs_pair.c>",
+        "+<server/storage/little_fs/little_fs_store/little_fs_store.c>",
+        "+<server/storage/little_fs/little_fs_tree/little_fs_tree.c>",
+        "+<shared/crc/crc.c>",
+        "+<ports/host/host_little_fs.c>"
       ],
       "tests": [
         "unit/src/server/io/webdav_handler/test_webdav_handler"

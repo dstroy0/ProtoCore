@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -230,7 +230,7 @@ void protocore_iolink_verify(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Iolink.mc(work)` resolves to a named function and
 // becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
 // included.
-static const IolinkNs Iolink __attribute__((unused)) = {
+static const IolinkNs Iolink EMBED_UNUSED = {
     .mc = protocore_iolink_mc,
     .mc_is_read = protocore_iolink_mc_is_read,
     .mc_channel = protocore_iolink_mc_channel,

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the shared parameterized CRC engine (shared/crc/crc.h).
@@ -83,6 +83,7 @@ void test_catalogue_check_values(void)
     TEST_ASSERT_EQUAL_HEX32(0xEA82u, check_of(&PROTOCORE_CRC16_DNP));
     TEST_ASSERT_EQUAL_HEX32(0x21CF02u, check_of(&PROTOCORE_CRC24_OPENPGP));
     TEST_ASSERT_EQUAL_HEX32(0xCBF43926u, check_of(&PROTOCORE_CRC32_ISO_HDLC));
+    TEST_ASSERT_EQUAL_HEX32(0x340BC6D9u, check_of(&PROTOCORE_CRC32_JAMCRC));
     TEST_ASSERT_EQUAL_HEX32(0xFC891918u, check_of(&PROTOCORE_CRC32_BZIP2));
 }
 

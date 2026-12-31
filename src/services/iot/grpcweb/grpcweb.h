@@ -183,7 +183,7 @@ void protocore_grpc_web_trailers_message(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `GrpcWeb.frame(work)` resolves to a named function
 // and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
 // included.
-static const GrpcWebNs GrpcWeb __attribute__((unused)) = {
+static const GrpcWebNs GrpcWeb EMBED_UNUSED = {
     .frame = protocore_grpc_web_frame,
     .frame_message = protocore_grpc_web_frame_message,
     .frame_trailers = protocore_grpc_web_frame_trailers,

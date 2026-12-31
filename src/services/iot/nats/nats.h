@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -236,7 +236,7 @@ void protocore_nats_parse(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Nats.connect(work)` resolves to a named function
 // and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
 // included.
-static const NatsNs Nats __attribute__((unused)) = {
+static const NatsNs Nats EMBED_UNUSED = {
     .connect = protocore_nats_connect,
     .pub = protocore_nats_pub,
     .hpub = protocore_nats_hpub,

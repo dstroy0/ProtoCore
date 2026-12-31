@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -152,7 +152,7 @@ void protocore_resp_parse_reply(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Resp.encode_command(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const RespNs Resp __attribute__((unused)) = {
+static const RespNs Resp EMBED_UNUSED = {
     .encode_command = protocore_resp_encode_command,
     .parse_reply = protocore_resp_parse_reply,
 };

@@ -26,7 +26,7 @@ if(ESP_PLATFORM)
       esp_dump_hash.c
       esp_file.c
       esp_file_names.c
-      esp_flash_fs.c
+      esp_little_fs.c
       esp_format.c
       esp_nvs.c
       esp_platform.c

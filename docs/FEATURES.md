@@ -1262,19 +1262,19 @@ It goes to an Omron PLC over the UDP transport of this library (`Udp.client->sen
 the FINS specification verifies the header layout. It is pure, and a host test covers it. See
 `src/services/fieldbus/fins/fins.h`.
 
-## Flash Filesystem
+## LittleFS Filesystem
 
-`PROTOCORE_ENABLE_FLASH_FS`
+`PROTOCORE_ENABLE_LITTLE_FS`
 
-A filesystem for the flash of the device, as a mount backend (`server/storage/flash_fs`). It has files, directories,
+A filesystem for the flash of the device, as a mount backend (`server/storage/little_fs`). It reads and writes the LittleFS
+format, version 2. Thus a partition that another LittleFS writer made mounts with its files. It has files, directories,
 rename, and writes at each place of a file. A loss of power leaves each file as its last `sync` or `close` left it.
 
-The names and the sizes are in a log with two copies, and each record has a CRC-32. Changed data goes into a free sector,
-and the old sector stays until the log has the new one. The search for a free sector goes round the flash, and thus the
-wear spreads over it.
+The code is C11 on MMgr, with no library and no heap. The device is three calls: read, program and erase. Thus it runs on each
+board. `protocore_little_fs_begin()` mounts a data partition on an ESP32, and an image file on a host. An erased flash gets a
+new filesystem.
 
-It uses no heap. The device is three calls: read, program and erase. On an ESP32, `protocore_esp_flash_fs_begin()` mounts
-a data partition. It needs MNT. Default off.
+[LITTLE_FS.md](LITTLE_FS.md) has the format, the limits and the tests. It needs MNT. Default off.
 
 ## Flow Export
 

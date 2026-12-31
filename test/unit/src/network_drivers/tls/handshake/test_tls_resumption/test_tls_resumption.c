@@ -762,7 +762,7 @@ void test_rfc8446_s4_2_11_an_offer_that_is_not_last_is_refused(void)
     g_client_out[first] = 0u;
     g_client_out[first + 1u] = EXTENSION_PRE_SHARED_KEY;
     TEST_ASSERT_EQUAL_INT(-1, server_reads_hello(hello_length));
-    TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, alert_of(&g_server_conn));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_ILLEGAL_PARAMETER, alert_of(&g_server_conn));
 }
 
 // RFC 8446 sec 4.2.11: a client checks that the server selected an identity from its offer. A client that made no offer

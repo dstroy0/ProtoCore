@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -73,6 +73,16 @@
 /** @brief The security label of an IPv4 datagram (RFC 1108): off, because the adapter labels no datagram. */
 #ifndef IDEMIP_ENABLE_IP4_SECURITY
 #define IDEMIP_ENABLE_IP4_SECURITY 0
+#endif
+
+/** @brief The 6rd tunnel of a customer edge router: off, because no feature of ProtoCore selects it. */
+#ifndef IDEMIP_ENABLE_SIXRD
+#define IDEMIP_ENABLE_SIXRD 0
+#endif
+
+/** @brief The DS-Lite tunnel of IPv4 through an IPv6 network: off for the same reason. */
+#ifndef IDEMIP_ENABLE_DSLITE
+#define IDEMIP_ENABLE_DSLITE 0
 #endif
 
 #ifndef IDEMIP_ENABLE_TIME_DETERMINISM
@@ -246,7 +256,7 @@
 // context takes 8 octets more. The assert in dhcp6.c proves the size.
 #ifndef IDEMIP_DHCP6_CTX_BYTES
 #define IDEMIP_DHCP6_CTX_BYTES                                                                                         \
-    (424u + (8u * (EMBED_WORD_BITS / 64u)) + (8u * IDEMIP_ENABLE_DHCP_ANONYMITY) +                                     \
+    (440u + (8u * (EMBED_WORD_BITS / 64u)) + (8u * IDEMIP_ENABLE_DHCP_ANONYMITY) +                                     \
      (152u * IDEMIP_ENABLE_DHCP6_RECONFIGURE) +                                                                        \
      (IDEMIP_ENABLE_DHCP6_PD *                                                                                         \
       (32u + (72u * IDEMIP_DHCP6_PD_MAX) + (IDEMIP_ENABLE_DHCP6_PD_EXCLUDE * (16u + (32u * IDEMIP_DHCP6_PD_MAX))))))

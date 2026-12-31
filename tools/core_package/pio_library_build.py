@@ -1,4 +1,4 @@
-# ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The PlatformIO extra script of the library: the headers of idemIP, the optimization at the link, and the
 names of the C library.
@@ -11,6 +11,7 @@ idemIP includes its own headers as "src/...". Thus the directory of idemIP must 
 The script adds it. A header that idemIP adds is then in reach with no change here.
 """
 
+import heapq
 import inspect
 import os
 import re
@@ -51,6 +52,12 @@ STRING_FUNCTIONS = (
     "strcasecmp",
     "strncasecmp",
 )
+
+RAM_CODE = ".iram0.text"
+# A name that the check gives to the target of a jump, in a copy of the image.
+STEP_NAME = "protocore_step_"
+# The program does not go on behind one of these.
+ENDS = frozenset("ret ret.n retw retw.n j jx ill ill.n rfe rfi rfwo rfwu rfde rfue rfme jr mret ebreak unimp".split())
 
 
 def add_idemip_includes(shared):
@@ -104,29 +111,109 @@ def add_link_time_optimization(shared, own):
     )
 
 
-def flash_uses(listing):
-    """The lines of @p listing in which code in RAM uses a string function in the flash.
+class Step(object):
+    """One instruction of a listing: its place, the function around it, and the place that it jumps to or calls."""
 
-    @p listing is the output of objdump: the sections of the image, and the code in RAM. A call to the ROM is good, because
+    def __init__(self, at, end, line, inside):
+        words = line.split("\t")
+        goes = re.search(r"\b([0-9a-f]+) <", words[-1]) if len(words) > 2 else None
+        self.at = at
+        self.end = min(end, at + 4)
+        self.line = line
+        self.inside = inside
+        self.word = words[1].strip() if len(words) > 1 else ""
+        self.calls = self.word.startswith(("call", "jal"))
+        self.goes = int(goes[1], 16) if goes and self.word != "l32r" else None
+
+
+def steps_of(listing):
+    """Each instruction of @p listing by its address."""
+    lines = []
+    inside = "?"
+    for line in listing.splitlines():
+        start = re.match(r"([0-9a-f]+)(?: <([^>]+)>:$|:\t)", line)
+        if start and start[2] and not start[2].startswith(STEP_NAME):
+            inside = re.sub(r"(?:^protocore_esp_)|(?:\..*$)", "", start[2])
+        if start:
+            lines.append((int(start[1], 16), None if start[2] else line, inside))
+    ends = [at for at, _, _ in lines[1:]] + [lines[-1][0] + 4 if lines else 0]
+    return {at: Step(at, end, line, name) for (at, line, name), end in zip(lines, ends) if line}
+
+
+def follow(steps, functions):
+    """The instructions that the program gets to from @p functions, and the targets that @p steps does not have.
+
+    The code behind a call comes last, because a call that does not return can have octets behind it that are no code.
+    """
+    first, last = min(steps), max(steps)
+    reached, inner, absent = set(), set(), set()
+    ready = list(functions)
+    behind_calls = []
+    while ready or behind_calls:
+        at = ready.pop() if ready else heapq.heappop(behind_calls)
+        while at not in reached:
+            if at not in steps:
+                absent.add(at)
+                break
+            step = steps[at]
+            reached.add(at)
+            inner.update(range(at + 1, step.end))
+            if step.goes is not None and not step.calls and first <= step.goes <= last:
+                ready.append(step.goes)
+            if step.word in ENDS or step.end in inner:
+                break
+            if step.calls:
+                heapq.heappush(behind_calls, step.end)
+                break
+            at = step.end
+    return reached, inner, absent
+
+
+def in_step(listing, functions, decode):
+    """The instructions of @p listing, with no line that lies across an instruction of the program.
+
+    objdump reads one instruction behind the other. The linker puts octets between two blocks of an Xtensa die, and
+    objdump reads them as code. Its next lines are then out of step: they show calls that are not there, and they hide
+    calls that are there. A jump always goes to the start of an instruction. Thus @p decode reads the code again from
+    each target that the listing does not have, until no target is absent.
+    """
+    steps = steps_of(listing)
+    targets = {step.goes for step in steps.values() if step.goes is not None and not step.calls}
+    if not steps or not any(min(steps) <= goes <= max(steps) and goes not in steps for goes in targets):
+        return steps
+    asked = set()
+    while True:
+        reached, inner, absent = follow(steps, functions())
+        if absent <= asked:
+            break
+        asked |= absent
+        for at, step in steps_of(decode(sorted(asked))).items():
+            steps.setdefault(at, step)
+    return {
+        at: step
+        for at, step in steps.items()
+        if at in reached or (at not in inner and reached.isdisjoint(range(at, step.end)))
+    }
+
+
+def flash_uses(sections, steps):
+    """The lines of @p steps in which code in RAM uses a string function in the flash.
+
+    @p sections is the list of sections of objdump, and @p steps is the code in RAM. A call to the ROM is good, because
     the ROM stays readable. An l32r of an Xtensa die loads an address, and objdump shows that address in parentheses.
     A string function in RAM uses no address in the flash at all.
     """
-    sections = re.findall(r"^ *\d+ \.flash\S* +([0-9a-f]+) +([0-9a-f]+) ", listing, re.MULTILINE)
-    flash = [range(int(address, 16), int(address, 16) + int(size, 16)) for size, address in sections]
+    parts = re.findall(r"^ *\d+ \.flash\S* +([0-9a-f]+) +([0-9a-f]+) ", sections, re.MULTILINE)
+    flash = [range(int(address, 16), int(address, 16) + int(size, 16)) for size, address in parts]
     if not flash:
         return ["the image shows no section in the flash"]
     found = []
-    inside = "?"
-    for line in listing.splitlines():
-        start = re.match(r"[0-9a-f]+ <([^>]+)>:$", line)
-        if start:
-            inside = re.sub(r"^protocore_esp_|\..*$", "", start[1])
-            continue
-        for address, name in re.findall(r"\b([0-9a-f]+) <([^>]+)>", line):
-            called = re.sub(r"^protocore_esp_|\..*$", "", name)
-            if inside in STRING_FUNCTIONS or called in STRING_FUNCTIONS:
+    for _, step in sorted(steps.items()):
+        for address, name in re.findall(r"\b([0-9a-f]+) <([^>]+)>", step.line):
+            called = re.sub(r"(?:^protocore_esp_)|(?:\..*$)", "", name)
+            if step.inside in STRING_FUNCTIONS or called in STRING_FUNCTIONS:
                 if any(int(address, 16) in part for part in flash):
-                    found.append("%s: %s" % (inside, " ".join(line.split())))
+                    found.append("%s: %s" % (step.inside, " ".join(step.line.split())))
     return found
 
 
@@ -136,17 +223,42 @@ def check_ram_functions(target, source, env):
     Such an image stops with a cache error, on some dies before setup(). The link puts the code of MMgr into each
     string function in RAM, and a link with no optimization cannot do that.
     """
-    tool = re.sub(r"gcc(?=(\.exe)?$)", "objdump", env.subst("$CC"))
-    # With -j, objdump shows the one section in the list of the sections too. Thus the list has a run of its own.
-    listing = ""
-    for options in (["-h"], ["-d", "--no-show-raw-insn", "-j", ".iram0.text"]):
-        command = [tool] + options + [str(target[0])]
-        run = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, env=env["ENV"])
-        if run.returncode:
-            sys.stderr.write("ProtoCore: %s does not read the image\n" % tool)
-            return 1
-        listing += run.stdout.decode("utf-8", "replace")
-    found = flash_uses(listing)
+    image = str(target[0])
+    copy = image + ".steps"
+    names = image + ".names"
+
+    def run(name, *options):
+        tool = re.sub(r"gcc(?=(\.exe)?$)", name, env.subst("$CC"))
+        done = subprocess.run([tool] + list(options), stdin=subprocess.DEVNULL, capture_output=True, env=env["ENV"])
+        if done.returncode:
+            raise OSError("%s does not read the image" % tool)
+        return done.stdout.decode("utf-8", "replace")
+
+    def functions():
+        table = run("objdump", "-t", "-j", RAM_CODE, image)
+        return [int(at, 16) for at in re.findall(r"^([0-9a-f]+) .{6}F \.iram0\.text\t", table, re.MULTILINE)]
+
+    def decode(places):
+        """The code of a copy that has a name at each of @p places. objdump starts again at each name."""
+        base = int(re.search(r" \.iram0\.text +[0-9a-f]+ +([0-9a-f]+) ", sections)[1], 16)
+        with open(names, "w", encoding="utf-8") as out:
+            for at in places:
+                out.write("--add-symbol %s%x=%s:0x%x,function,local\n" % (STEP_NAME, at, RAM_CODE, at - base))
+        run("objcopy", "@" + names.replace("\\", "/"), image, copy)
+        return run("objdump", "-d", "--no-show-raw-insn", "-j", RAM_CODE, copy)
+
+    try:
+        # With -j, objdump shows the one section in the list of the sections too. Thus the list has a run of its own.
+        sections = run("objdump", "-h", image)
+        listing = run("objdump", "-d", "--no-show-raw-insn", "-j", RAM_CODE, image)
+        found = flash_uses(sections, in_step(listing, functions, decode))
+    except OSError as error:
+        sys.stderr.write("ProtoCore: %s\n" % error)
+        return 1
+    finally:
+        for path in (copy, names):
+            if os.path.exists(path):
+                os.remove(path)
     for line in found:
         sys.stderr.write("ProtoCore: code in RAM calls a string function in the flash: %s\n" % line)
     return 1 if found else 0

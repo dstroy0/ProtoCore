@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -263,7 +263,7 @@ void protocore_enip_parse_list_identity(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Enip.build(work)` resolves to a named function and
 // becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
 // included.
-static const EnipNs Enip __attribute__((unused)) = {
+static const EnipNs Enip EMBED_UNUSED = {
     .build = protocore_enip_build,
     .parse = protocore_enip_parse,
     .build_register_session = protocore_enip_build_register_session,

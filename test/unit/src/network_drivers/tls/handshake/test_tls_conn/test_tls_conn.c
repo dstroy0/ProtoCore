@@ -220,30 +220,16 @@ static embed_word build_client_hello(embed_u8 *out, embed_bool with_x25519_group
     out[i++] = 0x03;
     out[i++] = 0x04;
 
-    if (with_x25519_group)
-    {
-        // supported_groups (sec 4.2.7): NamedGroup named_group_list<2..2^16-2>, x25519 = 0x001D.
-        out[i++] = 0x00;
-        out[i++] = 0x0a;
-        out[i++] = 0x00;
-        out[i++] = 0x04;
-        out[i++] = 0x00;
-        out[i++] = 0x02;
-        out[i++] = 0x00;
-        out[i++] = 0x1d;
-    }
-    if (with_ed25519)
-    {
-        // signature_algorithms (sec 4.2.3): SignatureScheme list, ed25519 = 0x0807.
-        out[i++] = 0x00;
-        out[i++] = 0x0d;
-        out[i++] = 0x00;
-        out[i++] = 0x04;
-        out[i++] = 0x00;
-        out[i++] = 0x02;
-        out[i++] = 0x08;
-        out[i++] = 0x07;
-    }
+    // Sec 9.2: each hello has the two extensions. A hello with no x25519 or no ed25519 has another value in them.
+    // supported_groups (sec 4.2.7): NamedGroup named_group_list<2..2^16-2>, x25519 = 0x001D, secp256r1 = 0x0017.
+    const embed_u8 groups[8] = {0x00, 0x0a, 0x00, 0x04, 0x00, 0x02, 0x00, with_x25519_group ? 0x1du : 0x17u};
+    // signature_algorithms (sec 4.2.3): SignatureScheme list, ed25519 = 0x0807, ecdsa_secp256r1_sha256 = 0x0403.
+    const embed_u8 schemes[8] = {
+        0x00, 0x0d, 0x00, 0x04, 0x00, 0x02, with_ed25519 ? 0x08u : 0x04u, with_ed25519 ? 0x07u : 0x03u};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + i), .src = groups, .bytes = EMBED_SIZEOF(groups));
+    i += EMBED_SIZEOF(groups);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + i), .src = schemes, .bytes = EMBED_SIZEOF(schemes));
+    i += EMBED_SIZEOF(schemes);
     if (g_type_count != 0u)
     {
         out[i++] = 0x00;
@@ -255,7 +241,13 @@ static embed_word build_client_hello(embed_u8 *out, embed_bool with_x25519_group
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + i), .src = BOTH_TYPES, .bytes = g_type_count);
         i += g_type_count;
     }
-    if (with_share)
+    if (!with_share)
+    {
+        static const embed_u8 NO_SHARE[6] = {0x00, 0x33, 0x00, 0x02, 0x00, 0x00};
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + i), .src = NO_SHARE, .bytes = EMBED_SIZEOF(NO_SHARE));
+        i += EMBED_SIZEOF(NO_SHARE);
+    }
+    else
     {
         // key_share (sec 4.2.8): KeyShareEntry client_shares<0..2^16-1>, entry = group(2) +
         // key_exchange<1..2^16-1>. 2 + 2 + 32 = 36 = 0x24 of list, 38 = 0x26 of extension_data.
@@ -711,7 +703,7 @@ void test_no_overlapping_parameters_is_a_handshake_failure(void)
 
 // RFC 8446 sec 4.1.1: the server can select an (EC)DHE group for which the initial ClientHello has no compatible
 // 'key_share' extension. The server MUST then answer with a HelloRetryRequest (Section 4.1.4). This ClientHello lists
-// x25519 in supported_groups, and carries no key_share. Thus the sec 4.1.1 no-overlap abort does not apply.
+// x25519 in supported_groups, and its key_share is empty. Thus the sec 4.1.1 no-overlap abort does not apply.
 //
 // The HelloRetryRequest is a ServerHello (sec 4.1.3) whose Random is the published SHA-256 of "HelloRetryRequest".
 void test_a_missing_key_share_owes_a_hello_retry_request(void)
@@ -2450,7 +2442,8 @@ void test_rfc7301_s3_2_the_server_reads_each_name_of_the_offer(void)
         else
         {
             TEST_ASSERT_EQUAL_INT(-1, wrote);
-            TEST_ASSERT_EQUAL_UINT8(ALERT_NO_APPLICATION_PROTOCOL, server_alert());
+            TEST_ASSERT_EQUAL_UINT8(ROWS[row].extension == CUT ? ALERT_DECODE_ERROR : ALERT_NO_APPLICATION_PROTOCOL,
+                                    server_alert());
         }
         if (ROWS[row].protocol != EMBED_NULL)
         {

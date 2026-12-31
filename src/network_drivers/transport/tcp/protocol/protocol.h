@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -382,7 +382,7 @@ void protocore_conn_pool_pcb_of(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `ConnPool.set_state(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const ConnPoolNs ConnPool __attribute__((unused)) = {
+static const ConnPoolNs ConnPool EMBED_UNUSED = {
     .set_state = protocore_conn_pool_set_state,
     .alloc_free = protocore_conn_pool_alloc_free,
     .timeout_ms = protocore_conn_pool_timeout_ms,

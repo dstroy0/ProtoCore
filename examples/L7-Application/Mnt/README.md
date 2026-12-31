@@ -1,6 +1,6 @@
 # Mnt - mounted storage over a real filesystem
 
-**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_MNT`, `PROTOCORE_ENABLE_FLASH_FS`
+**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_MNT`, `PROTOCORE_ENABLE_LITTLE_FS`
 
 ## What this example teaches
 
@@ -15,7 +15,7 @@ place changes nothing in the endpoints.
 **Mount a backend once, set the root once:**
 
 ```cpp
-MntV.args.backend = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE); // the flash...
+MntV.args.backend = protocore_little_fs_begin("spiffs", EMBED_FALSE); // the flash...
 Mnt.mount(work);
 // protocore_mnt_mount(protocore_mnt_ram());      // ...or pure RAM - endpoints identical
 protocore_fs_begin("/");                   // what every name below is resolved against
@@ -55,7 +55,7 @@ correct, and one buffer, and not one of each for each caller.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DMAX_CONNS=2" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_LITTLE_FS=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/Mnt/Mnt.ino
 ```
 
@@ -99,18 +99,18 @@ The complete sketch ([`Mnt.ino`](Mnt.ino)), the same as the file:
  * medium.
  *
  * NOTE: enable it for the whole build. In platformio.ini:
- *     build_flags = -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1
+ *     build_flags = -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_LITTLE_FS=1
  * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_MNT 1
-#define PROTOCORE_ENABLE_FLASH_FS 1
+#define PROTOCORE_ENABLE_LITTLE_FS 1
 
 #include "protocore.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "ports/esp/esp_flash_fs.h"
+#include "server/storage/little_fs/little_fs.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/storage/filesystem/filesystem.h"
 #include "server/storage/mnt/mnt.h"
@@ -140,7 +140,7 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    store = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE); // a partition with no filesystem gets a new one
+    store = protocore_little_fs_begin("spiffs", EMBED_FALSE); // an empty partition gets a new filesystem
     MntV.args.backend = store;
     Mnt.mount(mnt_work);
     Fs.mount = "/"; // every name below is resolved against this root

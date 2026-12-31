@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The worst case of the time of each entry of the library, as a formula, from its machine code.
 
@@ -218,7 +218,7 @@ def longest(nodes, edges, entries, cost, names, turns):
 
 LOOP = re.compile(r"\b(for|while|do)\b")
 NAME = r"[A-Za-z_][\w.>\[\]-]*"
-CONSTANT = re.compile(r"^[\s()]*(?:(?:EMBED_SIZEOF|EMBED_ALIGNOF|sizeof)\b.*|[A-Z0-9_xXuUlL()\s*/+-]+)$")
+CONSTANT = re.compile(r"^(?:[\s()]*(?:EMBED_SIZEOF|EMBED_ALIGNOF|sizeof)\b.*|[A-Z0-9_xXuUlL()\s*/+-]+)$")
 
 
 def spread(text, mark):
@@ -526,9 +526,9 @@ class Costs:
 
 HEAD = re.compile(r"^([0-9a-f]+) <([^>]+)>:\s*$")
 PLACE = re.compile(r"^; ((?:[A-Za-z]:)?/.*):(\d+)(?: \(discriminator \d+\))?\s*$")
-CODE = re.compile(r"^\s*([0-9a-f]+):\s+(\S+)\s*(.*?)\s*$")
+CODE = re.compile(r"^\s*([0-9a-f]+):\s+(\S+)(.*)$")
 RELOC = re.compile(r"^\s*([0-9a-f]+):\s+R_X86_64_(\S+)\s+(\S+?)(?:([+-])(0x[0-9a-f]+))?\s*$")
-WHERE = re.compile(r"(?:0x)?([0-9a-f]+)(?:\s+<([^>+]+)(?:\+0x[0-9a-f]+)?>)?$")
+WHERE = re.compile(r"(?:0x)?([0-9a-f]{1,16})(?:\s{1,9}<([^>+]{1,999})(?:\+0x[0-9a-f]{1,16})?>)?$")
 STOPS = ("ud2", "hlt", "int3")
 
 
@@ -566,7 +566,7 @@ def parse_host(text, unit, root):
             rows.append(("reloc",) + RELOC.match(line).groups())
         elif CODE.match(line):
             at, word, operand = CODE.match(line).groups()
-            rows.append(("code", int(at, 16), word, operand, place))
+            rows.append(("code", int(at, 16), word, operand.strip(), place))
 
     starts = {part: sorted(places) for part, places in starts.items()}
 
@@ -635,7 +635,7 @@ def parse_board(text, root):
             continue
         code = CODE.match(line)
         if code and name:
-            at, word, operand = int(code.group(1), 16), code.group(2), code.group(3)
+            at, word, operand = int(code.group(1), 16), code.group(2), code.group(3).strip()
             if at in ends:
                 steps.append(Step(at - 0.5, "turn", ends.pop(at), None, steps[-1].place))
             steps.append(board_step(at, word, operand, place, held, names, name))
@@ -1169,7 +1169,8 @@ def with_region(page, region):
 
 def plain(page):
     """A page with no width in its tables."""
-    return re.sub(r" *\| *", "|", re.sub(r"-{3,}", "---", page))
+    cells = re.sub(r"-{3,}", "---", page).split("|")
+    return "|".join(cell.strip(" ") for cell in cells)
 
 
 def problems_of(rows, values, sources, table, loops):

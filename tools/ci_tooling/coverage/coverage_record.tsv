@@ -70,9 +70,9 @@ src/ports/esp/esp_crypto_reset.h	0	1	1
 src/ports/esp/esp_dump_hash.c	none	none	none
 src/ports/esp/esp_file.c	none	none	none
 src/ports/esp/esp_file_names.c	none	none	none
-src/ports/esp/esp_flash_fs.c	none	none	none
 src/ports/esp/esp_format.c	none	none	none
 src/ports/esp/esp_format_words/esp_format_words.c	0	1	1
+src/ports/esp/esp_little_fs.c	none	none	none
 src/ports/esp/esp_nvs.c	none	none	none
 src/ports/esp/esp_platform.c	none	none	none
 src/ports/esp/esp_runtime.c	none	none	none
@@ -83,6 +83,7 @@ src/ports/esp/esp_wifi_link.c	none	none	none
 src/ports/esp/esp_wifi_start.c	none	none	none
 src/ports/esp/physical_esp.c	none	none	none
 src/ports/host/host_heap_info.c	7	6	0
+src/ports/host/host_little_fs.c	first	first	first
 src/ports/host/host_nvs.c	6	9	9
 src/ports/host/host_os.h	4	9	0
 src/ports/host/linux_start.c	none	none	none
@@ -90,6 +91,7 @@ src/ports/host/tap_link.c	22	15	0
 src/ports/host/win_tap/win_tap_driver.c	none	none	none
 src/ports/idemip/idemip_answers.h	2	4	4
 src/ports/idemip/idemip_net.c	78	179	186
+src/ports/portable/portable_little_fs.c	none	none	none
 src/protocore/protocore.c	0	1	1
 src/server/clock/clock.c	1	1	1
 src/server/core/exc_coredump/exc_coredump.c	1	2	2
@@ -105,6 +107,14 @@ src/server/protocore_builtins/protocore_builtins.c	0	1	1
 src/server/regex/regex.c	0	1	1
 src/server/security/auth_lockout/auth_lockout.c	2	5	5
 src/server/signaling/gpio_map_routes/gpio_map_routes.c	0	1	1
+src/server/storage/little_fs/little_fs.c	first	first	first
+src/server/storage/little_fs/little_fs_commit/little_fs_commit.c	first	first	first
+src/server/storage/little_fs/little_fs_file/little_fs_file.c	first	first	first
+src/server/storage/little_fs/little_fs_list/little_fs_list.c	first	first	first
+src/server/storage/little_fs/little_fs_pair/little_fs_pair.c	first	first	first
+src/server/storage/little_fs/little_fs_store/little_fs_store.c	first	first	first
+src/server/storage/little_fs/little_fs_tag/little_fs_tag.h	first	first	first
+src/server/storage/little_fs/little_fs_tree/little_fs_tree.c	first	first	first
 src/server/storage/mnt/mnt.c	4	3	3
 src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.c	0	3	5
 src/server/web/edge_cache/edge_fetch/edge_fetch.c	0	1	1

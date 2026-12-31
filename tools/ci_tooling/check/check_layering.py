@@ -85,8 +85,8 @@ ORPHAN_ALLOW = {
     "network_drivers/datalink/rsn/rsn.h": (
         "the Wi-Fi link of an ESP die calls it (src/ports/esp/esp_wifi_start.c), and this guard reads no port"
     ),
-    "server/storage/flash_fs/flash_fs.h": (
-        "the ESP port mounts it (src/ports/esp/esp_flash_fs.c), and this guard reads no port"
+    "server/storage/little_fs/little_fs.h": (
+        "the ESP port mounts it (src/ports/esp/esp_little_fs.c), and this guard reads no port"
     ),
     "server/storage/mnt_ram/mnt_ram.h": (
         "a mnt backend the application registers itself (mnt.h); nothing in src/ mounts one by design"

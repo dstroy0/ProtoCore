@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the records that carry the TLS 1.3 handshake (RFC 8446 sec 5 and sec 5.1).
@@ -376,10 +376,10 @@ void test_rfc8446_d4_a_change_cipher_spec_comes_behind_a_hello_retry(void)
 {
     static const embed_u8 CHANGE[1] = {0x01u};
     ends_begin();
-    // The key_share gets a type that no document assigns. Then the hello offers the group with no share for it.
+    // The share gets a group that no document assigns. Then the hello offers the group with no share for it.
     const embed_word share = hello_extension(0x0033u);
-    g_hello[share] = 0x7Au;
-    g_hello[share + 1u] = 0x7Au;
+    g_hello[share + 6u] = 0x7Au;
+    g_hello[share + 7u] = 0x7Au;
     TEST_ASSERT_GREATER_THAN_INT(0, plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, g_hello, g_hello_length));
     TEST_ASSERT_TRUE(g_server.hrr_sent);
     TEST_ASSERT_EQUAL_INT(0, plain_give(&g_server, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u));

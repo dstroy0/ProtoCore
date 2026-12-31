@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -833,7 +833,7 @@ void protocore_ssh_connection_set_scp_poll_cb(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `SshConnection.flow_init(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const SshConnectionNs SshConnection __attribute__((unused)) = {
+static const SshConnectionNs SshConnection EMBED_UNUSED = {
     .flow_init = protocore_ssh_connection_flow_init,
     .flow_recv_take = protocore_ssh_connection_flow_recv_take,
     .flow_replenish_due = protocore_ssh_connection_flow_replenish_due,

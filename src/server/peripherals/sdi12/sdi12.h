@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -376,7 +376,7 @@ void protocore_sdi12_check_crc(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Sdi12.build(work)` resolves to a named function
 // and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
 // included.
-static const Sdi12Ns Sdi12 __attribute__((unused)) = {
+static const Sdi12Ns Sdi12 EMBED_UNUSED = {
     .build = protocore_sdi12_build,
     .build_ack = protocore_sdi12_build_ack,
     .build_identify = protocore_sdi12_build_identify,

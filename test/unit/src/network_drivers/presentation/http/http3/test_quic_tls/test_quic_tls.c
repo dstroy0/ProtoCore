@@ -603,7 +603,7 @@ void test_negotiation_failures(void)
     CASES[3].o.group = EMBED_FALSE;
     CASES[3].alert = 40;
     CASES[4].o.share = EMBED_FALSE;
-    CASES[4].alert = 40;
+    CASES[4].alert = 109; // missing_extension, RFC 8446 sec 9.2
     CASES[5].o.alpn_h3 = EMBED_FALSE;
     CASES[5].alert = 120; // no_application_protocol, RFC 7301 sec 3.2
 

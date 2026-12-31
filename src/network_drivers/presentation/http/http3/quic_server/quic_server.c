@@ -238,7 +238,8 @@ static const QuicIngest *ring_first(const embed_u8 *work)
     {
         return EMBED_NULL;
     }
-    return &QSRV_RING(work)[tail % PROTOCORE_QUIC_INGEST_RING];
+    // The borrow has the whole ring. The assert of its size proves this, and the analyzer does not read it.
+    return &QSRV_RING(work)[tail % PROTOCORE_QUIC_INGEST_RING]; // NOSONAR(c:S3519): see above
 }
 
 // Give the entry of @p done back to the receive path. A handler can stop the server, and the ring is then empty.

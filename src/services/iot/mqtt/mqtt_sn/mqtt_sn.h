@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -297,7 +297,7 @@ void protocore_mqttsn_parse_register(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Mqttsn.make_flags(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const MqttsnNs Mqttsn __attribute__((unused)) = {
+static const MqttsnNs Mqttsn EMBED_UNUSED = {
     .make_flags = protocore_mqttsn_make_flags,
     .build_connect = protocore_mqttsn_build_connect,
     .build_register = protocore_mqttsn_build_register,

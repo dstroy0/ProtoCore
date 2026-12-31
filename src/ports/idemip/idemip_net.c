@@ -601,11 +601,11 @@ static embed_bool net_bind_shared(const NetUnits *u)
     di->bind_args.ip4_addr = u->ip4_addr;
     di->bind_args.ip4_reass = u->ip4_reass;
     di->bind_args.icmp_in = u->icmp_in;
-    di->bind_args.igmp = u->igmp;
+    di->bind_args.group.igmp = u->igmp;
     di->bind_args.ip6_addr = u->ip6_addr;
     di->bind_args.ip6_reass = u->ip6_reass;
     di->bind_args.icmp6_in = u->icmp6_in;
-    di->bind_args.mld6 = u->mld6;
+    di->bind_args.group.mld6 = u->mld6;
     di->bind_args.raw_pcb = u->raw_pcb;
     di->bind_args.udp.pcb = u->udp_pcb;
     di->bind_args.udp.lite = u->udplite;
@@ -832,7 +832,7 @@ EMBED_STATIC_ASSERT(IDEMIP_ENABLE_ND6_SOURCE_ROUTER,
 static void net_clock_read(struct IdemipNetStorage *n)
 {
     n->now_ms = protocore_platform_millis();
-    IDEMIP_TCP_OUT_IO(n->u.tcp_out)->now_ticks = protocore_platform_micros() * EMBED_CLOCK_TICKS_PER_MICRO;
+    IDEMIP_TCP_OUT_IO(n->u.tcp_out)->rack_args.now_ticks = protocore_platform_micros() * EMBED_CLOCK_TICKS_PER_MICRO;
 }
 
 // The control block of TCB @p tcb.
@@ -2818,13 +2818,31 @@ void protocore_net_pass(void)
     Dma.tx_reap(n->u.dma[0]);
 }
 
+// The ticks until the next pass. TCP paces its segments (RFC 9937 sec 6.4), and thus a segment can be due before the
+// pass that comes in each case. A tick is one millisecond or more. Thus the sleep is not longer than the pass allows.
+embed_u32 protocore_net_pass_wait(void)
+{
+    struct IdemipNetStorage *const n = s_net;
+    if (n == EMBED_NULL || !n->started)
+    {
+        return PROTOCORE_NET_PASS_TICKS;
+    }
+    TickIo *const ti = IDEMIP_TICK_IO(n->u.tick);
+    Tick.wait(n->u.tick);
+    if (ti->status != IDEMIP_OK || ti->until_ms >= PROTOCORE_NET_PASS_TICKS)
+    {
+        return PROTOCORE_NET_PASS_TICKS;
+    }
+    return ti->until_ms == 0u ? 1u : ti->until_ms;
+}
+
 static void net_task(void *arg)
 {
     (void)arg;
     for (;;)
     {
         protocore_net_pass();
-        (void)protocore_platform_task_wait(1, PROTOCORE_NET_PASS_TICKS);
+        (void)protocore_platform_task_wait(1, protocore_net_pass_wait());
     }
 }
 

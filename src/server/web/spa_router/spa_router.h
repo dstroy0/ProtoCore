@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -214,7 +214,7 @@ void protocore_spa_router_ui_stream_done(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `SpaRouter.has_extension(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const SpaRouterNs SpaRouter __attribute__((unused)) = {
+static const SpaRouterNs SpaRouter EMBED_UNUSED = {
     .has_extension = protocore_spa_router_has_extension,
     .route = protocore_spa_router_route,
     .route_ex = protocore_spa_router_route_ex,

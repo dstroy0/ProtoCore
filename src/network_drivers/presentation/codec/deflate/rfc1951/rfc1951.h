@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -144,7 +144,7 @@ void protocore_rfc1951_emit_match(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Rfc1951.reverse_bits(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const Rfc1951Ns Rfc1951 __attribute__((unused)) = {
+static const Rfc1951Ns Rfc1951 EMBED_UNUSED = {
     .reverse_bits = protocore_rfc1951_reverse_bits,
     .build_fixed = protocore_rfc1951_build_fixed,
     .emit_literal = protocore_rfc1951_emit_literal,

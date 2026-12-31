@@ -4,4 +4,5 @@
 # The directories below. A new suite is a new directory and a line here - nothing central holds a
 # list of suites. Thus there is nothing else to keep in step.
 
-add_subdirectory(test_flash_fs)
+add_subdirectory(test_little_fs)
+add_subdirectory(test_little_fs_wear)

@@ -223,39 +223,59 @@ static embed_bool list16_contains(const embed_u8 *body, embed_word body_len, emb
     return EMBED_FALSE;
 }
 
-// KEY_SHARE (RFC 8446 §4.2.8): 2-byte client_shares length, then KeyShareEntry { group(2), key_exchange<2> }.
-static void parse_key_share(const embed_u8 *body, embed_word blen, Tls13ClientHello *out)
+// If the extension @p body is one list alone: a length of @p head octets, then that many octets. RFC 8446 sec 6:
+// "Peers which receive a message which cannot be parsed according to the syntax (e.g., have a length extending beyond
+// the message boundary or contain an out-of-range length) MUST terminate the connection with a "decode_error" alert."
+static embed_bool list_whole(const embed_u8 *body, embed_word blen, embed_word head, embed_word least)
 {
-    if (blen < 2)
+    if (blen < head + least)
     {
-        return;
+        return EMBED_FALSE;
     }
-    embed_word ll = ((embed_word)body[0] << 8) | body[1];
-    if (ll + 2 > blen)
+    const embed_word len = head == 1u ? (embed_word)body[0] : ((embed_word)body[0] << 8) | body[1];
+    return (embed_bool)(len == blen - head);
+}
+
+// KEY_SHARE (RFC 8446 §4.2.8): 2-byte client_shares length, then KeyShareEntry { group(2), key_exchange<2> }. An empty
+// list is good. A share whose length is not that of its group, and a second share for one group, are illegal.
+static embed_u8 parse_key_share(const embed_u8 *body, embed_word blen, Tls13ClientHello *out)
+{
+    if (!list_whole(body, blen, 2u, 0u))
     {
-        return;
+        return TLS_ALERT_DECODE_ERROR;
     }
     embed_word i = 2;
-    embed_word end = 2 + ll;
-    while (i + 4 <= end)
+    while (i < blen)
     {
-        embed_u16 group = (embed_u16)((body[i] << 8) | body[i + 1]);
-        embed_u16 klen = (embed_u16)((body[i + 2] << 8) | body[i + 3]);
-        i += 4;
-        if (i + klen > end)
+        if (blen - i < 5u) // a group, a length, and one octet at least
         {
-            return;
+            return TLS_ALERT_DECODE_ERROR;
         }
-        if (group == TLS_GROUP_X25519 && klen == 32)
+        const embed_u16 group = (embed_u16)((body[i] << 8) | body[i + 1]); // explicit casts: two octets each
+        const embed_u16 klen = (embed_u16)((body[i + 2] << 8) | body[i + 3]);
+        i += 4;
+        if (klen == 0u || klen > blen - i)
         {
+            return TLS_ALERT_DECODE_ERROR;
+        }
+        if (group == TLS_GROUP_X25519)
+        {
+            if (klen != 32u || out->has_key_share)
+            {
+                return TLS_ALERT_ILLEGAL_PARAMETER;
+            }
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->client_x25519, .src = body + i, .bytes = 32);
             out->has_key_share = EMBED_TRUE;
         }
 #if PROTOCORE_ENABLE_PQC_KEX
-        else if (group == TLS_GROUP_X25519MLKEM768 && klen == IDEMIP_ML_KEM_PUBLIC_LEN + 32)
+        else if (group == TLS_GROUP_X25519MLKEM768)
         {
             // draft-ietf-tls-ecdhe-mlkem sec 4.1: the ML-KEM-768 key, then the X25519 key. A client can send an X25519
             // share of its own beside it, with a different key. Thus the X25519 half has a field of its own.
+            if (klen != IDEMIP_ML_KEM_PUBLIC_LEN + 32u || out->has_hybrid_share)
+            {
+                return TLS_ALERT_ILLEGAL_PARAMETER;
+            }
             out->client_mlkem_ek = body + i;
             out->client_hybrid_x25519 = body + i + IDEMIP_ML_KEM_PUBLIC_LEN;
             out->has_hybrid_share = EMBED_TRUE;
@@ -263,66 +283,65 @@ static void parse_key_share(const embed_u8 *body, embed_word blen, Tls13ClientHe
 #endif
         i += klen;
     }
+    return 0u;
 }
 
-// ALPN (RFC 7301): 2-byte list length, then entries of 1-byte name length + name. Flags an "h3" offer.
-static void parse_alpn(const embed_u8 *body, embed_word blen, Tls13ClientHello *out)
+// ALPN (RFC 7301 sec 3.1): 2-byte list length, then entries of 1-byte name length + name. No name is empty. Flags an
+// "h3" offer. The parse keeps the whole list, and a server selects from it.
+static embed_u8 parse_alpn(const embed_u8 *body, embed_word blen, Tls13ClientHello *out)
 {
-    if (blen < 2)
+    if (!list_whole(body, blen, 2u, 2u))
     {
-        return;
-    }
-    embed_word ll = ((embed_word)body[0] << 8) | body[1];
-    if (ll + 2 > blen)
-    {
-        return;
+        return TLS_ALERT_DECODE_ERROR;
     }
     embed_word i = 2;
-    embed_word end = 2 + ll;
-    while (i + 1 <= end)
+    while (i < blen)
     {
-        embed_word nl = body[i++];
-        if (i + nl > end)
+        const embed_word nl = body[i++];
+        if (nl == 0u || nl > blen - i)
         {
-            return;
+            return TLS_ALERT_DECODE_ERROR;
         }
-        if (nl == 2 && body[i] == 'h' && body[i + 1] == '3')
+        if (nl == 2u && body[i] == 'h' && body[i + 1] == '3')
         {
             out->offers_h3_alpn = EMBED_TRUE;
         }
-        // The whole ProtocolNameList. The parse keeps it, and a server selects from it (RFC 7301 sec 3.1).
-        out->alpn_list = body;
-        out->alpn_list_len = end;
         i += nl;
     }
+    out->alpn_list = body;
+    out->alpn_list_len = blen;
+    return 0u;
 }
 
 // SNI (RFC 6066 §3): ServerNameList of 2-byte length, then entries type(1), name<2>. Take the first host_name.
-static void parse_server_name(const embed_u8 *body, embed_word blen, Tls13ClientHello *out)
+static embed_u8 parse_server_name(const embed_u8 *body, embed_word blen, Tls13ClientHello *out)
 {
-    if (blen < 2)
+    if (!list_whole(body, blen, 2u, 4u))
     {
-        return;
-    }
-    embed_word ll = ((embed_word)body[0] << 8) | body[1];
-    if (ll + 2 > blen)
-    {
-        return;
+        return TLS_ALERT_DECODE_ERROR;
     }
     embed_word i = 2;
-    embed_word end = 2 + ll;
-    if (i + 3 > end)
+    while (i < blen)
     {
-        return;
+        if (blen - i < 4u) // a type, a length, and one octet at least
+        {
+            return TLS_ALERT_DECODE_ERROR;
+        }
+        const embed_u8 type = body[i];
+        const embed_word nl = ((embed_word)body[i + 1u] << 8) | body[i + 2u];
+        i += 3u;
+        if (nl == 0u || nl > blen - i)
+        {
+            return TLS_ALERT_DECODE_ERROR;
+        }
+        if (type == 0u && out->sni == EMBED_NULL)
+        {
+            out->sni = body + i;
+            out->sni_len = nl;
+        }
+        i += nl;
     }
-    embed_u8 nt = body[i++];
-    embed_word nl = ((embed_word)body[i] << 8) | body[i + 1];
-    i += 2;
-    if (nt == 0 && i + nl <= end)
-    {
-        out->sni = body + i;
-        out->sni_len = nl;
-    }
+    return 0u;
 }
 
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
@@ -391,137 +410,107 @@ static embed_bool parse_pre_shared_key(const embed_u8 *body, embed_word body_len
 }
 #endif
 
-static void parse_extension(embed_u16 type, const embed_u8 *body, embed_word blen, Tls13ClientHello *out,
-                            embed_bool dtls)
+// If the list @p body has one octet or two for its length, and then numbers of 16 bits, with one at least.
+static embed_bool numbers_whole(const embed_u8 *body, embed_word blen, embed_word head)
 {
+    return (embed_bool)(list_whole(body, blen, head, 2u) && ((blen - head) & 1u) == 0u);
+}
+
+// Read one extension of a ClientHello. The result is 0, or the alert for an extension that breaks its syntax. An
+// extension that this module does not know has no effect (RFC 8446 sec 4.1.2).
+static embed_u8 parse_extension(embed_u16 type, const embed_u8 *body, embed_word blen, Tls13ClientHello *out,
+                                embed_bool dtls)
+{
+    embed_bool good = EMBED_TRUE;
     switch (type)
     {
-    case TLS_EXT_SUPPORTED_VERSIONS: {
+    case TLS_EXT_SUPPORTED_VERSIONS:
         // 1-byte list length, then 2-byte versions. DTLS 1.3 advertises 0xFEFC, TLS 1.3 advertises 0x0304.
-        if (blen < 1)
-        {
-            return;
-        }
-        embed_word ll = body[0];
+        good = numbers_whole(body, blen, 1u);
         out->offers_tls13 =
-            list16_contains(body + 1, blen - 1, ll, dtls ? PROTOCORE_TLS_VERSION_DTLS_1_3 : TLS_VERSION_1_3);
+            (embed_bool)(good && list16_contains(body + 1, blen - 1u, blen - 1u,
+                                                 dtls ? PROTOCORE_TLS_VERSION_DTLS_1_3 : TLS_VERSION_1_3));
         break;
-    }
-    case TLS_EXT_SUPPORTED_GROUPS: {
-        if (blen < 2)
-        {
-            return;
-        }
-        embed_word ll = ((embed_word)body[0] << 8) | body[1];
-        out->offers_x25519 = list16_contains(body + 2, blen - 2, ll, TLS_GROUP_X25519);
+    case TLS_EXT_SUPPORTED_GROUPS:
+        good = numbers_whole(body, blen, 2u);
+        out->offers_x25519 = (embed_bool)(good && list16_contains(body + 2, blen - 2u, blen - 2u, TLS_GROUP_X25519));
 #if PROTOCORE_ENABLE_PQC_KEX
-        out->offers_x25519mlkem768 = list16_contains(body + 2, blen - 2, ll, TLS_GROUP_X25519MLKEM768);
+        out->offers_x25519mlkem768 =
+            (embed_bool)(good && list16_contains(body + 2, blen - 2u, blen - 2u, TLS_GROUP_X25519MLKEM768));
 #endif
         break;
-    }
-    case TLS_EXT_SIGNATURE_ALGORITHMS: {
-        if (blen < 2)
-        {
-            return;
-        }
-        embed_word ll = ((embed_word)body[0] << 8) | body[1];
-        out->offers_ed25519 = list16_contains(body + 2, blen - 2, ll, TLS_SIG_ED25519);
+    case TLS_EXT_SIGNATURE_ALGORITHMS:
+        good = numbers_whole(body, blen, 2u);
+        out->has_signature_algorithms = EMBED_TRUE;
+        out->offers_ed25519 = (embed_bool)(good && list16_contains(body + 2, blen - 2u, blen - 2u, TLS_SIG_ED25519));
         break;
-    }
     case TLS_EXT_KEY_SHARE:
-        parse_key_share(body, blen, out);
-        break;
+        return parse_key_share(body, blen, out);
     case TLS_EXT_ALPN:
-        parse_alpn(body, blen, out);
-        break;
-    case TLS_EXT_SERVER_CERTIFICATE_TYPE: {
-        // server_certificate_type (RFC 7250 sec 4.2): a 1-byte list length, then 1-byte CertificateType
-        // values. The parse reads the whole list for each build. Sec 4.2 outcome 2 depends on the types
-        // that the client named, and not on the types that this end supports.
-        if (blen < 1)
+        return parse_alpn(body, blen, out);
+    case TLS_EXT_SERVER_NAME:
+        return parse_server_name(body, blen, out);
+    case TLS_EXT_SERVER_CERTIFICATE_TYPE:
+        // server_certificate_type (RFC 7250 sec 4.2): a 1-byte list length, then 1-byte CertificateType values. The
+        // parse reads the whole list for each build. Sec 4.2 outcome 2 depends on the types that the client named, and
+        // not on the types that this end supports.
+        good = list_whole(body, blen, 1u, 1u);
+        out->has_server_cert_type = good;
+        for (embed_word i = 1u; good && i < blen; i++)
         {
-            return;
-        }
-        embed_word ll = body[0];
-        if (1 + ll > blen)
-        {
-            return;
-        }
-        out->has_server_cert_type = EMBED_TRUE;
-        for (embed_word i = 0; i < ll; i++)
-        {
-            if (body[1 + i] == TLS_CERT_TYPE_X509)
-            {
-                out->offers_x509_server_cert = EMBED_TRUE;
-            }
+            out->offers_x509_server_cert |= (embed_bool)(body[i] == TLS_CERT_TYPE_X509);
 #if PROTOCORE_ENABLE_TLS_RPK
-            if (body[1 + i] == TLS_CERT_TYPE_RAW_PUBLIC_KEY)
-            {
-                out->offers_rpk_server_cert = EMBED_TRUE;
-            }
+            out->offers_rpk_server_cert |= (embed_bool)(body[i] == TLS_CERT_TYPE_RAW_PUBLIC_KEY);
 #endif
         }
         break;
-    }
     case TLS_EXT_QUIC_TRANSPORT_PARAMS:
         out->quic_tp = body;
         out->quic_tp_len = blen;
         break;
-    case TLS_EXT_COOKIE: {
+    case TLS_EXT_COOKIE:
         // Cookie { opaque cookie<1..2^16-1> } (RFC 8446 §4.2.2): 2-byte length then the cookie bytes.
-        if (blen < 2)
-        {
-            return;
-        }
-        embed_word cl = (embed_word)((body[0] << 8) | body[1]);
-        if (cl + 2 > blen)
-        {
-            return;
-        }
-        out->cookie = body + 2;
-        out->cookie_len = cl;
+        good = list_whole(body, blen, 2u, 1u);
+        out->cookie = good ? body + 2 : EMBED_NULL;
+        out->cookie_len = good ? blen - 2u : 0u;
         break;
-    }
-    case TLS_EXT_CONNECTION_ID: {
-        // ConnectionId { opaque cid<0..2^8-1> } (RFC 9146 §3): a 1-byte length, then a CID. The server
-        // puts that CID in the records that it sends to the client. An empty CID is legal.
-        if (blen < 1)
-        {
-            return;
-        }
-        embed_word cl = body[0];
-        if (1 + cl > blen)
-        {
-            return;
-        }
-        out->has_conn_id = EMBED_TRUE;
-        out->conn_id = body + 1;
-        out->conn_id_len = cl;
-        break;
-    }
-    case TLS_EXT_SERVER_NAME:
-        parse_server_name(body, blen, out);
+    case TLS_EXT_CONNECTION_ID:
+        // ConnectionId { opaque cid<0..2^8-1> } (RFC 9146 §3): a 1-byte length, then a CID. The server puts that CID in
+        // the records that it sends to the client. An empty CID is legal.
+        good = list_whole(body, blen, 1u, 0u);
+        out->has_conn_id = good;
+        out->conn_id = good ? body + 1 : EMBED_NULL;
+        out->conn_id_len = good ? blen - 1u : 0u;
         break;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
-    case PROTOCORE_TLS_EXT_PSK_MODES: {
+    case PROTOCORE_TLS_EXT_PSK_MODES:
         // PskKeyExchangeModes (RFC 8446 sec 4.2.9): a 1-byte list length, then 1-byte modes.
-        if (blen < 1u || 1u + body[0] > blen)
+        good = list_whole(body, blen, 1u, 1u);
+        for (embed_word i = 1u; good && i < blen; i++)
         {
-            return;
-        }
-        for (embed_word mode_index = 0u; mode_index < body[0]; mode_index++)
-        {
-            if (body[1u + mode_index] == PROTOCORE_TLS_PSK_DHE_KE)
-            {
-                out->offers_psk_dhe_ke = EMBED_TRUE;
-            }
+            out->offers_psk_dhe_ke |= (embed_bool)(body[i] == PROTOCORE_TLS_PSK_DHE_KE);
         }
         break;
-    }
 #endif
     default:
         break;
     }
+    return good ? 0u : TLS_ALERT_DECODE_ERROR;
+}
+
+// The alert for a ClientHello of TLS 1.3 that does not have each extension it needs, or 0. RFC 8446 sec 9.2: "Servers
+// receiving a ClientHello which does not conform to these requirements MUST abort the handshake with a
+// "missing_extension" alert." Sec 4.2.9 has the same rule for a PSK with no psk_key_exchange_modes. @p seen has a bit
+// for each type.
+static embed_u8 missing_extension(embed_u64 seen)
+{
+    const embed_bool psk = (embed_bool)((seen >> PROTOCORE_TLS_EXT_PSK) & 1u);
+    const embed_bool modes = (embed_bool)((seen >> PROTOCORE_TLS_EXT_PSK_MODES) & 1u);
+    const embed_bool groups = (embed_bool)((seen >> TLS_EXT_SUPPORTED_GROUPS) & 1u);
+    const embed_bool shares = (embed_bool)((seen >> TLS_EXT_KEY_SHARE) & 1u);
+    const embed_bool signatures = (embed_bool)((seen >> TLS_EXT_SIGNATURE_ALGORITHMS) & 1u);
+    const embed_bool whole = psk ? modes : (embed_bool)(signatures & groups);
+    return whole && groups == shares ? 0u : TLS_ALERT_MISSING_EXTENSION;
 }
 
 // The entries that this file calls before their definitions. --- the entries
@@ -541,71 +530,50 @@ void protocore_tls13_msg_parse_client_hello(const embed_u8 *work)
     embed_bool dtls = Tls13MsgV.parse_client_hello_args.dtls;
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = EMBED_SIZEOF(*out), .val = 0);
+    // Each return before the end is a refusal. RFC 8446 sec 6: a message that does not parse is a decode_error.
+    Tls13MsgV.ok = EMBED_FALSE;
+    Tls13MsgV.alert = TLS_ALERT_DECODE_ERROR;
 
     Reader r = {msg, len, 0};
     embed_u8 type = 0;
     embed_u32 body_len = 0;
     if (!r_u8(&r, &type) || type != TLS_HS_CLIENT_HELLO || !r_u24(&r, &body_len))
     {
-        Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
     // The handshake body must fit. Bytes after it are not part of this message.
     if (r.pos + body_len > len)
     {
-        Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
     r.len = r.pos + body_len;
 
     embed_u16 legacy_version = 0;
     const embed_u8 *random = EMBED_NULL;
-    if (!r_u16(&r, &legacy_version) || !r_take(&r, 32, &random))
-    {
-        Tls13MsgV.ok = EMBED_FALSE;
-        return;
-    }
-
     embed_u8 sid_len = 0;
-    if (!r_u8(&r, &sid_len) || sid_len > 32)
+    if (!r_u16(&r, &legacy_version) || !r_take(&r, 32, &random) || !r_u8(&r, &sid_len) || sid_len > 32 ||
+        !r_take(&r, sid_len, &out->session_id))
     {
-        Tls13MsgV.ok = EMBED_FALSE;
-        return;
-    }
-    if (!r_take(&r, sid_len, &out->session_id))
-    {
-        Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
     out->session_id_len = sid_len;
 
     // DTLS ClientHello carries a legacy_cookie between session_id and cipher_suites (RFC 9147 §5.3);
     // it is zero-length in DTLS 1.3 but the field is always present. TLS/QUIC ClientHellos omit it.
-    if (dtls)
+    embed_u8 legacy_cookie_len = 0;
+    const embed_u8 *legacy_cookie = EMBED_NULL;
+    if (dtls && (!r_u8(&r, &legacy_cookie_len) || !r_take(&r, legacy_cookie_len, &legacy_cookie)))
     {
-        embed_u8 cookie_len = 0;
-        const embed_u8 *cookie = EMBED_NULL;
-        if (!r_u8(&r, &cookie_len) || !r_take(&r, cookie_len, &cookie))
-        {
-            Tls13MsgV.ok = EMBED_FALSE;
-            return;
-        }
-        // sec 5.3: "A DTLS 1.3-only client MUST set the legacy_cookie field to zero length. If a
-        // DTLS 1.3 ClientHello is received with any other value in this field, the server MUST
-        // abort the handshake with an illegal_parameter alert." The cookie goes in the extension.
-        if (cookie_len != 0)
-        {
-            out->has_legacy_cookie = EMBED_TRUE;
-            Tls13MsgV.ok = EMBED_FALSE;
-            return;
-        }
+        return;
     }
 
     embed_u16 cs_len = 0;
     const embed_u8 *cs = EMBED_NULL;
-    if (!r_u16(&r, &cs_len) || (cs_len % 2) != 0 || !r_take(&r, cs_len, &cs))
+    embed_u8 comp_len = 0;
+    const embed_u8 *comp = EMBED_NULL;
+    if (!r_u16(&r, &cs_len) || (cs_len % 2) != 0 || !r_take(&r, cs_len, &cs) || !r_u8(&r, &comp_len) ||
+        comp_len == 0u || !r_take(&r, comp_len, &comp))
     {
-        Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
     // RFC 8446 sec 4.1.3: the server selects its suite "from the list in ClientHello.cipher_suites".
@@ -613,63 +581,58 @@ void protocore_tls13_msg_parse_client_hello(const embed_u8 *work)
     out->offers_aes128gcm_sha256 = list16_contains(cs, cs_len, cs_len, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
     out->offers_aes256gcm_sha384 = list16_contains(cs, cs_len, cs_len, PROTOCORE_TLS_SUITE_AES_256_GCM_SHA384);
 
-    embed_u8 comp_len = 0;
-    const embed_u8 *comp = EMBED_NULL;
-    if (!r_u8(&r, &comp_len) || !r_take(&r, comp_len, &comp))
-    {
-        Tls13MsgV.ok = EMBED_FALSE;
-        return;
-    }
-    // sec 4.1.2: legacy_compression_methods "MUST contain exactly one byte, set to zero", and a
-    // TLS 1.3 server aborts on anything else.
-    if (comp_len != 1 || comp[0] != 0)
-    {
-        Tls13MsgV.ok = EMBED_FALSE;
-        return;
-    }
-
-    // Extensions (a ClientHello for TLS 1.3 always has them).
+    // RFC 8446 sec 4.1.2: a message of an older version can end here. If not, the extensions are the last field, and
+    // the block ends at the end of the body.
     embed_u16 ext_total = 0;
-    if (!r_u16(&r, &ext_total))
+    if (r.pos != r.len && (!r_u16(&r, &ext_total) || r.pos + ext_total != r.len))
     {
-        Tls13MsgV.ok = EMBED_FALSE;
-        return;
-    }
-    // RFC 8446 sec 4.1.2: the extensions are the last field. Thus the block ends at the end of the body, and each
-    // extension stays inside the block.
-    embed_word ext_end = r.pos + ext_total;
-    if (ext_end != r.len)
-    {
-        Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
     embed_u64 seen = 0u;
-    while (r.pos < ext_end)
+    while (r.pos < r.len)
     {
         embed_u16 etype = 0;
         embed_u16 elen = 0;
         const embed_u8 *ebody = EMBED_NULL;
         if (!r_extension(&r, &seen, &etype, &elen, &ebody))
         {
-            Tls13MsgV.ok = EMBED_FALSE;
+            return;
+        }
+        // RFC 8446 sec 4.2.11: "The "pre_shared_key" extension MUST be the last extension in the ClientHello". Servers
+        // "MUST check that it is the last extension and otherwise fail the handshake with an "illegal_parameter"
+        // alert."
+        if (etype == PROTOCORE_TLS_EXT_PSK && r.pos != r.len)
+        {
+            Tls13MsgV.alert = TLS_ALERT_ILLEGAL_PARAMETER;
             return;
         }
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
-        // RFC 8446 sec 4.2.11: pre_shared_key must be the last extension of a ClientHello. A hello
-        // with it at another position, or with a malformed one, is not a well-formed hello.
-        if (etype == PROTOCORE_TLS_EXT_PSK)
+        if (etype == PROTOCORE_TLS_EXT_PSK && !parse_pre_shared_key(ebody, elen, msg, out))
         {
-            if (r.pos != ext_end || !parse_pre_shared_key(ebody, elen, msg, out))
-            {
-                Tls13MsgV.ok = EMBED_FALSE;
-                return;
-            }
-            continue;
+            return;
         }
 #endif
-        parse_extension(etype, ebody, elen, out, dtls);
+        const embed_u8 refused = parse_extension(etype, ebody, elen, out, dtls);
+        if (refused != 0u)
+        {
+            Tls13MsgV.alert = refused;
+            return;
+        }
     }
-    Tls13MsgV.ok = EMBED_TRUE;
+    // The rules from here on are those of a ClientHello of TLS 1.3. The caller refuses an older one with
+    // protocol_version (appendix D.2).
+    //
+    // RFC 8446 sec 4.1.2: legacy_compression_methods has one octet, and it is zero. "If a TLS 1.3 ClientHello is
+    // received with any other value in this field, the server MUST abort the handshake with an "illegal_parameter"
+    // alert." RFC 9147 sec 5.3 has the same rule for a legacy_cookie that is not empty.
+    const embed_bool legacy_good = (embed_bool)(comp_len == 1u && comp[0] == 0u && legacy_cookie_len == 0u);
+    if (out->offers_tls13 && !legacy_good)
+    {
+        Tls13MsgV.alert = TLS_ALERT_ILLEGAL_PARAMETER;
+        return;
+    }
+    Tls13MsgV.alert = out->offers_tls13 ? missing_extension(seen) : 0u;
+    Tls13MsgV.ok = (embed_bool)(Tls13MsgV.alert == 0u);
 }
 
 // ---------------------------------------------------------------------------

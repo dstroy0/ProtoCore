@@ -143,7 +143,7 @@ void protocore_config_store_clear(embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `ConfigStore.begin(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const ConfigStoreNs ConfigStore __attribute__((unused)) = {
+static const ConfigStoreNs ConfigStore EMBED_UNUSED = {
     .begin = protocore_config_store_begin,
     .set_str = protocore_config_store_set_str,
     .get_str = protocore_config_store_get_str,

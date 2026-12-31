@@ -4200,22 +4200,22 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 #endif
 #endif // PROTOCORE_ENABLE_MNT
 
-#if PROTOCORE_ENABLE_FLASH_FS
-// -- The filesystem for NOR flash (server/storage/flash_fs) --
-#ifndef PROTOCORE_FLASH_FS_SECTORS
-#define PROTOCORE_FLASH_FS_SECTORS 384u ///< Sectors of 4096 bytes that it uses at most. Each one takes 4 bytes of RAM.
+#if PROTOCORE_ENABLE_LITTLE_FS
+// -- A LittleFS partition (server/storage/little_fs) --
+#ifndef PROTOCORE_LITTLE_FS_BLOCK
+#define PROTOCORE_LITTLE_FS_BLOCK 4096u ///< The largest block of a flash. The filesystem takes two of them in RAM.
 #endif
-#ifndef PROTOCORE_FLASH_FS_FILES
-#define PROTOCORE_FLASH_FS_FILES 64u ///< Files and directories. Each one takes 24 bytes of RAM.
+#ifndef PROTOCORE_LITTLE_FS_BUFFER
+#define PROTOCORE_LITTLE_FS_BUFFER 256u ///< The buffer of each open file. A shorter file goes into its directory.
 #endif
-#ifndef PROTOCORE_FLASH_FS_NAME_MAX
-#define PROTOCORE_FLASH_FS_NAME_MAX 128u ///< The longest name of one file, without its directories.
+#ifndef PROTOCORE_LITTLE_FS_PATH
+#define PROTOCORE_LITTLE_FS_PATH 256u ///< The longest path with its NUL. Each open file has one in RAM.
 #endif
-#ifndef PROTOCORE_FLASH_FS_LOG_SECTORS
-#define PROTOCORE_FLASH_FS_LOG_SECTORS                                                                                 \
-    6u ///< Sectors of each of the two copies of the log, before the part for the size.
+#define PROTOCORE_LITTLE_FS_BLOCK_MIN 128u ///< The smallest block of the format.
+#ifndef PROTOCORE_LITTLE_FS_HOST_BLOCKS
+#define PROTOCORE_LITTLE_FS_HOST_BLOCKS 256u ///< The blocks of 4096 octets of a new image file on a host.
 #endif
-#endif // PROTOCORE_ENABLE_FLASH_FS
+#endif // PROTOCORE_ENABLE_LITTLE_FS
 
 /** @brief SCPI error/event queue depth (entries). The SCPI status model requires a queue. When it
  *  overflows, the agent replaces the tail entry with -350 "Queue overflow", as the standard says. */

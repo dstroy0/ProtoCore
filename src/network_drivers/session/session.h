@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -83,7 +83,7 @@ void protocore_protocols_get(embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Protocols.register_builtins(work)` resolves to a
 // named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
 // level, -O2 -flto included.
-static const ProtoRegistryNs Protocols __attribute__((unused)) = {
+static const ProtoRegistryNs Protocols EMBED_UNUSED = {
     .register_builtins = protocore_protocols_register_builtins,
     .add = protocore_protocols_add,
     .get = protocore_protocols_get,
@@ -308,7 +308,7 @@ void protocore_session_stop(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Session.tick(work)` resolves to a named function
 // and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
 // included.
-static const SessionNs Session __attribute__((unused)) = {
+static const SessionNs Session EMBED_UNUSED = {
     .tick = protocore_session_tick,
     .stop = protocore_session_stop,
 };

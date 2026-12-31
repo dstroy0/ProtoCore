@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -115,7 +115,7 @@ void protocore_ssh_inflate_packet(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `SshInflater.init(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level,
 // -O2 -flto included.
-static const SshInflaterNs SshInflater __attribute__((unused)) = {
+static const SshInflaterNs SshInflater EMBED_UNUSED = {
     .init = protocore_ssh_inflate_init,
     .packet = protocore_ssh_inflate_packet,
 };

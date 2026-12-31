@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Owner-context guard: fail if a library .c carries a loose file-scope mutable.
 
@@ -132,7 +132,8 @@ def is_definition_line(line: str):
     head = re.split(r"[;={]", stripped, maxsplit=1)[0]
     if "(" in head:
         return None
-    m = DEF_RE.match(s)
+    # A placement macro can stand behind the name: `static FooCtx s_foo PROTOCORE_POOL_PLACEMENT;`.
+    m = DEF_RE.match(re.sub(r"\s+PROTOCORE_\w*PLACEMENT\b", "", s))
     if not m:
         return None
     decl = (m.group("pre") + m.group("decl")).strip()

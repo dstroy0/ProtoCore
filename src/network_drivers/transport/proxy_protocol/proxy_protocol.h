@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -150,7 +150,7 @@ void protocore_proxy_protocol_v2_build(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `ProxyProtocol.parse(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const ProxyProtocolNs ProxyProtocol __attribute__((unused)) = {
+static const ProxyProtocolNs ProxyProtocol EMBED_UNUSED = {
     .parse = protocore_proxy_protocol_parse,
     .v1_build = protocore_proxy_protocol_v1_build,
     .v2_build = protocore_proxy_protocol_v2_build,

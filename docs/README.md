@@ -993,9 +993,8 @@ src/
 │   │   ├── esp_file.c
 │   │   ├── esp_file.h
 │   │   ├── esp_file_names.c
-│   │   ├── esp_flash_fs.c
-│   │   ├── esp_flash_fs.h
 │   │   ├── esp_format.c
+│   │   ├── esp_little_fs.c
 │   │   ├── esp_mnt_fs.cpp
 │   │   ├── esp_mnt_fs.h
 │   │   ├── esp_nvs.c
@@ -1028,6 +1027,7 @@ src/
 │   │   ├── CMakeLists.txt
 │   │   ├── host_answers.h
 │   │   ├── host_heap_info.c
+│   │   ├── host_little_fs.c
 │   │   ├── host_nvs.c
 │   │   ├── host_os.h
 │   │   ├── linux_call.h
@@ -1041,8 +1041,10 @@ src/
 │   │   └── idemip_net.h
 │   ├── portable/
 │   │   ├── CMakeLists.txt
+│   │   ├── portable_little_fs.c
 │   │   └── portable_platform.c
 │   ├── CMakeLists.txt
+│   ├── little_fs_flash.h
 │   ├── nvs.h
 │   └── port_detect.h
 ├── pow5/
@@ -1328,14 +1330,41 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── filesystem.c
 │   │   │   └── filesystem.h
-│   │   ├── flash_fs/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── flash_fs.c
-│   │   │   └── flash_fs.h
 │   │   ├── hotswap/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── hotswap.c
 │   │   │   └── hotswap.h
+│   │   ├── little_fs/
+│   │   │   ├── little_fs_commit/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   ├── little_fs_commit.c
+│   │   │   │   └── little_fs_commit.h
+│   │   │   ├── little_fs_file/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   ├── little_fs_file.c
+│   │   │   │   └── little_fs_file.h
+│   │   │   ├── little_fs_list/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   ├── little_fs_list.c
+│   │   │   │   └── little_fs_list.h
+│   │   │   ├── little_fs_pair/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   ├── little_fs_pair.c
+│   │   │   │   └── little_fs_pair.h
+│   │   │   ├── little_fs_store/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   ├── little_fs_store.c
+│   │   │   │   └── little_fs_store.h
+│   │   │   ├── little_fs_tag/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   └── little_fs_tag.h
+│   │   │   ├── little_fs_tree/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   ├── little_fs_tree.c
+│   │   │   │   └── little_fs_tree.h
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── little_fs.c
+│   │   │   └── little_fs.h
 │   │   ├── mnt/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── mnt.c
@@ -2195,7 +2224,8 @@ src/
 │   │   ├── ipv4_defines.h
 │   │   ├── ipv6.h
 │   │   ├── ipv6_defines.h
-│   │   └── pseudo.h
+│   │   ├── pseudo.h
+│   │   └── sixrd.h
 │   ├── mld/
 │   │   └── mld6.h
 │   ├── nd/
@@ -2211,11 +2241,13 @@ src/
 │   │   └── slaac.h
 │   ├── netif/
 │   │   ├── dma.h
+│   │   ├── dslite_if.h
 │   │   ├── ip4_config.h
 │   │   ├── ip6_config.h
 │   │   ├── ip6_subnets.h
 │   │   ├── loopif.h
-│   │   └── netif.h
+│   │   ├── netif.h
+│   │   └── sixrd_if.h
 │   ├── pmtu/
 │   │   ├── pmtu4.h
 │   │   └── pmtu6.h
@@ -2667,7 +2699,6 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_FDC2214` | `0` |  |
 | `PROTOCORE_ENABLE_FILE_SERVING` | `0` |  |
 | `PROTOCORE_ENABLE_FINS` | `0` |  |
-| `PROTOCORE_ENABLE_FLASH_FS` | `0` |  |
 | `PROTOCORE_ENABLE_FLOW_EXPORT` | `0` |  |
 | `PROTOCORE_ENABLE_FOCAS` | `0` |  |
 | `PROTOCORE_ENABLE_FORWARD` | `0` |  |
@@ -2714,6 +2745,7 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_LD2410` | `0` |  |
 | `PROTOCORE_ENABLE_LDC1614` | `0` |  |
 | `PROTOCORE_ENABLE_LINK_MANAGER` | `0` |  |
+| `PROTOCORE_ENABLE_LITTLE_FS` | `0` |  |
 | `PROTOCORE_ENABLE_LOGBUF` | `0` |  |
 | `PROTOCORE_ENABLE_LONWORKS` | `0` |  |
 | `PROTOCORE_ENABLE_LORA` | `0` |  |

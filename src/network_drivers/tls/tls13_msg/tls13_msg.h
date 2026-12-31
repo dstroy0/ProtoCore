@@ -111,10 +111,10 @@ typedef struct
     embed_word sni_len;
     const embed_u8 *cookie; ///< cookie extension body echoed after a HelloRetryRequest (or EMBED_NULL); DTLS §5.1
     embed_word cookie_len;
-    embed_bool has_legacy_cookie; ///< the parse stopped at a legacy_cookie with bytes in it (RFC 9147 sec 5.3)
-    embed_bool has_conn_id;       ///< the connection_id extension was present (RFC 9146 / RFC 9147 §9)
-    const embed_u8 *conn_id;      ///< the CID the client wants the server to use in records sent to it (may be empty)
-    embed_word conn_id_len;       ///< length of @c conn_id (0..255; 0 = the client wants a zero-length CID)
+    embed_bool has_signature_algorithms; ///< a signature_algorithms extension was present (RFC 8446 sec 4.2.3)
+    embed_bool has_conn_id;              ///< the connection_id extension was present (RFC 9146 / RFC 9147 §9)
+    const embed_u8 *conn_id; ///< the CID the client wants the server to use in records sent to it (may be empty)
+    embed_word conn_id_len;  ///< length of @c conn_id (0..255; 0 = the client wants a zero-length CID)
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     embed_bool offers_psk_dhe_ke;   ///< psk_key_exchange_modes (RFC 8446 sec 4.2.9) lists psk_dhe_ke
     const embed_u8 *psk_identity;   ///< the first PskIdentity identity of pre_shared_key, a view into the message
@@ -466,8 +466,8 @@ typedef struct
  *                        false when a parse finds a malformed message, or a field that it does not
  *                        support
  * @var Tls13MsgVars::alert
- *                        the TLS_ALERT_* code for a message that parse_server_hello or
- *                        parse_encrypted_extensions refuses
+ *                        the TLS_ALERT_* code for a message that parse_client_hello, parse_server_hello
+ *                        or parse_encrypted_extensions refuses
  * @var Tls13MsgVars::n
  *                       bytes written, or 0 on overflow
  * @var Tls13MsgNs::parse_client_hello
@@ -605,7 +605,7 @@ void protocore_tls13_msg_build_new_session_ticket(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Tls13Msg.parse_client_hello(work)` resolves to a
 // named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
 // level, -O2 -flto included.
-static const Tls13MsgNs Tls13Msg __attribute__((unused)) = {
+static const Tls13MsgNs Tls13Msg EMBED_UNUSED = {
     .parse_client_hello = protocore_tls13_msg_parse_client_hello,
     .parse_server_hello = protocore_tls13_msg_parse_server_hello,
     .parse_encrypted_extensions = protocore_tls13_msg_parse_encrypted_extensions,

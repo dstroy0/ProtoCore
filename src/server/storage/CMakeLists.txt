@@ -7,7 +7,7 @@
 add_subdirectory(config_io)
 add_subdirectory(config_store)
 add_subdirectory(filesystem)
-add_subdirectory(flash_fs)
+add_subdirectory(little_fs)
 add_subdirectory(hotswap)
 add_subdirectory(mnt)
 add_subdirectory(mnt_ram)

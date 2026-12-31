@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -54,6 +54,8 @@ extern "C"
 /** @brief The modes of a file open: read a file that exists, or write a new one in place of what is there. */
 #define PROTOCORE_FILE_READ 1u
 #define PROTOCORE_FILE_WRITE 2u
+/** @brief The mode of an open for reads and writes at each place. A file that is not there gets made. */
+#define PROTOCORE_FILE_UPDATE 3u
 
     /** @brief Write @p len octets of @p buf to the console stream @p stream. Returns the octets written, or -1. */
     static inline int protocore_platform_console_write(embed_u8 stream, const void *buf, embed_u32 len)
@@ -75,15 +77,29 @@ extern "C"
     static inline embed_i64 protocore_platform_file_open(const char *path, embed_u8 mode)
     {
 #if defined(_WIN32)
+        if (mode == PROTOCORE_FILE_UPDATE)
+        {
+            HANDLE const both = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0u, EMBED_NULL, OPEN_ALWAYS,
+                                            FILE_ATTRIBUTE_NORMAL, EMBED_NULL);
+            return (both == INVALID_HANDLE_VALUE) ? (embed_i64)-1 : (embed_i64)(embed_address)both;
+        }
         HANDLE const h = (mode == PROTOCORE_FILE_WRITE) ? CreateFileA(path, GENERIC_WRITE, 0u, EMBED_NULL,
                                                                       CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
                                                         : CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, EMBED_NULL,
                                                                       OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL);
         return (h == INVALID_HANDLE_VALUE) ? (embed_i64)-1 : (embed_i64)(embed_address)h;
 #elif defined(__APPLE__)
+    if (mode == PROTOCORE_FILE_UPDATE)
+    {
+        return (embed_i64)open(path, O_RDWR | O_CREAT, 0600);
+    }
     return (embed_i64)((mode == PROTOCORE_FILE_WRITE) ? open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600)
                                                       : open(path, O_RDONLY));
 #else
+    if (mode == PROTOCORE_FILE_UPDATE)
+    {
+        return (embed_i64)protocore_linux_open(path, O_RDWR | O_CREAT, 0600);
+    }
     const int file = (mode == PROTOCORE_FILE_WRITE) ? protocore_linux_open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600)
                                                     : protocore_linux_open(path, O_RDONLY, 0);
     return file < 0 ? -1 : (embed_i64)file;
@@ -140,6 +156,21 @@ extern "C"
     const long end = protocore_linux_call(__NR_lseek, (long)handle, 0, 2, 0);
     (void)protocore_linux_call(__NR_lseek, (long)handle, at, 0, 0);
     return (at < 0 || end < 0) ? -1 : (embed_i64)end;
+#endif
+    }
+
+    /** @brief Move the place of the file @p handle to the octet @p at. */
+    static inline embed_bool protocore_platform_file_seek(embed_i64 handle, embed_u64 at)
+    {
+#if defined(_WIN32)
+        LARGE_INTEGER to;
+        to.QuadPart = (LONGLONG)at; // explicit cast: a file has less than 2^63 octets
+        return (embed_bool)(SetFilePointerEx((HANDLE)(embed_address)handle, to, EMBED_NULL, FILE_BEGIN) != 0);
+#elif defined(__APPLE__)
+    return (embed_bool)(lseek((int)handle, (off_t)at, SEEK_SET) == (off_t)at);
+#else
+    // Explicit casts: a file has less than 2^63 octets
+    return (embed_bool)(protocore_linux_call(__NR_lseek, (long)handle, (long)at, 0, 0) == (long)at);
 #endif
     }
 

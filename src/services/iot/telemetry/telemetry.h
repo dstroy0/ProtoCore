@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -208,7 +208,7 @@ void protocore_telemetry_totalizer_total(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Telemetry.window_init(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const TelemetryNs Telemetry __attribute__((unused)) = {
+static const TelemetryNs Telemetry EMBED_UNUSED = {
     .window_init = protocore_telemetry_window_init,
     .window_push = protocore_telemetry_window_push,
     .window_count = protocore_telemetry_window_count,

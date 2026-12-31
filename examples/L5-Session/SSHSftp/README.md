@@ -7,7 +7,7 @@ It is the standard and safe path to push files to the device, for example NC / G
 programs. A shell can run on the same port at the same time.
 
 It is the SSH server example ([SSH](../SSH/)) with **four more steps**. Mount a filesystem behind the mount
-backend (`Mnt.mount()` with the backend of `protocore_esp_flash_fs_begin()`). Set the root once (`Fs.mount = "/"`, then
+backend (`Mnt.mount()` with the backend of `protocore_little_fs_begin()`). Set the root once (`Fs.mount = "/"`, then
 `Fs.begin()`). Then start the two servers (`SshSftp.begin()` and `SshScp.begin()`). The SFTP subsystem and
 the SCP exec attach to the current SSH channel layer.
 
@@ -82,7 +82,7 @@ build:
 pio ci examples/L5-Session/SSHSftp \
   --board esp32-s3-devkitc1-n8r8 \
   --lib "." \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_SSH_SCP=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 -DMAX_CONNS=2"
+  --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_SSH_SCP=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_LITTLE_FS=1 -DMAX_CONNS=2"
 ```
 
 (The Arduino IDE reads the flags from `build_opt.h` beside the sketch automatically.)

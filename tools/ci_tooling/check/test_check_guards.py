@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for the tree guards of ci_tooling: each guard runs over a small tree under build/, and each verdict shows.
 
@@ -182,6 +182,8 @@ class TheOwnedContext(unittest.TestCase):
                 [
                     "static int s_loose;",
                     "static widget_ctx s_ok;",
+                    "static widget_ctx s_placed PROTOCORE_POOL_PLACEMENT;",
+                    "static int s_far PROTOCORE_POOL_PLACEMENT;",
                     "widget_ctx g_shared;",
                     "namespace {",
                     "foo_ctx s_anon;",
@@ -205,6 +207,9 @@ class TheOwnedContext(unittest.TestCase):
             status, text = said(owned.main, [])
             self.assertEqual(1, status)
             self.assertIn("`s_loose`", text)
+            self.assertIn("`s_far`", text)
+            self.assertNotIn("s_placed", text)
+            self.assertNotIn("`PROTOCORE_POOL_PLACEMENT`", text)
             self.assertIn("`g_shared`", text)
             self.assertNotIn("s_anon", text.split("published")[0])
             self.assertIn("published by `extern` in a header", text)
@@ -212,13 +217,13 @@ class TheOwnedContext(unittest.TestCase):
             self.assertNotIn("Foo::count", text)
             status, text = said(owned.main, ["--baseline"])
             self.assertEqual(0, status)
-            self.assertIn("recorded 3 known linkage site(s)", text)
+            self.assertIn("recorded 4 known linkage site(s)", text)
             status, text = said(owned.main, [])
             self.assertEqual(0, status)
-            self.assertIn("(3 known linkage site(s) remain)", text)
+            self.assertIn("(4 known linkage site(s) remain)", text)
             write(str(tree / "src" / "a.h"), "extern pool_ctx s_ctx;\n")
             status, text = said(owned.main, [])
-            self.assertIn("2 known linkage site(s) remain, 1 fixed", text)
+            self.assertIn("3 known linkage site(s) remain, 1 fixed", text)
             write(str(tree / "src" / "a.c"), "static widget_ctx s_ok;\n")
             os.remove(floor)
             status, text = said(owned.main, [])

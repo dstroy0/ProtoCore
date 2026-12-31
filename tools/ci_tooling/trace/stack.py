@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The most stack that each entry of the library can use, from the call graph of its compiler.
 
@@ -45,7 +45,7 @@ OPTIONS = ("-Os", "-fno-ipa-icf", "-fcallgraph-info=su")
 
 NODE = re.compile(r'node: \{ title: "([^"]+)" label: "([^"]*)"')
 EDGE = re.compile(r'edge: \{ sourcename: "([^"]+)" targetname: "([^"]+)"(?: label: "([^"]*?):(\d+):\d+")?')
-FRAME = re.compile(r"(\d+) bytes \(([^)]+)\)")
+FRAME = re.compile(r"(\d{1,9}) bytes \(([^)]{1,99})\)")
 COPY = re.compile(r"\.(?:constprop|isra|part|cold)(?:\.\d+)?")
 POINTER = "__indirect_call"
 

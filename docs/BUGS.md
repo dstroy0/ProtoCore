@@ -8,6 +8,30 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## A thread on a big-endian Linux machine can sleep with no wake
+
+- **Status:** FIXED 2026-12-30. The code shows it. No report from a device names it.
+- **What happens:** on a big-endian machine with a word of 64 bits, a wake that comes just before the sleep can get lost.
+- **Root cause:** the kernel compares 32 bits at the address that it gets. The code gave the address of the high half of the
+  word, and the value of the low half.
+- **Fix:** the wait and the wake give the address of the low half. A little-endian machine has the same address as before.
+
+## A LittleFS write that fails at its start empties the file
+
+- **Status:** FIXED 2026-12-30. A host test found it. No release has this code.
+- **What happens:** an open for a write takes the old content away at the sync. When the first read of a write failed, the write
+  gave an error. The close then put an empty file in the place of the old one.
+- **Root cause:** each other write that fails marks the handle, and this one did not.
+- **Fix:** the handle gets the mark, and the old content stays. `native_little_fs_wear` covers this.
+
+## A LittleFS root that moves is lost after a write that fails
+
+- **Status:** FIXED 2026-12-30. A host test found it. No release has this code.
+- **What happens:** after many changes the root directory goes to new blocks. When a read or a write failed at that step, the
+  filesystem used the new root, and nothing on the flash named it. Until a restart, a later change could fail.
+- **Root cause:** the root changed in memory before its new address was on the flash.
+- **Fix:** after a change that fails, the root and the global state come from the flash again. `native_little_fs_wear` covers this.
+
 ## A QUIC packet with a very large length reads past its datagram
 
 - **Status:** FIXED 2026-12-29. The audit of the QUIC code against the text of RFC 9000 found it. No report from a device
@@ -169,23 +193,27 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 - **Status:** OPEN. The audit of the TLS code against the text of RFC 8446 found these on 2026-12-29. No report from a
   device names one. The QUIC server and the DTLS server use the same parser.
-- **Sec 6:** a known extension with a malformed body has no effect. The RFC has a `decode_error` alert for it.
-- **Sec 4.2.3 and 9.2:** a ClientHello with no `signature_algorithms`, no `supported_groups` or no `key_share` extension
-  must get a `missing_extension` alert. The server answers with another alert, or with a HelloRetryRequest.
-- **Sec 4.1.2:** a compression method that is not zero must get an `illegal_parameter` alert. The server sends
-  `decode_error`.
-- **Sec 4.2.9:** a client that offers a PSK with no `psk_key_exchange_modes` extension must end the handshake. The server
-  goes on with a full handshake.
 - **Sec 4.2.10:** the server must read past the early data of a client. It ends the connection with `bad_record_mac`.
-- **RFC 9001 sec 8.2:** the QUIC transport parameters in a TLS connection must get an `unsupported_extension` alert. The
-  server reads past them.
 - **Sec 9.2:** the server does not read the `signature_algorithms_cert` extension, which is mandatory.
-- **Appendix D.2:** a ClientHello of TLS 1.2 can get `decode_error`, where `protocol_version` is the alert that tells the
-  client the cause.
 - **Appendix D.4:** a client with a session ID that is not empty must get a `change_cipher_spec` record. The server never
   sends one.
-- **Sec 4.2.11:** a `pre_shared_key` extension that is not the last one must get an `illegal_parameter` alert. The server
-  sends `decode_error`.
+- **Sec 4.1.4, for HTTP/3:** a QUIC client whose `key_share` has no key gets an alert. In a build with no post-quantum key
+  exchange, the QUIC server sends no HelloRetryRequest.
+
+## The TLS server gives a wrong alert for a bad ClientHello
+
+- **Status:** FIXED in 2.0.8. The audit of the TLS code against the text of RFC 8446 found these on 2026-12-29. No report
+  from a device names one. The QUIC server and the DTLS server use the same parser.
+- **Sec 6:** a known extension with a malformed body had no effect. It gets a `decode_error` alert now.
+- **Sec 4.2.3 and 9.2:** a ClientHello with no `signature_algorithms`, no `supported_groups` or no `key_share` extension
+  gets a `missing_extension` alert.
+- **Sec 4.1.2 and 4.2.11:** a compression method that is not zero, and a `pre_shared_key` extension that is not the last
+  one, get an `illegal_parameter` alert.
+- **Sec 4.2.9:** a client that offers a PSK with no `psk_key_exchange_modes` extension ends the handshake.
+- **RFC 9001 sec 8.2:** the QUIC transport parameters in a TLS connection get an `unsupported_extension` alert.
+- **Appendix D.2:** a ClientHello of TLS 1.2 gets a `protocol_version` alert.
+- **Fix:** the parser checks the length of each extension that it knows, and it names the alert. The three servers send it.
+  `native_tls13_msg`, `native_dtls_conn` and `native_tls_conn` cover this.
 
 ## The TLS client breaks rules of RFC 8446
 

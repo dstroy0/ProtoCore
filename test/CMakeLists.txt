@@ -311,7 +311,15 @@ protocore_env(native_application
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
-    "${PROTOCORE_ROOT}/src/server/storage/flash_fs/flash_fs.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_commit/little_fs_commit.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_file/little_fs_file.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_list/little_fs_list.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_pair/little_fs_pair.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_store/little_fs_store.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_tree/little_fs_tree.c"
+    "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
+    "${PROTOCORE_ROOT}/src/ports/host/host_little_fs.c"
   DEFINES
     "BODY_BUF_SIZE=512"
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
@@ -331,7 +339,7 @@ protocore_env(native_application
     "PROTOCORE_ENABLE_WEBSOCKET=1"
     "PROTOCORE_ENABLE_SSE=1"
     "PROTOCORE_ENABLE_MNT=1"
-    "PROTOCORE_ENABLE_FLASH_FS=1"
+    "PROTOCORE_ENABLE_LITTLE_FS=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -3243,27 +3251,6 @@ protocore_env(native_fins
     "${PROTOCORE_ROOT}/."
 )
 
-# The filesystem for NOR flash (server/storage/flash_fs) on a model of such a flash.
-protocore_env(native_flash_fs
-  SUITE unit/src/server/storage/flash_fs/test_flash_fs
-  SOURCES
-    "${PROTOCORE_ROOT}/src/server/storage/flash_fs/flash_fs.c"
-  DEFINES
-    "PROTOCORE_ENABLE_MNT=1"
-    "PROTOCORE_ENABLE_FLASH_FS=1"
-    "PROTOCORE_FLASH_FS_FILES=16u"
-    "PROTOCORE_FLASH_FS_LOG_SECTORS=1u"
-    "PROTOCORE_FLASH_FS_SECTORS=96u"
-    "PROTOCORE_FLASH_FS_NAME_MAX=48u"
-  LIBS
-    pc_idemip
-  INCLUDES
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-    "${PROTOCORE_ROOT}/test/support"
-    "${PROTOCORE_ROOT}/src"
-    "${PROTOCORE_ROOT}/."
-)
-
 # Flow-record export codec (services/net/flow_export): NetFlow v5 fixed header/record builders + the NetFlow v9 / IPFIX template-then-data cursor (length/count patches, v9 4-octet padding).
 protocore_env(native_flow_export
   SUITE unit/src/services/net/flow_export/test_flow_export
@@ -5798,6 +5785,58 @@ protocore_env(native_link_manager
     "${PROTOCORE_ROOT}/src/server/signaling/link_manager/link_manager.c"
   DEFINES
     "PROTOCORE_ENABLE_LINK_MANAGER=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+)
+
+# A LittleFS partition as a mount backend (server/storage/little_fs) on a model of a NOR flash.
+protocore_env(native_little_fs
+  SUITE unit/src/server/storage/little_fs/test_little_fs
+  SOURCES
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_commit/little_fs_commit.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_file/little_fs_file.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_list/little_fs_list.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_pair/little_fs_pair.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_store/little_fs_store.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_tree/little_fs_tree.c"
+    "${PROTOCORE_ROOT}/src/ports/host/host_little_fs.c"
+    "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
+  DEFINES
+    "PROTOCORE_ENABLE_MNT=1"
+    "PROTOCORE_ENABLE_LITTLE_FS=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+)
+
+# The same filesystem on a small flash, where a pair goes to new blocks after 7 rewrites.
+protocore_env(native_little_fs_wear
+  SUITE unit/src/server/storage/little_fs/test_little_fs_wear
+  SOURCES
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_commit/little_fs_commit.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_file/little_fs_file.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_list/little_fs_list.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_pair/little_fs_pair.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_store/little_fs_store.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_tree/little_fs_tree.c"
+    "${PROTOCORE_ROOT}/src/ports/host/host_little_fs.c"
+    "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
+  DEFINES
+    "PROTOCORE_ENABLE_MNT=1"
+    "PROTOCORE_ENABLE_LITTLE_FS=1"
+    "PROTOCORE_LITTLE_FS_CYCLES=7u"
+    "PROTOCORE_MNT_MAX_OPEN=12"
   LIBS
     pc_idemip
   INCLUDES
@@ -8587,7 +8626,15 @@ protocore_env(native_range
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
-    "${PROTOCORE_ROOT}/src/server/storage/flash_fs/flash_fs.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_commit/little_fs_commit.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_file/little_fs_file.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_list/little_fs_list.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_pair/little_fs_pair.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_store/little_fs_store.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_tree/little_fs_tree.c"
+    "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
+    "${PROTOCORE_ROOT}/src/ports/host/host_little_fs.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_RANGE=1"
@@ -8601,7 +8648,7 @@ protocore_env(native_range
     "PROTOCORE_ENABLE_DNS=1"
     "PROTOCORE_ENABLE_TCP=1"
     "PROTOCORE_ENABLE_MNT=1"
-    "PROTOCORE_ENABLE_FLASH_FS=1"
+    "PROTOCORE_ENABLE_LITTLE_FS=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -13796,7 +13843,15 @@ protocore_env(native_webdav_handler
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
-    "${PROTOCORE_ROOT}/src/server/storage/flash_fs/flash_fs.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_commit/little_fs_commit.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_file/little_fs_file.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_list/little_fs_list.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_pair/little_fs_pair.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_store/little_fs_store.c"
+    "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_tree/little_fs_tree.c"
+    "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
+    "${PROTOCORE_ROOT}/src/ports/host/host_little_fs.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_WEBDAV=1"
@@ -13815,7 +13870,7 @@ protocore_env(native_webdav_handler
     "MAX_VAL_LEN=64"
     "RX_BUF_SIZE=8192"
     "PROTOCORE_ENABLE_MNT=1"
-    "PROTOCORE_ENABLE_FLASH_FS=1"
+    "PROTOCORE_ENABLE_LITTLE_FS=1"
     "PROTOCORE_MNT_MAX_OPEN=8"
   LIBS
     pc_idemip

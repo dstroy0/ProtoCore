@@ -159,7 +159,13 @@ static embed_word build_client_hello_ex(embed_u8 *out, const embed_u8 client_pub
     b16(&b, 0x0004);
     b16(&b, 0x0002);
     b16(&b, sigalg);
-    if (with_keyshare)
+    if (!with_keyshare)
+    {
+        b16(&b, 0x0033); // RFC 8446 sec 9.2: the extension is there, and its list is empty
+        b16(&b, 0x0002);
+        b16(&b, 0x0000);
+    }
+    else
     {
 
         b16(&b, 0x0033);
@@ -3953,8 +3959,14 @@ void test_rfc9147_the_client_gets_the_alert(void)
     assert_plain_alert(47u);
 
     len = build_client_hello(hello, client_pub);
-    hello[39] = 1u; // the legacy_cookie takes the next octet
-    TEST_ASSERT_EQUAL_INT(-1, message_to_new_server(&g_dtls, &cfg, hello, len, 0u, out, EMBED_SIZEOF(out)));
+    embed_u8 with_cookie[256];
+    // Octet 39 is the length of the legacy_cookie. One octet goes in behind it.
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = with_cookie, .src = hello, .bytes = 40u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = with_cookie + 41u, .src = hello + 40u, .bytes = len - 40u);
+    with_cookie[39] = 1u;
+    with_cookie[40] = 0xAAu;
+    with_cookie[3] = (embed_u8)(with_cookie[3] + 1u); // explicit cast: below 256
+    TEST_ASSERT_EQUAL_INT(-1, message_to_new_server(&g_dtls, &cfg, with_cookie, len + 1u, 0u, out, EMBED_SIZEOF(out)));
     assert_plain_alert(47u);
 
     len = build_client_hello(hello, client_pub);

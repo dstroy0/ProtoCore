@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -63,6 +63,15 @@ __asm__(".text\n.globl _start\n.type _start, @function\n_start:\n"
         "    mv a0, sp\n    andi sp, sp, -16\n    call protocore_linux_start\n");
 #endif
 
+// The address of the 32 bits that the kernel compares: the low half of the word. A big-endian machine with a word of 64
+// bits has that half last. The wait and the wake must have the same address.
+static long futex_at(const embed_atomic_word *word)
+{
+    const embed_word low = EMBED_BIG_ENDIAN ? EMBED_SIZEOF(embed_atomic_word_value) - EMBED_SIZEOF(embed_u32) : 0u;
+    // Explicit casts give the address the width of a register
+    return (long)((embed_address)&word->value + low);
+}
+
 int embed_word_wait(const EmbedWordWaitCfg *args)
 {
     if (args->nanoseconds != 0u)
@@ -73,7 +82,7 @@ int embed_word_wait(const EmbedWordWaitCfg *args)
         const long limit = args->nanoseconds == EMBED_WAIT_INFINITE ? 0L : (long)&span;
 
         // The kernel compares 32 bits of the word. Explicit casts give each operand the width of a register.
-        (void)protocore_linux_call(__NR_futex, (long)(embed_address)&args->word->value, LINUX_FUTEX_WAIT_PRIVATE,
+        (void)protocore_linux_call(__NR_futex, futex_at(args->word), LINUX_FUTEX_WAIT_PRIVATE,
                                    (long)(embed_u32)args->old_value, limit);
     }
     return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = args->word) != args->old_value;
@@ -81,9 +90,7 @@ int embed_word_wait(const EmbedWordWaitCfg *args)
 
 void embed_word_wake(const EmbedWordWakeCfg *args)
 {
-    // Explicit cast gives the address the width of a register
-    (void)protocore_linux_call(__NR_futex, (long)(embed_address)&args->word->value, LINUX_FUTEX_WAKE_PRIVATE,
-                               LINUX_EVERY_WAITER, 0);
+    (void)protocore_linux_call(__NR_futex, futex_at(args->word), LINUX_FUTEX_WAKE_PRIVATE, LINUX_EVERY_WAITER, 0);
 }
 
 embed_word embed_clock_ns(void)

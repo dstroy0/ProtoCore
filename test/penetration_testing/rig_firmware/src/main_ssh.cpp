@@ -18,9 +18,9 @@
 #include "network_drivers/presentation/ssh/auth/auth.h"
 #include "network_drivers/presentation/ssh/connection/connection.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
-#include "ports/esp/esp_flash_fs.h" // the store of SFTP and SCP, on the internal flash
 #include "protocore.h"
 #include "server/storage/filesystem/filesystem.h"
+#include "server/storage/little_fs/little_fs.h" // the store of SFTP and SCP, on the internal flash
 extern "C"
 {
 #include "ports/esp/esp_wifi_link.h" // the radio alone for the scan, and the join of the station
@@ -125,7 +125,7 @@ void setup()
 
     // SFTP and SCP serve the internal flash, and the first run makes the filesystem. The forward takes every target:
     // the rig is for interop, on a bench LAN.
-    MntV.args.backend = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE);
+    MntV.args.backend = protocore_little_fs_begin("spiffs", EMBED_TRUE);
     if (MntV.args.backend == EMBED_NULL)
     {
         Serial.println("the flash did not mount");

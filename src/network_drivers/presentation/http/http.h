@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -174,7 +174,7 @@ void protocore_http_set_edge_poll(embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Http.status_text(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const HttpNs Http __attribute__((unused)) = {
+static const HttpNs Http EMBED_UNUSED = {
     .status_text = protocore_http_status_text,
     .parse_method = protocore_http_parse_method,
     .method_name = protocore_http_method_name,

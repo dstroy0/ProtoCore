@@ -206,9 +206,10 @@ src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_alpn:1 end each turn takes o
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_key_share:1 (end/4) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_pre_shared_key:1 (identities_end/7+1) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_pre_shared_key:2 (body_length/33+1) each turn takes a head of that size or more
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_server_name:1 (blen/4+1) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_certificate:1 (cert_len/2+1) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_certificate:1 (len/6) each turn takes a head of that size or more
-src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_client_hello:1 extensions_length=((ext_end-r.pos)/4+1) each turn takes a head of that size or more
+src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_client_hello:1 extensions_length=((r.len-r.pos)/4+1) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_encrypted_extensions:1 extensions_length=((r.len-r.pos)/4+1) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_server_hello:1 extensions_length=((r.len-r.pos)/4+1) each turn takes a head of that size or more
 src/network_drivers/tls/tls_client/tls_client.c:layer_read:1 cap each turn gives one octet or more
@@ -283,16 +284,45 @@ src/server/signaling/trace_capture/trace_capture.c:protocore_trace_capture_trigg
 src/server/storage/config_io/config_io.c:protocore_config_io_import:1 len each turn takes one octet or more of the input
 src/server/storage/config_io/config_io.c:protocore_config_io_import:2 len each turn takes one octet or more of the input
 src/server/storage/config_io/config_io.c:protocore_config_io_import:3 len each turn takes one octet or more of the input
-src/server/storage/flash_fs/flash_fs.c:flash_is_blank:1 ((end-at)/FS_CHUNK+1) each turn takes a whole part, and the last turn takes the rest
-src/server/storage/flash_fs/flash_fs.c:fs_read:1 (n/FS_SECTOR+2) each turn goes to the end of a sector, and the first and the last one can be short
-src/server/storage/flash_fs/flash_fs.c:fs_rename:1 PROTOCORE_FLASH_FS_FILES each turn goes one directory up, and the path came down through them
-src/server/storage/flash_fs/flash_fs.c:fs_write:1 (wanted/EMBED_SIZEOF(ZEROS)+1) each turn takes a whole part, and the last turn takes the rest
-src/server/storage/flash_fs/flash_fs.c:handle_write:1 (count/FS_SECTOR+2) each turn goes to the end of a sector, and the first and the last one can be short
-src/server/storage/flash_fs/flash_fs.c:log_replay:1 (s_flash_fs.bank_sectors*FS_SECTOR/FS_UNIT) each turn takes a head of that size or more
-src/server/storage/flash_fs/flash_fs.c:path_find:1 len each turn takes one octet or more of the input
-src/server/storage/flash_fs/flash_fs.c:pen_copy:1 (FS_SECTOR/FS_CHUNK+1) each turn goes to the end of a page of one sector
-src/server/storage/flash_fs/flash_fs.c:pen_put:1 (count/FS_CHUNK+2) each turn goes to the end of a page, and the first and the last one can be short
-src/server/storage/flash_fs/flash_fs.c:record_put:1 (count/FS_CHUNK+2) each turn fills a step, and the first and the last one can be short
+src/server/storage/little_fs/little_fs.c:protocore_little_fs_usage:1 LittleFsV.blocks each turn takes another free block
+src/server/storage/little_fs/little_fs_commit/little_fs_commit.c:attributes_put:1 (commit->pair->end/PROTOCORE_LITTLE_FS_TAG) each turn takes a tag or more
+src/server/storage/little_fs/little_fs_commit/little_fs_commit.c:files_put:1 (args->to-args->from) the head of the loop has this limit
+src/server/storage/little_fs/little_fs_commit/little_fs_commit.c:log_close:1 ((stop-end->at)/CRC_LENGTH+2) each turn goes on by the longest CRC tag, and the last two can be short
+src/server/storage/little_fs/little_fs_commit/little_fs_commit.c:protocore_little_fs_commit_replay:1 (*args->bytes/PROTOCORE_LITTLE_FS_TAG) each turn takes a tag or more
+src/server/storage/little_fs/little_fs_file/little_fs_file.c:block_new:1 file->store->tree.device->block_count each turn takes another free block
+src/server/storage/little_fs/little_fs_file/little_fs_file.c:buffer_out:1 file->store->tree.device->block_count each turn takes another free block
+src/server/storage/little_fs/little_fs_file/little_fs_file.c:buffer_out:2 file->store->tree.device->block_count each turn takes another free block
+src/server/storage/little_fs/little_fs_file/little_fs_file.c:list_at_place:1 ((file->place-file->end)/PART_BYTES+1) each turn takes a whole part, and the last turn takes the rest
+src/server/storage/little_fs/little_fs_file/little_fs_file.c:list_copy:1 ((to-file->end)/PART_BYTES+1) each turn takes a whole part, and the last turn takes the rest
+src/server/storage/little_fs/little_fs_file/little_fs_file.c:list_put:1 (2*(bytes/(size-POINTER_BYTES))+3) each turn goes to the end of a block, and each second block has one pointer
+src/server/storage/little_fs/little_fs_file/little_fs_file.c:octets_put:1 (bytes/PROTOCORE_LITTLE_FS_BUFFER+2) each turn fills the buffer, and the first and the last one can be short
+src/server/storage/little_fs/little_fs_list/little_fs_list.c:list_walk:1 64 the pointer gets longer in 32 turns at most, and then shorter in 32 turns at most
+src/server/storage/little_fs/little_fs_list/little_fs_list.c:protocore_little_fs_list_read:1 (2*(args->bytes/(device->block_size-POINTER_BYTES))+3) each turn goes to the end of a block, and each second block has one pointer
+src/server/storage/little_fs/little_fs_pair/little_fs_pair.c:log_walk:1 (size/PROTOCORE_LITTLE_FS_TAG) each turn takes a tag or more
+src/server/storage/little_fs/little_fs_pair/little_fs_pair.c:protocore_little_fs_pair_named:1 (args->pair->end/PROTOCORE_LITTLE_FS_TAG) each turn takes a tag or more
+src/server/storage/little_fs/little_fs_pair/little_fs_pair.c:protocore_little_fs_pair_newest:1 (args->pair->end/PROTOCORE_LITTLE_FS_TAG) each turn takes a tag or more
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:block_take:1 (count/MAP_BITS+2) each turn takes a whole map, and the first and the last one can be short
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:block_take:2 PROTOCORE_LITTLE_FS_MAP_WORDS each turn goes to the end of a word of the map
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:call_begin:1 store->tree.device->block_count the head of the loop has this limit
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:change_end:1 store->tree.device->block_count the head of the loop has this limit
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:map_dir:1 (store->tree.device->block_count/2+1) a block is in one pair, thus a longer chain goes in a circle
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:map_dirs:1 (left*(PROTOCORE_LITTLE_FS_NO_ID+1)) each turn takes a pair or an id of a pair
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:map_dirs:2 pair.count the head of the loop has this limit
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:map_fill:1 (store->tree.device->block_count/2+1) a block is in one pair, thus a longer chain goes in a circle
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:map_list:1 (last/2+1) each turn goes back two blocks, and one of them can go back one
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:pair_above:1 (store->tree.device->block_count/2) a block is in one pair, thus a longer chain goes in a circle
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:pair_before:1 (store->tree.device->block_count/2) a block is in one pair, thus a longer chain goes in a circle
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:pair_make:1 device->block_count each turn takes another free block
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:pair_rewrite:1 (store->tree.device->block_count+1) each turn takes another free block
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:pair_split:1 11 each turn halves the count of files, which has 10 bits
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:pair_split:2 10 each turn halves the count of files, which has 10 bits
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_mkdir:1 (store->tree.device->block_count/2+1) a block is in one pair, thus a longer chain goes in a circle
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:repair_chain:1 (store->tree.device->block_count/2) a block is in one pair, thus a longer chain goes in a circle
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:root_leaves:1 (count/8+1) the head of the loop has this limit
+src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:name_find:1 (tree->device->block_count/2) a block is in one pair, thus a longer chain goes in a circle
+src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:protocore_little_fs_tree_after:1 (tree->device->block_count/2) a block is in one pair, thus a longer chain goes in a circle
+src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:protocore_little_fs_tree_find:1 (PROTOCORE_LITTLE_FS_PATH/2+1) each turn takes a name and its slash, and the last one sees the end
+src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:protocore_little_fs_tree_mount:1 (tree->device->block_count/2+1) a block is in one pair, thus a longer chain goes in a circle
 src/server/web/dashboard/dashboard.c:protocore_dashboard_layout_json:1 PROTOCORE_DASHBOARD_MAX_WIDGETS the count is of the rows of that table
 src/server/web/dashboard/dashboard.c:protocore_dashboard_set:1 PROTOCORE_DASHBOARD_MAX_WIDGETS the count is of the rows of that table
 src/server/web/dashboard/dashboard.c:protocore_dashboard_values_json:1 PROTOCORE_DASHBOARD_MAX_WIDGETS the count is of the rows of that table
@@ -662,6 +692,7 @@ src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_alpn packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_extension packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_key_share packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_pre_shared_key packet
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_server_name packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_certificate caller
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_client_hello table
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_certificate packet
@@ -752,21 +783,28 @@ src/server/signaling/trace_capture/trace_capture.c:protocore_trace_capture_feed_
 src/server/storage/config_io/config_io.c:field_type config
 src/server/storage/config_io/config_io.c:protocore_config_io_export config
 src/server/storage/config_io/config_io.c:protocore_config_io_import packet
-src/server/storage/flash_fs/flash_fs.c:bank_erase rows
-src/server/storage/flash_fs/flash_fs.c:crc_fold caller
-src/server/storage/flash_fs/flash_fs.c:flash_program caller
-src/server/storage/flash_fs/flash_fs.c:fs_open rows
-src/server/storage/flash_fs/flash_fs.c:fs_write caller
-src/server/storage/flash_fs/flash_fs.c:path_find packet
-src/server/storage/flash_fs/flash_fs.c:pen_move constant
-src/server/storage/flash_fs/flash_fs.c:protocore_flash_fs_usage rows
-src/server/storage/flash_fs/flash_fs.c:record_check packet
-src/server/storage/flash_fs/flash_fs.c:replay_data packet
-src/server/storage/flash_fs/flash_fs.c:runs_walk packet
-src/server/storage/flash_fs/flash_fs.c:sector_find rows
-src/server/storage/flash_fs/flash_fs.c:sector_take rows
-src/server/storage/flash_fs/flash_fs.c:sectors_free rows
-src/server/storage/flash_fs/flash_fs.c:sectors_settle rows
+src/server/storage/little_fs/little_fs.c:protocore_little_fs_usage config
+src/server/storage/little_fs/little_fs_commit/little_fs_commit.c:files_put caller
+src/server/storage/little_fs/little_fs_file/little_fs_file.c:block_new config
+src/server/storage/little_fs/little_fs_file/little_fs_file.c:block_start constant
+src/server/storage/little_fs/little_fs_file/little_fs_file.c:buffer_out config
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:call_begin config
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:change_end config
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:map_dir config
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:map_dirs rows
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:map_fill config
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:map_list packet
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:map_pair rows
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:pair_above config
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:pair_before config
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:pair_make config
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:pair_rewrite config
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:protocore_little_fs_store_mkdir config
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:repair_chain config
+src/server/storage/little_fs/little_fs_store/little_fs_store.c:root_leaves config
+src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:name_find config
+src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:protocore_little_fs_tree_after config
+src/server/storage/little_fs/little_fs_tree/little_fs_tree.c:protocore_little_fs_tree_mount config
 src/server/storage/partition_monitor/partition_monitor.c:protocore_partition_monitor_collect config
 src/server/storage/partition_monitor/partition_monitor.c:protocore_partition_monitor_json config
 src/server/storage/wearlevel/wearlevel.c:protocore_wearlevel_imbalance caller

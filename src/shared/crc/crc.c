@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,6 +33,7 @@ const protocore_crc_params PROTOCORE_CRC24_OPENPGP = {24, 0x864CFBu, 0xB704CEu, 
 
 const protocore_crc_params PROTOCORE_CRC32_ISO_HDLC = {32,         0x04C11DB7u, 0xFFFFFFFFu,
                                                        EMBED_TRUE, EMBED_TRUE,  0xFFFFFFFFu};
+const protocore_crc_params PROTOCORE_CRC32_JAMCRC = {32, 0x04C11DB7u, 0xFFFFFFFFu, EMBED_TRUE, EMBED_TRUE, 0x00000000u};
 const protocore_crc_params PROTOCORE_CRC32_BZIP2 = {32,          0x04C11DB7u, 0xFFFFFFFFu,
                                                     EMBED_FALSE, EMBED_FALSE, 0xFFFFFFFFu};
 

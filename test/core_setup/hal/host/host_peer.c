@@ -1,4 +1,4 @@
-// ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -1506,6 +1506,9 @@ static void peer_frame_in(const embed_u8 *frame, embed_word len)
     }
 }
 
+// The wait of the stack between two passes when nothing is due.
+#define PEER_PASS_MS 10u
+
 void host_peer_pump(void)
 {
     // A callback of the stack can wait, and the wait pumps. The pass that runs the callback has not ended. Thus the
@@ -1529,7 +1532,13 @@ void host_peer_pump(void)
         }
         if (!any)
         {
-            break;
+            // The stack paces its segments. As its task does, the pump waits for one that is due before the next pass
+            const embed_u32 wait = protocore_net_pass_wait();
+            if (wait >= PEER_PASS_MS)
+            {
+                break;
+            }
+            set_millis(millis() + wait);
         }
     }
     s_peer.pumping = EMBED_FALSE;

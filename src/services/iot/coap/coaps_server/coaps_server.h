@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -174,7 +174,7 @@ void protocore_coaps_server_ingest(embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `CoapsServer.begin(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const CoapsServerNs CoapsServer __attribute__((unused)) = {
+static const CoapsServerNs CoapsServer EMBED_UNUSED = {
     .begin = protocore_coaps_server_begin,
     .poll = protocore_coaps_server_poll,
     .active_conns = protocore_coaps_server_active_conns,

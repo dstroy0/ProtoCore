@@ -141,6 +141,14 @@ test/performance_benching/bench.py), because they answer different questions. Bu
 directly, and this file is the single entry point. Thus you learn only one way to drive the tests. `harness.py
 bare help` and `harness.py bench help` give their full surfaces.
 
+`verify` builds an env with every toolchain of the host, and compares behavior, IR, lowering and disassembly. Each
+toolchain must give the same cases. test/verify/verify.py does the work:
+
+```
+    harness.py verify native_crc --no-ghidra
+    harness.py verify --module src/shared/crc/crc.c
+```
+
 NEVER WRITE test/test_matrix.json WITH json.dump. Not from a script, not one time, and not for "only this one
 field". A whole-file render is valid JSON, but it reformats all the envs. Thus the diff no longer shows what
 changed, and a reviewer cannot see the env that did. No case needs that, and no flag to json.dump prevents it.
@@ -2411,6 +2419,63 @@ def cmd_bare(a):
     return bare.main(a.rest)
 
 
+def verify_units(names):
+    """Each suite of each env of @p names, as test/verify/verify.py takes it."""
+    import verify  # the caller puts its folder on the path
+
+    envs = matrix_envs(TABLE)
+    unity = os.path.relpath(unity_src(), ROOT).replace("\\", "/")
+    units = []
+    for name in names:
+        entry = {key: inherited(envs, name, key) for key in ("flags", "src")}
+        includes, defines = _flag_split(entry["flags"])
+        sources = _resolve_src(entry["src"])
+        for source in mmgr_sources() + arith_sources() + [MMGR_HOST_HOOKS, unity + "/unity.c"]:
+            if source not in sources:
+                sources.append(source)
+        last = [source for source in idemip_sources() if source not in sources]
+        for suite in suite_dirs(envs[name]):
+            cases = [os.path.join(suite, one) for one in sorted(os.listdir(suite)) if one.endswith(".c")]
+            cases = [one for one in cases if os.path.basename(one) != GENERATED_RUNNER]
+            if not any("int main(" in open(one, encoding="utf-8").read() for one in cases):
+                cases.append(generate_runner(suite))
+            place = os.path.relpath(suite, ROOT).replace("\\", "/")
+            files = sources + [os.path.relpath(one, ROOT).replace("\\", "/") for one in cases]
+            paths = includes + ["-I" + unity, MMGR_HOST_HOOKS_INCLUDE, "-I" + place]
+            forced = [word for word in owed_includes(files) if word != "-include"]
+            units.append(verify.Unit(name, place, files, last, defines, paths, forced))
+    return units
+
+
+def cmd_verify(a):
+    """Build each env with every toolchain here, and compare behavior, IR, lowering and disassembly.
+
+    test/verify/verify.py does the work, and its docstring says what each part compares. The run is in
+    build/verify-<stamp>.
+    """
+    sys.path.insert(0, os.path.join(ROOT, "test", "verify"))
+    import verify  # its folder is on the path only now
+
+    envs = matrix_envs(TABLE)
+    of_module = [
+        name
+        for name in envs
+        if envs[name].get("tests") and set(a.module) & set(_resolve_src(inherited(envs, name, "src")) if a.module else [])
+    ]
+    names = list(dict.fromkeys(a.envs + of_module))
+    unknown = [name for name in names if name not in envs or not envs[name].get("tests")]
+    if unknown or not names:
+        print("verify: " + ("no env with a suite: " + ", ".join(unknown) if unknown else "name an env, or a --module src/x.c"))
+        return 2
+    objdump = shutil.which("llvm-objdump")
+    if objdump is None or not unity_src():
+        print("verify: llvm-objdump is not on PATH" if objdump is None else "verify: run `python test/harness.py libs` first")
+        return 1
+    chains = [chain for chain in verify.toolchains() if not a.toolchain or chain.name in a.toolchain]
+    folder = os.path.join(ROOT, "build", "verify-" + time.strftime("%Y%m%d-%H%M%S"))
+    return verify.verify(ROOT, folder, verify_units(names), chains, objdump, a.jobs, not a.no_ghidra)
+
+
 def cmd_bench(a):
     """Run test/performance_benching/bench.py with whatever followed `bench`.
 
@@ -2902,6 +2967,14 @@ def build_parser():
     )
     b.add_argument("rest", nargs=argparse.REMAINDER, metavar="...")
     b.set_defaults(fn=cmd_bench)
+
+    p = sub.add_parser("verify", help="each env built by every toolchain here: behavior, IR, lowering, disassembly")
+    p.add_argument("envs", nargs="*", help="the envs to verify")
+    p.add_argument("--module", action="append", default=[], metavar="src/x.c", help="each env that builds this source")
+    p.add_argument("--toolchain", action="append", choices=["clang", "gcc", "clang-cl", "msvc"], help="this one alone")
+    p.add_argument("--no-ghidra", action="store_true", help="leave out the decompile of Ghidra")
+    p.add_argument("-j", "--jobs", type=int, default=2, help="the compiles at a time")
+    p.set_defaults(fn=cmd_verify)
 
     p = sub.add_parser(
         "run",

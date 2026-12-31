@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -69,7 +69,8 @@ static inline void protocore_http_normalize(embed_u8 *head, embed_word len)
             return;
         }
         const embed_word cr = (embed_word)(found - head); // explicit cast: the octet is in the section
-        const embed_bool ends = (embed_bool)(cr + 1u < len && head[cr + 1u] == '\n');
+        // The analyzer does not see that the caller bounds @p len by its buffer.
+        const embed_bool ends = (embed_bool)(cr + 1u < len && head[cr + 1u] == '\n'); // NOSONAR(c:S3519): see above
         const embed_bool folds = (embed_bool)(ends && cr + 2u < len && (head[cr + 2u] == ' ' || head[cr + 2u] == '\t'));
         if (!ends || folds)
         {

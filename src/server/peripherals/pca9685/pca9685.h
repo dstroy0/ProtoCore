@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -199,7 +199,7 @@ void protocore_pca9685_set_servo_us(embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Pca9685.prescale(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const Pca9685Ns Pca9685 __attribute__((unused)) = {
+static const Pca9685Ns Pca9685 EMBED_UNUSED = {
     .prescale = protocore_pca9685_prescale,
     .channel_reg = protocore_pca9685_channel_reg,
     .us_to_count = protocore_pca9685_us_to_count,

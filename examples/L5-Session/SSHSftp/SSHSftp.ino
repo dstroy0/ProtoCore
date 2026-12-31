@@ -20,7 +20,7 @@
  *   scp -P 22 admin@<ip>:/f out
  *
  * NOTE (PlatformIO): the SFTP server is compiled into the *library*. Thus the flags must reach the whole
- * build: -DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1 (+ _SCP for scp).
+ * build: -DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_LITTLE_FS=1 (+ _SCP for scp).
  * In the Arduino IDE they are set for you in build_opt.h.
  */
 
@@ -28,7 +28,7 @@
 #define PROTOCORE_ENABLE_SSH_SFTP 1
 #define PROTOCORE_ENABLE_SSH_SCP 1
 #define PROTOCORE_ENABLE_MNT 1
-#define PROTOCORE_ENABLE_FLASH_FS 1
+#define PROTOCORE_ENABLE_LITTLE_FS 1
 
 #include "protocore.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -36,7 +36,7 @@
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/presentation/ssh/auth/auth.h"
 #include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h"
-#include "ports/esp/esp_flash_fs.h"
+#include "server/storage/little_fs/little_fs.h"
 #include "server/storage/filesystem/filesystem.h"
 #include "network_drivers/application/scp/ssh_scp/ssh_scp.h"
 #include "network_drivers/application/sftp/ssh_sftp/ssh_sftp.h"
@@ -72,7 +72,7 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // The filesystem that SFTP serves. For an SD card, use protocore_mnt_fs(&SD) of ports/esp/esp_mnt_fs.h.
-    store = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE); // a partition with no filesystem gets a new one
+    store = protocore_little_fs_begin("spiffs", EMBED_FALSE); // an empty partition gets a new filesystem
     if (store == EMBED_NULL)
     {
         Serial.println("no data partition with the name spiffs");

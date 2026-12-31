@@ -35,6 +35,7 @@ static const embed_u8 ALERT_DECRYPT_ERROR = 51;
 static const embed_u8 ALERT_PROTOCOL_VERSION = 70;
 static const embed_u8 ALERT_INTERNAL_ERROR = 80;
 static const embed_u8 ALERT_USER_CANCELED = 90;
+static const embed_u8 ALERT_UNSUPPORTED_EXTENSION = 110;
 static const embed_u8 ALERT_LEVEL_FATAL = 2;
 
 // RFC 9147 sec 6.1: epoch 3 has the first application keys, and each KeyUpdate starts the next epoch. Sec 8: a sender
@@ -436,12 +437,18 @@ static DtlsHello hello_read(const embed_u8 *work, DtlsCookieWork *room, const Dt
     Tls13Msg.parse_client_hello(work);
     if (!Tls13MsgV.ok)
     {
-        *alert = ch->has_legacy_cookie ? ALERT_ILLEGAL_PARAMETER : ALERT_DECODE_ERROR; // sec 5.3 for the first one
+        *alert = Tls13MsgV.alert;
         return DTLS_HELLO_ANSWERED;
     }
     if (!ch->offers_tls13)
     {
         *alert = ALERT_PROTOCOL_VERSION;
+        return DTLS_HELLO_ANSWERED;
+    }
+    // RFC 9001 sec 8.2: the parameters of QUIC have no place in a handshake for another protocol
+    if (ch->quic_tp != EMBED_NULL)
+    {
+        *alert = ALERT_UNSUPPORTED_EXTENSION;
         return DTLS_HELLO_ANSWERED;
     }
     // RFC 8446 sec 4.1.3: the suite named in the ServerHello is one the client offered.

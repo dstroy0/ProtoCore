@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -170,7 +170,7 @@ void protocore_vl53l0x_read_mm(embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Vl53l0x.range_mm(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const Vl53l0xNs Vl53l0x __attribute__((unused)) = {
+static const Vl53l0xNs Vl53l0x EMBED_UNUSED = {
     .range_mm = protocore_vl53l0x_range_mm,
     .data_ready = protocore_vl53l0x_data_ready,
     .range_status = protocore_vl53l0x_range_status,

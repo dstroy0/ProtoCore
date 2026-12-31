@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -158,7 +158,7 @@ void protocore_df1_parse_frame(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Df1.bcc(work)` resolves to a named function and
 // becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
 // included.
-static const Df1Ns Df1 __attribute__((unused)) = {
+static const Df1Ns Df1 EMBED_UNUSED = {
     .bcc = protocore_df1_bcc,
     .crc = protocore_df1_crc,
     .build_frame = protocore_df1_build_frame,

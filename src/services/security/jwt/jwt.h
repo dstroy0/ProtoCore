@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -171,7 +171,7 @@ void protocore_jwt_scope_allows(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Jwt.verify_mac(work)` resolves to a named function
 // and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
 // included.
-static const JwtNs Jwt __attribute__((unused)) = {
+static const JwtNs Jwt EMBED_UNUSED = {
     .verify_mac = protocore_jwt_verify_mac,
     .verify_bearer = protocore_jwt_verify_bearer,
     .time_claims_valid = protocore_jwt_time_claims_valid,

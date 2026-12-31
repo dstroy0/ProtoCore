@@ -47,7 +47,7 @@ LAYER_MEMBERS = {
         "DMA Peripheral Ingest",
         "Exception Decoder",
         "Failsafe Watchdog",
-        "Flash Filesystem",
+        "LittleFS Filesystem",
         "GPIO Map",
         "Guardrails",
         "Hardware Health",

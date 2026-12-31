@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -80,6 +80,12 @@ embed_bool protocore_net_reset(void);
 
 /** @brief One pass of the stack: the posted calls, the tick of idemIP, and the TCP timers. */
 void protocore_net_pass(void);
+
+/**
+ * @brief The wait until the next ::protocore_net_pass, 1 to PROTOCORE_NET_PASS_TICKS. A caller with a loop of its own
+ *        can sleep for this time. A frame that comes in ends the sleep.
+ */
+embed_u32 protocore_net_pass_wait(void);
 
 /** @brief Tell the stack task that a frame arrived. The receive path of the link calls this. */
 void protocore_net_link_notify(void);

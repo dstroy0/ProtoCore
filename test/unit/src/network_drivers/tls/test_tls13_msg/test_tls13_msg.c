@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS 1.3 handshake message codec
@@ -538,7 +538,7 @@ void test_encrypted_extensions_carries_alpn_and_transport_params(void)
 void test_quic_client_hello_extensions(void)
 {
     static const embed_u8 CH[] = {
-        0x01, 0x00, 0x00, 0x5a,                         // ClientHello, body 90 octets
+        0x01, 0x00, 0x00, 0x60,                         // ClientHello, body 96 octets
         0x03, 0x03,                                     // legacy_version
         0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, // Random
         0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13,
@@ -546,13 +546,14 @@ void test_quic_client_hello_extensions(void)
         0x00,                                                            // legacy_session_id: empty
         0x00, 0x02, 0x13, 0x01,                                          // cipher_suites: TLS_AES_128_GCM_SHA256
         0x01, 0x00,                                                      // legacy_compression_methods: { 0 }
-        0x00, 0x2f,                                                      // extensions, 47 octets
+        0x00, 0x35,                                                      // extensions, 53 octets
         0x00, 0x2b, 0x00, 0x03, 0x02, 0x03, 0x04,                        // supported_versions: TLS 1.3
         0x00, 0x0a, 0x00, 0x04, 0x00, 0x02, 0x00, 0x1d,                  // supported_groups: x25519
         0x00, 0x0d, 0x00, 0x04, 0x00, 0x02, 0x08, 0x07,                  // signature_algorithms: ed25519
         0x00, 0x10, 0x00, 0x07, 0x00, 0x05, 0x02, 'h',  '3',  0x01, 'x', // ALPN: "h3", "x"
         0x00, 0x39, 0x00, 0x03, 0x0b, 0x01, 0x0a,                        // quic_transport_parameters
         0x00, 0x14, 0x00, 0x02, 0x01, 0x00,                              // server_certificate_type: X509
+        0x00, 0x33, 0x00, 0x02, 0x00, 0x00,                              // key_share: no share
     };
     Tls13ClientHello ch;
     Tls13MsgV.parse_client_hello_args.msg = CH;
@@ -572,7 +573,7 @@ void test_quic_client_hello_extensions(void)
     TEST_ASSERT_EQUAL_UINT(3u, ch.quic_tp_len);
     TEST_ASSERT_EQUAL_HEX8(0x0b, ch.quic_tp[0]);
 
-    // An offer of the x25519 group is not the same as a share for it: this message has no key_share extension. Thus the
+    // An offer of the x25519 group is not the same as a share for it: the key_share of this message is empty. Thus the
     // parser reports the group but no share.
     TEST_ASSERT_FALSE(ch.has_key_share);
 }
@@ -842,12 +843,13 @@ static void put_u24(embed_u8 *at, embed_word value)
 #define CH_EXTS_LEN_AT 49u
 
 // The parser refuses a ClientHello body that ends inside a field. The header and the extensions length give the cut
-// length. Thus the check of each field sees the end. A cut at the end of an extension is a whole ClientHello, and the
-// case steps over it.
+// length. Thus the check of each field sees the end. A cut at the end of an extension leaves whole fields, and the case
+// steps over it.
 void test_client_hello_parse_refuses_a_body_that_ends_in_a_field(void)
 {
     static embed_u8 buf[EMBED_SIZEOF(RFC8448_CLIENT_HELLO)];
     static embed_bool whole[EMBED_SIZEOF(RFC8448_CLIENT_HELLO) + 1u];
+    whole[CH_EXTS_LEN_AT] = EMBED_TRUE; // sec 4.1.2: a hello of an older version can have no extensions
     for (embed_word at = CH_EXTS_LEN_AT + 2u; at <= EMBED_SIZEOF(RFC8448_CLIENT_HELLO);)
     {
         whole[at] = EMBED_TRUE;
@@ -988,10 +990,9 @@ static const BadExtension BAD_EXTENSIONS[] = {
     {54u, {0x05, 0xAA}, 2u, CH_FIELD_CONN_ID, "connection_id past the body"},
 };
 
-// RFC 8446 sec 4.2: each extension carries its own length. Thus a body that does not hold together stays inside its
-// extension. The ClientHello parses, and the field of that extension stays unset. The server then acts as if the
-// client did not send it: RFC 8446 sec 4.2.8, RFC 7301 sec 3.1, RFC 6066 sec 3, RFC 7250 sec 4.2 and RFC 9146 sec 3.
-void test_client_hello_parse_drops_an_extension_with_a_bad_body(void)
+// RFC 8446 sec 6: an extension with a body that does not parse ends the handshake with decode_error. A share with the
+// wrong length for its group is an illegal_parameter. The field of the extension stays unset.
+void test_client_hello_parse_refuses_an_extension_with_a_bad_body(void)
 {
     static embed_u8 buf[CH_EXTS_LEN_AT + 2u + 4u + 12u];
     Tls13ClientHello ch;
@@ -1015,7 +1016,10 @@ void test_client_hello_parse_drops_an_extension_with_a_bad_body(void)
         Tls13MsgV.parse_client_hello_args.out = &ch;
         Tls13MsgV.parse_client_hello_args.dtls = EMBED_FALSE;
         Tls13Msg.parse_client_hello(tls13_msg_work);
-        TEST_ASSERT_TRUE_MESSAGE(Tls13MsgV.ok, bad->what);
+        const embed_bool wrong_length = (embed_bool)(bad->type == 51u && bad->len == 7u);
+        TEST_ASSERT_FALSE_MESSAGE(Tls13MsgV.ok, bad->what);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(wrong_length ? TLS_ALERT_ILLEGAL_PARAMETER : TLS_ALERT_DECODE_ERROR,
+                                        Tls13MsgV.alert, bad->what);
         TEST_ASSERT_FALSE_MESSAGE(ch_field_set(&ch, bad->field), bad->what);
     }
 }

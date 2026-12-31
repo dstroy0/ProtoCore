@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -254,7 +254,7 @@ void protocore_mdns_adaptive_announces(embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `MdnsAdaptive.refresh_interval(work)` resolves to a
 // named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
 // level, -O2 -flto included.
-static const MdnsAdaptiveNs MdnsAdaptive __attribute__((unused)) = {
+static const MdnsAdaptiveNs MdnsAdaptive EMBED_UNUSED = {
     .refresh_interval = protocore_mdns_adaptive_refresh_interval,
     .beacon_init = protocore_mdns_adaptive_beacon_init,
     .beacon_adapt = protocore_mdns_adaptive_beacon_adapt,

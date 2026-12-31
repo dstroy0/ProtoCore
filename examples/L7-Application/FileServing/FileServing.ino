@@ -9,7 +9,7 @@
  * prefix: a request for "/" maps to "/www/index.html", "/app.js" to
  * "/www/app.js", and so on (content types inferred from the extension). File
  * serving needs PROTOCORE_ENABLE_FILE_SERVING. The filesystem on the flash of the board
- * needs PROTOCORE_ENABLE_MNT and PROTOCORE_ENABLE_FLASH_FS.
+ * needs PROTOCORE_ENABLE_MNT and PROTOCORE_ENABLE_LITTLE_FS.
  *
  * The first run writes one page. The examples FileUpload, WebDav and SSHSftp show three
  * ways to put more files on the board.
@@ -19,12 +19,12 @@
 
 #define PROTOCORE_ENABLE_FILE_SERVING 1
 #define PROTOCORE_ENABLE_MNT 1
-#define PROTOCORE_ENABLE_FLASH_FS 1
+#define PROTOCORE_ENABLE_LITTLE_FS 1
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/application/file_serving/file_serving.h"
-#include "ports/esp/esp_flash_fs.h"
+#include "server/storage/little_fs/little_fs.h"
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -53,7 +53,7 @@ static void make_first_page()
 void setup()
 {
     Serial.begin(115200);
-    store = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE); // a partition with no filesystem gets a new one
+    store = protocore_little_fs_begin("spiffs", EMBED_FALSE); // an empty partition gets a new filesystem
     if (store == EMBED_NULL)
     {
         Serial.println("no data partition with the name spiffs");

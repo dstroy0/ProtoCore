@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -227,7 +227,7 @@ void protocore_ina219_read_power_uw(embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Ina219.bus_mv(work)` resolves to a named function
 // and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
 // included.
-static const Ina219Ns Ina219 __attribute__((unused)) = {
+static const Ina219Ns Ina219 EMBED_UNUSED = {
     .bus_mv = protocore_ina219_bus_mv,
     .shunt_uv = protocore_ina219_shunt_uv,
     .calibration = protocore_ina219_calibration,

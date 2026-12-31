@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the resumption messages of TLS 1.3 (network_drivers/tls/tls13_msg/tls13_msg.h): the pre_shared_key
@@ -167,8 +167,8 @@ void test_rfc8446_s4_2_11_an_offer_is_the_last_extension(void)
     TEST_ASSERT_FALSE(hello_parses(g_hello_length + 4u));
 }
 
-// sec 4.2.9: psk_key_exchange_modes has a list of 1 to 255 modes. A list with no psk_dhe_ke gives no resumption, and
-// a list that does not fit its extension counts as none.
+// sec 4.2.9: psk_key_exchange_modes has a list of 1 to 255 modes. A list with no psk_dhe_ke gives no resumption. The
+// parser refuses a list that does not fit its extension.
 void test_rfc8446_s4_2_9_the_key_exchange_modes(void)
 {
     static const struct
@@ -176,9 +176,11 @@ void test_rfc8446_s4_2_9_the_key_exchange_modes(void)
         embed_u8 body[3];
         embed_u8 length;
         embed_bool offers;
+        embed_bool good;
     } MODES[] = {
-        {{1u, 1u}, 2u, EMBED_TRUE}, {{2u, 0u, 1u}, 3u, EMBED_TRUE}, {{1u, 0u}, 2u, EMBED_FALSE},
-        {{0u}, 1u, EMBED_FALSE},    {{0u}, 0u, EMBED_FALSE},        {{5u, 1u}, 2u, EMBED_FALSE},
+        {{1u, 1u}, 2u, EMBED_TRUE, EMBED_TRUE},  {{2u, 0u, 1u}, 3u, EMBED_TRUE, EMBED_TRUE},
+        {{1u, 0u}, 2u, EMBED_FALSE, EMBED_TRUE}, {{0u}, 1u, EMBED_FALSE, EMBED_FALSE},
+        {{0u}, 0u, EMBED_FALSE, EMBED_FALSE},    {{5u, 1u}, 2u, EMBED_FALSE, EMBED_FALSE},
     };
     for (embed_word k = 0u; k < EMBED_SIZEOF(MODES) / EMBED_SIZEOF(MODES[0]); k++)
     {
@@ -186,7 +188,7 @@ void test_rfc8446_s4_2_9_the_key_exchange_modes(void)
         uint16_put(at, 0x002Du);
         uint16_put(at + 2u, MODES[k].length);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + 4u, .src = MODES[k].body, .bytes = EMBED_SIZEOF(MODES[k].body));
-        TEST_ASSERT_TRUE(hello_parses(HELLO_EXTENSIONS_AT + 2u + 4u + MODES[k].length));
+        TEST_ASSERT_EQUAL(MODES[k].good, hello_parses(HELLO_EXTENSIONS_AT + 2u + 4u + MODES[k].length));
         TEST_ASSERT_EQUAL(MODES[k].offers, g_parsed.offers_psk_dhe_ke);
     }
 }

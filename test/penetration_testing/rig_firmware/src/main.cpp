@@ -66,8 +66,8 @@
 #include "services/net/syslog/syslog.h"              // RFC 5424 syslog client (UDP): the syslog client probe.
 #include "services/net/ws_client/ws_client.h" // Outbound WebSocket client codec: the WAMP transport of the probe.
 
-#include "ports/esp/esp_flash_fs.h"               // The store of the WebDAV share (internal flash, no SD card).
 #include "server/clock/time_source/time_source.h" // The protocore_time_now registry, the NTP wall clock.
+#include "server/storage/little_fs/little_fs.h"   // The store of the WebDAV share (internal flash, no SD card).
 #include "services/security/jwt/jwt.h"            // JWT HS256 bearer-auth verify: the /jwt/verify route.
 #include "shared/hex/hex.h"                       // `protocore_hex_encode`/decode (ETag / digest).
 #include <Arduino.h>
@@ -3070,7 +3070,7 @@ void setup()
 
     // WebDAV share (RFC 4918) on the internal flash - a live attack + interop surface.
     // Seed a small tree so PROPFIND has children and COPY/MOVE/DELETE have something to act on.
-    const protocore_mnt_backend *const flash = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE);
+    const protocore_mnt_backend *const flash = protocore_little_fs_begin("spiffs", EMBED_TRUE);
     if (flash != EMBED_NULL)
     {
         flash->mkdir("/dav");

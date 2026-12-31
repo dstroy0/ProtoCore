@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Fail if an image has code or data of the C library in it, or if a host object calls that library.
 
@@ -47,7 +47,7 @@ BANNED = re.compile(
 )
 # A placed section: its name, its address, its size, and archive(member). A long name has a line of its own, and the
 # other fields are then on the next line.
-PLACED = re.compile(r"^\s*(\S+)?\s+(0x[0-9a-f]+)\s+(0x[0-9a-f]+)\s+(\S.*?)\(([^()]+)\)\s*$")
+HEX = re.compile(r"0x[0-9a-f]+")
 NAME = re.compile(r"^\s(\.\S+|COMMON)")
 # These sections are not in the image: they are for a debugger.
 NOT_LOADED = re.compile(r"^\.(debug|comment|xt\.|xtensa|riscv|note|stab|gnu\.warning)")
@@ -60,7 +60,33 @@ REFERENCES = "Cross Reference Table"
 # The archives of the C library. A call from one of them counts only when the image has the member that calls.
 OF_LIBC = re.compile(r"[\\/]lib(?:c|c_nano|g|g_nano|m|m_nano)\.a\(")
 ROM_NAMES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rom_libc_names.txt")
-MEMBER = re.compile(r"^(\S.*?)\(([^()]+)\)(?:\s+(\S.*))?$")
+# The member of an archive: its name in parentheses, with a space or the end behind it.
+MEMBER = re.compile(r"\(([^()]+)\)(?=\s|$)")
+
+
+def placed_part(line):
+    """The address, the size, the archive and the member of a placed section, or None. The name of the section can be there."""
+    member = MEMBER.search(line)
+    while member and member.end() != len(line):
+        member = MEMBER.search(line, member.end())
+    if not member or not line.startswith((" ", ".", "COMMON")):
+        return None
+    words = line[: member.start()].split(None, 3)
+    if words and not HEX.fullmatch(words[0]):
+        words = words[1:]
+    else:
+        words = line[: member.start()].split(None, 2)
+    if len(words) != 3 or not HEX.fullmatch(words[0]) or not HEX.fullmatch(words[1]):
+        return None
+    return words[0], words[1], words[2], member[1]
+
+
+def member_start(line):
+    """The archive, the member and the rest of a line that starts with a member, or None."""
+    member = MEMBER.search(line)
+    if not member or not member.start() or line[0].isspace():
+        return None
+    return line[: member.start()], member[1], line[member.end() :].strip()
 
 
 def placed(path):
@@ -75,13 +101,13 @@ def placed(path):
                 continue
             name = NAME.match(line)
             section = name[1] if name else section
-            part = PLACED.match(line.rstrip())
+            part = placed_part(line.rstrip())
             if not part or NOT_LOADED.match(section):
                 continue
-            library = BANNED.search(part[4])
+            library = BANNED.search(part[2])
             # A section with the address 0 is one that the linker took out
-            if library and int(part[2], 16) and int(part[3], 16):
-                found[(library[1], part[5], section)] += int(part[3], 16)
+            if library and int(part[0], 16) and int(part[1], 16):
+                found[(library[1], part[3], section)] += int(part[1], 16)
     return found if started else None
 
 
@@ -118,11 +144,11 @@ def askers(path):
         for line in lines:
             if line.startswith(START):
                 break
-            start = MEMBER.match(line.rstrip())
+            start = member_start(line.rstrip())
             if start:
-                member = "%s(%s)" % (os.path.basename(start[1].replace("\\", "/")), start[2])
-                if start[3]:
-                    found.setdefault(member, start[3])
+                member = "%s(%s)" % (os.path.basename(start[0].replace("\\", "/")), start[1])
+                if start[2]:
+                    found.setdefault(member, start[2])
             elif member and line.startswith(" ") and line.strip():
                 found.setdefault(member, line.strip())
     return found

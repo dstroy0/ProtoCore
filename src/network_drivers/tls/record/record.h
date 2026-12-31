@@ -246,7 +246,7 @@ void protocore_tls_record_keys_wipe(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `TlsRecord.keys_derive(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const TlsRecordNs TlsRecord __attribute__((unused)) = {
+static const TlsRecordNs TlsRecord EMBED_UNUSED = {
     .keys_derive = protocore_tls_record_keys_derive,
     .plaintext_build = protocore_tls_record_plaintext_build,
     .plaintext_parse = protocore_tls_record_plaintext_parse,

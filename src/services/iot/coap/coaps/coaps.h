@@ -85,7 +85,7 @@ void protocore_coaps_process(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Coaps.process(work)` resolves to a named function
 // and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
 // included.
-static const CoapsNs Coaps __attribute__((unused)) = {
+static const CoapsNs Coaps EMBED_UNUSED = {
     .process = protocore_coaps_process,
 };
 

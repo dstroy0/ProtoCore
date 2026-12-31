@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -192,7 +192,7 @@ void protocore_ad9238_build_transfer(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Ad9238.build_instruction(work)` resolves to a
 // named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
 // level, -O2 -flto included.
-static const Ad9238Ns Ad9238 __attribute__((unused)) = {
+static const Ad9238Ns Ad9238 EMBED_UNUSED = {
     .build_instruction = protocore_ad9238_build_instruction,
     .build_write = protocore_ad9238_build_write,
     .build_read = protocore_ad9238_build_read,

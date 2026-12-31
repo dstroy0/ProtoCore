@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.6 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Tests for pio_library_build, the PlatformIO extra script of the library.
@@ -246,6 +246,84 @@ class TheStringFunctionsInRam(unittest.TestCase):
     def test_a_tool_that_fails_stops_the_build(self):
         status, said, _ = self.check(GOOD, code=1)
         self.assertEqual((status, said), (1, "ProtoCore: riscv32-esp-elf-objdump does not read the image\n"))
+
+
+XTENSA_SECTIONS = """
+  8 .iram0.text   000152cf  40080404  40080404  00020404  2**2
+ 22 .flash.text   000d1000  400d0020  400d0020  00040020  2**4
+"""
+# The octet 40081901 is between two blocks. objdump reads it as code, and the call at 40081907 is not there.
+OUT_OF_STEP = (
+    "400818f4 <protocore_esp_strcmp>:\n400818f4:\tentry\ta1, 32\n400818f7:\tl32i.n\ta13, a12, 0\n"
+    "400818f9:\tcall8\t40081910 <_xt_tick>\n"
+    "400818fc:\tbeq\ta13, a12, 40081902 <protocore_esp_strcmp+0xe>\n400818ff:\tretw.n\n"
+    "40081901:\tmovf.s\tf11, f2, b0\n40081904:\tlsi\tf0, a7, 0x268\n"
+    "40081907:\tcall8\t400f1310 <md5_block>\n4008190a:\tandb\tb0, b12, b12\n4008190d:\tretw.n\n\n"
+    "40081910 <_xt_tick>:\n40081910:\tretw.n\n40081912:\tj\t40081912 <_xt_tick+0x2>\n"
+)
+IN_STEP = (
+    "400818f4 <protocore_esp_strcmp>:\n400818f4:\tentry\ta1, 32\n"
+    "40081902 <protocore_step_40081902>:\n40081902:\taddi\ta11, a11, 4\n"
+    "40081905:\tbne\ta10, a11, 400818f7 <protocore_esp_strcmp+0x3>\n40081908:\tsub\ta6, a15, a10\n"
+    "4008190b:\tmovi.n\ta2, 0\n4008190d:\tretw.n\n"
+)
+NAMES = "400818f4 g     F .iram0.text\t0000001b protocore_esp_strcmp\n40081910 g     F .iram0.text\t00000002 _xt_tick\n"
+
+
+class ACodeListingOutOfStep(unittest.TestCase):
+    """The check of an image of an Xtensa die. A stand-in for objdump reads the code again from a target."""
+
+    def check(self, again, listing=OUT_OF_STEP):
+        shared = Shared()
+        run_extra_script(Env("esp32"), shared)
+        env = Flags(ENV={"PATH": "bin"})
+        env.subst = lambda name: {"$CC": "xtensa-esp32-elf-gcc.exe"}[name]
+        os.makedirs(WORK, exist_ok=True)
+        image = os.path.join(WORK, "firmware.elf")
+        self.asked = []
+
+        def tool(command, **_):
+            if "objcopy" in command[0]:
+                with open(command[1][1:], encoding="utf-8") as names:
+                    self.asked.append(names.read().split())
+                open(command[3], "wb").close()
+                said = ""
+            elif "-h" in command:
+                said = XTENSA_SECTIONS
+            elif "-t" in command:
+                said = NAMES
+            else:
+                said = listing if command[-1] == image else again
+            return types.SimpleNamespace(returncode=0, stdout=said.encode())
+
+        with mock.patch("subprocess.run", side_effect=tool):
+            with contextlib.redirect_stderr(io.StringIO()) as said:
+                status = shared.replaced["LINKCOM"][1]([image], None, env)
+        self.assertFalse([name for name in os.listdir(WORK) if name.startswith("firmware.elf.")])
+        return status, said.getvalue()
+
+    def test_a_call_that_is_not_there_passes(self):
+        self.assertEqual(self.check(IN_STEP), (0, ""))
+        self.assertEqual(
+            self.asked, [["--add-symbol", "protocore_step_40081902=.iram0.text:0x14fe,function,local"]]
+        )
+
+    def test_a_call_that_the_listing_hides_stops_the_build(self):
+        hidden = IN_STEP.replace("sub\ta6, a15, a10", "call8\t400f1000 <memcpy>")
+        status, said = self.check(hidden)
+        self.assertEqual(status, 1)
+        self.assertIn("strcmp: 40081908: call8 400f1000 <memcpy>", said)
+        self.assertNotIn("md5_block", said)
+
+    def test_a_target_that_gives_no_code_ends_the_search(self):
+        self.assertEqual(self.check("")[0], 1)
+        self.assertEqual(len(self.asked), 1)
+
+    def test_code_that_no_jump_gets_to_counts(self):
+        lost = OUT_OF_STEP + "40081915:\tcall8\t400f1000 <memcpy>\n"
+        status, said = self.check(IN_STEP, lost)
+        self.assertEqual(status, 1)
+        self.assertIn("_xt_tick: 40081915: call8 400f1000 <memcpy>", said)
 
 
 if __name__ == "__main__":

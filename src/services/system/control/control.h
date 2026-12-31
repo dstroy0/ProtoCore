@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -395,7 +395,7 @@ void protocore_control_pid_log_record(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Control.pid_init(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const ControlNs Control __attribute__((unused)) = {
+static const ControlNs Control EMBED_UNUSED = {
     .pid_init = protocore_control_pid_init,
     .pid_set_output_limits = protocore_control_pid_set_output_limits,
     .pid_set_integral_limits = protocore_control_pid_set_integral_limits,

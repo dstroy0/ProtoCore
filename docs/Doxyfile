@@ -138,7 +138,6 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_FDC2214:=1 \
                          PROTOCORE_ENABLE_FILE_SERVING:=1 \
                          PROTOCORE_ENABLE_FINS:=1 \
-                         PROTOCORE_ENABLE_FLASH_FS:=1 \
                          PROTOCORE_ENABLE_FLOW_EXPORT:=1 \
                          PROTOCORE_ENABLE_FOCAS:=1 \
                          PROTOCORE_ENABLE_FORWARD:=1 \
@@ -186,6 +185,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_LD2410:=1 \
                          PROTOCORE_ENABLE_LDC1614:=1 \
                          PROTOCORE_ENABLE_LINK_MANAGER:=1 \
+                         PROTOCORE_ENABLE_LITTLE_FS:=1 \
                          PROTOCORE_ENABLE_LOGBUF:=1 \
                          PROTOCORE_ENABLE_LONWORKS:=1 \
                          PROTOCORE_ENABLE_LORA:=1 \

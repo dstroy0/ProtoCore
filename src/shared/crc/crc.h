@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -117,7 +117,7 @@ void protocore_crc_compute(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Crc.begin(work)` resolves to a named function and
 // becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
 // included.
-static const CrcNs Crc __attribute__((unused)) = {
+static const CrcNs Crc EMBED_UNUSED = {
     .begin = protocore_crc_begin,
     .update = protocore_crc_update,
     .final = protocore_crc_final,
@@ -156,6 +156,8 @@ extern const protocore_crc_params PROTOCORE_CRC24_OPENPGP;
 
 /** @brief CRC-32/ISO-HDLC (zlib / PKZIP / Ethernet). check = 0xCBF43926. */
 extern const protocore_crc_params PROTOCORE_CRC32_ISO_HDLC;
+/** @brief CRC-32/JAMCRC (CRC-32/ISO-HDLC with no final XOR). check = 0x340BC6D9. */
+extern const protocore_crc_params PROTOCORE_CRC32_JAMCRC;
 /** @brief CRC-32/BZIP2 (unreflected CRC-32). check = 0xFC891918. */
 extern const protocore_crc_params PROTOCORE_CRC32_BZIP2;
 

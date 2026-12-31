@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -217,7 +217,7 @@ void protocore_ws_client_close(embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `WsClient.accept_for_key(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const WsClientNs WsClient __attribute__((unused)) = {
+static const WsClientNs WsClient EMBED_UNUSED = {
     .accept_for_key = protocore_ws_client_accept_for_key,
     .build_opening_handshake = protocore_ws_client_build_opening_handshake,
     .check_server_handshake = protocore_ws_client_check_server_handshake,

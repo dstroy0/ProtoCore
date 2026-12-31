@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -179,7 +179,7 @@ void protocore_oauth2_refresh(embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Oauth2.build_code_request(work)` resolves to a
 // named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
 // level, -O2 -flto included.
-static const Oauth2Ns Oauth2 __attribute__((unused)) = {
+static const Oauth2Ns Oauth2 EMBED_UNUSED = {
     .build_code_request = protocore_oauth2_build_code_request,
     .build_refresh_request = protocore_oauth2_build_refresh_request,
     .parse_token_response = protocore_oauth2_parse_token_response,

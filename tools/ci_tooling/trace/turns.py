@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Counts the turns of each loop while the tests run, and stops the test where a loop goes past its ceiling.
 
@@ -66,7 +66,7 @@ def with_counters(path, sources, claims, plant=None):
         # A limit that the head of the loop declares has no value in front of the loop.
         head = text[spot.start : spot.body].split(";")[0]
         words = set(re.findall(r"[A-Za-z_]\w*", expression_of(ceiling)))
-        if words & set(re.findall(r"(\w+)\s*=(?!=)", head)) or text[spot.body] != "{":
+        if words & set(re.findall(r"\b(\w{1,99})\s{0,9}=(?!=)", head)) or text[spot.body] != "{":
             left.append(name)
             continue
         number = len(done) + 1

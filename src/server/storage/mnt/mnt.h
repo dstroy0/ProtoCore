@@ -203,7 +203,7 @@ void protocore_mnt_active(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Mnt.point_add(work)` resolves to a named function
 // and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
 // included.
-static const MntNs Mnt __attribute__((unused)) = {
+static const MntNs Mnt EMBED_UNUSED = {
     .point_add = protocore_mnt_point_add,
     .point_of = protocore_mnt_point_of,
     .root_of = protocore_mnt_root_of,

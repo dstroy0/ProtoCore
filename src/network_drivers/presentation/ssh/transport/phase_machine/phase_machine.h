@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -407,7 +407,7 @@ void protocore_phase_machine_is_open(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `PhaseMachine.get(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const PhaseMachineNs PhaseMachine __attribute__((unused)) = {
+static const PhaseMachineNs PhaseMachine EMBED_UNUSED = {
     .get = protocore_phase_machine_get,
     .is = protocore_phase_machine_is,
     .reset = protocore_phase_machine_reset,

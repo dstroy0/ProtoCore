@@ -256,7 +256,7 @@ void protocore_quic_tls_server_key_next(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `QuicTlsServer.server_init(work)` resolves to a
 // named function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every
 // level, -O2 -flto included.
-static const QuicTlsServerNs QuicTlsServer __attribute__((unused)) = {
+static const QuicTlsServerNs QuicTlsServer EMBED_UNUSED = {
     .server_init = protocore_quic_tls_server_server_init,
     .recv_crypto = protocore_quic_tls_server_recv_crypto,
     .flight = protocore_quic_tls_server_flight,

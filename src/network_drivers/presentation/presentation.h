@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -162,7 +162,7 @@ void protocore_http_conn_set_poll(embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `HttpConn.reset(work)` resolves to a named function
 // and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
 // included.
-static const HttpConnNs HttpConn __attribute__((unused)) = {
+static const HttpConnNs HttpConn EMBED_UNUSED = {
     .reset = protocore_http_conn_reset,
     .conn_open = protocore_http_conn_conn_open,
     .parse = protocore_http_conn_parse,

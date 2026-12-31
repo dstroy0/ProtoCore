@@ -12,7 +12,7 @@
  * NOTE: this feature is compiled into the library only when PROTOCORE_ENABLE_ETAG
  * is set for the whole build (a .ino #define does not reach the separately
  * compiled library). In platformio.ini:
- *     build_flags = -DPROTOCORE_ENABLE_ETAG=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_FLASH_FS=1
+ *     build_flags = -DPROTOCORE_ENABLE_ETAG=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_LITTLE_FS=1
  * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  *
  * The first run writes the file /www/index.html. Then:
@@ -23,12 +23,12 @@
 #define PROTOCORE_ENABLE_ETAG 1
 #define PROTOCORE_ENABLE_FILE_SERVING 1
 #define PROTOCORE_ENABLE_MNT 1
-#define PROTOCORE_ENABLE_FLASH_FS 1
+#define PROTOCORE_ENABLE_LITTLE_FS 1
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/application/file_serving/file_serving.h"
-#include "ports/esp/esp_flash_fs.h"
+#include "server/storage/little_fs/little_fs.h"
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
@@ -57,7 +57,7 @@ static void make_first_page()
 void setup()
 {
     Serial.begin(115200);
-    store = protocore_esp_flash_fs_begin("spiffs", EMBED_TRUE); // a partition with no filesystem gets a new one
+    store = protocore_little_fs_begin("spiffs", EMBED_FALSE); // an empty partition gets a new filesystem
     if (store == EMBED_NULL)
     {
         Serial.println("no data partition with the name spiffs");

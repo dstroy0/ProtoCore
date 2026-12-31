@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the extension blocks of the TLS 1.3 messages (network_drivers/tls/tls13_msg/tls13_msg.h). Each case
@@ -17,7 +17,7 @@ static embed_u8 tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never
 // The octets of the hybrid key of draft-ietf-tls-ecdhe-mlkem: the ML-KEM-768 key, then the X25519 key.
 #define HYBRID_SHARE_LENGTH (1184u + 32u)
 
-static embed_u8 g_message[1400];
+static embed_u8 g_message[2600];
 static embed_word g_length;
 static Tls13ClientHello g_client;
 static Tls13ServerHello g_server;
@@ -116,20 +116,28 @@ static embed_bool server_with(embed_bool retry, const embed_u8 *block, embed_wor
 // The ClientHello
 // ---------------------------------------------------------------------------
 
+// The parser refuses the ClientHello with these extensions, and names the alert @p alert.
+static void client_refused(const embed_u8 *block, embed_word length, embed_u8 alert)
+{
+    TEST_ASSERT_FALSE(client_with(block, length, EMBED_FALSE));
+    TEST_ASSERT_EQUAL_UINT8(alert, Tls13MsgV.alert);
+}
+
 void test_rfc8446_s4_2_a_client_extension_that_comes_twice_is_refused(void)
 {
     static const embed_u8 VERSIONS[] = {0x00, 0x2B, 0x00, 0x03, 0x02, 0x03, 0x04,
                                         0x00, 0x2B, 0x00, 0x03, 0x02, 0x03, 0x04};
     static const embed_u8 STATUS[] = {0x00, 0x05, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00};
     static const embed_u8 TWO_TYPES[] = {0x00, 0x05, 0x00, 0x00, 0xFF, 0x01, 0x00, 0x01, 0x00};
-    TEST_ASSERT_TRUE(client_with(VERSIONS, EMBED_SIZEOF(VERSIONS) / 2u, EMBED_FALSE));
+    client_refused(VERSIONS, EMBED_SIZEOF(VERSIONS) / 2u, TLS_ALERT_MISSING_EXTENSION);
     TEST_ASSERT_TRUE(g_client.offers_tls13);
-    TEST_ASSERT_FALSE(client_with(VERSIONS, EMBED_SIZEOF(VERSIONS), EMBED_FALSE));
+    client_refused(VERSIONS, EMBED_SIZEOF(VERSIONS), TLS_ALERT_DECODE_ERROR);
     TEST_ASSERT_FALSE(client_with(STATUS, EMBED_SIZEOF(STATUS), EMBED_FALSE));
     TEST_ASSERT_TRUE(client_with(TWO_TYPES, EMBED_SIZEOF(TWO_TYPES), EMBED_FALSE));
 }
 
-void test_a_client_list_that_does_not_hold_together_offers_nothing(void)
+// RFC 8446 sec 6: a message that does not parse by its syntax is a decode_error.
+void test_a_client_list_that_does_not_hold_together_is_refused(void)
 {
     static const embed_u8 ODD[] = {0x00, 0x0A, 0x00, 0x05, 0x00, 0x03, 0x00, 0x1D, 0x00};
     static const embed_u8 PAST[] = {0x00, 0x0A, 0x00, 0x04, 0x00, 0x08, 0x00, 0x1D};
@@ -137,14 +145,10 @@ void test_a_client_list_that_does_not_hold_together_offers_nothing(void)
     static const embed_u8 MODES_PAST[] = {0x00, 0x2D, 0x00, 0x02, 0x02, 0x01};
     static const embed_u8 MODES_OTHER[] = {0x00, 0x2D, 0x00, 0x02, 0x01, 0x00};
     static const embed_u8 MODES[] = {0x00, 0x2D, 0x00, 0x03, 0x02, 0x00, 0x01};
-    TEST_ASSERT_TRUE(client_with(ODD, EMBED_SIZEOF(ODD), EMBED_FALSE));
-    TEST_ASSERT_FALSE(g_client.offers_x25519);
-    TEST_ASSERT_TRUE(client_with(PAST, EMBED_SIZEOF(PAST), EMBED_FALSE));
-    TEST_ASSERT_FALSE(g_client.offers_x25519);
-    TEST_ASSERT_TRUE(client_with(MODES_NONE, EMBED_SIZEOF(MODES_NONE), EMBED_FALSE));
-    TEST_ASSERT_FALSE(g_client.offers_psk_dhe_ke);
-    TEST_ASSERT_TRUE(client_with(MODES_PAST, EMBED_SIZEOF(MODES_PAST), EMBED_FALSE));
-    TEST_ASSERT_FALSE(g_client.offers_psk_dhe_ke);
+    client_refused(ODD, EMBED_SIZEOF(ODD), TLS_ALERT_DECODE_ERROR);
+    client_refused(PAST, EMBED_SIZEOF(PAST), TLS_ALERT_DECODE_ERROR);
+    client_refused(MODES_NONE, EMBED_SIZEOF(MODES_NONE), TLS_ALERT_DECODE_ERROR);
+    client_refused(MODES_PAST, EMBED_SIZEOF(MODES_PAST), TLS_ALERT_DECODE_ERROR);
     TEST_ASSERT_TRUE(client_with(MODES_OTHER, EMBED_SIZEOF(MODES_OTHER), EMBED_FALSE));
     TEST_ASSERT_FALSE(g_client.offers_psk_dhe_ke);
     TEST_ASSERT_TRUE(client_with(MODES, EMBED_SIZEOF(MODES), EMBED_FALSE));
@@ -187,7 +191,8 @@ void test_a_client_hybrid_share_has_its_whole_length(void)
         }
         block[8] = (embed_u8)(share >> 8u);
         block[9] = (embed_u8)share;
-        TEST_ASSERT_TRUE(client_with(block, EMBED_SIZEOF(block) - less, EMBED_FALSE));
+        TEST_ASSERT_EQUAL(less == 0u, client_with(block, EMBED_SIZEOF(block) - less, EMBED_FALSE));
+        TEST_ASSERT_EQUAL_UINT8(less == 0u ? 0u : TLS_ALERT_ILLEGAL_PARAMETER, Tls13MsgV.alert);
         TEST_ASSERT_EQUAL(less == 0u, g_client.has_hybrid_share);
         TEST_ASSERT_FALSE(g_client.has_key_share);
     }
@@ -197,7 +202,8 @@ void test_a_client_hybrid_share_has_its_whole_length(void)
 void test_a_client_hello_that_ends_early_is_refused(void)
 {
     static const embed_u8 VERSIONS[] = {0x00, 0x2B, 0x00, 0x03, 0x02, 0xFE, 0xFC};
-    TEST_ASSERT_TRUE(client_with(VERSIONS, EMBED_SIZEOF(VERSIONS), EMBED_TRUE));
+    TEST_ASSERT_FALSE(client_with(VERSIONS, EMBED_SIZEOF(VERSIONS), EMBED_TRUE));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_MISSING_EXTENSION, Tls13MsgV.alert);
     TEST_ASSERT_TRUE(g_client.offers_tls13);
     TEST_ASSERT_FALSE(client_parses(0u, EMBED_TRUE));
     TEST_ASSERT_FALSE(client_parses(2u, EMBED_TRUE));
@@ -661,4 +667,132 @@ void test_rfc8446_each_certificate_gets_an_entry(void)
         Tls13Msg.build_certificate(tls13_msg_work);
         TEST_ASSERT_EQUAL_size_t(8u + 5u + 5u, Tls13MsgV.n);
     }
+}
+
+// The four extensions that each ClientHello of TLS 1.3 has (sec 9.2). The key_share has an empty list.
+#define VERSIONS_13 0x00, 0x2B, 0x00, 0x03, 0x02, 0x03, 0x04
+#define GROUPS 0x00, 0x0A, 0x00, 0x04, 0x00, 0x02, 0x00, 0x1D
+#define SCHEMES 0x00, 0x0D, 0x00, 0x04, 0x00, 0x02, 0x08, 0x07
+#define NO_SHARE 0x00, 0x33, 0x00, 0x02, 0x00, 0x00
+#define MODES_DHE 0x00, 0x2D, 0x00, 0x02, 0x01, 0x01
+#define PSK_HEAD 0x00, 0x29, 0x00, 0x2C, 0x00, 0x07, 0x00, 0x01, 'i', 0x00, 0x00, 0x00, 0x00, 0x00, 0x21, 0x20
+#define BINDER_32                                                                                                      \
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, \
+        32
+
+// RFC 8446 sec 9.2: "Servers receiving a ClientHello which does not conform to these requirements MUST abort the
+// handshake with a "missing_extension" alert." Sec 4.2.9 has the same for a PSK with no psk_key_exchange_modes.
+void test_rfc8446_s9_2_a_hello_with_a_missing_extension(void)
+{
+    static const embed_u8 WHOLE[] = {VERSIONS_13, GROUPS, SCHEMES, NO_SHARE};
+    static const embed_u8 NO_SCHEMES[] = {VERSIONS_13, GROUPS, NO_SHARE};
+    static const embed_u8 NO_GROUPS[] = {VERSIONS_13, SCHEMES};
+    static const embed_u8 SHARE_ALONE[] = {VERSIONS_13, SCHEMES, NO_SHARE};
+    static const embed_u8 GROUPS_ALONE[] = {VERSIONS_13, GROUPS, SCHEMES};
+    static const embed_u8 PSK[] = {VERSIONS_13, GROUPS, NO_SHARE, MODES_DHE, PSK_HEAD, BINDER_32};
+    static const embed_u8 PSK_NO_MODES[] = {VERSIONS_13, GROUPS, SCHEMES, NO_SHARE, PSK_HEAD, BINDER_32};
+    static const embed_u8 OLD[] = {GROUPS};
+    TEST_ASSERT_TRUE(client_with(WHOLE, EMBED_SIZEOF(WHOLE), EMBED_FALSE));
+    TEST_ASSERT_EQUAL_UINT8(0u, Tls13MsgV.alert);
+    TEST_ASSERT_TRUE(g_client.has_signature_algorithms);
+    TEST_ASSERT_FALSE(g_client.has_key_share);
+    client_refused(NO_SCHEMES, EMBED_SIZEOF(NO_SCHEMES), TLS_ALERT_MISSING_EXTENSION);
+    client_refused(NO_GROUPS, EMBED_SIZEOF(NO_GROUPS), TLS_ALERT_MISSING_EXTENSION);
+    client_refused(SHARE_ALONE, EMBED_SIZEOF(SHARE_ALONE), TLS_ALERT_MISSING_EXTENSION);
+    client_refused(GROUPS_ALONE, EMBED_SIZEOF(GROUPS_ALONE), TLS_ALERT_MISSING_EXTENSION);
+    TEST_ASSERT_TRUE(client_with(PSK, EMBED_SIZEOF(PSK), EMBED_FALSE)); // a PSK needs no signature_algorithms
+    client_refused(PSK_NO_MODES, EMBED_SIZEOF(PSK_NO_MODES), TLS_ALERT_MISSING_EXTENSION);
+    TEST_ASSERT_TRUE(client_with(OLD, EMBED_SIZEOF(OLD), EMBED_FALSE)); // the rule is for TLS 1.3 alone
+    TEST_ASSERT_FALSE(g_client.offers_tls13);
+}
+
+// Sec 4.2.11: servers "MUST check that it is the last extension and otherwise fail the handshake with an
+// "illegal_parameter" alert."
+void test_rfc8446_s4_2_11_a_psk_that_is_not_last(void)
+{
+    static const embed_u8 EARLY[] = {VERSIONS_13, GROUPS, NO_SHARE, PSK_HEAD, BINDER_32, MODES_DHE};
+    client_refused(EARLY, EMBED_SIZEOF(EARLY), TLS_ALERT_ILLEGAL_PARAMETER);
+}
+
+// Sec 4.1.2: another compression method than zero in a hello of TLS 1.3 is an illegal_parameter. Appendix D.2: a client
+// of an older version can have a list of them, or no extensions at all. The parser takes its hello, and the server then
+// answers with protocol_version. A list of no methods does not parse.
+void test_rfc8446_s4_1_2_the_compression_methods(void)
+{
+    static const embed_u8 WHOLE[] = {VERSIONS_13, GROUPS, SCHEMES, NO_SHARE};
+    static const embed_u8 OLD[] = {GROUPS};
+    static const embed_word METHOD = 4u + 2u + 32u + 1u + 2u + 2u + 1u;
+    (void)client_with(WHOLE, EMBED_SIZEOF(WHOLE), EMBED_FALSE);
+    g_message[METHOD] = 1u;
+    TEST_ASSERT_FALSE(client_parses(g_length, EMBED_FALSE));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_ILLEGAL_PARAMETER, Tls13MsgV.alert);
+    (void)client_with(OLD, EMBED_SIZEOF(OLD), EMBED_FALSE);
+    g_message[METHOD] = 1u;
+    TEST_ASSERT_TRUE(client_parses(g_length, EMBED_FALSE));
+
+    // The body ends behind the compression methods
+    g_message[3] = (embed_u8)(METHOD + 1u - 4u); // explicit cast: below 256
+    TEST_ASSERT_TRUE(client_parses(METHOD + 1u, EMBED_FALSE));
+    TEST_ASSERT_FALSE(g_client.offers_tls13);
+    g_message[METHOD - 1u] = 0u;
+    g_message[3] = (embed_u8)(METHOD - 4u);
+    TEST_ASSERT_FALSE(client_parses(METHOD, EMBED_FALSE));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_DECODE_ERROR, Tls13MsgV.alert);
+}
+
+// Sec 4.2.8: "Clients MUST NOT offer multiple KeyShareEntry values for the same group". Servers MAY end the handshake
+// with illegal_parameter for that. A key_exchange has one octet at least.
+void test_rfc8446_s4_2_8_the_shares_of_a_client(void)
+{
+    static embed_u8 block[4u + 2u + 2u * 36u] = {0x00, 0x33, 0x00, 0x4A, 0x00, 0x48};
+    static const embed_u8 EMPTY_KEY[] = {0x00, 0x33, 0x00, 0x06, 0x00, 0x04, 0x00, 0x17, 0x00, 0x00};
+    static const embed_u8 HALF[] = {0x00, 0x33, 0x00, 0x05, 0x00, 0x03, 0x00, 0x17, 0x00};
+    static const embed_u8 OTHER[] = {0x00, 0x33, 0x00, 0x07, 0x00, 0x05, 0x00, 0x17, 0x00, 0x01, 0x04};
+    for (embed_word at = 0u; at < 2u; at++)
+    {
+        block[6u + 36u * at + 1u] = 0x1Du;
+        block[6u + 36u * at + 3u] = 32u;
+    }
+    client_refused(block, EMBED_SIZEOF(block), TLS_ALERT_ILLEGAL_PARAMETER);
+    client_refused(EMPTY_KEY, EMBED_SIZEOF(EMPTY_KEY), TLS_ALERT_DECODE_ERROR);
+    client_refused(HALF, EMBED_SIZEOF(HALF), TLS_ALERT_DECODE_ERROR);
+    TEST_ASSERT_TRUE(client_with(OTHER, EMBED_SIZEOF(OTHER), EMBED_FALSE));
+    TEST_ASSERT_FALSE(g_client.has_key_share);
+}
+
+// draft-ietf-tls-ecdhe-mlkem sec 4.1: one hybrid share, as with each other group.
+void test_a_second_hybrid_share_is_refused(void)
+{
+    static embed_u8 block[4u + 2u + 2u * (4u + HYBRID_SHARE_LENGTH)];
+    const embed_word lengths[3] = {51u, EMBED_SIZEOF(block) - 4u, EMBED_SIZEOF(block) - 6u};
+    for (embed_word k = 0u; k < 3u; k++)
+    {
+        block[2u * k] = (embed_u8)(lengths[k] >> 8u); // explicit casts take one octet at a time
+        block[2u * k + 1u] = (embed_u8)lengths[k];
+    }
+    for (embed_word k = 0u; k < 2u; k++)
+    {
+        embed_u8 *const share = block + 6u + k * (4u + HYBRID_SHARE_LENGTH);
+        share[0] = (embed_u8)(TLS_GROUP_X25519MLKEM768 >> 8u);
+        share[1] = (embed_u8)TLS_GROUP_X25519MLKEM768;
+        share[2] = (embed_u8)(HYBRID_SHARE_LENGTH >> 8u);
+        share[3] = (embed_u8)HYBRID_SHARE_LENGTH;
+    }
+    client_refused(block, EMBED_SIZEOF(block), TLS_ALERT_ILLEGAL_PARAMETER);
+}
+
+// RFC 6066 sec 3 and RFC 7301 sec 3.1: no name is empty, and each name ends inside its list. The first host name
+// counts.
+void test_the_names_of_a_client(void)
+{
+    static const embed_u8 TWO[] = {0x00, 0x00, 0x00, 0x0A, 0x00, 0x08, 0x00, 0x00, 0x01, 'a', 0x00, 0x00, 0x01, 'b'};
+    static const embed_u8 EMPTY[] = {0x00, 0x00, 0x00, 0x09, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 'b'};
+    static const embed_u8 HALF[] = {0x00, 0x00, 0x00, 0x08, 0x00, 0x06, 0x00, 0x00, 0x01, 'a', 0x00, 0x00};
+    static const embed_u8 NO_PROTOCOL[] = {0x00, 0x10, 0x00, 0x04, 0x00, 0x02, 0x00, 0x00};
+    TEST_ASSERT_TRUE(client_with(TWO, EMBED_SIZEOF(TWO), EMBED_FALSE));
+    TEST_ASSERT_EQUAL_size_t(1u, g_client.sni_len);
+    TEST_ASSERT_EQUAL_UINT8('a', g_client.sni[0]);
+    client_refused(EMPTY, EMBED_SIZEOF(EMPTY), TLS_ALERT_DECODE_ERROR);
+    client_refused(HALF, EMBED_SIZEOF(HALF), TLS_ALERT_DECODE_ERROR);
+    client_refused(NO_PROTOCOL, EMBED_SIZEOF(NO_PROTOCOL), TLS_ALERT_DECODE_ERROR);
 }

@@ -539,7 +539,7 @@ void protocore_dtls_server_probe(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `DtlsServer.init(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const DtlsConnNs DtlsServer __attribute__((unused)) = {
+static const DtlsConnNs DtlsServer EMBED_UNUSED = {
     .init = protocore_dtls_server_init,
     .process = protocore_dtls_server_process,
     .timeout_ms = protocore_dtls_server_timeout_ms,

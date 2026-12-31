@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -172,7 +172,7 @@ void protocore_dshot_esc_pwm_ns(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Dshot.encode(work)` resolves to a named function
 // and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
 // included.
-static const DshotNs Dshot __attribute__((unused)) = {
+static const DshotNs Dshot EMBED_UNUSED = {
     .encode = protocore_dshot_encode,
     .decode = protocore_dshot_decode,
     .bit_ns = protocore_dshot_bit_ns,

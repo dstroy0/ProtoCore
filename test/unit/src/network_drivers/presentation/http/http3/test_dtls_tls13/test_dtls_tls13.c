@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS 1.3 messages the DTLS 1.3 handshake adds to the shared message codec
@@ -209,8 +209,8 @@ void test_rfc7250_raw_public_key_certificate(void)
 // field between legacy_session_id and cipher_suites and by advertising 0xFEFC in supported_versions.
 // It carries the sec 4.2.2 cookie the server asked for in its HelloRetryRequest, an RFC 7250
 // server_certificate_type list, and an RFC 9146 connection_id.
-static const embed_u8 DTLS_CH[79] = {
-    0x01, 0x00, 0x00, 0x4B, // client_hello, 75 body octets
+static const embed_u8 DTLS_CH[101] = {
+    0x01, 0x00, 0x00, 0x61, // client_hello, 97 body octets
     0xFE, 0xFD,             // legacy_version = DTLS 1.2
     0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
     0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
@@ -218,11 +218,14 @@ static const embed_u8 DTLS_CH[79] = {
     0x00,                                                       // legacy_cookie: empty (DTLS only)
     0x00, 0x02, 0x13, 0x01,                                     // cipher_suites
     0x01, 0x00,                                                 // legacy_compression_methods
-    0x00, 0x1F,                                                 // extensions: 31 octets
+    0x00, 0x35,                                                 // extensions: 53 octets
     0x00, 0x2B, 0x00, 0x03, 0x02, 0xFE, 0xFC,                   // supported_versions -> DTLS 1.3
     0x00, 0x2C, 0x00, 0x06, 0x00, 0x04, 0xAA, 0xBB, 0xCC, 0xDD, // cookie
     0x00, 0x14, 0x00, 0x03, 0x02, 0x02, 0x00,                   // server_certificate_type: RPK, X.509
     0x00, 0x36, 0x00, 0x03, 0x02, 0xC1, 0xD5,                   // connection_id
+    0x00, 0x0A, 0x00, 0x04, 0x00, 0x02, 0x00, 0x1D,             // supported_groups: x25519
+    0x00, 0x0D, 0x00, 0x04, 0x00, 0x02, 0x08, 0x07,             // signature_algorithms: ed25519
+    0x00, 0x33, 0x00, 0x02, 0x00, 0x00,                         // key_share: no share
 };
 
 // RFC 8446 sec 4.2.2: the client echoes the cookie the HelloRetryRequest sent, in a Cookie struct

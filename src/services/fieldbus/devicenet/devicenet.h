@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -267,7 +267,7 @@ void protocore_devicenet_frag_feed(const embed_u8 *work);
 // sees the initializer, and thus the compiler knows the table. Thus `Devicenet.encode_id(work)` resolves to a named
 // function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2
 // -flto included.
-static const DevicenetNs Devicenet __attribute__((unused)) = {
+static const DevicenetNs Devicenet EMBED_UNUSED = {
     .encode_id = protocore_devicenet_encode_id,
     .decode_id = protocore_devicenet_decode_id,
     .msg_header = protocore_devicenet_msg_header,

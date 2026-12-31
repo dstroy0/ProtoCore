@@ -781,7 +781,7 @@ static void server_on_client_hello(const embed_u8 *work, const embed_u8 *msg, em
     Tls13Msg.parse_client_hello(work);
     if (!Tls13MsgV.ok)
     {
-        fail(TLS_ALERT_DECODE_ERROR);
+        fail(Tls13MsgV.alert);
         return;
     }
     // One profile: TLS 1.3, X25519, Ed25519, and the configured suite of this listener. Sec 4.1.1: no overlap in the
@@ -807,6 +807,12 @@ static void server_on_client_hello(const embed_u8 *work, const embed_u8 *msg, em
     if (!conn->hello->offers_tls13)
     {
         fail(TLS_ALERT_PROTOCOL_VERSION);
+        return;
+    }
+    // RFC 9001 sec 8.2: the parameters of QUIC have no place in a connection over TCP
+    if (conn->hello->quic_tp != EMBED_NULL)
+    {
+        fail(TLS_ALERT_UNSUPPORTED_EXTENSION);
         return;
     }
     if (!group_offered || !conn->hello->offers_ed25519 || !offered)

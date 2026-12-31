@@ -200,7 +200,7 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
     Tls13Msg.parse_client_hello(work);
     if (!Tls13MsgV.ok)
     {
-        fail(qt, TLS_ALERT_DECODE_ERROR);
+        fail(qt, Tls13MsgV.alert);
         return EMBED_FALSE;
     }
     if (ch.session_id_len != 0u)
