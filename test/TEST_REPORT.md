@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-31 11:40:53
+**Generated:** 2026-12-31 14:06:02
 **Command:** `harness.py run` over 430 native envs
-**Result:** ✅ 9436 passed, 0 failed - 3468s
+**Result:** ✅ 9448 passed, 0 failed - 3471s
 
 ---
 
@@ -82,7 +82,7 @@
 | test_docstore              | native_docstore                 |     8 |   ✅   |        - |
 | test_dshot                 | native_dshot                    |    11 |   ✅   |        - |
 | test_dtls_record           | native_dtls                     |    13 |   ✅   |        - |
-| test_dtls_conn             | native_dtls_conn                |    81 |   ✅   |        - |
+| test_dtls_conn             | native_dtls_conn                |    82 |   ✅   |        - |
 | test_dtls_handshake        | native_dtls_hs                  |    22 |   ✅   |        - |
 | test_dtls_tls13            | native_dtls_tls13_rfc           |    12 |   ✅   |        - |
 | test_edge_fetch            | native_edge_cache               |    24 |   ✅   |        - |
@@ -117,7 +117,7 @@
 | test_gpib                  | native_gpib                     |    15 |   ✅   |        - |
 | test_gpio_map              | native_gpio_map                 |    23 |   ✅   |        - |
 | test_gpio_map_routes       | native_gpio_map_routes          |     5 |   ✅   |        - |
-| test_graphql               | native_graphql_exec             |    27 |   ✅   |        - |
+| test_graphql               | native_graphql_exec             |    29 |   ✅   |        - |
 | test_grpcweb               | native_grpcweb_frame            |    17 |   ✅   |        - |
 | test_guardrails            | native_guardrails               |    13 |   ✅   |        - |
 | test_boot                  | native_boot                     |    10 |   ✅   |        - |
@@ -192,7 +192,7 @@
 | test_middleware            | native_middleware               |    12 |   ✅   |        - |
 | test_mms                   | native_mms                      |    11 |   ✅   |        - |
 | test_mnt                   | native_mnt                      |    54 |   ✅   |        - |
-| test_little_fs             | native_little_fs                |    24 |   ✅   |        - |
+| test_little_fs             | native_little_fs                |    25 |   ✅   |        - |
 | test_little_fs_wear        | native_little_fs_wear           |     9 |   ✅   |        - |
 | test_modbus                | native_modbus                   |    24 |   ✅   |        - |
 | test_modbus_master         | native_modbus_master            |    33 |   ✅   |        - |
@@ -264,8 +264,8 @@
 | test_quic_frame            | native_quic_frame_rfc           |    21 |   ✅   |        - |
 | test_quic_packet           | native_quic_packet_rfc          |    10 |   ✅   |        - |
 | test_quic_server           | native_quic_server              |    16 |   ✅   |        - |
-| test_quic_tls              | native_quic_tls_rfc             |    21 |   ✅   |        - |
-| test_quic_tls              | native_quic_tls_pqc             |    21 |   ✅   |        - |
+| test_quic_tls              | native_quic_tls_rfc             |    23 |   ✅   |        - |
+| test_quic_tls              | native_quic_tls_pqc             |    23 |   ✅   |        - |
 | test_quic_tp               | native_quic_tp                  |    13 |   ✅   |        - |
 | test_quic_varint           | native_quic_varint              |     8 |   ✅   |        - |
 | test_radio_power           | native_radio_power              |     6 |   ✅   |        - |
@@ -388,9 +388,9 @@
 | test_time_source           | native_time_fallback            |     8 |   ✅   |        - |
 | test_http_clock            | native_http_clock               |     4 |   ✅   |        - |
 | test_tls13_kdf             | native_tls13_kdf                |    13 |   ✅   |        - |
-| test_tls13_msg             | native_tls13_msg                |    35 |   ✅   |        - |
+| test_tls13_msg             | native_tls13_msg                |    37 |   ✅   |        - |
 | test_tls13_rpk             | native_tls13_msg                |     4 |   ✅   |        - |
-| test_tls_conn              | native_tls_conn                 |    53 |   ✅   |        - |
+| test_tls_conn              | native_tls_conn                 |    54 |   ✅   |        - |
 | test_tls_fragments         | native_tls_fragments            |    14 |   ✅   |        - |
 | test_tls_hybrid            | native_tls_pqc                  |     5 |   ✅   |        - |
 | test_tls_resumption        | native_tls_resumption           |    23 |   ✅   |        - |
@@ -399,7 +399,7 @@
 | test_tls_policy            | native_tls_policy               |    14 |   ✅   |        - |
 | test_tls_record            | native_tls_record               |    17 |   ✅   |        - |
 | test_tls_seam              | native_tls_seam                 |    38 |   ✅   |        - |
-| test_tls_client            | native_tls_client               |    28 |   ✅   |        - |
+| test_tls_client            | native_tls_client               |    29 |   ✅   |        - |
 | test_totp                  | native_security_totp            |    18 |   ✅   |        - |
 | test_trace_capture         | native_trace_capture            |    11 |   ✅   |        - |
 | test_tpm                   | native_tpm                      |    21 |   ✅   |        - |
@@ -2690,7 +2690,7 @@
 
 ---
 
-## test_dtls_conn - native_dtls_conn - ✅ 81 passed
+## test_dtls_conn - native_dtls_conn - ✅ 82 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -2738,46 +2738,47 @@
 |  39 | `test_low_order_keyshare_one_is_refused`                        |   ✅   |                                                                                                                |
 |  40 | `test_each_message_of_a_flight_on_a_small_path`                 |   ✅   | A HelloRetryRequest is a flight too.                                                                           |
 |  41 | `test_a_client_hello_that_the_server_cannot_take`               |   ✅   | The list of the certificate types is at the end of this ClientHello: X.509 and RawPublicKey.                   |
-|  42 | `test_a_plaintext_record_that_ends_early`                       |   ✅   |                                                                                                                |
-|  43 | `test_application_records_with_a_connection_id`                 |   ✅   |                                                                                                                |
-|  44 | `test_rfc9147_s8_the_server_follows_a_key_update`               |   ✅   |                                                                                                                |
-|  45 | `test_rfc9147_s8_a_request_gets_a_key_update_back`              |   ✅   | Sec 5.8.2: the timer is 1.5 times the time of the handshake, which the clock of this test has as 1 ms at most. |
-|  46 | `test_a_key_update_with_no_ack_ends_the_connection`             |   ✅   | The smallest timer gives a client the same time as the first value of the timer does.                          |
-|  47 | `test_rfc9147_s9_a_malformed_message_ends_the_connection`       |   ✅   | Sec 9: a client that has an empty ID can send no new one.                                                      |
-|  48 | `test_a_record_of_broken_messages_ends_the_connection`          |   ✅   |                                                                                                                |
-|  49 | `test_rfc9147_s9_the_connection_id_messages`                    |   ✅   |                                                                                                                |
-|  50 | `test_rfc9147_s7_a_message_ahead_of_its_turn_gets_no_ack`       |   ✅   |                                                                                                                |
-|  51 | `test_rfc9147_s4_5_3_the_limits_of_a_key`                       |   ✅   |                                                                                                                |
-|  52 | `test_rfc9147_s8_the_last_epoch_gets_no_key_update`             |   ✅   |                                                                                                                |
-|  53 | `test_rfc9147_s5_10_the_alerts_of_the_client`                   |   ✅   |                                                                                                                |
-|  54 | `test_rfc9147_s4_5_2_a_forged_plaintext_record_changes_nothing` |   ✅   |                                                                                                                |
-|  55 | `test_the_records_of_an_application_epoch`                      |   ✅   | After a KeyUpdate the epochs are 4 and 3.                                                                      |
-|  56 | `test_rfc9147_s7_an_ack_that_names_nothing_changes_nothing`     |   ✅   |                                                                                                                |
-|  57 | `test_more_requests_get_one_key_update`                         |   ✅   |                                                                                                                |
-|  58 | `test_rfc9147_s9_the_first_id_of_a_list_goes_first`             |   ✅   |                                                                                                                |
-|  59 | `test_the_handshake_epoch_after_the_handshake`                  |   ✅   |                                                                                                                |
-|  60 | `test_rfc9147_s5_8_3_a_flight_in_parts`                         |   ✅   | All of them but the third one arrived.                                                                         |
-|  61 | `test_rfc9147_s4_4_smaller_records_after_no_answer`             |   ✅   | A path whose size the caller gave has no smaller records.                                                      |
-|  62 | `test_rfc9147_s5_8_1_a_second_copy_of_the_hello`                |   ✅   |                                                                                                                |
-|  63 | `test_rfc9147_s7_1_an_ack_with_no_keys`                         |   ✅   |                                                                                                                |
-|  64 | `test_rfc9147_the_client_gets_the_alert`                        |   ✅   | Octet 39 is the length of the legacy_cookie.                                                                   |
-|  65 | `test_an_alert_in_the_handshake_has_protection`                 |   ✅   |                                                                                                                |
-|  66 | `test_rfc9147_s5_no_message_echoes_the_session_id`              |   ✅   | Octet 38 is the length of the session ID.                                                                      |
-|  67 | `test_keys_with_no_room_are_not_ready`                          |   ✅   |                                                                                                                |
-|  68 | `test_rfc9147_s4_another_connection_id_ends_the_datagram`       |   ✅   |                                                                                                                |
-|  69 | `test_rfc9147_s5_8_2_the_timer_follows_the_path`                |   ✅   |                                                                                                                |
-|  70 | `test_rfc9147_s5_1_the_gate_reads_a_first_datagram`             |   ✅   | RFC 8446 sec 4.2.8: the client refuses a HelloRetryRequest that names the group of a share it sent.            |
-|  71 | `test_the_largest_certificate_goes_out_whole`                   |   ✅   |                                                                                                                |
-|  72 | `test_an_ack_of_other_records`                                  |   ✅   |                                                                                                                |
-|  73 | `test_a_connection_id_that_nobody_agreed_on`                    |   ✅   |                                                                                                                |
-|  74 | `test_a_late_answer_sets_the_largest_timer`                     |   ✅   |                                                                                                                |
-|  75 | `test_a_cookie_with_another_payload`                            |   ✅   |                                                                                                                |
-|  76 | `test_the_copies_of_a_flight_have_an_end`                       |   ✅   |                                                                                                                |
-|  77 | `test_a_record_that_is_no_copy_of_the_hello`                    |   ✅   |                                                                                                                |
-|  78 | `test_an_ack_with_no_keys_after_the_flight`                     |   ✅   |                                                                                                                |
-|  79 | `test_a_key_update_with_no_room_ends_the_connection`            |   ✅   |                                                                                                                |
-|  80 | `test_an_alert_with_a_connection_id`                            |   ✅   |                                                                                                                |
-|  81 | `test_the_message_that_tests_an_address`                        |   ✅   |                                                                                                                |
+|  42 | `test_rfc9001_s8_2_the_parameters_of_quic_end_a_dtls_handshake` |   ✅   | max_idle_timeout (RFC 9000 sec 18.2), with a value of 10                                                       |
+|  43 | `test_a_plaintext_record_that_ends_early`                       |   ✅   |                                                                                                                |
+|  44 | `test_application_records_with_a_connection_id`                 |   ✅   |                                                                                                                |
+|  45 | `test_rfc9147_s8_the_server_follows_a_key_update`               |   ✅   |                                                                                                                |
+|  46 | `test_rfc9147_s8_a_request_gets_a_key_update_back`              |   ✅   | Sec 5.8.2: the timer is 1.5 times the time of the handshake, which the clock of this test has as 1 ms at most. |
+|  47 | `test_a_key_update_with_no_ack_ends_the_connection`             |   ✅   | The smallest timer gives a client the same time as the first value of the timer does.                          |
+|  48 | `test_rfc9147_s9_a_malformed_message_ends_the_connection`       |   ✅   | Sec 9: a client that has an empty ID can send no new one.                                                      |
+|  49 | `test_a_record_of_broken_messages_ends_the_connection`          |   ✅   |                                                                                                                |
+|  50 | `test_rfc9147_s9_the_connection_id_messages`                    |   ✅   |                                                                                                                |
+|  51 | `test_rfc9147_s7_a_message_ahead_of_its_turn_gets_no_ack`       |   ✅   |                                                                                                                |
+|  52 | `test_rfc9147_s4_5_3_the_limits_of_a_key`                       |   ✅   |                                                                                                                |
+|  53 | `test_rfc9147_s8_the_last_epoch_gets_no_key_update`             |   ✅   |                                                                                                                |
+|  54 | `test_rfc9147_s5_10_the_alerts_of_the_client`                   |   ✅   |                                                                                                                |
+|  55 | `test_rfc9147_s4_5_2_a_forged_plaintext_record_changes_nothing` |   ✅   |                                                                                                                |
+|  56 | `test_the_records_of_an_application_epoch`                      |   ✅   | After a KeyUpdate the epochs are 4 and 3.                                                                      |
+|  57 | `test_rfc9147_s7_an_ack_that_names_nothing_changes_nothing`     |   ✅   |                                                                                                                |
+|  58 | `test_more_requests_get_one_key_update`                         |   ✅   |                                                                                                                |
+|  59 | `test_rfc9147_s9_the_first_id_of_a_list_goes_first`             |   ✅   |                                                                                                                |
+|  60 | `test_the_handshake_epoch_after_the_handshake`                  |   ✅   |                                                                                                                |
+|  61 | `test_rfc9147_s5_8_3_a_flight_in_parts`                         |   ✅   | All of them but the third one arrived.                                                                         |
+|  62 | `test_rfc9147_s4_4_smaller_records_after_no_answer`             |   ✅   | A path whose size the caller gave has no smaller records.                                                      |
+|  63 | `test_rfc9147_s5_8_1_a_second_copy_of_the_hello`                |   ✅   |                                                                                                                |
+|  64 | `test_rfc9147_s7_1_an_ack_with_no_keys`                         |   ✅   |                                                                                                                |
+|  65 | `test_rfc9147_the_client_gets_the_alert`                        |   ✅   | Octet 39 is the length of the legacy_cookie.                                                                   |
+|  66 | `test_an_alert_in_the_handshake_has_protection`                 |   ✅   |                                                                                                                |
+|  67 | `test_rfc9147_s5_no_message_echoes_the_session_id`              |   ✅   | Octet 38 is the length of the session ID.                                                                      |
+|  68 | `test_keys_with_no_room_are_not_ready`                          |   ✅   |                                                                                                                |
+|  69 | `test_rfc9147_s4_another_connection_id_ends_the_datagram`       |   ✅   |                                                                                                                |
+|  70 | `test_rfc9147_s5_8_2_the_timer_follows_the_path`                |   ✅   |                                                                                                                |
+|  71 | `test_rfc9147_s5_1_the_gate_reads_a_first_datagram`             |   ✅   | RFC 8446 sec 4.2.8: the client refuses a HelloRetryRequest that names the group of a share it sent.            |
+|  72 | `test_the_largest_certificate_goes_out_whole`                   |   ✅   |                                                                                                                |
+|  73 | `test_an_ack_of_other_records`                                  |   ✅   |                                                                                                                |
+|  74 | `test_a_connection_id_that_nobody_agreed_on`                    |   ✅   |                                                                                                                |
+|  75 | `test_a_late_answer_sets_the_largest_timer`                     |   ✅   |                                                                                                                |
+|  76 | `test_a_cookie_with_another_payload`                            |   ✅   |                                                                                                                |
+|  77 | `test_the_copies_of_a_flight_have_an_end`                       |   ✅   |                                                                                                                |
+|  78 | `test_a_record_that_is_no_copy_of_the_hello`                    |   ✅   |                                                                                                                |
+|  79 | `test_an_ack_with_no_keys_after_the_flight`                     |   ✅   |                                                                                                                |
+|  80 | `test_a_key_update_with_no_room_ends_the_connection`            |   ✅   |                                                                                                                |
+|  81 | `test_an_alert_with_a_connection_id`                            |   ✅   |                                                                                                                |
+|  82 | `test_the_message_that_tests_an_address`                        |   ✅   |                                                                                                                |
 
 </details>
 
@@ -3835,40 +3836,42 @@
 
 ---
 
-## test_graphql - native_graphql_exec - ✅ 27 passed
+## test_graphql - native_graphql_exec - ✅ 29 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                      | Status | Description                                                                            |
-| --: | :-------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------- |
-|   1 | `test_spec_example_3_produces_example_4`                  |   ✅   | sec 6.4.2 hands the resolver the field, reached here as the dotted path from the root. |
-|   2 | `test_query_shorthand_matches_the_long_form`              |   ✅   |                                                                                        |
-|   3 | `test_selection_set_keeps_document_order`                 |   ✅   | The same three fields written in another order come back in that other order.          |
-|   4 | `test_nested_selection_sets_shape_the_response`           |   ✅   |                                                                                        |
-|   5 | `test_arguments_reach_the_leaf_that_needs_them`           |   ✅   |                                                                                        |
-|   6 | `test_arguments_are_unordered`                            |   ✅   |                                                                                        |
-|   7 | `test_argument_accessors_are_named_and_typed`             |   ✅   |                                                                                        |
-|   8 | `test_no_resolver_completes_every_leaf_as_null`           |   ✅   |                                                                                        |
-|   9 | `test_scalar_serialization_forms`                         |   ✅   | The value -9007199254740993 is the negative of 2^53 + 1.                               |
-|  10 | `test_string_values_are_json_escaped`                     |   ✅   |                                                                                        |
-|  11 | `test_string_escapes_decode_by_the_sec_2_9_4_table`       |   ✅   |                                                                                        |
-|  12 | `test_string_values_that_do_not_parse_are_request_errors` |   ✅   | Sec 7.1.2 "Request errors": they come before execution begins.                         |
-|  13 | `test_request_error_carries_errors_and_no_data`           |   ✅   | The grammar that this module declares out of scope.                                    |
-|  14 | `test_out_of_scope_grammar_is_a_request_error`            |   ✅   |                                                                                        |
-|  15 | `test_comments_and_commas_are_ignored`                    |   ✅   |                                                                                        |
-|  16 | `test_unresolved_leaf_completes_as_null`                  |   ✅   |                                                                                        |
-|  17 | `test_bounds_are_request_errors`                          |   ✅   | PROTOCORE_GQL_MAX_DEPTH levels of nested sets parse; one more does not.                |
-|  18 | `test_short_buffer_reports_overflow`                      |   ✅   |                                                                                        |
-|  19 | `test_null_inputs_are_refused`                            |   ✅   |                                                                                        |
-|  20 | `test_argument_accessor_without_values_reports_absence`   |   ✅   |                                                                                        |
-|  21 | `test_number_values_follow_sec_2_9_1_and_2_9_2`           |   ✅   |                                                                                        |
-|  22 | `test_boolean_and_null_values_follow_sec_2_9_3_and_2_9_5` |   ✅   |                                                                                        |
-|  23 | `test_a_name_that_starts_with_a_digit_is_a_request_error` |   ✅   |                                                                                        |
-|  24 | `test_name_and_argument_bounds_are_request_errors`        |   ✅   |                                                                                        |
-|  25 | `test_the_string_pool_bound_is_a_request_error`           |   ✅   |                                                                                        |
-|  26 | `test_control_characters_leave_as_json_escapes`           |   ✅   |                                                                                        |
-|  27 | `test_a_path_past_its_bound_is_an_overflow`               |   ✅   |                                                                                        |
+|   # | Test                                                      | Status | Description                                                                              |
+| --: | :-------------------------------------------------------- | :----: | :--------------------------------------------------------------------------------------- |
+|   1 | `test_spec_example_3_produces_example_4`                  |   ✅   | sec 6.4.2 hands the resolver the field, reached here as the dotted path from the root.   |
+|   2 | `test_query_shorthand_matches_the_long_form`              |   ✅   |                                                                                          |
+|   3 | `test_selection_set_keeps_document_order`                 |   ✅   | The same three fields written in another order come back in that other order.            |
+|   4 | `test_nested_selection_sets_shape_the_response`           |   ✅   |                                                                                          |
+|   5 | `test_arguments_reach_the_leaf_that_needs_them`           |   ✅   |                                                                                          |
+|   6 | `test_arguments_are_unordered`                            |   ✅   |                                                                                          |
+|   7 | `test_argument_accessors_are_named_and_typed`             |   ✅   | The resolver gives a value that is null, thus there is no error                          |
+|   8 | `test_no_resolver_completes_every_leaf_as_null`           |   ✅   |                                                                                          |
+|   9 | `test_scalar_serialization_forms`                         |   ✅   | The smallest Int (sec 3.5.1)                                                             |
+|  10 | `test_string_values_are_json_escaped`                     |   ✅   |                                                                                          |
+|  11 | `test_string_escapes_decode_by_the_sec_2_9_4_table`       |   ✅   |                                                                                          |
+|  12 | `test_string_values_that_do_not_parse_are_request_errors` |   ✅   | Sec 7.1.2 "Request errors": they come before execution begins.                           |
+|  13 | `test_request_error_carries_errors_and_no_data`           |   ✅   | The grammar that this module declares out of scope.                                      |
+|  14 | `test_out_of_scope_grammar_is_a_request_error`            |   ✅   |                                                                                          |
+|  15 | `test_comments_and_commas_are_ignored`                    |   ✅   |                                                                                          |
+|  16 | `test_unresolved_leaf_completes_as_null`                  |   ✅   |                                                                                          |
+|  17 | `test_a_value_with_no_form_in_its_type_is_a_field_error`  |   ✅   | Each capacity below the whole answer gives nothing, also where the errors list gets cut. |
+|  18 | `test_an_errors_list_fits_whole_or_not_at_all`            |   ✅   |                                                                                          |
+|  19 | `test_bounds_are_request_errors`                          |   ✅   | PROTOCORE_GQL_MAX_DEPTH levels of nested sets parse; one more does not.                  |
+|  20 | `test_short_buffer_reports_overflow`                      |   ✅   |                                                                                          |
+|  21 | `test_null_inputs_are_refused`                            |   ✅   |                                                                                          |
+|  22 | `test_argument_accessor_without_values_reports_absence`   |   ✅   |                                                                                          |
+|  23 | `test_number_values_follow_sec_2_9_1_and_2_9_2`           |   ✅   | A number has no leading zero, no part with no digit, and no letter or point behind it.   |
+|  24 | `test_boolean_and_null_values_follow_sec_2_9_3_and_2_9_5` |   ✅   |                                                                                          |
+|  25 | `test_a_name_that_starts_with_a_digit_is_a_request_error` |   ✅   |                                                                                          |
+|  26 | `test_name_and_argument_bounds_are_request_errors`        |   ✅   |                                                                                          |
+|  27 | `test_the_string_pool_bound_is_a_request_error`           |   ✅   |                                                                                          |
+|  28 | `test_control_characters_leave_as_json_escapes`           |   ✅   |                                                                                          |
+|  29 | `test_a_path_past_its_bound_is_an_overflow`               |   ✅   |                                                                                          |
 
 </details>
 
@@ -6154,7 +6157,7 @@
 
 ---
 
-## test_little_fs - native_little_fs - ✅ 24 passed
+## test_little_fs - native_little_fs - ✅ 25 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -6175,16 +6178,17 @@
 |  12 | `test_a_flash_that_takes_nothing_more`                   |   ✅   |                                                                                   |
 |  13 | `test_what_a_mount_refuses`                              |   ✅   | A filesystem with another count of blocks is not this one                         |
 |  14 | `test_a_program_that_is_larger_than_the_buffer`          |   ✅   |                                                                                   |
-|  15 | `test_an_image_file`                                     |   ✅   |                                                                                   |
-|  16 | `test_directories`                                       |   ✅   |                                                                                   |
-|  17 | `test_a_name_that_does_not_fit_the_buffer_ends_the_list` |   ✅   |                                                                                   |
-|  18 | `test_rename`                                            |   ✅   |                                                                                   |
-|  19 | `test_the_limits_of_the_handles`                         |   ✅   |                                                                                   |
-|  20 | `test_unmount_gives_each_open_file_to_the_flash`         |   ✅   |                                                                                   |
-|  21 | `test_no_two_versions_are_the_same`                      |   ✅   |                                                                                   |
-|  22 | `test_a_file_in_many_pieces`                             |   ✅   |                                                                                   |
-|  23 | `test_changes_in_two_places_of_a_file`                   |   ✅   |                                                                                   |
-|  24 | `test_the_power_goes_off_at_each_operation`              |   ✅   | The power goes off one more time, while the first change after the mount repairs. |
+|  15 | `test_a_path_that_is_no_image`                           |   ✅   |                                                                                   |
+|  16 | `test_an_image_file`                                     |   ✅   |                                                                                   |
+|  17 | `test_directories`                                       |   ✅   |                                                                                   |
+|  18 | `test_a_name_that_does_not_fit_the_buffer_ends_the_list` |   ✅   |                                                                                   |
+|  19 | `test_rename`                                            |   ✅   |                                                                                   |
+|  20 | `test_the_limits_of_the_handles`                         |   ✅   |                                                                                   |
+|  21 | `test_unmount_gives_each_open_file_to_the_flash`         |   ✅   |                                                                                   |
+|  22 | `test_no_two_versions_are_the_same`                      |   ✅   |                                                                                   |
+|  23 | `test_a_file_in_many_pieces`                             |   ✅   |                                                                                   |
+|  24 | `test_changes_in_two_places_of_a_file`                   |   ✅   |                                                                                   |
+|  25 | `test_the_power_goes_off_at_each_operation`              |   ✅   | The power goes off one more time, while the first change after the mount repairs. |
 
 </details>
 
@@ -8663,67 +8667,71 @@
 
 ---
 
-## test_quic_tls - native_quic_tls_rfc - ✅ 21 passed
+## test_quic_tls - native_quic_tls_rfc - ✅ 23 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                         | Status | Description                                                                                     |
-| --: | :----------------------------------------------------------- | :----: | :---------------------------------------------------------------------------------------------- |
-|   1 | `test_rfc8446_server_flight_order`                           |   ✅   | sec 4.4.4: verify_data is Hash.length octets, 32 for SHA-256                                    |
-|   2 | `test_rfc8446_server_hello_fields`                           |   ✅   | the share is the public half of the configured ephemeral private key                            |
-|   3 | `test_handshake_interop_round_trip`                          |   ✅   | the client's (EC)DHE secret, from its own private key and the server's share                    |
-|   4 | `test_rfc9001_peer_transport_parameters`                     |   ✅   | RFC 9000 sec 18.2 defaults for what the client did not send                                     |
-|   5 | `test_negotiation_failures`                                  |   ✅   |                                                                                                 |
-|   6 | `test_rfc9001_missing_transport_parameters`                  |   ✅   |                                                                                                 |
-|   7 | `test_partial_crypto_is_not_consumed`                        |   ✅   |                                                                                                 |
-|   8 | `test_message_at_the_wrong_level_or_state`                   |   ✅   |                                                                                                 |
-|   9 | `test_malformed_client_hello`                                |   ✅   | after the failure, the server takes later bytes and does not parse them                         |
-|  10 | `test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends` |   ⚠️   |                                                                                                 |
-|  11 | `test_pqc_the_hybrid_takes_its_own_x25519_key`               |   ⚠️   |                                                                                                 |
-|  12 | `test_pqc_a_hello_retry_request_asks_for_the_hybrid_share`   |   ⚠️   | message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1). |
-|  13 | `test_pqc_a_second_hello_with_no_hybrid_share_fails`         |   ⚠️   |                                                                                                 |
-|  14 | `test_transport_parameters_that_do_not_decode_are_refused`   |   ✅   |                                                                                                 |
-|  15 | `test_a_key_share_of_small_order_is_refused`                 |   ✅   |                                                                                                 |
-|  16 | `test_pqc_a_wrong_hybrid_share`                              |   ⚠️   |                                                                                                 |
-|  17 | `test_a_certificate_that_does_not_fit_ends_the_handshake`    |   ✅   |                                                                                                 |
-|  18 | `test_a_finished_of_a_wrong_length_is_refused`               |   ✅   | At the Initial level the first message is a ClientHello.                                        |
-|  19 | `test_a_level_with_no_flight_and_no_key`                     |   ✅   |                                                                                                 |
-|  20 | `test_the_parameters_of_the_client_must_match`               |   ✅   |                                                                                                 |
-|  21 | `test_a_limit_of_the_server_past_62_bits_fails`              |   ✅   |                                                                                                 |
+|   # | Test                                                                    | Status | Description                                                                                     |
+| --: | :---------------------------------------------------------------------- | :----: | :---------------------------------------------------------------------------------------------- |
+|   1 | `test_rfc8446_server_flight_order`                                      |   ✅   | sec 4.4.4: verify_data is Hash.length octets, 32 for SHA-256                                    |
+|   2 | `test_rfc8446_server_hello_fields`                                      |   ✅   | the share is the public half of the configured ephemeral private key                            |
+|   3 | `test_handshake_interop_round_trip`                                     |   ✅   | the client's (EC)DHE secret, from its own private key and the server's share                    |
+|   4 | `test_rfc9001_peer_transport_parameters`                                |   ✅   | RFC 9000 sec 18.2 defaults for what the client did not send                                     |
+|   5 | `test_negotiation_failures`                                             |   ✅   |                                                                                                 |
+|   6 | `test_rfc9001_missing_transport_parameters`                             |   ✅   |                                                                                                 |
+|   7 | `test_partial_crypto_is_not_consumed`                                   |   ✅   |                                                                                                 |
+|   8 | `test_message_at_the_wrong_level_or_state`                              |   ✅   |                                                                                                 |
+|   9 | `test_malformed_client_hello`                                           |   ✅   | after the failure, the server takes later bytes and does not parse them                         |
+|  10 | `test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends`            |   ⚠️   |                                                                                                 |
+|  11 | `test_pqc_the_hybrid_takes_its_own_x25519_key`                          |   ⚠️   |                                                                                                 |
+|  12 | `test_pqc_a_hello_retry_request_asks_for_the_hybrid_share`              |   ⚠️   | message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1). |
+|  13 | `test_pqc_a_second_hello_with_no_hybrid_share_fails`                    |   ⚠️   |                                                                                                 |
+|  14 | `test_rfc8446_s4_1_1_a_hello_with_no_share_gets_a_retry_request`        |   ✅   |                                                                                                 |
+|  15 | `test_rfc8446_s4_1_4_a_client_that_strays_from_the_retry_request_fails` |   ✅   |                                                                                                 |
+|  16 | `test_transport_parameters_that_do_not_decode_are_refused`              |   ✅   |                                                                                                 |
+|  17 | `test_a_key_share_of_small_order_is_refused`                            |   ✅   |                                                                                                 |
+|  18 | `test_pqc_a_wrong_hybrid_share`                                         |   ⚠️   |                                                                                                 |
+|  19 | `test_a_certificate_that_does_not_fit_ends_the_handshake`               |   ✅   |                                                                                                 |
+|  20 | `test_a_finished_of_a_wrong_length_is_refused`                          |   ✅   | At the Initial level the first message is a ClientHello.                                        |
+|  21 | `test_a_level_with_no_flight_and_no_key`                                |   ✅   |                                                                                                 |
+|  22 | `test_the_parameters_of_the_client_must_match`                          |   ✅   |                                                                                                 |
+|  23 | `test_a_limit_of_the_server_past_62_bits_fails`                         |   ✅   |                                                                                                 |
 
 </details>
 
 ---
 
-## test_quic_tls - native_quic_tls_pqc - ✅ 21 passed
+## test_quic_tls - native_quic_tls_pqc - ✅ 23 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                         | Status | Description                                                                                     |
-| --: | :----------------------------------------------------------- | :----: | :---------------------------------------------------------------------------------------------- |
-|   1 | `test_rfc8446_server_flight_order`                           |   ✅   | sec 4.4.4: verify_data is Hash.length octets, 32 for SHA-256                                    |
-|   2 | `test_rfc8446_server_hello_fields`                           |   ✅   | the share is the public half of the configured ephemeral private key                            |
-|   3 | `test_handshake_interop_round_trip`                          |   ✅   | the client's (EC)DHE secret, from its own private key and the server's share                    |
-|   4 | `test_rfc9001_peer_transport_parameters`                     |   ✅   | RFC 9000 sec 18.2 defaults for what the client did not send                                     |
-|   5 | `test_negotiation_failures`                                  |   ✅   |                                                                                                 |
-|   6 | `test_rfc9001_missing_transport_parameters`                  |   ✅   |                                                                                                 |
-|   7 | `test_partial_crypto_is_not_consumed`                        |   ✅   |                                                                                                 |
-|   8 | `test_message_at_the_wrong_level_or_state`                   |   ✅   |                                                                                                 |
-|   9 | `test_malformed_client_hello`                                |   ✅   | after the failure, the server takes later bytes and does not parse them                         |
-|  10 | `test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends` |   ✅   |                                                                                                 |
-|  11 | `test_pqc_the_hybrid_takes_its_own_x25519_key`               |   ✅   |                                                                                                 |
-|  12 | `test_pqc_a_hello_retry_request_asks_for_the_hybrid_share`   |   ✅   | message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1). |
-|  13 | `test_pqc_a_second_hello_with_no_hybrid_share_fails`         |   ✅   |                                                                                                 |
-|  14 | `test_transport_parameters_that_do_not_decode_are_refused`   |   ✅   |                                                                                                 |
-|  15 | `test_a_key_share_of_small_order_is_refused`                 |   ✅   |                                                                                                 |
-|  16 | `test_pqc_a_wrong_hybrid_share`                              |   ✅   |                                                                                                 |
-|  17 | `test_a_certificate_that_does_not_fit_ends_the_handshake`    |   ✅   |                                                                                                 |
-|  18 | `test_a_finished_of_a_wrong_length_is_refused`               |   ✅   | At the Initial level the first message is a ClientHello.                                        |
-|  19 | `test_a_level_with_no_flight_and_no_key`                     |   ✅   |                                                                                                 |
-|  20 | `test_the_parameters_of_the_client_must_match`               |   ✅   |                                                                                                 |
-|  21 | `test_a_limit_of_the_server_past_62_bits_fails`              |   ✅   |                                                                                                 |
+|   # | Test                                                                    | Status | Description                                                                                     |
+| --: | :---------------------------------------------------------------------- | :----: | :---------------------------------------------------------------------------------------------- |
+|   1 | `test_rfc8446_server_flight_order`                                      |   ✅   | sec 4.4.4: verify_data is Hash.length octets, 32 for SHA-256                                    |
+|   2 | `test_rfc8446_server_hello_fields`                                      |   ✅   | the share is the public half of the configured ephemeral private key                            |
+|   3 | `test_handshake_interop_round_trip`                                     |   ✅   | the client's (EC)DHE secret, from its own private key and the server's share                    |
+|   4 | `test_rfc9001_peer_transport_parameters`                                |   ✅   | RFC 9000 sec 18.2 defaults for what the client did not send                                     |
+|   5 | `test_negotiation_failures`                                             |   ✅   |                                                                                                 |
+|   6 | `test_rfc9001_missing_transport_parameters`                             |   ✅   |                                                                                                 |
+|   7 | `test_partial_crypto_is_not_consumed`                                   |   ✅   |                                                                                                 |
+|   8 | `test_message_at_the_wrong_level_or_state`                              |   ✅   |                                                                                                 |
+|   9 | `test_malformed_client_hello`                                           |   ✅   | after the failure, the server takes later bytes and does not parse them                         |
+|  10 | `test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends`            |   ✅   |                                                                                                 |
+|  11 | `test_pqc_the_hybrid_takes_its_own_x25519_key`                          |   ✅   |                                                                                                 |
+|  12 | `test_pqc_a_hello_retry_request_asks_for_the_hybrid_share`              |   ✅   | message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1). |
+|  13 | `test_pqc_a_second_hello_with_no_hybrid_share_fails`                    |   ✅   |                                                                                                 |
+|  14 | `test_rfc8446_s4_1_1_a_hello_with_no_share_gets_a_retry_request`        |   ✅   |                                                                                                 |
+|  15 | `test_rfc8446_s4_1_4_a_client_that_strays_from_the_retry_request_fails` |   ✅   |                                                                                                 |
+|  16 | `test_transport_parameters_that_do_not_decode_are_refused`              |   ✅   |                                                                                                 |
+|  17 | `test_a_key_share_of_small_order_is_refused`                            |   ✅   |                                                                                                 |
+|  18 | `test_pqc_a_wrong_hybrid_share`                                         |   ✅   |                                                                                                 |
+|  19 | `test_a_certificate_that_does_not_fit_ends_the_handshake`               |   ✅   |                                                                                                 |
+|  20 | `test_a_finished_of_a_wrong_length_is_refused`                          |   ✅   | At the Initial level the first message is a ClientHello.                                        |
+|  21 | `test_a_level_with_no_flight_and_no_key`                                |   ✅   |                                                                                                 |
+|  22 | `test_the_parameters_of_the_client_must_match`                          |   ✅   |                                                                                                 |
+|  23 | `test_a_limit_of_the_server_past_62_bits_fails`                         |   ✅   |                                                                                                 |
 
 </details>
 
@@ -12487,7 +12495,7 @@
 |   1 | `test_packet_length_excludes_the_length_field`           |   ✅   | Stated the other way: the length field is always the total minus the four it sits in.   |
 |   2 | `test_protocol_constants`                                |   ✅   |                                                                                         |
 |   3 | `test_status_response_layout`                            |   ✅   | A null message is still a present, zero-length string: the language tag must follow it. |
-|   4 | `test_handle_and_data_responses`                         |   ✅   | A zero-length DATA string is the legal way to say "nothing read", not an omitted field. |
+|   4 | `test_handle_and_data_responses`                         |   ✅   | With no data pointer, the octets are at their place in the answer already.              |
 |   5 | `test_attrs_field_order_and_presence`                    |   ✅   | With no flags set the blob is the flag word alone.                                      |
 |   6 | `test_attrs_round_trip`                                  |   ✅   | The reader consumed the whole blob: it skipped no field, and read none two times.       |
 |   7 | `test_attrs_skips_extended_fields`                       |   ✅   |                                                                                         |
@@ -12519,7 +12527,7 @@
 |   1 | `test_packet_length_excludes_the_length_field`           |   ✅   | Stated the other way: the length field is always the total minus the four it sits in.   |
 |   2 | `test_protocol_constants`                                |   ✅   |                                                                                         |
 |   3 | `test_status_response_layout`                            |   ✅   | A null message is still a present, zero-length string: the language tag must follow it. |
-|   4 | `test_handle_and_data_responses`                         |   ✅   | A zero-length DATA string is the legal way to say "nothing read", not an omitted field. |
+|   4 | `test_handle_and_data_responses`                         |   ✅   | With no data pointer, the octets are at their place in the answer already.              |
 |   5 | `test_attrs_field_order_and_presence`                    |   ✅   | With no flags set the blob is the flag word alone.                                      |
 |   6 | `test_attrs_round_trip`                                  |   ✅   | The reader consumed the whole blob: it skipped no field, and read none two times.       |
 |   7 | `test_attrs_skips_extended_fields`                       |   ✅   |                                                                                         |
@@ -13242,7 +13250,7 @@
 
 ---
 
-## test_tls13_msg - native_tls13_msg - ✅ 35 passed
+## test_tls13_msg - native_tls13_msg - ✅ 37 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -13272,18 +13280,20 @@
 |  21 | `test_server_hello_parse_reads_the_connection_id`                     |   ✅   |                                                                                                               |
 |  22 | `test_client_hello_parse_refuses_a_body_that_ends_in_a_field`         |   ✅   |                                                                                                               |
 |  23 | `test_client_hello_parse_refuses_extensions_that_do_not_end_the_body` |   ✅   | legacy_session_id of 32 octets, in a body that ends 10 octets into it.                                        |
-|  24 | `test_client_hello_parse_refuses_an_extension_with_a_bad_body`        |   ✅   |                                                                                                               |
-|  25 | `test_certificate_parse_refuses_a_body_that_ends_in_a_field`          |   ✅   | A certificate_request_context longer than the body, and a first CertificateEntry of length 0.                 |
-|  26 | `test_cert_verify_parse_refuses_a_bad_signature_length`               |   ✅   | SignatureScheme ed25519 (0x0807), and a signature of 3 octets.                                                |
-|  27 | `test_hello_retry_request_parses_as_a_server_hello`                   |   ✅   |                                                                                                               |
-|  28 | `test_client_hello_round_trips_through_the_server_parser`             |   ✅   | Handshake header: msg_type then a 24-bit length of everything after it.                                       |
-|  29 | `test_client_hello_offers_the_alpn_it_was_given`                      |   ✅   |                                                                                                               |
-|  30 | `test_client_hello_echoes_a_cookie`                                   |   ✅   |                                                                                                               |
-|  31 | `test_client_hello_refuses_a_short_buffer`                            |   ✅   |                                                                                                               |
-|  32 | `test_dtls_client_hello_carries_the_legacy_cookie`                    |   ✅   | The same bytes read as TLS are one field out of step.                                                         |
-|  33 | `test_cert_verify_round_trip`                                         |   ✅   | What the parser handed back verifies over the sec 4.4.3 content.                                              |
-|  34 | `test_finished_round_trip`                                            |   ✅   | The parser refuses a body that is not exactly Hash.length, and the wrong msg_type too.                        |
-|  35 | `test_flight_parsers_refuse_truncation`                               |   ✅   |                                                                                                               |
+|  24 | `test_client_hello_parse_refuses_a_second_compression_method`         |   ✅   |                                                                                                               |
+|  25 | `test_client_hello_parse_refuses_an_extension_with_a_bad_body`        |   ✅   |                                                                                                               |
+|  26 | `test_certificate_parse_refuses_a_body_that_ends_in_a_field`          |   ✅   | A certificate_request_context longer than the body, and a first CertificateEntry of length 0.                 |
+|  27 | `test_cert_verify_parse_refuses_a_bad_signature_length`               |   ✅   | SignatureScheme ed25519 (0x0807), and a signature of 3 octets.                                                |
+|  28 | `test_hello_retry_request_parses_as_a_server_hello`                   |   ✅   |                                                                                                               |
+|  29 | `test_client_hello_round_trips_through_the_server_parser`             |   ✅   | Handshake header: msg_type then a 24-bit length of everything after it.                                       |
+|  30 | `test_a_built_client_hello_has_one_compression_method`                |   ✅   |                                                                                                               |
+|  31 | `test_client_hello_offers_the_alpn_it_was_given`                      |   ✅   |                                                                                                               |
+|  32 | `test_client_hello_echoes_a_cookie`                                   |   ✅   |                                                                                                               |
+|  33 | `test_client_hello_refuses_a_short_buffer`                            |   ✅   |                                                                                                               |
+|  34 | `test_dtls_client_hello_carries_the_legacy_cookie`                    |   ✅   | The same bytes read as TLS are one field out of step.                                                         |
+|  35 | `test_cert_verify_round_trip`                                         |   ✅   | What the parser handed back verifies over the sec 4.4.3 content.                                              |
+|  36 | `test_finished_round_trip`                                            |   ✅   | The parser refuses a body that is not exactly Hash.length, and the wrong msg_type too.                        |
+|  37 | `test_flight_parsers_refuse_truncation`                               |   ✅   |                                                                                                               |
 
 </details>
 
@@ -13305,7 +13315,7 @@
 
 ---
 
-## test_tls_conn - native_tls_conn - ✅ 53 passed
+## test_tls_conn - native_tls_conn - ✅ 54 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -13356,15 +13366,16 @@
 |  42 | `test_rfc7250_a_client_with_an_anchor_offers_no_raw_public_key`             |   ✅   |                                                                                                                    |
 |  43 | `test_the_client_knows_the_protocol_that_the_server_selected`               |   ✅   | The next connection in the same place starts with no protocol                                                      |
 |  44 | `test_rfc8446_d2_a_client_with_no_tls_13_gets_protocol_version`             |   ✅   | The first extension is supported_versions, and the one version of its list becomes TLS 1.2                         |
-|  45 | `test_rfc7301_s3_2_the_server_reads_each_name_of_the_offer`                 |   ✅   |                                                                                                                    |
-|  46 | `test_a_name_that_the_hello_cannot_hold_is_an_internal_error`               |   ✅   |                                                                                                                    |
-|  47 | `test_a_key_past_its_room_is_an_unsupported_certificate`                    |   ✅   | RSAPublicKey (RFC 8017 sec A.1.1), then the BIT STRING around it, then the SubjectPublicKeyInfo                    |
-|  48 | `test_rfc8446_s4_6_3_a_key_update_moves_the_keys`                           |   ✅   |                                                                                                                    |
-|  49 | `test_rfc8446_s4_6_3_a_malformed_key_update_ends_the_connection`            |   ✅   |                                                                                                                    |
-|  50 | `test_rfc8446_s5_1_an_empty_record_behind_the_handshake_is_refused`         |   ✅   |                                                                                                                    |
-|  51 | `test_rfc8446_s4_6_3_a_key_update_before_the_finished_is_refused`           |   ✅   |                                                                                                                    |
-|  52 | `test_rfc8446_s5_5_a_key_ends_before_its_limit`                             |   ✅   |                                                                                                                    |
-|  53 | `test_rfc8446_s5_an_unknown_record_type_ends_the_connection`                |   ✅   |                                                                                                                    |
+|  45 | `test_rfc9001_s8_2_the_parameters_of_quic_end_a_tls_handshake`              |   ✅   | max_idle_timeout (RFC 9000 sec 18.2), with a value of 10                                                           |
+|  46 | `test_rfc7301_s3_2_the_server_reads_each_name_of_the_offer`                 |   ✅   |                                                                                                                    |
+|  47 | `test_a_name_that_the_hello_cannot_hold_is_an_internal_error`               |   ✅   |                                                                                                                    |
+|  48 | `test_a_key_past_its_room_is_an_unsupported_certificate`                    |   ✅   | RSAPublicKey (RFC 8017 sec A.1.1), then the BIT STRING around it, then the SubjectPublicKeyInfo                    |
+|  49 | `test_rfc8446_s4_6_3_a_key_update_moves_the_keys`                           |   ✅   |                                                                                                                    |
+|  50 | `test_rfc8446_s4_6_3_a_malformed_key_update_ends_the_connection`            |   ✅   |                                                                                                                    |
+|  51 | `test_rfc8446_s5_1_an_empty_record_behind_the_handshake_is_refused`         |   ✅   |                                                                                                                    |
+|  52 | `test_rfc8446_s4_6_3_a_key_update_before_the_finished_is_refused`           |   ✅   |                                                                                                                    |
+|  53 | `test_rfc8446_s5_5_a_key_ends_before_its_limit`                             |   ✅   |                                                                                                                    |
+|  54 | `test_rfc8446_s5_an_unknown_record_type_ends_the_connection`                |   ✅   |                                                                                                                    |
 
 </details>
 
@@ -13611,41 +13622,42 @@
 
 ---
 
-## test_tls_client - native_tls_client - ✅ 28 passed
+## test_tls_client - native_tls_client - ✅ 29 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                        | Status | Description |
-| --: | :---------------------------------------------------------- | :----: | :---------- |
-|   1 | `test_an_https_request_gets_its_answer`                     |   ✅   |             |
-|   2 | `test_an_answer_in_many_records_arrives_whole`              |   ✅   |             |
-|   3 | `test_a_close_with_no_close_notify_does_not_end_a_message`  |   ✅   |             |
-|   4 | `test_a_device_that_trusts_nothing_opens_no_connection`     |   ✅   |             |
-|   5 | `test_a_server_with_another_key_gets_no_request`            |   ✅   |             |
-|   6 | `test_a_connection_with_no_handshake_has_no_alert`          |   ✅   |             |
-|   7 | `test_a_certificate_of_the_ca_speaks_for_its_name`          |   ✅   |             |
-|   8 | `test_a_certificate_for_another_name_ends_the_connection`   |   ✅   |             |
-|   9 | `test_a_certificate_out_of_its_time_ends_the_connection`    |   ✅   |             |
-|  10 | `test_a_certificate_with_no_address_does_not_speak_for_one` |   ✅   |             |
-|  11 | `test_an_address_is_not_a_server_name`                      |   ✅   |             |
-|  12 | `test_a_connection_with_no_room_for_tls_does_not_open`      |   ✅   |             |
-|  13 | `test_the_next_dial_is_plain_again`                         |   ✅   |             |
-|  14 | `test_a_send_past_the_room_sends_nothing`                   |   ✅   |             |
-|  15 | `test_rfc8446_s4_6_3_a_server_asks_for_new_keys`            |   ✅   |             |
-|  16 | `test_a_key_update_with_no_connection_fails_the_send`       |   ✅   |             |
-|  17 | `test_a_record_that_does_not_open_ends_the_connection`      |   ✅   |             |
-|  18 | `test_a_close_sends_a_close_notify`                         |   ✅   |             |
-|  19 | `test_a_wss_connection_carries_its_messages`                |   ✅   |             |
-|  20 | `test_an_mqtts_session_comes_up`                            |   ✅   |             |
-|  21 | `test_an_mqtts_session_needs_a_trust`                       |   ✅   |             |
-|  22 | `test_mail_over_implicit_tls_arrives`                       |   ✅   |             |
-|  23 | `test_mail_after_starttls_arrives`                          |   ✅   |             |
-|  24 | `test_mail_to_a_server_with_another_key_does_not_go`        |   ✅   |             |
-|  25 | `test_mail_to_a_server_with_no_handshake_ends_in_time`      |   ✅   |             |
-|  26 | `test_a_failure_before_the_handshake_has_its_own_error`     |   ✅   |             |
-|  27 | `test_tls_does_not_start_behind_octets_in_the_clear`        |   ✅   |             |
-|  28 | `test_a_wss_connection_to_a_server_with_another_key_fails`  |   ✅   |             |
+|   # | Test                                                              | Status | Description |
+| --: | :---------------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_an_https_request_gets_its_answer`                           |   ✅   |             |
+|   2 | `test_an_answer_in_many_records_arrives_whole`                    |   ✅   |             |
+|   3 | `test_a_close_with_no_close_notify_does_not_end_a_message`        |   ✅   |             |
+|   4 | `test_a_device_that_trusts_nothing_opens_no_connection`           |   ✅   |             |
+|   5 | `test_a_server_with_another_key_gets_no_request`                  |   ✅   |             |
+|   6 | `test_a_connection_with_no_handshake_has_no_alert`                |   ✅   |             |
+|   7 | `test_a_certificate_of_the_ca_speaks_for_its_name`                |   ✅   |             |
+|   8 | `test_a_certificate_for_another_name_ends_the_connection`         |   ✅   |             |
+|   9 | `test_a_certificate_out_of_its_time_ends_the_connection`          |   ✅   |             |
+|  10 | `test_a_certificate_with_no_address_does_not_speak_for_one`       |   ✅   |             |
+|  11 | `test_an_address_is_not_a_server_name`                            |   ✅   |             |
+|  12 | `test_a_connection_with_no_room_for_tls_does_not_open`            |   ✅   |             |
+|  13 | `test_the_next_dial_is_plain_again`                               |   ✅   |             |
+|  14 | `test_a_send_past_the_room_sends_nothing`                         |   ✅   |             |
+|  15 | `test_rfc8446_s4_6_3_a_server_asks_for_new_keys`                  |   ✅   |             |
+|  16 | `test_a_key_update_with_no_connection_fails_the_send`             |   ✅   |             |
+|  17 | `test_a_record_that_does_not_open_ends_the_connection`            |   ✅   |             |
+|  18 | `test_rfc8446_s5_2_a_record_past_the_longest_ends_the_connection` |   ✅   |             |
+|  19 | `test_a_close_sends_a_close_notify`                               |   ✅   |             |
+|  20 | `test_a_wss_connection_carries_its_messages`                      |   ✅   |             |
+|  21 | `test_an_mqtts_session_comes_up`                                  |   ✅   |             |
+|  22 | `test_an_mqtts_session_needs_a_trust`                             |   ✅   |             |
+|  23 | `test_mail_over_implicit_tls_arrives`                             |   ✅   |             |
+|  24 | `test_mail_after_starttls_arrives`                                |   ✅   |             |
+|  25 | `test_mail_to_a_server_with_another_key_does_not_go`              |   ✅   |             |
+|  26 | `test_mail_to_a_server_with_no_handshake_ends_in_time`            |   ✅   |             |
+|  27 | `test_a_failure_before_the_handshake_has_its_own_error`           |   ✅   |             |
+|  28 | `test_tls_does_not_start_behind_octets_in_the_clear`              |   ✅   |             |
+|  29 | `test_a_wss_connection_to_a_server_with_another_key_fails`        |   ✅   |             |
 
 </details>
 

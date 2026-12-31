@@ -52,7 +52,7 @@ src/network_drivers/tls/key_schedule/key_schedule.c	1	1	1
 src/network_drivers/tls/record/record.c	5	6	6
 src/network_drivers/tls/tls13_msg/tls13_msg.c	0	3	2
 src/network_drivers/tls/tls13_rpk/tls13_rpk.c	1	1	1
-src/network_drivers/tls/tls_client/tls_client.c	8	20	20
+src/network_drivers/tls/tls_client/tls_client.c	8	19	19
 src/network_drivers/transport/proxy_protocol/proxy_protocol.c	4	16	16
 src/network_drivers/transport/tcp/client/client.c	1	12	13
 src/network_drivers/transport/tcp/conn_io/conn_io.h	0	1	1
@@ -83,7 +83,7 @@ src/ports/esp/esp_wifi_link.c	none	none	none
 src/ports/esp/esp_wifi_start.c	none	none	none
 src/ports/esp/physical_esp.c	none	none	none
 src/ports/host/host_heap_info.c	7	6	0
-src/ports/host/host_little_fs.c	1	2	2
+src/ports/host/host_little_fs.c	0	2	2
 src/ports/host/host_nvs.c	6	9	9
 src/ports/host/host_os.h	4	9	0
 src/ports/host/linux_start.c	none	none	none
@@ -135,7 +135,7 @@ src/services/file_transfer/http_delivery/http_delivery_routes/http_delivery_rout
 src/services/instrumentation/gpib/gpib.c	1	10	10
 src/services/iot/amqp/amqp.c	0	10	10
 src/services/iot/coap/coap/coap.c	0	7	0
-src/services/iot/graphql/graphql.c	0	16	16
+src/services/iot/graphql/graphql.c	0	10	10
 src/services/iot/grpcweb/grpcweb.c	0	2	2
 src/services/iot/mqtt/mqtt/mqtt.c	0	3	3
 src/services/iot/sparkplug/sparkplug.c	0	1	0
