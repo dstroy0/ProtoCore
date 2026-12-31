@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`be66c6e`](https://github.com/dstroy0/ProtoCore/commit/be66c6eff99692b4e3e03cf04a38e3a317089fcd))
+- update CHANGELOG.md [skip ci] ([`bb10235`](https://github.com/dstroy0/ProtoCore/commit/bb10235e23e0df36977f7951638c7d9bc709e3b0))
 - update test report + coverage [skip ci] ([`82fa91a`](https://github.com/dstroy0/ProtoCore/commit/82fa91a8d3a2b39d021750851192fe8059a28118))
 - update CHANGELOG.md [skip ci] ([`5ae9b50`](https://github.com/dstroy0/ProtoCore/commit/5ae9b508ddd35f13ab2ee9cd88e4585433226668))
 - update CHANGELOG.md [skip ci] ([`0c84ba5`](https://github.com/dstroy0/ProtoCore/commit/0c84ba5927867c0710d15267d7c30c45c91d4b00))
@@ -27,6 +29,9 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Ten protocol modules have whole numbers and no float, a LittleFS change takes its second block for one call only, and idemIP is at 61270ef. ([`085bb0e`](https://github.com/dstroy0/ProtoCore/commit/085bb0e05e0cc5833b7bf80b7d2836279d433559))
+- Each open SonarCloud and CodeQL finding has its fix, and the CodeQL report has the findings of our own files only. ([`71480c7`](https://github.com/dstroy0/ProtoCore/commit/71480c777a25702664ccfe3779dbf54257865995))
+- The flash filesystem reads and writes LittleFS on each board, a bad TLS ClientHello gets its alert, and the harness has a verify command. ([`8b95f8a`](https://github.com/dstroy0/ProtoCore/commit/8b95f8a5e7dab8a2afd1cd2879780b7afaf29e6d))
 - The largest DTLS certificate goes out whole, and the new DTLS, CoAPs and QUIC branches have tests. ([`aa05f6c`](https://github.com/dstroy0/ProtoCore/commit/aa05f6c7ebf03b4e13f4a455691f8faf34315ebd))
 - Each new DTLS handshake starts with the cookie exchange, and a CoAPs peer moves to a new address only after a test. ([`59f2f73`](https://github.com/dstroy0/ProtoCore/commit/59f2f73b958640a237ebec53b3e811fecc73b2fb))
 - A reason in the small register of the trace test has its part. ([`08f9994`](https://github.com/dstroy0/ProtoCore/commit/08f9994f7b1c671000b510413924c45e2b730eba))
@@ -48,6 +53,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`895d447`](https://github.com/dstroy0/ProtoCore/commit/895d447ed12f51d87100b3f8b98babcfd4700074))
 - update the ESP32 build footprint table [skip ci] ([`6a8d5ab`](https://github.com/dstroy0/ProtoCore/commit/6a8d5abd0935c6cecebea9ff9c1dc126acf31be2))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`eeaf076`](https://github.com/dstroy0/ProtoCore/commit/eeaf0769983e55603b9da4832f7a438203e50106))
 - update the ESP32 build footprint table [skip ci] ([`2a23e8c`](https://github.com/dstroy0/ProtoCore/commit/2a23e8c41019bc0aff6a78f5a59bdb355560c29d))
