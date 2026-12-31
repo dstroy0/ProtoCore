@@ -2460,16 +2460,24 @@ def cmd_verify(a):
     of_module = [
         name
         for name in envs
-        if envs[name].get("tests") and set(a.module) & set(_resolve_src(inherited(envs, name, "src")) if a.module else [])
+        if envs[name].get("tests")
+        and set(a.module) & set(_resolve_src(inherited(envs, name, "src")) if a.module else [])
     ]
     names = list(dict.fromkeys(a.envs + of_module))
     unknown = [name for name in names if name not in envs or not envs[name].get("tests")]
     if unknown or not names:
-        print("verify: " + ("no env with a suite: " + ", ".join(unknown) if unknown else "name an env, or a --module src/x.c"))
+        print(
+            "verify: "
+            + ("no env with a suite: " + ", ".join(unknown) if unknown else "name an env, or a --module src/x.c")
+        )
         return 2
     objdump = shutil.which("llvm-objdump")
     if objdump is None or not unity_src():
-        print("verify: llvm-objdump is not on PATH" if objdump is None else "verify: run `python test/harness.py libs` first")
+        print(
+            "verify: llvm-objdump is not on PATH"
+            if objdump is None
+            else "verify: run `python test/harness.py libs` first"
+        )
         return 1
     chains = [chain for chain in verify.toolchains() if not a.toolchain or chain.name in a.toolchain]
     folder = os.path.join(ROOT, "build", "verify-" + time.strftime("%Y%m%d-%H%M%S"))

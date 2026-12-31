@@ -48,7 +48,9 @@ class TheCompare(unittest.TestCase):
         if cmd[0].endswith("suite.exe"):
             name = "ir" if "clang-ir" in cmd[0] else os.path.basename(os.path.dirname(cmd[0]))
             return done(self.codes.get(name, 0), self.said[name])
-        outs = [cmd[at + 1] for at, word in enumerate(cmd) if word == "-o"] + [w[3:] for w in cmd if w[:3] in ("/Fo", "/Fe")]
+        outs = [cmd[at + 1] for at, word in enumerate(cmd) if word == "-o"] + [
+            w[3:] for w in cmd if w[:3] in ("/Fo", "/Fe")
+        ]
         names = [word[1:] for word in cmd if word.startswith("@")]
         if names:
             with open(names[0], encoding="utf-8") as fh:

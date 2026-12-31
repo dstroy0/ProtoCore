@@ -212,7 +212,9 @@ class Run(object):
         """Compile @p sources. Gives the objects, or None where one source does not compile."""
         os.makedirs(folder, exist_ok=True)
         library = self.shared(unit, chain)
-        every = [(source, chain.object_of(library if source.startswith("deps/") else folder, source)) for source in sources]
+        every = [
+            (source, chain.object_of(library if source.startswith("deps/") else folder, source)) for source in sources
+        ]
         pairs = [pair for pair in every if not os.path.isfile(pair[1])]
         with concurrent.futures.ThreadPoolExecutor(max_workers=self.jobs) as pool:
             done = list(pool.map(lambda pair: run_tool(chain.command(unit, *pair), chain.env, self.root), pairs))
@@ -252,7 +254,10 @@ class Run(object):
         absent = sorted(set(re.findall(r"LNK20(?:01|19): unresolved external symbol (\w+)", linked.stdout)))
         if linked.returncode and absent:
             linked = chain.link(self.root, objects + self.stand_ins(chain, absent, program), program)
-            print("  %-9s %d names of unused tables have a stand-in, and a call of one ends the program" % (chain.name, len(absent)))
+            print(
+                "  %-9s %d names of unused tables have a stand-in, and a call of one ends the program"
+                % (chain.name, len(absent))
+            )
         if linked.returncode:
             lines = [line for line in (linked.stdout + linked.stderr).splitlines() if line.strip()]
             print("  %-9s %s does not link\n      %s" % (chain.name, label, "\n      ".join(lines[:6])))
@@ -313,7 +318,11 @@ class Run(object):
             differ += [name for name in sorted(set(one) | set(other)) if one.get(name) != other.get(name)]
         print(
             "  clang     ir        %s"
-            % ("DIFFERS in %d functions: %s" % (len(differ), ", ".join(differ[:6])) if differ else "ok, as the direct compile")
+            % (
+                "DIFFERS in %d functions: %s" % (len(differ), ", ".join(differ[:6]))
+                if differ
+                else "ok, as the direct compile"
+            )
         )
         if differ:
             self.fail(unit, "clang", "the IR lowers in another way in %s" % ", ".join(differ[:6]))
@@ -361,7 +370,10 @@ def verify(root, folder, units, chains, objdump, jobs, use_ghidra):
         print("verify: no toolchain is present")
         return 1
     os.makedirs(folder, exist_ok=True)
-    print("verify: toolchains %s%s" % (", ".join(one.name for one in here), "; absent: " + ", ".join(absent) if absent else ""))
+    print(
+        "verify: toolchains %s%s"
+        % (", ".join(one.name for one in here), "; absent: " + ", ".join(absent) if absent else "")
+    )
     run = Run(root, folder, objdump, jobs, use_ghidra)
     for unit in units:
         run.unit(unit, here)

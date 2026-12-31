@@ -304,9 +304,7 @@ class ACodeListingOutOfStep(unittest.TestCase):
 
     def test_a_call_that_is_not_there_passes(self):
         self.assertEqual(self.check(IN_STEP), (0, ""))
-        self.assertEqual(
-            self.asked, [["--add-symbol", "protocore_step_40081902=.iram0.text:0x14fe,function,local"]]
-        )
+        self.assertEqual(self.asked, [["--add-symbol", "protocore_step_40081902=.iram0.text:0x14fe,function,local"]])
 
     def test_a_call_that_the_listing_hides_stops_the_build(self):
         hidden = IN_STEP.replace("sub\ta6, a15, a10", "call8\t400f1000 <memcpy>")
