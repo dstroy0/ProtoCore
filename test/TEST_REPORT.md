@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-30 08:00:57
-**Command:** `harness.py run` over 429 native envs
-**Result:** ✅ 9432 passed, 0 failed - 137s
+**Generated:** 2026-12-31 11:40:53
+**Command:** `harness.py run` over 430 native envs
+**Result:** ✅ 9436 passed, 0 failed - 3468s
 
 ---
 
@@ -168,8 +168,8 @@
 | test_ipsec_db              | native_system_ipsec_db          |    17 |   ✅   |        - |
 | test_j1939                 | native_j1939                    |    18 |   ✅   |        - |
 | test_j2735                 | native_j2735_uper               |    18 |   ✅   |        - |
-| test_json                  | native_json                     |    27 |   ✅   |        - |
-| test_json                  | native_json_codec               |    27 |   ✅   |        - |
+| test_json                  | native_json                     |    28 |   ✅   |        - |
+| test_json                  | native_json_codec               |    28 |   ✅   |        - |
 | test_jwt                   | native_jwt_rfc7515              |    20 |   ✅   |        - |
 | test_begin                 | native_begin                    |     8 |   ✅   |        - |
 | test_keepalive             | native_keepalive                |    13 |   ✅   |        - |
@@ -192,7 +192,8 @@
 | test_middleware            | native_middleware               |    12 |   ✅   |        - |
 | test_mms                   | native_mms                      |    11 |   ✅   |        - |
 | test_mnt                   | native_mnt                      |    54 |   ✅   |        - |
-| test_flash_fs              | native_flash_fs                 |    39 |   ✅   |        - |
+| test_little_fs             | native_little_fs                |    24 |   ✅   |        - |
+| test_little_fs_wear        | native_little_fs_wear           |     9 |   ✅   |        - |
 | test_modbus                | native_modbus                   |    24 |   ✅   |        - |
 | test_modbus_master         | native_modbus_master            |    33 |   ✅   |        - |
 | test_mpr121                | native_mpr121                   |    21 |   ✅   |        - |
@@ -208,7 +209,7 @@
 | test_net_egress            | native_net_egress               |    11 |   ✅   |        - |
 | test_net_egress            | native_l1_egress                |    11 |   ✅   |        - |
 | test_netadapt              | native_netadapt                 |     9 |   ✅   |        - |
-| test_nmea0183              | native_gnss_nmea0183            |    28 |   ✅   |        - |
+| test_nmea0183              | native_gnss_nmea0183            |    30 |   ✅   |        - |
 | test_nmea2000              | native_marine_nmea2000          |    22 |   ✅   |        - |
 | test_nrf24                 | native_nrf24                    |    17 |   ✅   |        - |
 | test_ntcip                 | native_ntcip_oid                |     8 |   ✅   |        - |
@@ -394,7 +395,7 @@
 | test_tls_hybrid            | native_tls_pqc                  |     5 |   ✅   |        - |
 | test_tls_resumption        | native_tls_resumption           |    23 |   ✅   |        - |
 | test_tls13_msg_psk         | native_tls13_msg_psk            |     7 |   ✅   |        - |
-| test_tls13_msg_extensions  | native_tls13_msg_extensions     |    21 |   ✅   |        - |
+| test_tls13_msg_extensions  | native_tls13_msg_extensions     |    27 |   ✅   |        - |
 | test_tls_policy            | native_tls_policy               |    14 |   ✅   |        - |
 | test_tls_record            | native_tls_record               |    17 |   ✅   |        - |
 | test_tls_seam              | native_tls_seam                 |    38 |   ✅   |        - |
@@ -1120,7 +1121,7 @@
 |  10 | `test_pdo_bases_and_classification`                          |   ✅   | A zero-length PDO is legal.                                                  |
 |  11 | `test_classifier_rejects_extended_and_unknown`               |   ✅   |                                                                              |
 |  12 | `test_segmented_download_initiate`                           |   ✅   |                                                                              |
-|  13 | `test_segment_command_octet_layout`                          |   ✅   | An upload segment request is command specifier 3.                            |
+|  13 | `test_segment_command_octet_layout`                          |   ✅   | A full segment with toggle 0 that is not the last                            |
 |  14 | `test_segmented_upload_reassembly`                           |   ✅   | The reassembly takes nothing after the last segment.                         |
 |  15 | `test_each_builder_refuses_no_frame_and_a_bad_node`          |   ✅   |                                                                              |
 |  16 | `test_each_builder_refuses_a_bad_payload`                    |   ✅   |                                                                              |
@@ -1301,18 +1302,18 @@
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                     | Status | Description                                                                          |
-| --: | :------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------- |
-|   1 | `test_the_dial_resolves_a_literal`                       |   ✅   | The test checks the wiring by what the stored resolver DOES, and not by its address. |
-|   2 | `test_open_connects_and_reports_the_slot`                |   ✅   |                                                                                      |
-|   3 | `test_the_dial_opens_a_literal_in_one_call`              |   ✅   |                                                                                      |
-|   4 | `test_the_dial_takes_no_slot_until_a_name_resolves`      |   ✅   |                                                                                      |
-|   5 | `test_open_refuses_a_zero_address_and_a_refused_connect` |   ✅   | The peer answers the SYN with a reset: nothing listens on the port.                  |
-|   6 | `test_send_reaches_the_wire`                             |   ✅   |                                                                                      |
-|   7 | `test_received_bytes_buffer_and_drain`                   |   ✅   |                                                                                      |
-|   8 | `test_a_peer_fin_closes_the_slot`                        |   ✅   |                                                                                      |
-|   9 | `test_guards_reject_ids_outside_the_pool`                |   ✅   |                                                                                      |
-|  10 | `test_pool_exhaustion_refuses_a_further_open`            |   ✅   |                                                                                      |
+|   # | Test                                                     | Status | Description |
+| --: | :------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_the_dial_resolves_a_literal`                       |   ✅   |             |
+|   2 | `test_open_connects_and_reports_the_slot`                |   ✅   |             |
+|   3 | `test_the_dial_opens_a_literal_in_one_call`              |   ✅   |             |
+|   4 | `test_the_dial_takes_no_slot_until_a_name_resolves`      |   ✅   |             |
+|   5 | `test_open_refuses_a_zero_address_and_a_refused_connect` |   ✅   |             |
+|   6 | `test_send_reaches_the_wire`                             |   ✅   |             |
+|   7 | `test_received_bytes_buffer_and_drain`                   |   ✅   |             |
+|   8 | `test_a_peer_fin_closes_the_slot`                        |   ✅   |             |
+|   9 | `test_guards_reject_ids_outside_the_pool`                |   ✅   |             |
+|  10 | `test_pool_exhaustion_refuses_a_further_open`            |   ✅   |             |
 
 </details>
 
@@ -1782,7 +1783,7 @@
 |   6 | `test_data_tpdu_layout`                              |   ✅   | Without EOT the third octet is 0: this TPDU is not the end of the TSDU.        |
 |   7 | `test_connection_request_layout`                     |   ✅   | The TPDU-size parameter's value is an exponent: 0x0A means 2^10 = 1024 octets. |
 |   8 | `test_connection_request_with_tsap_parameters`       |   ✅   | Parsed back out of the stream.                                                 |
-|   9 | `test_connection_confirm_echoes_the_peer_reference`  |   ✅   | A CR's src-ref becomes the CC's dst-ref: the two halves of one connection.     |
+|   9 | `test_connection_confirm_echoes_the_peer_reference`  |   ✅   | The octets of a CC: the reference of the peer first, then the own one          |
 |  10 | `test_type_is_the_high_nibble`                       |   ✅   | A credit in the low nibble does not change the type.                           |
 |  11 | `test_cotp_refusals`                                 |   ✅   |                                                                                |
 |  12 | `test_stack_round_trip`                              |   ✅   |                                                                                |
@@ -2699,7 +2700,7 @@
 |   1 | `test_full_handshake`                                           |   ✅   |                                                                                                                |
 |   2 | `test_full_handshake_rpk`                                       |   ✅   |                                                                                                                |
 |   3 | `test_cid_handshake`                                            |   ✅   |                                                                                                                |
-|   4 | `test_hrr_group_renegotiation`                                  |   ✅   |                                                                                                                |
+|   4 | `test_hrr_group_renegotiation`                                  |   ✅   | A ClientHello with no key share that the server takes                                                          |
 |   5 | `test_hrr_retry_without_cookie_rejected`                        |   ✅   |                                                                                                                |
 |   6 | `test_reject_no_tls13`                                          |   ✅   |                                                                                                                |
 |   7 | `test_pto_retransmit_and_recovery`                              |   ✅   | RFC 9147 sec 4.2 makes the nonce of a record from its sequence number.                                         |
@@ -2722,7 +2723,7 @@
 |  24 | `test_ack_replay_and_late_ack_ignored`                          |   ✅   |                                                                                                                |
 |  25 | `test_completion_ack_deferred_when_out_full`                    |   ✅   |                                                                                                                |
 |  26 | `test_forged_record_does_not_end_the_association`               |   ✅   |                                                                                                                |
-|  27 | `test_app_records_before_and_after_established`                 |   ✅   |                                                                                                                |
+|  27 | `test_app_records_before_and_after_established`                 |   ✅   | Before the handshake, no call gives data, keys or a connection ID                                              |
 |  28 | `test_conn_id_edge_cases`                                       |   ✅   |                                                                                                                |
 |  29 | `test_flight_fragments_to_the_pmtu`                             |   ✅   |                                                                                                                |
 |  30 | `test_cookie_is_worthless_to_another_peer`                      |   ✅   |                                                                                                                |
@@ -2759,7 +2760,7 @@
 |  61 | `test_rfc9147_s4_4_smaller_records_after_no_answer`             |   ✅   | A path whose size the caller gave has no smaller records.                                                      |
 |  62 | `test_rfc9147_s5_8_1_a_second_copy_of_the_hello`                |   ✅   |                                                                                                                |
 |  63 | `test_rfc9147_s7_1_an_ack_with_no_keys`                         |   ✅   |                                                                                                                |
-|  64 | `test_rfc9147_the_client_gets_the_alert`                        |   ✅   |                                                                                                                |
+|  64 | `test_rfc9147_the_client_gets_the_alert`                        |   ✅   | Octet 39 is the length of the legacy_cookie.                                                                   |
 |  65 | `test_an_alert_in_the_handshake_has_protection`                 |   ✅   |                                                                                                                |
 |  66 | `test_rfc9147_s5_no_message_echoes_the_session_id`              |   ✅   | Octet 38 is the length of the session ID.                                                                      |
 |  67 | `test_keys_with_no_room_are_not_ready`                          |   ✅   |                                                                                                                |
@@ -3190,28 +3191,28 @@
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                                | Status | Description |
-| --: | :------------------------------------------------------------------ | :----: | :---------- |
-|   1 | `test_the_namespace_uris_are_the_published_model_uris`              |   ✅   |             |
-|   2 | `test_the_two_namespace_uris_differ`                                |   ✅   |             |
-|   3 | `test_the_machine_mode_enumeration_is_the_published_one`            |   ✅   |             |
-|   4 | `test_the_job_status_enumeration_is_the_published_one`              |   ✅   |             |
-|   5 | `test_the_browse_hierarchy_carries_the_published_browsenames`       |   ✅   |             |
-|   6 | `test_the_containers_are_objects_and_the_leaves_are_variables`      |   ✅   |             |
-|   7 | `test_each_leaf_carries_the_reference_type_the_nodeset_publishes`   |   ✅   |             |
-|   8 | `test_each_leaf_serves_the_variant_its_published_datatype_requires` |   ✅   |             |
-|   9 | `test_every_value_comes_from_the_bound_model`                       |   ✅   |             |
-|  10 | `test_the_counters_keep_the_full_published_uint64_width`            |   ✅   |             |
-|  11 | `test_a_read_follows_the_model_without_a_rebind`                    |   ✅   |             |
-|  12 | `test_absent_strings_read_as_empty`                                 |   ✅   |             |
-|  13 | `test_the_interface_name_comes_from_the_bound_model`                |   ✅   |             |
-|  14 | `test_the_objects_folder_organizes_the_interface`                   |   ✅   |             |
-|  15 | `test_every_reference_is_forward_and_in_the_models_namespace`       |   ✅   |             |
-|  16 | `test_reads_outside_the_model_are_refused`                          |   ✅   |             |
-|  17 | `test_browse_outside_the_model_is_refused`                          |   ✅   |             |
-|  18 | `test_an_unbound_model_serves_nothing`                              |   ✅   |             |
-|  19 | `test_browse_respects_the_caller_bound`                             |   ✅   |             |
-|  20 | `test_the_install_binds_the_model`                                  |   ✅   |             |
+|   # | Test                                                                | Status | Description                                |
+| --: | :------------------------------------------------------------------ | :----: | :----------------------------------------- |
+|   1 | `test_the_namespace_uris_are_the_published_model_uris`              |   ✅   |                                            |
+|   2 | `test_the_two_namespace_uris_differ`                                |   ✅   |                                            |
+|   3 | `test_the_machine_mode_enumeration_is_the_published_one`            |   ✅   |                                            |
+|   4 | `test_the_job_status_enumeration_is_the_published_one`              |   ✅   |                                            |
+|   5 | `test_the_browse_hierarchy_carries_the_published_browsenames`       |   ✅   |                                            |
+|   6 | `test_the_containers_are_objects_and_the_leaves_are_variables`      |   ✅   |                                            |
+|   7 | `test_each_leaf_carries_the_reference_type_the_nodeset_publishes`   |   ✅   |                                            |
+|   8 | `test_each_leaf_serves_the_variant_its_published_datatype_requires` |   ✅   |                                            |
+|   9 | `test_every_value_comes_from_the_bound_model`                       |   ✅   | The value goes through with no conversion. |
+|  10 | `test_the_counters_keep_the_full_published_uint64_width`            |   ✅   |                                            |
+|  11 | `test_a_read_follows_the_model_without_a_rebind`                    |   ✅   |                                            |
+|  12 | `test_absent_strings_read_as_empty`                                 |   ✅   |                                            |
+|  13 | `test_the_interface_name_comes_from_the_bound_model`                |   ✅   |                                            |
+|  14 | `test_the_objects_folder_organizes_the_interface`                   |   ✅   |                                            |
+|  15 | `test_every_reference_is_forward_and_in_the_models_namespace`       |   ✅   |                                            |
+|  16 | `test_reads_outside_the_model_are_refused`                          |   ✅   |                                            |
+|  17 | `test_browse_outside_the_model_is_refused`                          |   ✅   |                                            |
+|  18 | `test_an_unbound_model_serves_nothing`                              |   ✅   |                                            |
+|  19 | `test_browse_respects_the_caller_bound`                             |   ✅   |                                            |
+|  20 | `test_the_install_binds_the_model`                                  |   ✅   |                                            |
 
 </details>
 
@@ -4203,9 +4204,9 @@
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                        | Status | Description                                |
-| --: | :-------------------------- | :----: | :----------------------------------------- |
-|   1 | `test_http3_get_end_to_end` |   ✅   | Send until the engine has no datagram left |
+|   # | Test                        | Status | Description |
+| --: | :-------------------------- | :----: | :---------- |
+|   1 | `test_http3_get_end_to_end` |   ✅   | The server  |
 
 </details>
 
@@ -4900,7 +4901,7 @@
 |  10 | `test_double_point_object`                                      |   ✅   |                                                                                        |
 |  11 | `test_short_float_measured_value`                               |   ✅   | -2.0 is sign 1, biased exponent 128 (0x80), zero significand: 1 10000000 0000...       |
 |  12 | `test_scaled_measured_value`                                    |   ✅   |                                                                                        |
-|  13 | `test_normalized_measured_value`                                |   ✅   | Values beyond the interval clamp to the field and not wrapping through it.             |
+|  13 | `test_normalized_measured_value`                                |   ✅   |                                                                                        |
 |  14 | `test_integrated_totals_counter`                                |   ✅   |                                                                                        |
 |  15 | `test_single_command_object`                                    |   ✅   |                                                                                        |
 |  16 | `test_double_command_object`                                    |   ✅   | The qualifier has five bits.                                                           |
@@ -4912,7 +4913,7 @@
 |  22 | `test_each_parser_needs_its_whole_object`                       |   ✅   |                                                                                        |
 |  23 | `test_the_frame_parsers_refuse_an_absent_operand`               |   ✅   |                                                                                        |
 |  24 | `test_ft12_each_wrong_octet_is_refused`                         |   ✅   | A length of 1 has no room for the control and the address.                             |
-|  25 | `test_a_normalized_value_is_clamped`                            |   ✅   |                                                                                        |
+|  25 | `test_a_normalized_object_has_three_parts`                      |   ✅   |                                                                                        |
 |  26 | `test_ft12_builder_operands`                                    |   ✅   |                                                                                        |
 
 </details>
@@ -5444,7 +5445,7 @@
 
 ---
 
-## test_json - native_json - ✅ 27 passed
+## test_json - native_json - ✅ 28 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -5476,14 +5477,15 @@
 |  23 | `test_writer_unbalanced_close`                               |   ✅   |                                                                           |
 |  24 | `test_writer_without_storage`                                |   ✅   |                                                                           |
 |  25 | `test_writer_raw_literal`                                    |   ✅   |                                                                           |
-|  26 | `test_rfc8259_s6_get_double_takes_each_form_of_a_number`     |   ✅   | Only a whole object can say that it does not have a member.               |
-|  27 | `test_lacks_needs_a_whole_object`                            |   ✅   |                                                                           |
+|  26 | `test_rfc8259_s6_get_ceiling_reads_the_digits`               |   ✅   |                                                                           |
+|  27 | `test_rfc8259_s6_get_double_takes_each_form_of_a_number`     |   ✅   | Only a whole object can say that it does not have a member.               |
+|  28 | `test_lacks_needs_a_whole_object`                            |   ✅   |                                                                           |
 
 </details>
 
 ---
 
-## test_json - native_json_codec - ✅ 27 passed
+## test_json - native_json_codec - ✅ 28 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -5515,8 +5517,9 @@
 |  23 | `test_writer_unbalanced_close`                               |   ✅   |                                                                           |
 |  24 | `test_writer_without_storage`                                |   ✅   |                                                                           |
 |  25 | `test_writer_raw_literal`                                    |   ✅   |                                                                           |
-|  26 | `test_rfc8259_s6_get_double_takes_each_form_of_a_number`     |   ✅   | Only a whole object can say that it does not have a member.               |
-|  27 | `test_lacks_needs_a_whole_object`                            |   ✅   |                                                                           |
+|  26 | `test_rfc8259_s6_get_ceiling_reads_the_digits`               |   ✅   |                                                                           |
+|  27 | `test_rfc8259_s6_get_double_takes_each_form_of_a_number`     |   ✅   | Only a whole object can say that it does not have a member.               |
+|  28 | `test_lacks_needs_a_whole_object`                            |   ✅   |                                                                           |
 
 </details>
 
@@ -6151,52 +6154,58 @@
 
 ---
 
-## test_flash_fs - native_flash_fs - ✅ 39 passed
+## test_little_fs - native_little_fs - ✅ 24 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                     | Status | Description                                                                                            |
-| --: | :------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------------------------- |
-|   1 | `test_a_file_comes_back_after_a_restart`                 |   ✅   |                                                                                                        |
-|   2 | `test_append_goes_to_the_end_and_erases_little`          |   ✅   |                                                                                                        |
-|   3 | `test_an_append_after_one_that_lost_the_power`           |   ✅   |                                                                                                        |
-|   4 | `test_a_write_in_the_middle_keeps_the_rest`              |   ✅   |                                                                                                        |
-|   5 | `test_a_gap_reads_as_zero`                               |   ✅   |                                                                                                        |
-|   6 | `test_a_shorter_version_gives_its_sectors_back`          |   ✅   |                                                                                                        |
-|   7 | `test_directories`                                       |   ✅   |                                                                                                        |
-|   8 | `test_a_name_that_does_not_fit_the_buffer_ends_the_list` |   ✅   |                                                                                                        |
-|   9 | `test_rename`                                            |   ✅   |                                                                                                        |
-|  10 | `test_the_limits_of_the_tables`                          |   ✅   |                                                                                                        |
-|  11 | `test_the_limits_of_the_handles`                         |   ✅   |                                                                                                        |
-|  12 | `test_two_writers_share_the_buffer`                      |   ✅   |                                                                                                        |
-|  13 | `test_a_full_flash_keeps_the_files`                      |   ✅   | A write that no flash has room for, and a gap that has none.                                           |
-|  14 | `test_the_log_goes_from_bank_to_bank`                    |   ✅   | The erases go round the data area.                                                                     |
-|  15 | `test_a_bad_sector_goes_out_of_use`                      |   ✅   | A bad sector of the log: the state goes to the other bank.                                             |
-|  16 | `test_a_record_that_the_flash_refuses`                   |   ✅   | The bank in use takes no more records, and the other one does.                                         |
-|  17 | `test_a_flash_that_takes_nothing_more`                   |   ✅   |                                                                                                        |
-|  18 | `test_a_flash_that_programs_sixteen_octets`              |   ✅   |                                                                                                        |
-|  19 | `test_what_a_mount_refuses`                              |   ✅   |                                                                                                        |
-|  20 | `test_unmount_gives_each_open_file_to_the_flash`         |   ✅   |                                                                                                        |
-|  21 | `test_an_unmount_that_loses_a_file`                      |   ✅   |                                                                                                        |
-|  22 | `test_no_two_versions_are_the_same`                      |   ✅   |                                                                                                        |
-|  23 | `test_two_names_with_the_same_hash`                      |   ✅   |                                                                                                        |
-|  24 | `test_a_file_in_many_pieces`                             |   ✅   |                                                                                                        |
-|  25 | `test_changes_in_two_places_of_a_file`                   |   ✅   |                                                                                                        |
-|  26 | `test_four_bad_sectors_end_a_write`                      |   ✅   |                                                                                                        |
-|  27 | `test_a_sector_that_fails_in_the_middle`                 |   ✅   | The octets that follow the end go into the same sector first, and that sector has the file of the log. |
-|  28 | `test_a_writer_that_lost_an_octet`                       |   ✅   | The octets of one writer are in the page, and another writer sends them out.                           |
-|  29 | `test_a_page_that_no_sector_takes`                       |   ✅   | The rest of a sector does not go out when the writer goes to the next one.                             |
-|  30 | `test_a_read_that_fails_while_a_sector_moves`            |   ✅   |                                                                                                        |
-|  31 | `test_a_writer_goes_back_in_a_sector`                    |   ✅   |                                                                                                        |
-|  32 | `test_a_log_that_is_full`                                |   ✅   |                                                                                                        |
-|  33 | `test_a_format_that_loses_the_power`                     |   ✅   |                                                                                                        |
-|  34 | `test_records_with_wrong_fields`                         |   ✅   | The record is good, and thus each refusal below has one cause.                                         |
-|  35 | `test_a_file_without_one_of_its_sectors`                 |   ✅   |                                                                                                        |
-|  36 | `test_heads_of_a_bank_with_wrong_fields`                 |   ✅   |                                                                                                        |
-|  37 | `test_a_read_that_fails_in_a_mount`                      |   ✅   |                                                                                                        |
-|  38 | `test_a_read_that_fails_in_a_call`                       |   ✅   |                                                                                                        |
-|  39 | `test_the_power_goes_off_at_each_operation`              |   ✅   | The power goes off one more time, while the mount makes the log good.                                  |
+|   # | Test                                                     | Status | Description                                                                       |
+| --: | :------------------------------------------------------- | :----: | :-------------------------------------------------------------------------------- |
+|   1 | `test_a_file_comes_back_after_a_restart`                 |   ✅   |                                                                                   |
+|   2 | `test_no_room_for_a_change_loses_nothing`                |   ✅   | Another borrow has the pool.                                                      |
+|   3 | `test_a_mount_with_no_room_is_not_blank`                 |   ✅   |                                                                                   |
+|   4 | `test_a_write_in_the_middle_keeps_the_rest`              |   ✅   |                                                                                   |
+|   5 | `test_a_gap_reads_as_zero`                               |   ✅   |                                                                                   |
+|   6 | `test_appends_go_to_the_end`                             |   ✅   |                                                                                   |
+|   7 | `test_a_partition_of_the_library`                        |   ✅   | A name comes behind each longer name that starts with it                          |
+|   8 | `test_a_directory_with_many_files`                       |   ✅   | A list goes on while each file that it gave goes away                             |
+|   9 | `test_an_open_file_follows_its_name`                     |   ✅   | A file that goes away while a writer has it does not come back                    |
+|  10 | `test_a_full_flash_keeps_the_files`                      |   ✅   |                                                                                   |
+|  11 | `test_bad_blocks_go_out_of_use`                          |   ✅   |                                                                                   |
+|  12 | `test_a_flash_that_takes_nothing_more`                   |   ✅   |                                                                                   |
+|  13 | `test_what_a_mount_refuses`                              |   ✅   | A filesystem with another count of blocks is not this one                         |
+|  14 | `test_a_program_that_is_larger_than_the_buffer`          |   ✅   |                                                                                   |
+|  15 | `test_an_image_file`                                     |   ✅   |                                                                                   |
+|  16 | `test_directories`                                       |   ✅   |                                                                                   |
+|  17 | `test_a_name_that_does_not_fit_the_buffer_ends_the_list` |   ✅   |                                                                                   |
+|  18 | `test_rename`                                            |   ✅   |                                                                                   |
+|  19 | `test_the_limits_of_the_handles`                         |   ✅   |                                                                                   |
+|  20 | `test_unmount_gives_each_open_file_to_the_flash`         |   ✅   |                                                                                   |
+|  21 | `test_no_two_versions_are_the_same`                      |   ✅   |                                                                                   |
+|  22 | `test_a_file_in_many_pieces`                             |   ✅   |                                                                                   |
+|  23 | `test_changes_in_two_places_of_a_file`                   |   ✅   |                                                                                   |
+|  24 | `test_the_power_goes_off_at_each_operation`              |   ✅   | The power goes off one more time, while the first change after the mount repairs. |
+
+</details>
+
+---
+
+## test_little_fs_wear - native_little_fs_wear - ✅ 9 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                               | Status | Description                                                                   |
+| --: | :------------------------------------------------- | :----: | :---------------------------------------------------------------------------- |
+|   1 | `test_few_files_and_many_rewrites`                 |   ✅   |                                                                               |
+|   2 | `test_directories_that_split`                      |   ✅   |                                                                               |
+|   3 | `test_a_flash_with_bad_blocks`                     |   ✅   |                                                                               |
+|   4 | `test_no_block_is_lost`                            |   ✅   |                                                                               |
+|   5 | `test_a_filesystem_of_version_2_0`                 |   ✅   |                                                                               |
+|   6 | `test_a_small_file_that_is_longer_than_the_buffer` |   ✅   | The directory alone had the content of the reader, and the write took it away |
+|   7 | `test_a_root_that_wears_out`                       |   ✅   |                                                                               |
+|   8 | `test_a_directory_that_wears_out`                  |   ✅   |                                                                               |
+|   9 | `test_wrong_data_with_a_good_crc`                  |   ✅   | Explicit casts: an id has 10 bits, and a length is 24 at most                 |
 
 </details>
 
@@ -6701,7 +6710,7 @@
 
 ---
 
-## test_nmea0183 - native_gnss_nmea0183 - ✅ 28 passed
+## test_nmea0183 - native_gnss_nmea0183 - ✅ 30 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -6735,7 +6744,9 @@
 |  25 | `test_a_short_address_gives_a_short_talker_and_type`    |   ✅   |                                                                                 |
 |  26 | `test_the_checksum_digits_are_hexadecimal`              |   ✅   |                                                                                 |
 |  27 | `test_a_field_that_is_no_number_is_refused`             |   ✅   |                                                                                 |
-|  28 | `test_build_refuses_a_null`                             |   ✅   |                                                                                 |
+|  28 | `test_a_decimal_field_gives_a_whole_count`              |   ✅   |                                                                                 |
+|  29 | `test_a_value_out_of_its_range_reads_as_zero`           |   ✅   |                                                                                 |
+|  30 | `test_build_refuses_a_null`                             |   ✅   |                                                                                 |
 
 </details>
 
@@ -8847,7 +8858,7 @@
 |   5 | `test_tagged_and_untagged_stay_distinct` |   ✅   |                                                                                           |
 |   6 | `test_fcs_published_check_value`         |   ✅   | the empty message: init FFFFFFFF with no octets folded in, then the final XOR of FFFFFFFF |
 |   7 | `test_parse_refuses_a_short_frame`       |   ✅   |                                                                                           |
-|   8 | `test_build_refuses_bad_arguments`       |   ✅   | A tagged frame needs a source address and a place to go.                                  |
+|   8 | `test_build_refuses_bad_arguments`       |   ✅   | An output one octet too short, and each shorter one, with no tag and with one             |
 |   9 | `test_payload_round_trip`                |   ✅   |                                                                                           |
 
 </details>
@@ -9420,7 +9431,7 @@
 |   3 | `test_crc_encoding_is_always_printable`              |   ✅   | and the three fields are the CRC's own bits, per the published algorithm             |
 |   4 | `test_corrupt_data_fails_the_crc`                    |   ✅   | section 4.4.12.2 puts the CRC before the <CR><LF>, which the check trims             |
 |   5 | `test_spec_command_set`                              |   ✅   | section 4.4.3: '?' is the wild card address used with the acknowledge active command |
-|   6 | `test_spec_indexed_commands`                         |   ✅   | section 4.4.8: the send data commands stop at D9                                     |
+|   6 | `test_spec_indexed_commands`                         |   ✅   | aD0!                                                                                 |
 |   7 | `test_spec_measurement_responses`                    |   ✅   |                                                                                      |
 |   8 | `test_spec_concurrent_response_has_two_count_digits` |   ✅   | and the ttt field keeps its full three-digit range                                   |
 |   9 | `test_measurement_response_edges`                    |   ✅   |                                                                                      |
@@ -13249,7 +13260,7 @@
 |   9 | `test_rfc8446_4_4_1_message_hash`                                     |   ✅   |                                                                                                               |
 |  10 | `test_rfc8446_4_1_3_hello_retry_request`                              |   ✅   | The builder refuses a cookie wider than a 16-bit extension body can name, and does not truncate it.           |
 |  11 | `test_encrypted_extensions_carries_alpn_and_transport_params`         |   ✅   | 4 header + 2 extensions length + (4 + 5) ALPN + (4 + 6) transport params.                                     |
-|  12 | `test_quic_client_hello_extensions`                                   |   ✅   | An offer of the x25519 group is not the same as a share for it: this message has no key_share extension.      |
+|  12 | `test_quic_client_hello_extensions`                                   |   ✅   | An offer of the x25519 group is not the same as a share for it: the key_share of this message is empty.       |
 |  13 | `test_builders_refuse_a_short_buffer`                                 |   ✅   | Exactly the message's own length is enough.                                                                   |
 |  14 | `test_rfc8448_server_hello_parse`                                     |   ✅   |                                                                                                               |
 |  15 | `test_server_hello_parse_refuses_truncation`                          |   ✅   |                                                                                                               |
@@ -13261,7 +13272,7 @@
 |  21 | `test_server_hello_parse_reads_the_connection_id`                     |   ✅   |                                                                                                               |
 |  22 | `test_client_hello_parse_refuses_a_body_that_ends_in_a_field`         |   ✅   |                                                                                                               |
 |  23 | `test_client_hello_parse_refuses_extensions_that_do_not_end_the_body` |   ✅   | legacy_session_id of 32 octets, in a body that ends 10 octets into it.                                        |
-|  24 | `test_client_hello_parse_drops_an_extension_with_a_bad_body`          |   ✅   |                                                                                                               |
+|  24 | `test_client_hello_parse_refuses_an_extension_with_a_bad_body`        |   ✅   |                                                                                                               |
 |  25 | `test_certificate_parse_refuses_a_body_that_ends_in_a_field`          |   ✅   | A certificate_request_context longer than the body, and a first CertificateEntry of length 0.                 |
 |  26 | `test_cert_verify_parse_refuses_a_bad_signature_length`               |   ✅   | SignatureScheme ed25519 (0x0807), and a signature of 3 octets.                                                |
 |  27 | `test_hello_retry_request_parses_as_a_server_hello`                   |   ✅   |                                                                                                               |
@@ -13375,7 +13386,7 @@
 |   7 | `test_rfc8446_s2_an_unprotected_message_behind_the_server_hello_is_refused` |   ✅   | The EncryptedExtensions alone: 4 octets of header, and a body below 256 octets |
 |   8 | `test_rfc8446_s5_1_an_empty_handshake_record_is_refused`                    |   ✅   |                                                                                |
 |   9 | `test_a_message_past_the_room_of_this_end_is_refused_at_its_header`         |   ✅   |                                                                                |
-|  10 | `test_rfc8446_d4_a_change_cipher_spec_comes_behind_a_hello_retry`           |   ✅   | The key_share gets a type that no document assigns.                            |
+|  10 | `test_rfc8446_d4_a_change_cipher_spec_comes_behind_a_hello_retry`           |   ✅   | The share gets a group that no document assigns.                               |
 |  11 | `test_rfc8446_s6_an_alert_in_the_handshake`                                 |   ✅   |                                                                                |
 |  12 | `test_the_credential_that_the_configuration_names`                          |   ✅   |                                                                                |
 |  13 | `test_a_record_opens_with_no_place_for_its_length`                          |   ✅   |                                                                                |
@@ -13456,7 +13467,7 @@
 
 ---
 
-## test_tls13_msg_extensions - native_tls13_msg_extensions - ✅ 21 passed
+## test_tls13_msg_extensions - native_tls13_msg_extensions - ✅ 27 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -13464,7 +13475,7 @@
 |   # | Test                                                                  | Status | Description                                                                                                |
 | --: | :-------------------------------------------------------------------- | :----: | :--------------------------------------------------------------------------------------------------------- |
 |   1 | `test_rfc8446_s4_2_a_client_extension_that_comes_twice_is_refused`    |   ✅   |                                                                                                            |
-|   2 | `test_a_client_list_that_does_not_hold_together_offers_nothing`       |   ✅   |                                                                                                            |
+|   2 | `test_a_client_list_that_does_not_hold_together_is_refused`           |   ✅   |                                                                                                            |
 |   3 | `test_a_client_name_and_certificate_type_of_another_kind`             |   ✅   |                                                                                                            |
 |   4 | `test_a_client_hybrid_share_has_its_whole_length`                     |   ✅   | Explicit casts take each field one octet at a time                                                         |
 |   5 | `test_a_client_hello_that_ends_early_is_refused`                      |   ✅   |                                                                                                            |
@@ -13484,6 +13495,12 @@
 |  19 | `test_a_client_hello_past_its_buffer_is_not_built`                    |   ✅   | The extension of the cookie has 6 octets around it                                                         |
 |  20 | `test_rfc8446_a_hello_offers_each_scheme_that_this_end_verifies`      |   ✅   | The extension comes after the header of 4, the fixed fields of 41, supported_versions and supported_groups |
 |  21 | `test_rfc8446_each_certificate_gets_an_entry`                         |   ✅   | A short form, then a long form of one octet and one of two octets                                          |
+|  22 | `test_rfc8446_s9_2_a_hello_with_a_missing_extension`                  |   ✅   |                                                                                                            |
+|  23 | `test_rfc8446_s4_2_11_a_psk_that_is_not_last`                         |   ✅   |                                                                                                            |
+|  24 | `test_rfc8446_s4_1_2_the_compression_methods`                         |   ✅   | The body ends behind the compression methods                                                               |
+|  25 | `test_rfc8446_s4_2_8_the_shares_of_a_client`                          |   ✅   |                                                                                                            |
+|  26 | `test_a_second_hybrid_share_is_refused`                               |   ✅   |                                                                                                            |
+|  27 | `test_the_names_of_a_client`                                          |   ✅   |                                                                                                            |
 
 </details>
 
