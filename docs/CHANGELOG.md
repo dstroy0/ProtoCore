@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`3eb1f23`](https://github.com/dstroy0/ProtoCore/commit/3eb1f23718178ef85584f0617477c734ad14e03c))
+- update CHANGELOG.md [skip ci] ([`aeb0891`](https://github.com/dstroy0/ProtoCore/commit/aeb08913fa86576e53d89f96fcec921d3ce2696e))
 - update test report + coverage [skip ci] ([`be66c6e`](https://github.com/dstroy0/ProtoCore/commit/be66c6eff99692b4e3e03cf04a38e3a317089fcd))
 - update CHANGELOG.md [skip ci] ([`bb10235`](https://github.com/dstroy0/ProtoCore/commit/bb10235e23e0df36977f7951638c7d9bc709e3b0))
 - update test report + coverage [skip ci] ([`82fa91a`](https://github.com/dstroy0/ProtoCore/commit/82fa91a8d3a2b39d021750851192fe8059a28118))
@@ -29,6 +31,9 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The SonarCloud and CodeQL findings have their fixes, QUIC sends a HelloRetryRequest for X25519, and SSHSftp fits the classic ESP32 again. ([`0c82cbb`](https://github.com/dstroy0/ProtoCore/commit/0c82cbbd71d757ca1c15ec9d08d517eb3b4c13e5))
+- GraphQL has the number grammar of its text, and each field that fails has an entry in the errors list. ([`771e2b2`](https://github.com/dstroy0/ProtoCore/commit/771e2b2047731b30f2d26749326cf06e8ff04a49))
+- Black gives five Python files their format. ([`e1ae7b9`](https://github.com/dstroy0/ProtoCore/commit/e1ae7b92d7c3c906ee3a5bc3e5487b982fa57fda))
 - Ten protocol modules have whole numbers and no float, a LittleFS change takes its second block for one call only, and idemIP is at 61270ef. ([`085bb0e`](https://github.com/dstroy0/ProtoCore/commit/085bb0e05e0cc5833b7bf80b7d2836279d433559))
 - Each open SonarCloud and CodeQL finding has its fix, and the CodeQL report has the findings of our own files only. ([`71480c7`](https://github.com/dstroy0/ProtoCore/commit/71480c777a25702664ccfe3779dbf54257865995))
 - The flash filesystem reads and writes LittleFS on each board, a bad TLS ClientHello gets its alert, and the harness has a verify command. ([`8b95f8a`](https://github.com/dstroy0/ProtoCore/commit/8b95f8a5e7dab8a2afd1cd2879780b7afaf29e6d))
@@ -53,6 +58,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`ba09bdc`](https://github.com/dstroy0/ProtoCore/commit/ba09bdc4666918b20bcc7093709f8678e4f73308))
+- update the ESP32 build footprint table [skip ci] ([`5e9e7fe`](https://github.com/dstroy0/ProtoCore/commit/5e9e7fe8754b130535ea1e880fd56da74aa9a3a3))
 - update the ESP32 build footprint table [skip ci] ([`895d447`](https://github.com/dstroy0/ProtoCore/commit/895d447ed12f51d87100b3f8b98babcfd4700074))
 - update the ESP32 build footprint table [skip ci] ([`6a8d5ab`](https://github.com/dstroy0/ProtoCore/commit/6a8d5abd0935c6cecebea9ff9c1dc126acf31be2))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`eeaf076`](https://github.com/dstroy0/ProtoCore/commit/eeaf0769983e55603b9da4832f7a438203e50106))
