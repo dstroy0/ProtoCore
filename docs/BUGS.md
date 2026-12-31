@@ -8,6 +8,13 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## A host program can get the value of another environment variable
+
+- **Status:** FIXED 2026-12-31. The code shows it. It has an effect in a host program on Linux, and none on a board.
+- **What happens:** a call for `ABCDEF` with room for a value of 3 bytes gave the value of the variable `ABC`.
+- **Root cause:** the search measured the name with the size of the buffer for the value.
+- **Fix:** the search takes the whole name. `native_host_os` covers this.
+
 ## The SDI-12 value parse reads past a response with no NUL
 
 - **Status:** FIXED 2026-12-31. The code shows it. No report from a device names it.

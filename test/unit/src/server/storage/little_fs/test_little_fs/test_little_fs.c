@@ -276,6 +276,18 @@ void test_no_room_for_a_change_loses_nothing()
     has("/other", 1u, 5000u);
 }
 
+// A flash that gives no block is not blank. Thus a mount cannot put a new filesystem on it.
+void test_a_flash_that_does_not_read_is_not_blank()
+{
+    TEST_ASSERT_TRUE(put("/a", PROTOCORE_MNT_WRITE, 1u, 300u));
+    flash.dead = EMBED_TRUE;
+    LittleFs.mount(fs_work);
+    TEST_ASSERT_FALSE(LittleFsV.ok);
+    TEST_ASSERT_FALSE(LittleFsV.blank);
+    restart();
+    has("/a", 1u, 300u);
+}
+
 // A mount that has no room did not look at the flash. Thus it must not say that the flash is blank.
 void test_a_mount_with_no_room_is_not_blank()
 {
@@ -641,6 +653,20 @@ void test_a_path_that_is_no_image()
     TEST_ASSERT_FALSE(protocore_little_fs_flash("no/such/directory/image", &image));
     TEST_ASSERT_FALSE(protocore_little_fs_flash("/dev/ptmx", &image));
     TEST_ASSERT_EQUAL_UINT32(0u, image.block_count);
+}
+
+// An image that closed gives nothing, and it takes nothing.
+void test_a_closed_image_has_no_octets()
+{
+    LittleFsDevice image = {0};
+    LittleFsDevice none = {0};
+    embed_u8 octet[4] = {1u, 2u, 3u, 4u};
+    TEST_ASSERT_TRUE(protocore_little_fs_flash("test_little_fs.img", &image));
+    TEST_ASSERT_TRUE(image.read(image.ctx, 0u, 0u, octet, EMBED_SIZEOF(octet)));
+    TEST_ASSERT_FALSE(image.read(image.ctx, image.block_count, 0u, octet, EMBED_SIZEOF(octet))); // behind the end
+    TEST_ASSERT_FALSE(protocore_little_fs_flash("no/such/directory/image", &none));
+    TEST_ASSERT_FALSE(image.read(image.ctx, 0u, 0u, octet, EMBED_SIZEOF(octet)));
+    TEST_ASSERT_FALSE(image.program(image.ctx, 0u, 0u, octet, EMBED_SIZEOF(octet)));
 }
 
 // The flash of a host is an image file

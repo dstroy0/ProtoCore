@@ -30,13 +30,13 @@ embed_bool protocore_little_fs_tag_apply(const embed_u8 *cell, embed_u32 tag, em
     if (type == PROTOCORE_LITTLE_FS_DELETE)
     {
         const embed_bool there = (embed_bool)(little_fs_tag_id(tag) < pair->count);
-        pair->count = (embed_u16)(pair->count - (there ? 1u : 0u)); // explicit cast: a count has 10 bits
+        pair->count = (embed_u16)(pair->count - (embed_u32)there); // explicit casts: 0 or 1, and a count has 10 bits
         return there;
     }
     if (type == PROTOCORE_LITTLE_FS_CREATE)
     {
         const embed_bool in_order = (embed_bool)(little_fs_tag_id(tag) <= pair->count);
-        pair->count = (embed_u16)(pair->count + (in_order ? 1u : 0u)); // explicit cast: a count has 10 bits
+        pair->count = (embed_u16)(pair->count + (embed_u32)in_order); // explicit casts: 0 or 1, and a count has 10 bits
         return in_order;
     }
     if ((type & PROTOCORE_LITTLE_FS_GROUP) == PROTOCORE_LITTLE_FS_NAME && little_fs_tag_id(tag) >= pair->count)

@@ -79,3 +79,6 @@ sdkconfig.old
 # Generated per-suite Unity runners (test/gen_test_runners.py)
 unity_runner.c
 
+# The files that two suites write
+/test_little_fs.img
+/test_host_os.txt

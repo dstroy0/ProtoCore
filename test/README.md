@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **434 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **435 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -224,6 +224,7 @@ The native test matrix has **434 environments**, one for each feature. [`harness
 | `native_hislip` | `PROTOCORE_ENABLE_HISLIP=1` | `unit/src/services/instrumentation/hislip/test_hislip` | HiSLIP (High-Speed LAN Instrument Protocol, IVI-6.1) message codec (services/instrumentation/hislip). |
 | `native_hmmd` | `PROTOCORE_ENABLE_HMMD=1` | `unit/src/server/peripherals/hmmd/test_hmmd` | Waveshare HMMD 24GHz mmWave micro-motion radar codec (server/peripherals/hmmd). |
 | `native_hmmd_nobus` | `PROTOCORE_ENABLE_HMMD=1`, `PROTOCORE_HAS_BUS=0` | `unit/src/server/peripherals/hmmd/test_hmmd` | The HMMD codec with PROTOCORE_HAS_BUS at 0: the same suite as native_hmmd against the no-bus arm of hmmd.c. |
+| `native_host_os` | default | `unit/ports/host/test_host_os` | The calls of a host program (ports/host/host_os.h). |
 | `native_hostlink` | `PROTOCORE_ENABLE_HOSTLINK=1` | `unit/src/services/fieldbus/hostlink/test_hostlink` | Omron Host Link (C-mode) frame codec (services/fieldbus/hostlink). |
 | `native_hotswap` | `PROTOCORE_ENABLE_HOTSWAP=1` | `unit/src/server/storage/hotswap/test_hotswap` | Removable-storage hot-swap safeties (server/storage/hotswap). |
 | `native_hpack` | `PROTOCORE_ENABLE_HTTP2=1` | `unit/src/network_drivers/presentation/http/http2/hpack/test_hpack_table` | HPACK header compression for HTTP/2 (network_drivers/presentation/http/http2/hpack/hpack.c, RFC 7541). |
@@ -289,10 +290,10 @@ The native test matrix has **434 environments**, one for each feature. [`harness
 | `native_mbplus` | `PROTOCORE_ENABLE_MBPLUS=1` | `unit/src/services/fieldbus/mbplus/test_mbplus` | Modbus Plus HDLC token-bus codec (services/fieldbus/mbplus): the HDLC frame (7E addr ctrl payload CRC-16/X-25 7E) build + validate and the token-rotation ring helper. |
 | `native_mbus` | `PROTOCORE_ENABLE_MBUS=1` | `unit/src/services/fieldbus/mbus/test_mbus` | Wired M-Bus (EN 13757-2/-3) frame + data-record codec (services/fieldbus/mbus). |
 | `native_mdns_adaptive` | `PROTOCORE_ENABLE_MDNS_ADAPTIVE=1`, `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_ENABLE_PROMISC=1`, `PROTOCORE_PHYSICAL_HAS_BACKEND=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_adaptive/test_mdns_adaptive` | Adaptive mDNS beacon scheduling (network_drivers/application/mdns_adaptive). |
-| `native_mdns_service` | `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_service/test_mdns_service` | The portable mDNS / DNS-SD responder (network_drivers/application/mdns_service, RFC 6762 / RFC 6763) on the build where PROTOCORE_HAS_VENDOR_MDNS is 0. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_mdns_service` | `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_service/test_mdns_service` | The portable mDNS / DNS-SD responder (network_drivers/application/mdns_service, RFC 6762 / RFC 6763) on the build where PROTOCORE_HAS_VENDOR_MDNS is 0. |
 | `native_melsec` | `PROTOCORE_ENABLE_MELSEC=1` | `unit/src/services/fieldbus/melsec/test_melsec` | Mitsubishi MELSEC MC protocol binary 3E codec (services/fieldbus/melsec). |
 | `native_middleware` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/io/middleware/test_middleware` | test_middleware against the native_stack_http stack. |
 | `native_mms` | `PROTOCORE_ENABLE_MMS=1` | `unit/src/services/energy/mms/test_mms` | IEC 61850 MMS PDU codec (services/energy/mms): the BER confirmed-request/response Read PDUs (invokeID + read service + named ObjectName), build + parse. |
@@ -392,10 +393,10 @@ The native test matrix has **434 environments**, one for each feature. [`harness
 | `native_rsa_kat` | default | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 (crypto/asymmetric/rsa.h) on the software modular multiply. |
 | `native_rsn` | default | `unit/src/network_drivers/datalink/rsn/test_rsn` | The key exchange of a WPA2 network (IEEE 802.11 sec 12.7), against the vectors of the standard and of tools/crypto/gen_rsn_vectors.py. |
 | `native_rsn_unwrap` | default | `unit/src/network_drivers/datalink/rsn_unwrap/test_rsn_unwrap` | The AES key unwrap of RFC 3394 with a key of 128 bits. |
-| `native_rtc` | `PROTOCORE_ENABLE_RTC=1` | `unit/src/server/peripherals/rtc/test_rtc` | DS1307/DS3231 RTC conversions (server/peripherals/rtc). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_rtc` | `PROTOCORE_ENABLE_RTC=1` | `unit/src/server/peripherals/rtc/test_rtc` | DS1307/DS3231 RTC conversions (server/peripherals/rtc). |
 | `native_s7comm` | `PROTOCORE_ENABLE_S7COMM=1` | `unit/src/services/fieldbus/s7comm/test_s7comm` | Siemens S7comm PDU codec (services/fieldbus/s7comm). |
 | `native_safety_scl` | `PROTOCORE_ENABLE_SAFETY_SCL=1` | `unit/src/services/machine_tool/safety_scl/test_safety_scl` | IEC 61784-3 black-channel Safety Communication Layer primitives (services/machine_tool/safety_scl): the monitoring-counter state machine, the receive watchdog, and the fail-safe latch the four safety ... |
 | `native_sb_modbus` | `PROTOCORE_ENABLE_SOUTHBOUND=1`, `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/southbound/sb_modbus/test_sb_modbus` | Modbus-master southbound driver adapter (services/southbound/sb_modbus): binds the transport-agnostic Modbus TCP master codec into the southbound driver framework. |
@@ -495,10 +496,10 @@ The native test matrix has **434 environments**, one for each feature. [`harness
 | `native_tls_record` | `PROTOCORE_ENABLE_TLS=1` | `unit/src/network_drivers/tls/record/test_tls_record` | TLS 1.3 stream record layer (network_drivers/tls/record, RFC 8446 sec 5). |
 | `native_tls_resumption` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_resumption` | TLS 1.3 session resumption (RFC 8446 sec 2.2, 4.2.11, 4.6.1) in the stream handshake driver (network_drivers/tls/handshake): the test drives a client and a server against each other. |
 | `native_tls_seam` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TCP=1`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `MAX_TLS_CONNS=2` | `unit/src/network_drivers/tls/test_tls_seam` | The connection-indexed TLS surface (network_drivers/tls/tls.c). |
-| `native_tpm` | `PROTOCORE_ENABLE_TPM=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/server/peripherals/tpm/test_tpm` | TPM 2.0 driver on the FIFO interface of the PTP, on SPI and I2C (server/peripherals/tpm). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_tpm` | `PROTOCORE_ENABLE_TPM=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/server/peripherals/tpm/test_tpm` | TPM 2.0 driver on the FIFO interface of the PTP, on SPI and I2C (server/peripherals/tpm). |
 | `native_trace_capture` | `PROTOCORE_ENABLE_TRACE_CAPTURE=1`, `PROTOCORE_TC_MAX_WINDOW_SAMPLES=32` | `unit/src/server/signaling/test_trace_capture` | Pre/post-trigger sample-window assembler (`server/signaling/trace_capture`), v5 high-rate acquisition. |
 | `native_transport` | default | `unit/src/network_drivers/presentation/ssh/transport/transport/test_transport` | test_transport against the native_stack_l46 stack. |
 | `native_ubx_codec` | `PROTOCORE_ENABLE_UBX=1` | `unit/src/services/timing_position/ubx/test_ubx` | u-blox UBX binary protocol codec (services/timing_position/ubx). |
@@ -780,7 +781,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7640 test cases**, in **389** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7648 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -10856,13 +10857,13 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
 
     * **Objective**: Negative readings keep their sign, which sec 6's number production carries as a leading minus.
     * **Assertions**:
-      * `Assert equal string ("{\"temp\":0,\"up\":0}", values())`
+      * `Assert equal string ("{\"temp\":0.000,\"up\":0.000}", values())`
       * `Assert true (DashboardV.ok)`
-      * `Assert equal string ("{\"temp\":23.5,\"up\":0}", values())`
+      * `Assert equal string ("{\"temp\":23.500,\"up\":0.000}", values())`
       * `Assert true (DashboardV.ok)`
-      * `Assert equal string ("{\"temp\":23.5,\"up\":0.25}", values())`
+      * `Assert equal string ("{\"temp\":23.500,\"up\":0.250}", values())`
       * `Assert true (DashboardV.ok)`
-      * `Assert equal string ("{\"temp\":-12.5,\"up\":0.25}", values())`
+      * `Assert equal string ("{\"temp\":-12.500,\"up\":0.250}", values())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -10872,7 +10873,7 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
       * `Assert false (DashboardV.ok)`
       * `Assert false (DashboardV.ok)`
       * `Assert false (DashboardV.ok)`
-      * `Assert equal string ("{\"temp\":0,\"up\":0}", values())`
+      * `Assert equal string ("{\"temp\":0.000,\"up\":0.000}", values())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -10880,7 +10881,7 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
 
     * **Assertions**:
       * `Assert true (DashboardV.ok)`
-      * `Assert equal string ("{\"temp\":0,\"up\":0}", values())`
+      * `Assert equal string ("{\"temp\":0.000,\"up\":0.000}", values())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -10915,16 +10916,16 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert true (DashboardV.ok)`
       * `Assert equal string ("temp", key)`
-      * `Assert equal float (42.5f, v)`
+      * `TEST_ASSERT_EQUAL_INT64(42500, v);`
       * `Assert true (DashboardV.ok)`
       * `Assert equal string ("volts", key)`
-      * `Assert equal float (-3.25f, v)`
+      * `TEST_ASSERT_EQUAL_INT64(-3250, v);`
       * `Assert true (DashboardV.ok)`
       * `Assert equal string ("led", key)`
-      * `Assert equal float (1.0f, v)`
+      * `TEST_ASSERT_EQUAL_INT64(1000, v);`
       * `Assert true (DashboardV.ok)`
       * `Assert equal string ("led", key)`
-      * `Assert equal float (7.0f, v)`
+      * `TEST_ASSERT_EQUAL_INT64(7000, v);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -10956,7 +10957,7 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
       * `Assert true (DashboardV.ok)`
       * `Assert equal int (1, g_calls)`
       * `Assert equal string ("temp", g_key)`
-      * `Assert equal float (5.0f, g_value)`
+      * `TEST_ASSERT_EQUAL_INT64(5000, g_value);`
       * `Assert false (DashboardV.ok)`
       * `Assert equal int (1, g_calls)`
   </details>
@@ -11032,14 +11033,14 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
       * `Assert true (sent("200 OK"))`
       * `Assert true (sent("text/html"))`
       * `Assert true (sent("text/event-stream"))`
-      * `Assert true (sent("data: {\"temp\":0,\"up\":0}"))`
+      * `Assert true (sent("data: {\"temp\":0.000,\"up\":0.000}"))`
       * `Assert true (DashboardV.ok)`
-      * `Assert true (sent("data: {\"temp\":21.5,\"up\":0}"))`
+      * `Assert true (sent("data: {\"temp\":21.500,\"up\":0.000}"))`
       * `Assert true (sent("101"))`
       * `Assert true (sent("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="))`
       * `Assert equal int (1, g_calls)`
       * `Assert equal string ("fan", g_key)`
-      * `Assert equal float (0.5f, g_value)`
+      * `TEST_ASSERT_EQUAL_INT64(500, g_value);`
       * `Assert null (WsV.found)`
       * `Assert true (sent("text/event-stream"))`
       * `Assert false (sent("data:"))`
@@ -11061,10 +11062,10 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
       * `Assert false (seeded)`
       * `Assert true message (control(GOOD[i].msg, key, EMBED_SIZEOF(key), &value), GOOD[i].msg)`
       * `Assert equal string (GOOD[i].key, key)`
-      * `Assert equal float (GOOD[i].value, value)`
+      * `TEST_ASSERT_EQUAL_INT64(GOOD[i].value, value);`
       * `Assert false message (control(BAD[i], key, EMBED_SIZEOF(key), &value), BAD[i])`
       * `Assert equal string ("", key)`
-      * `Assert equal float (7.0f, value)`
+      * `TEST_ASSERT_EQUAL_INT64(7000, value);`
       * `Assert true (DashboardV.ok)`
       * `Assert true (sent("200 OK"))`
   </details>
@@ -11074,9 +11075,9 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
 
     * **Assertions**:
       * `Assert true (sent("text/event-stream"))`
-      * `Assert true (sent("data: {\"temp\":0,\"up\":0}"))`
+      * `Assert true (sent("data: {\"temp\":0.000,\"up\":0.000}"))`
       * `Assert true (DashboardV.ok)`
-      * `Assert true (sent("data: {\"temp\":21.5,\"up\":0}"))`
+      * `Assert true (sent("data: {\"temp\":21.500,\"up\":0.000}"))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -11088,7 +11089,7 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
       * `Assert true (sent("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="))`
       * `Assert equal int (1, g_calls)`
       * `Assert equal string ("fan", g_key)`
-      * `Assert equal float (0.5f, g_value)`
+      * `TEST_ASSERT_EQUAL_INT64(500, g_value);`
       * `Assert null (WsV.found)`
   </details>
 
@@ -11143,16 +11144,16 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_control_message_is_a_json_object</b> &mdash; <i>A text behind the number, a number that no float has, and a value that is no number give no value.</i></summary>
+    <summary><b>test_a_control_message_is_a_json_object</b> &mdash; <i>A text behind the number, a number past the range, and a value that is no number give no value.</i></summary>
 
-    * **Objective**: A text behind the number, a number that no float has, and a value that is no number give no value.
+    * **Objective**: A text behind the number, a number past the range, and a value that is no number give no value.
     * **Assertions**:
       * `Assert true message (control(GOOD[i].msg, key, EMBED_SIZEOF(key), &value), GOOD[i].msg)`
       * `Assert equal string (GOOD[i].key, key)`
-      * `Assert equal float (GOOD[i].value, value)`
+      * `TEST_ASSERT_EQUAL_INT64(GOOD[i].value, value);`
       * `Assert false message (control(BAD[i], key, EMBED_SIZEOF(key), &value), BAD[i])`
       * `Assert equal string ("", key)`
-      * `Assert equal float (7.0f, value)`
+      * `TEST_ASSERT_EQUAL_INT64(7000, value);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -27915,6 +27916,67 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
+<summary><b>test_host_os (4 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_variable_has_its_whole_name</b></summary>
+
+    * **Assertions**:
+      * `Assert true (find("ABC", EMBED_SIZEOF(out)))`
+      * `Assert equal string ("1", out)`
+      * `Assert true (find("ABCDEF", EMBED_SIZEOF(out)))`
+      * `Assert equal string ("two", out)`
+      * `Assert true (find("EMPTY", EMBED_SIZEOF(out)))`
+      * `Assert equal string ("", out)`
+      * `Assert false (find("AB", EMBED_SIZEOF(out)))`
+      * `Assert false (find("NOTHING", EMBED_SIZEOF(out)))`
+      * `Assert false (find("ABCDEFGH", EMBED_SIZEOF(out)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_small_buffer_does_not_shorten_the_name</b></summary>
+
+    * **Assertions**:
+      * `Assert false (find("ABCDEX", 3u))`
+      * `Assert false (find("ABCDEF", 3u))`
+      * `Assert true (find("ABCDEF", 4u))`
+      * `Assert equal string ("two", out)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_environment_of_the_program</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_platform_env_get(EMBED_NULL, out, EMBED_SIZEOF(out)))`
+      * `Assert false (protocore_platform_env_get("PATH", EMBED_NULL, EMBED_SIZEOF(out)))`
+      * `Assert false (protocore_platform_env_get("PATH", out, 0u))`
+      * `Assert false (protocore_platform_env_get("PROTOCORE_NO_SUCH_VARIABLE", out, EMBED_SIZEOF(out)))`
+      * `Assert true (protocore_platform_env_get("PATH", out, EMBED_SIZEOF(out)))`
+      * `Assert false (protocore_platform_env_get("PATH", out, 2u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_file_of_the_program</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_platform_file_open("no/such/directory/file", PROTOCORE_FILE_READ) == -1)`
+      * `Assert true (protocore_platform_file_open("no/such/directory/file", PROTOCORE_FILE_WRITE) == -1)`
+      * `Assert true (protocore_platform_file_open("no/such/directory/file", PROTOCORE_FILE_UPDATE) == -1)`
+      * `Assert true (made != -1)`
+      * `TEST_ASSERT_EQUAL_INT32(10, protocore_platform_file_write(made, TEXT, 10u));`
+      * `Assert true (file != -1)`
+      * `Assert true (protocore_platform_file_size(file) == 10)`
+      * `Assert true (protocore_platform_file_seek(file, 7u))`
+      * `TEST_ASSERT_EQUAL_INT32(3, protocore_platform_file_read(file, out, EMBED_SIZEOF(out)));`
+      * `Assert equal memory ("789", out, 3u)`
+      * `TEST_ASSERT_EQUAL_INT32(0, protocore_platform_file_read(file, out, EMBED_SIZEOF(out)));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, protocore_platform_file_write(file, TEXT, 1u)); // the open was for reads`
+      * `TEST_ASSERT_EQUAL_INT32(-1, protocore_platform_file_read(file, out, 1u));`
+  </details>
+
+</details>
+
+<details>
 <summary><b>test_hostlink (14 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -36294,7 +36356,7 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_json (28 tests)</b></summary>
+<summary><b>test_json (29 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8259_section_13_example_document</b></summary>
@@ -36517,6 +36579,9 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
       * `Assert false message (get_ceiling(REFUSED[row], &got), REFUSED[row])`
       * `Assert true (got == -7)`
       * `Assert false (get_ceiling("{\"n\":1}", EMBED_NULL))`
+      * `Assert true message (JsonV.ok, ROW[row].doc)`
+      * `TEST_ASSERT_EQUAL_INT64(ROW[row].milli, got);`
+      * `Assert false (JsonV.ok)`
       * `Assert true message (get_double(DOC[row], &got), DOC[row])`
       * `Assert equal memory message (&WANT[row], &got, EMBED_SIZEOF(got), DOC[row])`
       * `Assert false message (get_double(REFUSED[row], &got), REFUSED[row])`
@@ -36588,6 +36653,9 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
       * `Assert false message (get_ceiling(REFUSED[row], &got), REFUSED[row])`
       * `Assert true (got == -7)`
       * `Assert false (get_ceiling("{\"n\":1}", EMBED_NULL))`
+      * `Assert true message (JsonV.ok, ROW[row].doc)`
+      * `TEST_ASSERT_EQUAL_INT64(ROW[row].milli, got);`
+      * `Assert false (JsonV.ok)`
       * `Assert true message (get_double(DOC[row], &got), DOC[row])`
       * `Assert equal memory message (&WANT[row], &got, EMBED_SIZEOF(got), DOC[row])`
       * `Assert false message (get_double(REFUSED[row], &got), REFUSED[row])`
@@ -36644,6 +36712,9 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
       * `Assert false message (get_ceiling(REFUSED[row], &got), REFUSED[row])`
       * `Assert true (got == -7)`
       * `Assert false (get_ceiling("{\"n\":1}", EMBED_NULL))`
+      * `Assert true message (JsonV.ok, ROW[row].doc)`
+      * `TEST_ASSERT_EQUAL_INT64(ROW[row].milli, got);`
+      * `Assert false (JsonV.ok)`
       * `Assert true message (get_double(DOC[row], &got), DOC[row])`
       * `Assert equal memory message (&WANT[row], &got, EMBED_SIZEOF(got), DOC[row])`
       * `Assert false message (get_double(REFUSED[row], &got), REFUSED[row])`
@@ -36692,6 +36763,9 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
       * `Assert false message (get_ceiling(REFUSED[row], &got), REFUSED[row])`
       * `Assert true (got == -7)`
       * `Assert false (get_ceiling("{\"n\":1}", EMBED_NULL))`
+      * `Assert true message (JsonV.ok, ROW[row].doc)`
+      * `TEST_ASSERT_EQUAL_INT64(ROW[row].milli, got);`
+      * `Assert false (JsonV.ok)`
       * `Assert true message (get_double(DOC[row], &got), DOC[row])`
       * `Assert equal memory message (&WANT[row], &got, EMBED_SIZEOF(got), DOC[row])`
       * `Assert false message (get_double(REFUSED[row], &got), REFUSED[row])`
@@ -36768,6 +36842,15 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
       * `Assert false message (get_ceiling(REFUSED[row], &got), REFUSED[row])`
       * `Assert true (got == -7)`
       * `Assert false (get_ceiling("{\"n\":1}", EMBED_NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_get_ceiling_counts_in_thousandths</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (JsonV.ok, ROW[row].doc)`
+      * `TEST_ASSERT_EQUAL_INT64(ROW[row].milli, got);`
+      * `Assert false (JsonV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -38254,7 +38337,7 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_little_fs (25 tests)</b></summary>
+<summary><b>test_little_fs (27 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_file_comes_back_after_a_restart</b></summary>
@@ -38300,6 +38383,15 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
       * `Assert true (fs->sync(idle))`
       * `Assert true (fs->close(idle))`
       * `Assert true (fs->rename("/old", "/other"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_flash_that_does_not_read_is_not_blank</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/a", PROTOCORE_MNT_WRITE, 1u, 300u))`
+      * `Assert false (LittleFsV.ok)`
+      * `Assert false (LittleFsV.blank)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -38503,9 +38595,21 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
     <summary><b>test_a_path_that_is_no_image</b></summary>
 
     * **Assertions**:
-      * `Assert false (protocore_little_fs_flash("no/such/directory/image", &device))`
-      * `Assert false (protocore_little_fs_flash("/dev/ptmx", &device))`
-      * `TEST_ASSERT_EQUAL_UINT32(0u, device.block_count);`
+      * `Assert false (protocore_little_fs_flash("no/such/directory/image", &image))`
+      * `Assert false (protocore_little_fs_flash("/dev/ptmx", &image))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, image.block_count);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_closed_image_has_no_octets</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_little_fs_flash("test_little_fs.img", &image))`
+      * `Assert true (image.read(image.ctx, 0u, 0u, octet, EMBED_SIZEOF(octet)))`
+      * `Assert false (image.read(image.ctx, image.block_count, 0u, octet, EMBED_SIZEOF(octet)))`
+      * `Assert false (protocore_little_fs_flash("no/such/directory/image", &none))`
+      * `Assert false (image.read(image.ctx, 0u, 0u, octet, EMBED_SIZEOF(octet)))`
+      * `Assert false (image.program(image.ctx, 0u, 0u, octet, EMBED_SIZEOF(octet)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -51097,7 +51201,7 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
       * `Assert equal int (PACK_ML_MODE_MAINTENANCE, st.unit_mode_current)`
       * `TEST_ASSERT_EQUAL_UINT32(0u, st.prod_processed);`
       * `TEST_ASSERT_EQUAL_UINT32(0u, st.prod_defective);`
-      * `Assert equal float (0.0f, st.mach_speed_actual)`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, st.mach_speed_milli);`
       * `Assert equal int (PACK_ML_STATE_STOPPED, protocore_packml_svc_state())`
   </details>
 
@@ -51152,13 +51256,13 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
     <summary><b>test_service_speed_is_reported_only_while_executing</b></summary>
 
     * **Assertions**:
-      * `Assert equal float (0.0f, st.mach_speed_actual)`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, st.mach_speed_milli);`
       * `Assert true (protocore_packml_svc_command(PACK_ML_COMMAND_RESET))`
       * `Assert true (protocore_packml_svc_command(PACK_ML_COMMAND_START))`
-      * `Assert equal float (120.5f, st.mach_speed_actual)`
+      * `TEST_ASSERT_EQUAL_UINT32(120500u, st.mach_speed_milli);`
       * `Assert true (protocore_packml_svc_command(PACK_ML_COMMAND_HOLD))`
       * `Assert equal int (PACK_ML_STATE_HELD, st.state_current)`
-      * `Assert equal float (0.0f, st.mach_speed_actual)`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, st.mach_speed_milli);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -63844,7 +63948,7 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_sdi12 (14 tests)</b></summary>
+<summary><b>test_sdi12 (15 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_spec_crc_vectors</b> &mdash; <i>and the encoder reproduces those same three octets from the data before them</i></summary>
@@ -63977,21 +64081,30 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert true (Sdi12V.ok)`
       * `TEST_ASSERT_EQUAL_size_t(1, n);`
-      * `Assert float within (0.0001f, 3.14f, v[0])`
+      * `TEST_ASSERT_EQUAL_INT32(314, v[0].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(2, v[0].decimals);`
       * `Assert true (Sdi12V.ok)`
       * `TEST_ASSERT_EQUAL_size_t(3, n);`
-      * `Assert float within (0.0001f, 3.14f, v[0])`
-      * `Assert float within (0.0001f, 2.718f, v[1])`
-      * `Assert float within (0.0001f, 1.414f, v[2])`
+      * `TEST_ASSERT_EQUAL_INT32(314, v[0].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(2, v[0].decimals);`
+      * `TEST_ASSERT_EQUAL_INT32(2718, v[1].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(3, v[1].decimals);`
+      * `TEST_ASSERT_EQUAL_INT32(1414, v[2].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(3, v[2].decimals);`
       * `Assert true (Sdi12V.ok)`
       * `TEST_ASSERT_EQUAL_size_t(6, n);`
-      * `Assert float within (0.0001f, 1.11f, v[0])`
-      * `Assert float within (0.0001f, 6.66f, v[5])`
+      * `TEST_ASSERT_EQUAL_INT32(111, v[0].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(2, v[0].decimals);`
+      * `TEST_ASSERT_EQUAL_INT32(666, v[5].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(2, v[5].decimals);`
       * `Assert true (Sdi12V.ok)`
       * `TEST_ASSERT_EQUAL_size_t(3, n);`
-      * `Assert float within (0.0001f, 3.14f, v[0])`
-      * `Assert float within (0.0001f, -2.5f, v[1])`
-      * `Assert float within (0.0001f, 0.001f, v[2])`
+      * `TEST_ASSERT_EQUAL_INT32(314, v[0].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(2, v[0].decimals);`
+      * `TEST_ASSERT_EQUAL_INT32(-25, v[1].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(1, v[1].decimals);`
+      * `TEST_ASSERT_EQUAL_INT32(1, v[2].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(3, v[2].decimals);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -64000,7 +64113,26 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert true (Sdi12V.ok)`
       * `TEST_ASSERT_EQUAL_size_t(3, n);`
-      * `Assert float within (0.0001f, 1.414f, v[2])`
+      * `TEST_ASSERT_EQUAL_INT32(1414, v[2].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(3, v[2].decimals);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_value_keeps_each_digit</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Sdi12V.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(3, n);`
+      * `TEST_ASSERT_EQUAL_INT32(-999999999, v[0].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(0, v[0].decimals);`
+      * `TEST_ASSERT_EQUAL_INT32(1, v[1].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(8, v[1].decimals);`
+      * `TEST_ASSERT_EQUAL_INT32(7, v[2].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(0, v[2].decimals);`
+      * `Assert true (Sdi12V.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(1, n);`
+      * `TEST_ASSERT_EQUAL_INT32(12, v[0].digits);`
+      * `Assert false (Sdi12V.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -64010,8 +64142,10 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert true (Sdi12V.ok)`
       * `TEST_ASSERT_EQUAL_size_t(2, n);`
-      * `Assert float within (0.0001f, 1.0f, v[0])`
-      * `Assert float within (0.0001f, 2.0f, v[1])`
+      * `TEST_ASSERT_EQUAL_INT32(1, v[0].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(0, v[0].decimals);`
+      * `TEST_ASSERT_EQUAL_INT32(2, v[1].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(0, v[1].decimals);`
       * `Assert true (Sdi12V.ok)`
       * `TEST_ASSERT_EQUAL_size_t(1, n);`
       * `Assert true (Sdi12V.ok)`
@@ -64021,10 +64155,12 @@ A full directory of all **7640 test cases**, in **389** test suite directories. 
       * `Assert false (Sdi12V.ok)`
       * `Assert true (Sdi12V.ok)`
       * `TEST_ASSERT_EQUAL_size_t(1, n);`
-      * `Assert float within (0.0001f, 2.5f, v[0])`
+      * `TEST_ASSERT_EQUAL_INT32(25, v[0].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(1, v[0].decimals);`
       * `Assert true (Sdi12V.ok)`
       * `TEST_ASSERT_EQUAL_size_t(1, n);`
-      * `Assert float within (0.0001f, 2.5f, v[0])`
+      * `TEST_ASSERT_EQUAL_INT32(25, v[0].digits);`
+      * `TEST_ASSERT_EQUAL_UINT8(1, v[0].decimals);`
       * `Assert true (Sdi12V.ok)`
       * `TEST_ASSERT_EQUAL_UINT8(2u, count);`
   </details>

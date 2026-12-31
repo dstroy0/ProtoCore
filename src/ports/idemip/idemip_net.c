@@ -2834,7 +2834,7 @@ embed_u32 protocore_net_pass_wait(void)
     {
         return PROTOCORE_NET_PASS_TICKS;
     }
-    return ti->until_ms == 0u ? 1u : ti->until_ms;
+    return ti->until_ms + (embed_u32)(ti->until_ms == 0u); // explicit cast: 0 or 1, and a sleep has one tick at least
 }
 
 static void net_task(void *arg)

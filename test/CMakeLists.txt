@@ -4346,6 +4346,19 @@ protocore_env(native_hmmd_nobus
     "${PROTOCORE_ROOT}/."
 )
 
+# The calls of a host program (ports/host/host_os.h).
+protocore_env(native_host_os
+  SUITE unit/ports/host/test_host_os
+  SOURCES
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+)
+
 # Omron Host Link (C-mode) frame codec (services/fieldbus/hostlink).
 protocore_env(native_hostlink
   SUITE unit/src/services/fieldbus/hostlink/test_hostlink

@@ -191,6 +191,33 @@ extern "C"
     }
 
     /**
+     * @brief Find the variable @p name in the @p used octets of @p block, and copy its value into @p out. The block has
+     * NAME=VALUE texts, each with its terminator.
+     *
+     * @return EMBED_TRUE where the block has the variable and its value fits the @p cap octets of @p out
+     */
+    static inline embed_bool protocore_platform_env_find(const char *block, embed_word used, const char *name,
+                                                         char *out, embed_word cap)
+    {
+        const embed_word name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = used);
+        embed_word at = 0u;
+        while (at < used)
+        {
+            const char *const entry = block + at;
+            const embed_word entry_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = entry, .cap = used - at);
+            if (entry_len > name_len && entry[name_len] == '=' &&
+                EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = entry, .cap = name_len, .other = name) == name_len)
+            {
+                const embed_word copied =
+                    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = entry + name_len + 1u, .cap = cap, .dst = out);
+                return (embed_bool)(copied == entry_len - name_len - 1u);
+            }
+            at += entry_len + 1u;
+        }
+        return EMBED_FALSE;
+    }
+
+    /**
      * @brief Copy the value of the environment variable @p name into @p out, @p cap octets with the terminator.
      *
      * @return EMBED_TRUE where the environment holds the variable and its value fits @p out
@@ -227,22 +254,7 @@ extern "C"
     }
     protocore_linux_close(fd);
     block[used] = '\0';
-    const embed_word name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = cap);
-    embed_word at = 0u;
-    while (at < used)
-    {
-        const char *const entry = block + at;
-        const embed_word entry_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = entry, .cap = used - at);
-        if (entry_len > name_len && entry[name_len] == '=' &&
-            EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = entry, .cap = name_len, .other = name) == name_len)
-        {
-            const embed_word copied =
-                EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = entry + name_len + 1u, .cap = cap, .dst = out);
-            return (embed_bool)(copied == entry_len - name_len - 1u);
-        }
-        at += entry_len + 1u;
-    }
-    return EMBED_FALSE;
+    return protocore_platform_env_find(block, used, name, out, cap);
 #endif
     }
 

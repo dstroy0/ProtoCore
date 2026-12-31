@@ -4596,6 +4596,17 @@
       ],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
+    "native_host_os": {
+      "desc": "The calls of a host program (ports/host/host_os.h). One reads the environment, and the others work on a file: open, size, seek, read and write. The search of a variable runs over a block of the test, because no program can change its own environment.",
+      "flags": [],
+      "src": [],
+      "tests": [
+        "unit/ports/host/test_host_os"
+      ],
+      "extra_scripts": [
+        "pre:test/gen_test_runners.py"
+      ]
+    },
     "native_crc": {
       "desc": "The parameterized Rocksoft/Williams CRC engine (shared/crc). Every one of the thirteen presets is asserted against its published catalogue check value (the CRC of \"123456789\"), so a wrong polynomial, a swapped init or a flipped reflect flag fails here rather than corrupting a codec. The engine is then diffed against the hand-rolled CRC loops the in-tree services used to carry - X-25, CCITT-FALSE, ARC, MODBUS, DNP, CRC-32, ESP3 CRC-8 and the Sensirion CRC-8 - across every length 0..64, plus the begin/update/final split against the one-shot, width masking, the 8..32 width clamp, and single-bit-flip detection. Pure host tests.",
       "flags": [],
