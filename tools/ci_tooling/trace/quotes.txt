@@ -376,7 +376,6 @@
 "release the throttle at/below this one"
 "repeated whitespace"
 "seconds since motion"
-"selects the set of information it needs, and will receive exactly that information and nothing more"
 "sercos System Manual for I/O Devices"
 "sercos parameter model"
 "sercos type structure"

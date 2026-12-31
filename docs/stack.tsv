@@ -2066,7 +2066,7 @@ src/services/iot/dds/dds.c:protocore_rtps_submessage	424	none
 src/services/iot/graphql/graphql.c:protocore_graph_ql_arg_bool	456	none
 src/services/iot/graphql/graphql.c:protocore_graph_ql_arg_int	456	none
 src/services/iot/graphql/graphql.c:protocore_graph_ql_arg_str	456	none
-src/services/iot/graphql/graphql.c:protocore_graph_ql_execute	2760	(*resolver) 2064
+src/services/iot/graphql/graphql.c:protocore_graph_ql_execute	2952	(*resolver) 2256
 src/services/iot/graphql/graphql.c:protocore_graphql_span	56	(*persistent_buf_alloc) 48
 src/services/iot/grpcweb/grpcweb.c:protocore_grpc_web_frame	424	none
 src/services/iot/grpcweb/grpcweb.c:protocore_grpc_web_frame_message	432	none

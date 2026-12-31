@@ -417,7 +417,7 @@ src/services/iot/cloudevents/cloudevents.h	14
 src/services/iot/coap/coaps_server/coaps_server.h	28
 src/services/iot/dds/dds.c	7
 src/services/iot/dds/dds.h	6
-src/services/iot/graphql/graphql.h	25
+src/services/iot/graphql/graphql.h	8
 src/services/iot/grpcweb/grpcweb.c	8
 src/services/iot/grpcweb/grpcweb.h	8
 src/services/iot/lwm2m/lwm2m_tlv/lwm2m_tlv.c	3

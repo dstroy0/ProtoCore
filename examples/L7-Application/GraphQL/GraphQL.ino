@@ -77,7 +77,7 @@ static bool resolver(const char *path, const protocore_gql_args *args, protocore
         out->s = b;
         return true;
     }
-    return false; // -> null
+    return false; // -> null, and an entry in "errors"
 }
 
 void setup()

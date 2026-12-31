@@ -71,7 +71,7 @@ CI does that on each push. A loop that no test enters has no check.
 | Entries of the library       | 2958  |
 | With a formula               | 2933  |
 | Open                         | 25    |
-| Ceilings that a person wrote | 495   |
+| Ceilings that a person wrote | 494   |
 
 | Class of a loop | Loops of `src/` |
 | --------------- | --------------- |
@@ -79,7 +79,7 @@ CI does that on each push. A loop that no test enters has no check.
 | `constant`      | 263             |
 | `clock`         | 10              |
 | `table`         | 19              |
-| `packet`        | 338             |
+| `packet`        | 334             |
 | `config`        | 51              |
 | `caller`        | 200             |
 | `rows`          | 48              |
@@ -97,7 +97,7 @@ CI does that on each push. A loop that no test enters has no check.
 | `services/net/ws_client/ws_client.c:protocore_ws_client_connect:2` | `WSC_CONNECT_TIMEOUT_MS`           | the connect has the same limit as the lookup before it               |
 | `services/net/ws_client/ws_client.c:protocore_ws_client_connect:3` | `WSC_CONNECT_TIMEOUT_MS`           | the answer of the server has the same limit as the connect before it |
 
-These functions call themselves, and an entry that calls one of them is open: `arith_root`, `execute_selection_set`, `parse_selection_set`.
+These functions call themselves, and an entry that calls one of them is open: `arith_root`, `execute_selection_set`, `parse_selection_set`, `w_field_errors`.
 
 <!-- END GENERATED WCET -->
 

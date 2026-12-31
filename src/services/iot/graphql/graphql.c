@@ -43,8 +43,9 @@ typedef struct
     char name[PROTOCORE_GQL_NAME_MAX];
     int first_arg;
     int n_args;
-    int first_child; // -1 when the field is a scalar leaf
-    int next_sib;    // -1 when the field is last in its selection set
+    int first_child;   // -1 when the field is a scalar leaf
+    int next_sib;      // -1 when the field is last in its selection set
+    embed_bool failed; // the execution gave a field error (sec 6.4.4)
 } GqlField;
 
 // One Argument (spec sec 2.6): `Name : Value`.
@@ -87,6 +88,7 @@ typedef struct
     int n_args;
     int str_len;
     int root;
+    int failures; // the fields with a field error
     protocore_gql_result err;
 } GqlDocument;
 
@@ -219,6 +221,7 @@ static int new_field(embed_u8 *work)
     f->n_args = 0;
     f->first_child = -1;
     f->next_sib = -1;
+    f->failed = EMBED_FALSE;
     return doc->n_fields++;
 }
 
@@ -431,6 +434,93 @@ static embed_bool parse_escape(embed_u8 *work, GqlLexer *lx, char *out, int *n, 
     return EMBED_TRUE;
 }
 
+// The digits of the largest Int (sec 3.5.1), and the largest magnitude of a negative one
+#define GQL_INT_DIGITS 10u
+#define GQL_INT_MOST 2147483648u
+
+// The count of the octets at @p at that belong to an IntValue (sec 2.9.1) or a FloatValue (sec 2.9.2), or 0 where the
+// grammar has no such number. A Digit, a point and a NameStart cannot follow a number. The braces of the document are
+// around each value. Thus a number at the end of the document is an error too.
+static embed_word number_length(GqlLexer at, embed_bool *is_float)
+{
+    const char *const first = at.p;
+    at.p += *at.p == '-' ? 1 : 0;
+    const embed_word whole = digit_run(&at);
+    if (whole == 0u || (whole > 1u && *at.p == '0'))
+    {
+        return 0u;
+    }
+    at.p += whole;
+    *is_float = EMBED_FALSE;
+    if (lexer_left(&at) != 0u && *at.p == '.')
+    {
+        at.p++;
+        const embed_word fraction = digit_run(&at);
+        if (fraction == 0u)
+        {
+            return 0u;
+        }
+        at.p += fraction;
+        *is_float = EMBED_TRUE;
+    }
+    if (lexer_left(&at) != 0u && (*at.p == 'e' || *at.p == 'E'))
+    {
+        at.p++;
+        at.p += lexer_left(&at) != 0u && (*at.p == '+' || *at.p == '-') ? 1 : 0;
+        const embed_word exponent = digit_run(&at);
+        if (exponent == 0u)
+        {
+            return 0u;
+        }
+        at.p += exponent;
+        *is_float = EMBED_TRUE;
+    }
+    if (lexer_left(&at) == 0u || *at.p == '.' || is_name_start(*at.p))
+    {
+        return 0u;
+    }
+    return (embed_word)(at.p - first); // explicit cast: the end is behind the start
+}
+
+// Read the number at the cursor. An Int outside 32 bits (sec 3.5.1) and a Float with no finite value (sec 3.5.2) are
+// request errors.
+static embed_bool parse_number(embed_u8 *work, GqlLexer *lx, protocore_gql_value *v)
+{
+    embed_bool is_float = EMBED_FALSE;
+    const embed_word length = number_length(*lx, &is_float);
+    const embed_bool negative = (embed_bool)(*lx->p == '-');
+    const embed_word digits = length - (negative ? 1u : 0u);
+    embed_bool good = (embed_bool)(length != 0u);
+    if (good && is_float)
+    {
+        v->type = PROTOCORE_GQL_FLOAT;
+        v->f = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = lx->p, .end = EMBED_NULL);
+        good = (embed_bool)!EMBED_CALL(verba_fractio.is_inf, VerbaFractioCfg, .real = v->f);
+    }
+    else if (good && digits <= GQL_INT_DIGITS)
+    {
+        embed_u64 total = 0u;
+        for (embed_word k = length - digits; k < length; k++)
+        {
+            total = total * 10u + (embed_u64)(lx->p[k] - '0'); // explicit cast: a digit is 0 to 9
+        }
+        v->type = PROTOCORE_GQL_INT;
+        v->i = negative ? -(long long)total : (long long)total; // explicit casts: 10 digits fit in 64 bits
+        good = (embed_bool)(total < GQL_INT_MOST + (negative ? 1u : 0u));
+    }
+    else
+    {
+        good = EMBED_FALSE;
+    }
+    if (!good)
+    {
+        GRAPHQL_CTX(work)->doc.err = PROTOCORE_GQL_ERR_PARSE;
+        return EMBED_FALSE;
+    }
+    lx->p += length;
+    return EMBED_TRUE;
+}
+
 // Read one Value (spec sec 2.9): StringValue, IntValue, FloatValue, BooleanValue or NullValue.
 static embed_bool parse_value(embed_u8 *work, GqlLexer *lx, protocore_gql_value *v)
 {
@@ -486,106 +576,7 @@ static embed_bool parse_value(embed_u8 *work, GqlLexer *lx, protocore_gql_value 
     }
     if (c == '-' || (c >= '0' && c <= '9'))
     {
-        // IntValue (sec 2.9.1) and FloatValue (sec 2.9.2), parsed by hand: IntegerPart, optional
-        // FractionalPart, optional ExponentPart. An IntegerPart alone builds an int64; either of the
-        // other two parts makes it a Float. A span finds each run of digits, and each digit is a step of the sum.
-        embed_bool neg = EMBED_FALSE;
-        if (*lx->p == '-')
-        {
-            neg = EMBED_TRUE;
-            lx->p++;
-        }
-        embed_bool any = EMBED_FALSE;
-        embed_bool is_float = EMBED_FALSE;
-        unsigned long long ipart = 0; // accumulate unsigned: signed overflow on a huge literal is UB
-        const embed_word whole = digit_run(lx);
-        for (embed_word k = 0u; k < whole; k++)
-        {
-            ipart = ipart * 10ULL + (unsigned)(lx->p[k] - '0');
-        }
-        lx->p += whole;
-        if (whole > 0u)
-        {
-            any = EMBED_TRUE;
-        }
-        double fval = (double)ipart;
-        if (lx->p < lx->e && *lx->p == '.')
-        {
-            is_float = EMBED_TRUE;
-            lx->p++;
-            const embed_word fraction = digit_run(lx);
-            double scale = 1.0;
-            for (embed_word k = 0u; k < fraction; k++)
-            {
-                scale *= 10.0;
-                fval += (double)(lx->p[k] - '0') / scale;
-            }
-            lx->p += fraction;
-            if (fraction > 0u)
-            {
-                any = EMBED_TRUE;
-            }
-        }
-        if (lx->p < lx->e && (*lx->p == 'e' || *lx->p == 'E'))
-        {
-            is_float = EMBED_TRUE;
-            lx->p++;
-            embed_bool eneg = EMBED_FALSE;
-            if (lx->p < lx->e && (*lx->p == '+' || *lx->p == '-'))
-            {
-                eneg = *lx->p == '-';
-                lx->p++;
-            }
-            const embed_word exponent = digit_run(lx);
-            int ex = 0;
-            // The clamp stops at 400. The double overflows to inf at 10^400, and the clamp bounds the loop below.
-            embed_word digit_at = 0u;
-            while (digit_at < exponent && ex < 400)
-            {
-                ex = ex * 10 + (lx->p[digit_at] - '0');
-                digit_at++;
-            }
-            lx->p += exponent;
-            double m = 1.0;
-            for (int k = 0; k < ex; k++)
-            {
-                m *= 10.0;
-            }
-            if (eneg)
-            {
-                fval /= m;
-            }
-            else
-            {
-                fval *= m;
-            }
-        }
-        if (!any)
-        {
-            GRAPHQL_CTX(work)->doc.err = PROTOCORE_GQL_ERR_PARSE;
-            return EMBED_FALSE;
-        }
-        if (is_float)
-        {
-            v->type = PROTOCORE_GQL_FLOAT;
-            v->f = fval;
-            if (neg)
-            {
-                v->f = -fval;
-            }
-        }
-        else
-        {
-            v->type = PROTOCORE_GQL_INT;
-            // Negate in signed space. The type of ipart has no sign, to stop signed-overflow UB in the sum. Thus -ipart
-            // is a modular unsigned negation, and not an arithmetic negation.
-            v->i = (long long)ipart;
-            if (neg)
-            {
-                v->i = -(long long)ipart;
-            }
-        }
-        return EMBED_TRUE;
+        return parse_number(work, lx, v);
     }
     // BooleanValue (sec 2.9.3) and NullValue (sec 2.9.5): the keywords true, false and null.
     char *const kw = GRAPHQL_CTX(work)->doc.word;
@@ -843,6 +834,22 @@ static void w_json_str(GqlWriter *w, const char *s)
 // CoerceResult (spec sec 6.4.3) for the scalars that this module carries, in the sec 7.2.1 JSON forms. Int and Float
 // are numbers, Boolean is true/false, String is in quotes, and Null is null. The text of a number fits in the text of
 // the writer: 20 octets for an Int, and at most 13 for a Float of 6 significant digits.
+// The significant digits of a Float. A double keeps each decimal number of 15 digits.
+#define GQL_FLOAT_DIGITS 15
+
+// Tell if the value of a resolver has a form in its type. An Int has 32 bits (sec 3.5.1), and a Float is finite
+// (sec 3.5.2).
+static embed_bool scalar_is_good(const protocore_gql_value *v)
+{
+    if (v->type == PROTOCORE_GQL_INT)
+    {
+        return (embed_bool)(v->i >= -(long long)GQL_INT_MOST && v->i < (long long)GQL_INT_MOST);
+    }
+    return (embed_bool)(v->type != PROTOCORE_GQL_FLOAT ||
+                        (!EMBED_CALL(verba_fractio.is_nan, VerbaFractioCfg, .real = v->f) &&
+                         !EMBED_CALL(verba_fractio.is_inf, VerbaFractioCfg, .real = v->f)));
+}
+
 static void w_scalar(GqlWriter *w, const protocore_gql_value *v)
 {
     switch (v->type)
@@ -855,7 +862,7 @@ static void w_scalar(GqlWriter *w, const protocore_gql_value *v)
     }
     case PROTOCORE_GQL_FLOAT: {
         const embed_word at = EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = w->text, .cap = w->text_cap, .at = 0u,
-                                         .real = (double)(v->f), .sig = 6);
+                                         .real = v->f, .sig = GQL_FLOAT_DIGITS);
         w_raw(w, w->text, at);
         break;
     }
@@ -895,7 +902,7 @@ static void execute_selection_set(embed_u8 *work, GqlWriter *w, int first, int p
 static void execute_field(embed_u8 *work, GqlWriter *w, int idx, int path_len)
 {
     GqlExecution *ex = &GRAPHQL_CTX(work)->exec;
-    const GqlField *field = &GRAPHQL_CTX(work)->doc.fields[idx];
+    GqlField *field = &GRAPHQL_CTX(work)->doc.fields[idx];
 
     // extend the dotted path: [parent].name
     int plen = path_len;
@@ -945,12 +952,15 @@ static void execute_field(embed_u8 *work, GqlWriter *w, int idx, int path_len)
         protocore_gql_value v;
         v.type = PROTOCORE_GQL_NULL;
         protocore_gql_args view = {ex->scope, ex->scope_n};
-        if (ex->resolver && ex->resolver(ex->path, &view, &v))
+        if (ex->resolver && ex->resolver(ex->path, &view, &v) && scalar_is_good(&v))
         {
             w_scalar(w, &v);
         }
         else
         {
+            // Sec 6.4.4: the field is null, and the errors list has an entry for it
+            field->failed = EMBED_TRUE;
+            GRAPHQL_CTX(work)->doc.failures++;
             w_str(w, "null");
         }
     }
@@ -975,6 +985,62 @@ static void execute_selection_set(embed_u8 *work, GqlWriter *w, int first, int p
         execute_field(work, w, c, path_len);
     }
     w_raw(w, "}", 1);
+}
+
+// Write the path of a failed field: each name of the dotted path as a String of a list (sec 7.1.2).
+static void w_path(GqlWriter *w, const char *path)
+{
+    const char *at = path;
+    embed_word left = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PROTOCORE_GQL_PATH_MAX);
+    w_raw(w, "[\"", 2u);
+    while (left != 0u)
+    {
+        const embed_word name =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = left, .other = ".", .other_cap = 2u);
+        w_raw(w, at, name); // a Name has letters, digits and '_', and thus no escape
+        at += name;
+        left -= name;
+        if (left != 0u)
+        {
+            w_raw(w, "\",\"", 3u);
+            at++;
+            left--;
+        }
+    }
+    w_raw(w, "\"]", 2u);
+}
+
+// Write the entry of each failed field under @p first. The walk has the order and the paths of the execution.
+static void w_field_errors(embed_u8 *work, GqlWriter *w, int first, embed_word path_len)
+{
+    char *const path = GRAPHQL_CTX(work)->exec.path;
+    for (int c = first; c >= 0 && GRAPHQL_CTX(work)->doc.failures != 0; c = GRAPHQL_CTX(work)->doc.fields[c].next_sib)
+    {
+        const GqlField *const field = &GRAPHQL_CTX(work)->doc.fields[c];
+        const embed_word name =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = field->name, .cap = EMBED_SIZEOF(field->name));
+        embed_word end = path_len;
+        // The execution had each of these paths in the same buffer. Thus each one fits.
+        if (end != 0u)
+        {
+            path[end] = '.';
+            end++;
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + end, .src = field->name, .bytes = name);
+        end += name;
+        path[end] = '\0';
+        if (field->failed)
+        {
+            GRAPHQL_CTX(work)->doc.failures--;
+            w_str(w, "{\"message\":\"the field has no value\",\"path\":");
+            w_path(w, path);
+            w_str(w, GRAPHQL_CTX(work)->doc.failures != 0 ? "}," : "}");
+        }
+        if (field->first_child >= 0)
+        {
+            w_field_errors(work, w, field->first_child, end);
+        }
+    }
 }
 
 // ---- calls ----------------------------------------------------------------
@@ -1075,6 +1141,7 @@ void protocore_graph_ql_execute(embed_u8 *work)
     doc->n_args = 0;
     doc->str_len = 0;
     doc->root = -1;
+    doc->failures = 0;
     doc->err = PROTOCORE_GQL_OK;
     ex->scope_n = 0;
     // Latched here. Thus a resolver can set the argument members mid-walk, and the walk does not change.
@@ -1122,6 +1189,13 @@ void protocore_graph_ql_execute(embed_u8 *work)
     GqlWriter w = {out, cap, 0, EMBED_FALSE, ex->scalar_text, EMBED_SIZEOF(ex->scalar_text)};
     w_str(&w, "{\"data\":");
     execute_selection_set(work, &w, doc->root, 0);
+    // Sec 7.1.2: the list is there only when it has an entry. After an overflow there is no response at all.
+    if (doc->failures != 0 && !w.ovf)
+    {
+        w_str(&w, ",\"errors\":[");
+        w_field_errors(work, &w, doc->root, 0u);
+        w_raw(&w, "]", 1);
+    }
     w_str(&w, "}");
     if (w.ovf || w.n >= cap)
     {

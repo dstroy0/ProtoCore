@@ -11,6 +11,7 @@ entry 7168 a worker has 8192 octets by default, and the loop of the worker comes
 [circle]
 arith_root 2 a subnormal value goes through one more time after its scale
 src/services/iot/graphql/graphql.c:execute_selection_set PROTOCORE_GQL_MAX_DEPTH=6 the parser refuses a document with more levels
+src/services/iot/graphql/graphql.c:w_field_errors PROTOCORE_GQL_MAX_DEPTH=6 it goes over the levels that the parser took
 src/services/iot/graphql/graphql.c:parse_selection_set PROTOCORE_GQL_MAX_DEPTH=6+1 the call for the next level refuses the document
 
 [outside]

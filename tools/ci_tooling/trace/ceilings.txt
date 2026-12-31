@@ -375,7 +375,6 @@ src/services/iot/coap/coaps/coaps.c:protocore_coaps_process:1 len each turn take
 src/services/iot/dds/dds.c:protocore_rtps_parse:1 (len/RTPS_SUBMESSAGE_HEADER_LEN) each turn takes a head of that size or more
 src/services/iot/graphql/graphql.c:parse_field:1 (PROTOCORE_GQL_MAX_ARGS+1) each turn adds a row to the table, or ends the loop
 src/services/iot/graphql/graphql.c:parse_value:1 PROTOCORE_GQL_STRBUF each turn puts one octet or more into the store, or ends the loop
-src/services/iot/graphql/graphql.c:parse_value:4 exponent each turn takes one octet or more of the input
 src/services/iot/graphql/graphql.c:skip_ignored:1 text_length=((embed_word)(lx->e-lx->p)+1u) each turn takes one octet or more of the input
 src/services/iot/graphql/graphql.c:w_json_str:1 len each turn takes one octet or more of the input
 src/services/iot/grpcweb/grpcweb.c:find_key:1 (len+1) each turn takes one octet or more of the input
@@ -900,7 +899,6 @@ src/services/iot/coap/coap/coap.c:protocore_coap_process_observe packet
 src/services/iot/coap/coaps/coaps.c:protocore_coaps_process packet
 src/services/iot/graphql/graphql.c:arg_lookup rows
 src/services/iot/graphql/graphql.c:execute_field rows
-src/services/iot/graphql/graphql.c:parse_value packet
 src/services/iot/graphql/graphql.c:skip_ignored packet
 src/services/iot/graphql/graphql.c:utf8_put constant
 src/services/iot/graphql/graphql.c:w_json_str caller

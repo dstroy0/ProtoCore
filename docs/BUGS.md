@@ -8,6 +8,30 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## A GraphQL request takes numbers that the language does not have
+
+- **Status:** FIXED 2026-12-31. A read of the code against the October 2021 text found it. No report from a device names it.
+- **What happens:** `01`, `1.`, `1e` and `123L` passed as numbers. An integer past 64 bits gave a wrong value with no error, and
+  `1e4000` gave infinity. A fraction could be one step of a double away from the number of the request.
+- **Root cause:** the reader took runs of digits and did not check the grammar of sec 2.9.1 and 2.9.2. It added the digits of a
+  fraction one after the other, and each sum lost a part.
+- **Fix:** the reader checks the grammar first. An Int has 32 bits (sec 3.5.1), and a Float is finite (sec 3.5.2). MMgr makes the
+  double from the whole number, with one rounding. `native_graphql_exec` covers this.
+
+## A GraphQL field that fails has no entry in the errors list
+
+- **Status:** FIXED 2026-12-31. A read of the code against the October 2021 text found it. No report from a device names it.
+- **What happens:** a field whose resolver fails gives `null`. Sec 6.4.4 also wants an entry in `errors` for it, with its path.
+  A client could not tell a failure from a value that is null. An Int past 32 bits and an infinite Float went out as they were.
+- **Fix:** each such field has its entry with a message and its path (sec 7.1.2). A resolver that wants a null gives the type
+  `PROTOCORE_GQL_NULL`. A Float goes out with 15 digits in the place of 6. `native_graphql_exec` covers this.
+
+## A GraphQL string argument cannot have the character U+0000
+
+- **Status:** OPEN. A read of the code against the October 2021 text found it.
+- **What happens:** the escape of U+0000 in a string is a request error. Sec 2.9.4 gives it the code point 0.
+- **Root cause:** the module gives a string to the application as text that a NUL ends, with no length.
+
 ## A GPS position from an NMEA 0183 sentence can be 1 m wrong
 
 - **Status:** FIXED 2026-12-31. The code shows it. No report from a device names it.

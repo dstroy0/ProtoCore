@@ -5,37 +5,31 @@
  * @file graphql.h
  * @brief Zero-heap GraphQL executor over a query subset (PROTOCORE_ENABLE_GRAPHQL).
  *
- * **The governing standard is not IETF.** GraphQL is specified by the GraphQL Foundation and
- * published at spec.graphql.org, released by date. Every section cited in this module is the
- * **October 2021** release. There is no RFC for GraphQL.
+ * The standard is the GraphQL specification of the GraphQL Foundation, at spec.graphql.org. Each section in this module
+ * is of the **October 2021** release. No RFC has GraphQL.
  *
- * The document source text is parsed into fixed pools (no heap) by the sec 2 grammar, the operation
- * is executed by the sec 6 algorithms, and the result is serialized as the sec 7.1 response map in
- * the sec 7.2.1 JSON form. The client picks the shape: sec 2.4 says an operation "selects the set of
- * information it needs, and will receive exactly that information and nothing more".
+ * The parser puts the document into fixed pools with the grammar of sec 2, and it takes no heap. The executor has the
+ * algorithms of sec 6, and it writes the response map of sec 7.1 in the JSON form of sec 7.2.1. The client gives the
+ * shape of the answer (sec 2.4).
  *
- * **Schema-free model.** There is no type system (sec 3). A Field carrying a SelectionSet
- * (`obj { a b }`, sec 2.5) is completed by executing that selection set; a Field with none is a
- * scalar leaf, completed by calling the resolver (ResolveFieldValue, sec 6.4.2). Arguments met along
- * the path (sec 2.6) stay in scope. Thus a resolver for `sensor.value` reads `id` from
- * `sensor(id: 2) { value }`. The application implements one function: the value of the scalar at
- * this dotted path, given the arguments in scope.
+ * **No schema.** There is no type system (sec 3). A Field with a SelectionSet (`obj { a b }`, sec 2.5) has the result
+ * of that set. A Field with none is a leaf, and its value comes from the resolver (ResolveFieldValue, sec 6.4.2). The
+ * Arguments on the path (sec 2.6) stay in scope. Thus a resolver for `sensor.value` reads `id` from
+ * `sensor(id: 2) { value }`. The application has one function: the value of the leaf at a dotted path.
  *
- * Supported: one operation, either the sec 2.3 query shorthand (`{...}`) or `query [Name] {...}`;
- * nested selection sets (sec 2.4). Field arguments (sec 2.6) taking Int, Float, String, Boolean and
- * Null values (sec 2.9.1 to sec 2.9.5); comments (sec 2.1.4) and insignificant commas (sec 2.1.5).
- * Out of scope: mutations and subscriptions (sec 2.3), fragments (sec 2.8), variables (sec 2.10),
- * directives (sec 2.12), aliases (sec 2.7), list values (sec 2.9.7), input objects (sec 2.9.8),
- * block strings (sec 2.9.4), and lists of objects (sec 3.11). Each parses as a request error.
+ * Supported: one operation, as the query shorthand (`{...}`) or as `query [Name] {...}` (sec 2.3), and nested selection
+ * sets (sec 2.4). The values are Int, Float, String, Boolean and Null (sec 2.9.1 to sec 2.9.5).
  *
- * Three deviations from the released spec, each stated and not hidden: Int is carried as a 64-bit
- * value where sec 3.5.1 defines a signed 32-bit scalar, and a leaf that fails to resolve completes
- * as null with no `errors` entry, where sec 7.1.2 says a field error should be listed. A String holds
- * UTF-8 text that a NUL ends. Thus a `\uXXXX` escape of a lone surrogate (RFC 3629 sec 3) or of U+0000
- * is a request error, where sec 2.9.4 gives the code point.
+ * Not supported, and a request error: mutations and subscriptions (sec 2.3), fragments (sec 2.8), variables (sec 2.10),
+ * directives (sec 2.12) and aliases (sec 2.7). List values (sec 2.9.7), input objects (sec 2.9.8), block strings
+ * (sec 2.9.4) and lists of objects (sec 3.11) are request errors too.
  *
- * A malformed document raises a request error (sec 7.1.2): execution does not begin and the response
- * map carries `errors` and no `data`.
+ * An Int has 32 bits (sec 3.5.1), and a Float is finite (sec 3.5.2). A value outside that is a request error in an
+ * argument, and a field error in a result. A field error gives null and an entry in `errors` (sec 6.4.4). A `\uXXXX`
+ * escape of a lone surrogate or of U+0000 is a request error, because a String here is UTF-8 text that a NUL ends.
+ *
+ * A document that does not parse is a request error (sec 7.1.2). The execution does not begin, and the response map has
+ * `errors` and no `data`.
  *
  * Bounds are compile-time (PROTOCORE_GQL_*); parsing and execution allocate nothing.
  *
@@ -79,7 +73,9 @@ struct protocore_gql_args;
 /**
  * @brief ResolveFieldValue (spec sec 6.4.2): the scalar at dotted @p path, e.g. "device.uptime".
  *
- * Fills @p out and returns true, or returns false to complete the field as null (sec 6.4.3).
+ * Fills @p out and returns true. False is a field error (sec 6.4.4): the field is null, and `errors` has its path.
+ * For a value that is null, give the type PROTOCORE_GQL_NULL and return true.
+ *
  * @p args names the argument values in scope, read back through ::GraphQLNs::arg_int,
  * ::GraphQLNs::arg_str and ::GraphQLNs::arg_bool.
  */
@@ -99,7 +95,7 @@ typedef struct
 {
     const char *document;               ///< the ExecutableDocument source text (sec 2.2)
     embed_word len;                     ///< how many octets of it there are
-    protocore_gql_resolver_fn resolver; ///< ResolveFieldValue (sec 6.4.2); EMBED_NULL completes every leaf as null
+    protocore_gql_resolver_fn resolver; ///< ResolveFieldValue (sec 6.4.2); EMBED_NULL gives each leaf a field error
 } GraphQLRequestArgs;
 
 /** @brief Where the response map is serialized (spec sec 7.1, in the sec 7.2.1 JSON form). */

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the GraphQL executor (services/iot/graphql/graphql.h).
@@ -146,7 +146,7 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
                      .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_INT;
-        out->i = -9007199254740993LL;
+        out->i = -2147483648LL;
         return EMBED_TRUE;
     }
     if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aFloat"), .cap = MMGR_CARCER_MAX,
@@ -202,6 +202,17 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
     }
     // Every other path fails to resolve. Thus the field completes as null.
     return EMBED_FALSE;
+}
+
+// Give each leaf the value of the case.
+static protocore_gql_value g_given;
+
+static embed_bool given_resolver(const char *path, const struct protocore_gql_args *args, protocore_gql_value *out)
+{
+    (void)path;
+    (void)args;
+    *out = g_given;
+    return EMBED_TRUE;
 }
 
 // Execute @p doc and return the serialized response map.
@@ -352,6 +363,7 @@ void test_argument_accessors_are_named_and_typed(void)
     GraphQLV.response.out = g_out;
     GraphQLV.response.cap = EMBED_SIZEOF(g_out);
     GraphQL.execute(protocore_graphql_span());
+    // The resolver gives a value that is null, thus there is no error
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"probe\":null}}", g_out);
 
     TEST_ASSERT_TRUE(g_probe.int_ok);
@@ -365,7 +377,7 @@ void test_argument_accessors_are_named_and_typed(void)
     TEST_ASSERT_FALSE(g_probe.missing_ok);
 }
 
-// With no resolver every leaf completes as null (sec 6.4.3 on a failed value resolution).
+// With no resolver every leaf is null, and it has its entry in the errors list (sec 6.4.4).
 void test_no_resolver_completes_every_leaf_as_null(void)
 {
     GraphQLV.request.document = "{ user(id: 4) { name } id }";
@@ -376,7 +388,10 @@ void test_no_resolver_completes_every_leaf_as_null(void)
     GraphQLV.response.cap = EMBED_SIZEOF(g_out);
     GraphQL.execute(protocore_graphql_span());
     TEST_ASSERT_TRUE(GraphQLV.ok);
-    TEST_ASSERT_EQUAL_STRING("{\"data\":{\"user\":{\"name\":null},\"id\":null}}", g_out);
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"data\":{\"user\":{\"name\":null},\"id\":null},\"errors\":[{\"message\":\"the field has no "
+        "value\",\"path\":[\"user\",\"name\"]},{\"message\":\"the field has no value\",\"path\":[\"id\"]}]}",
+        g_out);
 }
 
 // sec 7.2.1 JSON Serialization of the sec 3.5 scalars a leaf may carry.
@@ -384,9 +399,8 @@ void test_scalar_serialization_forms(void)
 {
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"aTrue\":true,\"aFalse\":false}}", run("{ aTrue aFalse }"));
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"aNull\":null}}", run("{ aNull }"));
-    // The value -9007199254740993 is the negative of 2^53 + 1. It needs the full 64-bit Int that this module carries. A
-    // JSON number written through a double would come back as -9007199254740992.
-    TEST_ASSERT_EQUAL_STRING("{\"data\":{\"anInt\":-9007199254740993}}", run("{ anInt }"));
+    // The smallest Int (sec 3.5.1)
+    TEST_ASSERT_EQUAL_STRING("{\"data\":{\"anInt\":-2147483648}}", run("{ anInt }"));
     // 1.5 is exact in binary64. Thus its shortest decimal form is "1.5" whatever the formatter.
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"aFloat\":1.5}}", run("{ aFloat }"));
 }
@@ -521,11 +535,74 @@ void test_comments_and_commas_are_ignored(void)
 // unknown field never breaks the shape of the response.
 void test_unresolved_leaf_completes_as_null(void)
 {
-    TEST_ASSERT_EQUAL_STRING("{\"data\":{\"id\":4,\"unknownField\":null}}", run("{ id unknownField }"));
+    TEST_ASSERT_EQUAL_STRING("{\"data\":{\"id\":4,\"unknownField\":null},\"errors\":[{\"message\":\"the field has no "
+                             "value\",\"path\":[\"unknownField\"]}]}",
+                             run("{ id unknownField }"));
     TEST_ASSERT_TRUE(GraphQLV.ok);
 }
 
 // The compile-time bounds are request errors (sec 7.1.2), not truncated results.
+void test_a_value_with_no_form_in_its_type_is_a_field_error(void)
+{
+    static const struct
+    {
+        protocore_gql_value value;
+        const char *text; // EMBED_NULL for a field error
+    } CASE[] = {
+        {{.type = PROTOCORE_GQL_INT, .i = 2147483647LL}, "2147483647"},
+        {{.type = PROTOCORE_GQL_INT, .i = -2147483648LL}, "-2147483648"},
+        {{.type = PROTOCORE_GQL_INT, .i = 2147483648LL}, EMBED_NULL},
+        {{.type = PROTOCORE_GQL_INT, .i = -2147483649LL}, EMBED_NULL},
+        {{.type = PROTOCORE_GQL_FLOAT, .f = 123456789.5}, "123456789.5"},
+        {{.type = PROTOCORE_GQL_FLOAT, .f = 0.1}, "0.1"},
+        {{.type = PROTOCORE_GQL_FLOAT, .f = __builtin_inf()}, EMBED_NULL},
+        {{.type = PROTOCORE_GQL_FLOAT, .f = -__builtin_inf()}, EMBED_NULL},
+        {{.type = PROTOCORE_GQL_FLOAT, .f = __builtin_nan("")}, EMBED_NULL},
+    };
+    GraphQLV.request.document = "{ a { b } }";
+    GraphQLV.request.len = EMBED_SIZEOF("{ a { b } }") - 1u;
+    GraphQLV.request.resolver = given_resolver;
+    GraphQLV.response.out = g_out;
+    GraphQLV.response.cap = EMBED_SIZEOF(g_out);
+    for (embed_word i = 0u; i < EMBED_SIZEOF(CASE) / EMBED_SIZEOF(CASE[0]); i++)
+    {
+        g_given = CASE[i].value;
+        GraphQL.execute(protocore_graphql_span());
+        TEST_ASSERT_TRUE(GraphQLV.ok);
+        if (CASE[i].text == EMBED_NULL)
+        {
+            TEST_ASSERT_EQUAL_STRING("{\"data\":{\"a\":{\"b\":null}},\"errors\":[{\"message\":\"the field has no "
+                                     "value\",\"path\":[\"a\",\"b\"]}]}",
+                                     g_out);
+            continue;
+        }
+        const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = CASE[i].text, .cap = MMGR_CARCER_MAX);
+        TEST_ASSERT_EQUAL_MEMORY(CASE[i].text, g_out + EMBED_SIZEOF("{\"data\":{\"a\":{\"b\":") - 1u, n);
+        TEST_ASSERT_EQUAL_STRING("}}}", g_out + EMBED_SIZEOF("{\"data\":{\"a\":{\"b\":") - 1u + n);
+    }
+}
+
+// Each capacity below the whole answer gives nothing, also where the errors list gets cut.
+void test_an_errors_list_fits_whole_or_not_at_all(void)
+{
+    (void)run("{ x y { z } id }");
+    const embed_word whole = GraphQLV.n;
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"data\":{\"x\":null,\"y\":{\"z\":null},\"id\":4},\"errors\":[{\"message\":\"the field has no "
+        "value\",\"path\":[\"x\"]},{\"message\":\"the field has no value\",\"path\":[\"y\",\"z\"]}]}",
+        g_out);
+    for (embed_word cap = 1u; cap <= whole; cap++)
+    {
+        GraphQLV.response.cap = cap;
+        GraphQL.execute(protocore_graphql_span());
+        TEST_ASSERT_FALSE(GraphQLV.ok);
+        TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_OVERFLOW, GraphQLV.result);
+    }
+    GraphQLV.response.cap = whole + 1u;
+    GraphQL.execute(protocore_graphql_span());
+    TEST_ASSERT_TRUE(GraphQLV.ok);
+}
+
 void test_bounds_are_request_errors(void)
 {
     // PROTOCORE_GQL_MAX_DEPTH levels of nested sets parse; one more does not. The root set is level 1.
@@ -695,7 +772,7 @@ void test_number_values_follow_sec_2_9_1_and_2_9_2(void)
     static const char *const FLOATS[] = {
         "{ probe(count: 1.5) }",     "{ probe(count: -0.25) }",        "{ probe(count: 1e50) }",
         "{ probe(count: 1E+2) }",    "{ probe(count: 6.0221413e23) }", "{ probe(count: 6.123456789e-1) }",
-        "{ probe(count: -1.5e-3) }", "{ probe(count: 1e4000) }",       "{ probe(count: 1e-4000) }",
+        "{ probe(count: -1.5e-3) }", "{ probe(count: 0.0e0) }",        "{ probe(count: 1e-4000) }",
     };
     for (embed_word i = 0; i < EMBED_SIZEOF(FLOATS) / EMBED_SIZEOF(FLOATS[0]); i++)
     {
@@ -703,8 +780,47 @@ void test_number_values_follow_sec_2_9_1_and_2_9_2(void)
         TEST_ASSERT_FALSE_MESSAGE(g_probe.int_ok, FLOATS[i]);
     }
 
-    TEST_ASSERT_FALSE(probe_run("{ probe(count: -) }"));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result);
+    static const struct
+    {
+        const char *doc;
+        embed_i64 value;
+    } INTS[] = {{"{ probe(count: 2147483647) }", 2147483647}, {"{ probe(count: -2147483648) }", -2147483647LL - 1}};
+    for (embed_word i = 0; i < EMBED_SIZEOF(INTS) / EMBED_SIZEOF(INTS[0]); i++)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(probe_run(INTS[i].doc), INTS[i].doc);
+        TEST_ASSERT_EQUAL_INT64(INTS[i].value, g_probe.i);
+    }
+
+    // A number has no leading zero, no part with no digit, and no letter or point behind it. An Int has 32 bits
+    // (sec 3.5.1), and a Float is finite (sec 3.5.2).
+    static const char *const REFUSED[] = {
+        "{ probe(count: -) }",
+        "{ probe(count: 01) }",
+        "{ probe(count: -00) }",
+        "{ probe(count: 1.) }",
+        "{ probe(count: .5) }",
+        "{ probe(count: 1.e3) }",
+        "{ probe(count: 1e) }",
+        "{ probe(count: 1e+) }",
+        "{ probe(count: 0x12) }",
+        "{ probe(count: 123L) }",
+        "{ probe(count: 1.23.4) }",
+        "{ probe(count: 1.5f) }",
+        "{ probe(count: 2147483648) }",
+        "{ probe(count: -2147483649) }",
+        "{ probe(count: 99999999999999999999) }",
+        "{ probe(count: 1e4000) }",
+        "{ probe(count: 7",
+        "{ probe(count: 1.5",
+        "{ probe(count: 1e",
+        "{ probe(count: 1.",
+        "{ probe(count: -",
+    };
+    for (embed_word i = 0; i < EMBED_SIZEOF(REFUSED) / EMBED_SIZEOF(REFUSED[0]); i++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(probe_run(REFUSED[i]), REFUSED[i]);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result, REFUSED[i]);
+    }
 }
 
 // Sec 2.9.3: a BooleanValue is the keyword true or false. Sec 2.9.5: a NullValue is the keyword null, and it is not a

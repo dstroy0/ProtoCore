@@ -53,12 +53,12 @@ static bool resolver(const char *path, const protocore_gql_args *args, protocore
         out->s = b;
         return true;
     }
-    return false; // -> null
+    return false; // -> null, and an entry in "errors"
 }
 ```
 
 A field with a sub-selection (such as `net`) is an object. The engine builds it, and calls the resolver for
-each child in turn. A resolver that returns false gives `null`.
+each child in turn. A resolver that returns false gives `null`, and an entry in `errors` with the path of the field.
 
 **One call runs a query.** The engine reads the body, walks the selection set, and writes the response
 envelope:
@@ -178,7 +178,7 @@ static bool resolver(const char *path, const protocore_gql_args *args, protocore
         out->s = b;
         return true;
     }
-    return false; // -> null
+    return false; // -> null, and an entry in "errors"
 }
 
 void setup()
