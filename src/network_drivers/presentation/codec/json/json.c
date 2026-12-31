@@ -861,7 +861,8 @@ void protocore_json_get_ceiling(const embed_u8 *work)
     }
     const embed_bool negative = (embed_bool)(value.at[0] == '-');
     value.at += negative ? 1 : 0;
-    const JsonDigits digits = json_digits(&value);
+    JsonDigits digits = json_digits(&value);
+    digits.places += (embed_i64)JsonV.get_ceiling_args.decimals; // explicit cast: a count below 256
     const embed_word count = digits.whole_count + digits.fraction_count;
     // Explicit cast: a count of places that is not below 0
     const embed_u64 places = digits.places > 0 ? (embed_u64)digits.places : 0u;

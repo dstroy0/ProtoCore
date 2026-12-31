@@ -469,7 +469,7 @@ void test_measurement_response_edges(void)
 // and 4.4.8.4 print the responses below.
 void test_spec_data_responses(void)
 {
-    float v[8];
+    Sdi12Value v[8];
     embed_word n = 0;
 
     // 4.4.8.2 / 4.4.8.4 a: one value
@@ -481,7 +481,8 @@ void test_spec_data_responses(void)
     Sdi12.parse_values(sdi12_work);
     TEST_ASSERT_TRUE(Sdi12V.ok);
     TEST_ASSERT_EQUAL_size_t(1, n);
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 3.14f, v[0]);
+    TEST_ASSERT_EQUAL_INT32(314, v[0].digits);
+    TEST_ASSERT_EQUAL_UINT8(2, v[0].decimals);
 
     // 4.4.8.4 b: three values
     Sdi12V.parse_values_args.resp = "0+3.14+2.718+1.414\r\n";
@@ -492,9 +493,12 @@ void test_spec_data_responses(void)
     Sdi12.parse_values(sdi12_work);
     TEST_ASSERT_TRUE(Sdi12V.ok);
     TEST_ASSERT_EQUAL_size_t(3, n);
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 3.14f, v[0]);
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 2.718f, v[1]);
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.414f, v[2]);
+    TEST_ASSERT_EQUAL_INT32(314, v[0].digits);
+    TEST_ASSERT_EQUAL_UINT8(2, v[0].decimals);
+    TEST_ASSERT_EQUAL_INT32(2718, v[1].digits);
+    TEST_ASSERT_EQUAL_UINT8(3, v[1].decimals);
+    TEST_ASSERT_EQUAL_INT32(1414, v[2].digits);
+    TEST_ASSERT_EQUAL_UINT8(3, v[2].decimals);
 
     // 4.4.8.4 c, first group: six values
     const char *six = "0+1.11+2.22+3.33+4.44+5.55+6.66\r\n";
@@ -506,8 +510,10 @@ void test_spec_data_responses(void)
     Sdi12.parse_values(sdi12_work);
     TEST_ASSERT_TRUE(Sdi12V.ok);
     TEST_ASSERT_EQUAL_size_t(6, n);
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.11f, v[0]);
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 6.66f, v[5]);
+    TEST_ASSERT_EQUAL_INT32(111, v[0].digits);
+    TEST_ASSERT_EQUAL_UINT8(2, v[0].decimals);
+    TEST_ASSERT_EQUAL_INT32(666, v[5].digits);
+    TEST_ASSERT_EQUAL_UINT8(2, v[5].decimals);
 
     // a negative value, since Table 11's polarity sign is either + or -
     Sdi12V.parse_values_args.resp = "0+3.14-2.5+0.001\r\n";
@@ -518,16 +524,19 @@ void test_spec_data_responses(void)
     Sdi12.parse_values(sdi12_work);
     TEST_ASSERT_TRUE(Sdi12V.ok);
     TEST_ASSERT_EQUAL_size_t(3, n);
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 3.14f, v[0]);
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, -2.5f, v[1]);
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.001f, v[2]);
+    TEST_ASSERT_EQUAL_INT32(314, v[0].digits);
+    TEST_ASSERT_EQUAL_UINT8(2, v[0].decimals);
+    TEST_ASSERT_EQUAL_INT32(-25, v[1].digits);
+    TEST_ASSERT_EQUAL_UINT8(1, v[1].decimals);
+    TEST_ASSERT_EQUAL_INT32(1, v[2].digits);
+    TEST_ASSERT_EQUAL_UINT8(3, v[2].decimals);
 }
 
 // The CRC octets sit between the last value and the <CR><LF>, and they never begin with a sign. Thus
 // the splitter walks past them instead of decoding one as a value.
 void test_values_ignore_the_appended_crc(void)
 {
-    float v[8];
+    Sdi12Value v[8];
     embed_word n = 0;
     const char *resp = "0+3.14+2.718+1.414Ipz\r\n"; // section 4.4.12.3 b
     Sdi12V.parse_values_args.resp = resp;
@@ -538,13 +547,47 @@ void test_values_ignore_the_appended_crc(void)
     Sdi12.parse_values(sdi12_work);
     TEST_ASSERT_TRUE(Sdi12V.ok);
     TEST_ASSERT_EQUAL_size_t(3, n);
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.414f, v[2]);
+    TEST_ASSERT_EQUAL_INT32(1414, v[2].digits);
+    TEST_ASSERT_EQUAL_UINT8(3, v[2].decimals);
+}
+
+// Each value of 9 digits is exact. A longer one, or a second point, gives no wrong value.
+void test_a_value_keeps_each_digit(void)
+{
+    Sdi12Value v[8];
+    embed_word n = 0;
+    Sdi12V.parse_values_args.resp = "0-999999999+0.00000001+7.\r\n";
+    Sdi12V.parse_values_args.len = 26;
+    Sdi12V.parse_values_args.out = v;
+    Sdi12V.parse_values_args.max = 8;
+    Sdi12V.parse_values_args.n = &n;
+    Sdi12.parse_values(sdi12_work);
+    TEST_ASSERT_TRUE(Sdi12V.ok);
+    TEST_ASSERT_EQUAL_size_t(3, n);
+    TEST_ASSERT_EQUAL_INT32(-999999999, v[0].digits);
+    TEST_ASSERT_EQUAL_UINT8(0, v[0].decimals);
+    TEST_ASSERT_EQUAL_INT32(1, v[1].digits);
+    TEST_ASSERT_EQUAL_UINT8(8, v[1].decimals);
+    TEST_ASSERT_EQUAL_INT32(7, v[2].digits);
+    TEST_ASSERT_EQUAL_UINT8(0, v[2].decimals);
+
+    Sdi12V.parse_values_args.resp = "0+1.2.3\r\n";
+    Sdi12V.parse_values_args.len = 9;
+    Sdi12.parse_values(sdi12_work);
+    TEST_ASSERT_TRUE(Sdi12V.ok);
+    TEST_ASSERT_EQUAL_size_t(1, n);
+    TEST_ASSERT_EQUAL_INT32(12, v[0].digits);
+
+    Sdi12V.parse_values_args.resp = "0+1234567890\r\n";
+    Sdi12V.parse_values_args.len = 14;
+    Sdi12.parse_values(sdi12_work);
+    TEST_ASSERT_FALSE(Sdi12V.ok);
 }
 
 // The parse never overruns the array of the caller, and the response needs no terminator.
 void test_values_are_bounded(void)
 {
-    float v[8];
+    Sdi12Value v[8];
     embed_word n = 0;
     Sdi12V.parse_values_args.resp = "0+1+2+3\r\n";
     Sdi12V.parse_values_args.len = 9;
@@ -554,10 +597,12 @@ void test_values_are_bounded(void)
     Sdi12.parse_values(sdi12_work);
     TEST_ASSERT_TRUE(Sdi12V.ok);
     TEST_ASSERT_EQUAL_size_t(2, n);
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.0f, v[0]);
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 2.0f, v[1]);
+    TEST_ASSERT_EQUAL_INT32(1, v[0].digits);
+    TEST_ASSERT_EQUAL_UINT8(0, v[0].decimals);
+    TEST_ASSERT_EQUAL_INT32(2, v[1].digits);
+    TEST_ASSERT_EQUAL_UINT8(0, v[1].decimals);
 
-    Sdi12V.parse_values_args.resp = "0+1.5";
+    Sdi12V.parse_values_args.resp = "0+1.57"; // the length ends the value, and the 7 is behind it
     Sdi12V.parse_values_args.len = 5;
     Sdi12V.parse_values_args.out = v;
     Sdi12V.parse_values_args.max = 8;
@@ -606,7 +651,8 @@ void test_values_are_bounded(void)
     Sdi12.parse_values(sdi12_work);
     TEST_ASSERT_TRUE(Sdi12V.ok);
     TEST_ASSERT_EQUAL_size_t(1, n);
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 2.5f, v[0]);
+    TEST_ASSERT_EQUAL_INT32(25, v[0].digits);
+    TEST_ASSERT_EQUAL_UINT8(1, v[0].decimals);
 
     // A plus sign with no digits is not a value either. A bare LF also ends the values.
     Sdi12V.parse_values_args.resp = "0+X+2.5\n+9";
@@ -614,7 +660,8 @@ void test_values_are_bounded(void)
     Sdi12.parse_values(sdi12_work);
     TEST_ASSERT_TRUE(Sdi12V.ok);
     TEST_ASSERT_EQUAL_size_t(1, n);
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 2.5f, v[0]);
+    TEST_ASSERT_EQUAL_INT32(25, v[0].digits);
+    TEST_ASSERT_EQUAL_UINT8(1, v[0].decimals);
 
     // A measure response with no CR LF ends at its length.
     embed_u8 count = 0u;

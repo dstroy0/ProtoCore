@@ -38,7 +38,7 @@ typedef struct
 {
     const protocore_widget *widgets;
     embed_u8 count;
-    float values[PROTOCORE_DASHBOARD_MAX_WIDGETS];
+    embed_i64 values[PROTOCORE_DASHBOARD_MAX_WIDGETS]; // in thousandths
     protocore_control_cb control_cb;
     // True after begin() registers the routes. A route handler cannot run before that, because begin() registers it.
     // The application calls publish() on its own schedule. Thus a publish can come first.
@@ -136,7 +136,6 @@ void protocore_dashboard_configure(embed_u8 *work)
     {
         DASHBOARD_CTX(work)->count = PROTOCORE_DASHBOARD_MAX_WIDGETS;
     }
-    // The IEEE 754 encoding of +0.0 has all bits zero. Thus a zero fill sets each reading to 0.0f.
     EMBED_CALL(memor.set, MemoriaCfg, .dst = DASHBOARD_CTX(work)->values, .val = 0u,
                .bytes = EMBED_SIZEOF(DASHBOARD_CTX(work)->values));
 }
@@ -144,7 +143,7 @@ void protocore_dashboard_configure(embed_u8 *work)
 void protocore_dashboard_set(embed_u8 *work)
 {
     const char *key = DashboardV.set_args.key;
-    float value = DashboardV.set_args.value;
+    const embed_i64 value = DashboardV.set_args.value_milli;
 
     if (!key || !DASHBOARD_CTX(work)->widgets)
     {
@@ -170,6 +169,23 @@ void protocore_dashboard_set(embed_u8 *work)
 // items. The item index selects it, and !!i is 0 or 1. Thus the separator comes from a table, with no branch.
 static const char *const PROTOCORE_JSON_SEP[2] = {"", ","};
 
+// A number in thousandths goes out as its sign, its whole part and 3 decimals (RFC 8259 sec 6).
+#define DASH_MILLI                                                                                                     \
+    MMGR_STR, MMGR_U64, {MMGR_FK_LIT, 0, 1, "."},                                                                      \
+    {                                                                                                                  \
+        MMGR_FK_DEC, 3, 0, EMBED_NULL                                                                                  \
+    }
+// The three values of DASH_MILLI. Explicit cast: the part is below 1000.
+#define DASH_VMILLI(value_)                                                                                            \
+    MMGR_VSTR((value_) < 0 ? "-" : ""), MMGR_VU64(magnitude(value_) / 1000u),                                          \
+        MMGR_VDEC((embed_u32)(magnitude(value_) % 1000u))
+
+static embed_u64 magnitude(embed_i64 value)
+{
+    // Explicit casts: the difference from 0 in 64 unsigned bits is the magnitude, also of the smallest value
+    return value < 0 ? 0u - (embed_u64)value : (embed_u64)value;
+}
+
 static const mmgr_field DASH_ARRAY_OPEN[] = {{MMGR_FK_LIT, 0, 1, "["}, MMGR_END};
 static const mmgr_field DASH_ARRAY_CLOSE[] = {{MMGR_FK_LIT, 0, 1, "]"}, MMGR_END};
 static const mmgr_field DASH_WIDGET[] = {
@@ -181,22 +197,22 @@ static const mmgr_field DASH_WIDGET[] = {
     {MMGR_FK_LIT, 0, 7, ",\"key\":"},   //
     MMGR_JSON,                          //
     {MMGR_FK_LIT, 0, 7, ",\"min\":"},   //
-    {MMGR_FK_G, 0, 0, EMBED_NULL},      // width 0 == 6 significant digits, the %g default
-    {MMGR_FK_LIT, 0, 7, ",\"max\":"},   //
-    {MMGR_FK_G, 0, 0, EMBED_NULL},      //
-    {MMGR_FK_LIT, 0, 8, ",\"unit\":"},  //
-    MMGR_JSON,                          //
-    {MMGR_FK_LIT, 0, 1, "}"},           //
+    DASH_MILLI,
+    {MMGR_FK_LIT, 0, 7, ",\"max\":"}, //
+    DASH_MILLI,
+    {MMGR_FK_LIT, 0, 8, ",\"unit\":"}, //
+    MMGR_JSON,                         //
+    {MMGR_FK_LIT, 0, 1, "}"},          //
     MMGR_END,
 };
 
 static const mmgr_field DASH_OBJECT_OPEN[] = {{MMGR_FK_LIT, 0, 1, "{"}, MMGR_END};
 static const mmgr_field DASH_OBJECT_CLOSE[] = {{MMGR_FK_LIT, 0, 1, "}"}, MMGR_END};
 static const mmgr_field DASH_VALUE[] = {
-    MMGR_STR,                      // "," from the second pair on
-    MMGR_JSON,                     // key
-    {MMGR_FK_LIT, 0, 1, ":"},      //
-    {MMGR_FK_G, 0, 0, EMBED_NULL}, // the reading
+    MMGR_STR,                 // "," from the second pair on
+    MMGR_JSON,                // key
+    {MMGR_FK_LIT, 0, 1, ":"}, //
+    DASH_MILLI,
     MMGR_END,
 };
 
@@ -231,9 +247,9 @@ void protocore_dashboard_layout_json(embed_u8 *work)
         if (EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_WIDGET,
                        .vals = (const mmgr_fval[]){MMGR_VSTR(PROTOCORE_JSON_SEP[!!i]),
                                                    MMGR_VJSON(widget_type_name(w->type)), MMGR_VJSON(w->label),
-                                                   MMGR_VJSON(w->key), MMGR_VG((double)w->min), MMGR_VG((double)w->max),
-                                                   MMGR_VJSON(w->unit)},
-                       .nvals = 7) == 0)
+                                                   MMGR_VJSON(w->key), DASH_VMILLI(w->min_milli),
+                                                   DASH_VMILLI(w->max_milli), MMGR_VJSON(w->unit)},
+                       .nvals = 11) == 0)
         {
             out[0] = '\0';
             DashboardV.value = 0;
@@ -277,8 +293,8 @@ void protocore_dashboard_values_json(embed_u8 *work)
         if (EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_VALUE,
                        .vals = (const mmgr_fval[]){MMGR_VSTR(PROTOCORE_JSON_SEP[!!i]),
                                                    MMGR_VJSON(DASHBOARD_CTX(work)->widgets[i].key),
-                                                   MMGR_VG((double)DASHBOARD_CTX(work)->values[i])},
-                       .nvals = 3) == 0)
+                                                   DASH_VMILLI(DASHBOARD_CTX(work)->values[i])},
+                       .nvals = 5) == 0)
         {
             out[0] = '\0';
             DashboardV.value = 0;
@@ -306,14 +322,14 @@ void protocore_dashboard_on_control(embed_u8 *work)
 }
 
 // A control message is a JSON object with the key of a widget in the member k, and its new value in the member v. The
-// JSON reader takes only the members of that object. The call refuses a key that does not fit, and a value that no
-// float has. The value moves an output of the device. Thus a message with an error gives no value.
+// JSON reader takes only the members of that object. The call refuses a key that does not fit, and a value past the
+// range of the reader. The value moves an output of the device. Thus a message with an error gives no value.
 void protocore_dashboard_parse_control(const embed_u8 *work)
 {
     const char *msg = DashboardV.parse_control_args.msg;
     char *key_out = DashboardV.parse_control_args.key_out;
     const embed_word key_cap = DashboardV.parse_control_args.key_cap;
-    float *value_out = DashboardV.parse_control_args.value_out;
+    embed_i64 *const value_out = DashboardV.parse_control_args.value_out;
 
     DashboardV.ok = EMBED_FALSE;
     if (!msg || !key_out || key_cap == 0 || !value_out)
@@ -321,10 +337,10 @@ void protocore_dashboard_parse_control(const embed_u8 *work)
         return;
     }
     key_out[0] = '\0';
-    double number = 0.0;
-    JsonV.get_double_args = (JsonGetDoubleArgs){.json = msg, .key = "v", .out = &number};
-    Json.get_double(work);
-    if (!JsonV.ok || number > PROTOCORE_FLOAT_MAX || number < -PROTOCORE_FLOAT_MAX)
+    embed_i64 number = 0;
+    JsonV.get_ceiling_args = (JsonGetCeilingArgs){.json = msg, .key = "v", .out = &number, .decimals = 3u};
+    Json.get_ceiling(work);
+    if (!JsonV.ok)
     {
         return;
     }
@@ -335,8 +351,7 @@ void protocore_dashboard_parse_control(const embed_u8 *work)
         key_out[0] = '\0';
         return;
     }
-    // Explicit cast rounds a number in the range of a float to the nearest float
-    *value_out = (float)number;
+    *value_out = number;
     DashboardV.ok = EMBED_TRUE;
 }
 
@@ -353,7 +368,7 @@ void protocore_dashboard_dispatch_control(embed_u8 *work)
     {
         return;
     }
-    float value = 0.0f;
+    embed_i64 value = 0;
     DashboardV.parse_control_args.msg = msg;
     DashboardV.parse_control_args.key_out = key;
     DashboardV.parse_control_args.key_cap = DASHBOARD_CONTROL_KEY_LEN;

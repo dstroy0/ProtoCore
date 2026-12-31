@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -118,7 +118,7 @@ typedef struct
 {
     PackMlState state_current;         ///< Status.StateCurrent
     PackMlMode unit_mode_current;      ///< Status.UnitModeCurrent
-    float mach_speed_actual;           ///< Status.MachSpeedActual
+    embed_u32 mach_speed_milli;        ///< Status.MachSpeedActual, in 1/1000 of a unit per minute
     embed_u32 state_current_ms;        ///< time in the current state (ms), Admin.StateCurrentTime
     embed_u32 acc_time_since_reset_ms; ///< Admin.AccTimeSinceReset
     embed_u32 prod_processed;          ///< Admin.ProdProcessedCount
@@ -154,8 +154,9 @@ embed_bool protocore_packml_svc_complete_run(void);
 /** @brief Request a unit-mode change. Permitted only in a stable state with no production (Stopped/Idle/Aborted). */
 embed_bool protocore_packml_svc_set_mode(PackMlMode mode);
 
-/** @brief Set the commanded machine speed (Command.MachSpeed); reflected as MachSpeedActual while in Execute. */
-void protocore_packml_svc_set_speed(float mach_speed);
+/** @brief Set the commanded machine speed (Command.MachSpeed), in 1/1000 of a unit per minute. MachSpeedActual has this
+ * value during Execute. */
+void protocore_packml_svc_set_speed(embed_u32 speed_milli);
 
 /** @brief Current state. */
 PackMlState protocore_packml_svc_state(void);

@@ -8,6 +8,15 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## The SDI-12 value parse reads past a response with no NUL
+
+- **Status:** FIXED 2026-12-31. The code shows it. No report from a device names it.
+- **What happens:** a value at the end of a response continued into the bytes behind it, until one that is no digit.
+  A value also went through a `float`, which does not hold each value of 9 digits.
+- **Root cause:** the number reader got the text with no length.
+- **Fix:** the parse stops at the length. It gives each digit as a whole number, with the count of the digits behind the point.
+  `native_sdi12` covers this.
+
 ## An HTTP/3 client that sends no key share gets an alert
 
 - **Status:** FIXED 2026-12-31. The audit of the TLS code against the text of RFC 8446 found it. No report from a device

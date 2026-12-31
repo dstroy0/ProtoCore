@@ -253,12 +253,13 @@ typedef struct
     double *out;
 } JsonGetDoubleArgs;
 
-/** @brief What get_ceiling takes: json, key, out. */
+/** @brief What get_ceiling takes: json, key, out, decimals. With 3 decimals, the result is in thousandths. */
 typedef struct
 {
     const char *json;
     const char *key;
     embed_i64 *out;
+    embed_u8 decimals;
 } JsonGetCeilingArgs;
 
 /** @brief What lacks takes: json, key. */
@@ -326,7 +327,7 @@ typedef struct
  * @var JsonVars::get_double_args
  *                                 what get_double takes: json, key, out
  * @var JsonVars::get_ceiling_args
- *                                  what get_ceiling takes: json, key, out
+ *                                  what get_ceiling takes: json, key, out, decimals
  * @var JsonVars::lacks_args
  *                            what lacks takes: json, key
  * @var JsonVars::ok
@@ -377,7 +378,7 @@ typedef struct
  *                          a top-level member that is a JSON number
  * @var JsonNs::get_ceiling
  *                           the smallest integer that is not below a top-level member that is a JSON number. It
- *                           comes from the digits, with no rounding. The call refuses a number past 9 * 10^18
+ *                           comes from the digits, with no float between. The call refuses a result past 9 * 10^18
  * @var JsonNs::lacks
  *                     true when the document is a whole object that does not have the member. A get that fails and a
  *                     lacks that fails name a member that is there with another value, or a text that is no JSON

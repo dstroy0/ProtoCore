@@ -1,17 +1,12 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
-// On-device CCOUNT microbenchmark for the dashboard widget-table JSON serializers
-// (server/web/dashboard core): protocore_dashboard_set() (the per-sample hot path that feeds
-// telemetry into the widget table), the layout/values JSON serializers that back the
-// page's initial fetch and each SSE publish, and the inbound control-message parser +
-// dispatcher (WebSocket control messages from the page). All pure - no heap, no server,
-// no SSE/WebSocket transport - so every call here exercises the real production code
-// path. Worked example for performance_benching/device/<service>/: a pure protocol codec with no
-// hardware involved (contrast with performance_benching/device/ads1115, a peripheral driver where the
-// bus transaction itself is stubbed). protocore_dashboard_begin()/protocore_dashboard_publish()
-// (server/SSE wiring in dashboard_routes.cpp) are deliberately out of scope, same split
-// test_matrix.json draws for the host test suite: never called here.
+// On-device CCOUNT microbenchmark for the dashboard core (server/web/dashboard). It measures the call that puts a
+// sample into the widget table, and the two JSON serializers behind the page and each SSE publish. It also measures the
+// parser and the dispatcher of the control messages.
+//
+// These calls use neither the heap nor the server. Thus each one runs the production code path. The routes and the
+// publish of the server have no place here, and test_matrix.json draws the same line for the host tests.
 //
 // Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
 //
@@ -26,13 +21,12 @@
 
 // Two widgets (a scaled gauge + a plain value), the same shape as test/test_dashboard/test_dashboard.cpp.
 static const protocore_widget kWidgets[] = {
-    {PROTOCORE_WIDGET_GAUGE, "Temp", "temp", 0, 100, "C"},
+    {PROTOCORE_WIDGET_GAUGE, "Temp", "temp", 0, 100000, "C"},
     {PROTOCORE_WIDGET_VALUE, "Count", "count", 0, 0, ""},
 };
 
-// Satisfies protocore_dashboard_on_control()'s callback requirement; dispatch never touches
-// hardware. Thus a no-op is exactly what the host test uses too.
-static void noop_control_cb(const char *, float)
+// The callback that protocore_dashboard_on_control() needs. A dispatch uses no hardware. Thus it does nothing.
+static void noop_control_cb(const char *, embed_i64)
 {
 }
 
@@ -44,17 +38,17 @@ void dbench_run(void)
     DashboardV.on_control_args.cb = noop_control_cb;
     Dashboard.on_control(protocore_dashboard_span());
     DashboardV.set_args.key = "temp";
-    DashboardV.set_args.value = 23.5f;
+    DashboardV.set_args.value_milli = 23500;
     Dashboard.set(protocore_dashboard_span());
     DashboardV.set_args.key = "count";
-    DashboardV.set_args.value = 7.0f;
+    DashboardV.set_args.value_milli = 7000;
     Dashboard.set(protocore_dashboard_span());
 
     static char layout_buf[512];
     static char values_buf[256];
     static char key_out[32];
     static const char kControlMsg[] = "{\"k\":\"temp\",\"v\":3.5}";
-    float parsed_value = 0.0f;
+    embed_i64 parsed_value = 0;
     // The bytes of the module, taken once. Every entry below gets them.
     embed_u8 *w = protocore_dashboard_span();
 
@@ -67,7 +61,7 @@ void dbench_run(void)
         // The bench sets the arguments outside the timed expression and calls the entry inside it. Thus the time is the
         // time of one call, and not of the work before it.
         DashboardV.set_args.key = "temp";
-        DashboardV.set_args.value = 23.5f;
+        DashboardV.set_args.value_milli = 23500;
         DBENCH_OP("Dashboard.set", 100000, (Dashboard.set(w), sinkb = DashboardV.ok));
         DashboardV.layout_json_args.out = layout_buf;
         DashboardV.layout_json_args.cap = EMBED_SIZEOF(layout_buf);

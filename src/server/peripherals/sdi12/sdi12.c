@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -308,7 +308,7 @@ void protocore_sdi12_parse_measure(const embed_u8 *work)
     {
         *ready_sec = (embed_u16)((resp[1] - '0') * 100 + (resp[2] - '0') * 10 + (resp[3] - '0'));
     }
-    // The value count is the remaining digits (1 digit for aM!, 2 for aC!).
+    // The other digits give the value count (1 digit for aM!, 2 for aC!).
     embed_u16 count = 0;
     for (embed_word i = 4; i < len && EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = resp, .at = i); i++)
     {
@@ -321,12 +321,42 @@ void protocore_sdi12_parse_measure(const embed_u8 *work)
     Sdi12V.ok = EMBED_TRUE;
 }
 
+// Read the value at @p text, whose first octet is its sign. The result is the count of its octets, and @p digits is the
+// count of its digits. The number is right for PROTOCORE_SDI12_VALUE_DIGITS digits at most.
+static embed_word value_read(const char *text, embed_word len, Sdi12Value *out, embed_word *digits)
+{
+    embed_word at = 1u;
+    embed_i32 number = 0;
+    embed_u8 decimals = 0u;
+    embed_bool point = EMBED_FALSE;
+    for (; at < len; at++)
+    {
+        if (text[at] == '.' && !point)
+        {
+            point = EMBED_TRUE;
+            continue;
+        }
+        if (!EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = text, .at = at))
+        {
+            break;
+        }
+        *digits += 1u;
+        if (*digits <= PROTOCORE_SDI12_VALUE_DIGITS)
+        {
+            number = number * 10 + (text[at] - '0');
+            decimals = (embed_u8)(decimals + (point ? 1u : 0u)); // explicit cast: PROTOCORE_SDI12_VALUE_DIGITS at most
+        }
+    }
+    *out = (Sdi12Value){.digits = text[0] == '-' ? -number : number, .decimals = decimals};
+    return at;
+}
+
 void protocore_sdi12_parse_values(const embed_u8 *work)
 {
     (void)work;
     const char *resp = Sdi12V.parse_values_args.resp;
     embed_word len = Sdi12V.parse_values_args.len;
-    float *out = Sdi12V.parse_values_args.out;
+    Sdi12Value *out = Sdi12V.parse_values_args.out;
     embed_word max = Sdi12V.parse_values_args.max;
     embed_word *n = Sdi12V.parse_values_args.n;
 
@@ -346,22 +376,19 @@ void protocore_sdi12_parse_values(const embed_u8 *work)
         }
         if (c == '+' || c == '-')
         {
-            const char *start = resp + i;
-            const char *end = start;
-            // cellul.to_float handles a leading '-'; for '+' parse the magnitude after the sign.
-            float v = (c == '+') ? EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = start + 1, .end = &end)
-                                 : EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = start, .end = &end);
-            if (end == start || (c == '+' && end == start + 1)) // no digits consumed
+            embed_word digits = 0u;
+            const embed_word used = value_read(resp + i, len - i, &out[cnt], &digits);
+            if (digits > PROTOCORE_SDI12_VALUE_DIGITS)
             {
-                i++;
-                continue;
+                Sdi12V.ok = EMBED_FALSE;
+                return;
             }
-            out[cnt++] = v;
-            i = (embed_word)(end - resp);
+            cnt += digits != 0u ? 1u : 0u; // a sign with no digit is no value
+            i += used;
         }
         else
         {
-            i++; // CRC octets / separators are skipped (they never begin with +/-)
+            i++; // step over the octets of the CRC: none of them is a sign
         }
     }
     *n = cnt;
@@ -429,7 +456,7 @@ void protocore_sdi12_check_crc(const embed_u8 *work)
         Sdi12V.ok = EMBED_FALSE;
         return;
     }
-    // Trim a trailing <CR><LF> if present.
+    // Take the <CR><LF> off the end, if there is one.
     while (len > 0 && (resp[len - 1] == '\n' || resp[len - 1] == '\r'))
     {
         len--;
@@ -441,8 +468,7 @@ void protocore_sdi12_check_crc(const embed_u8 *work)
     }
     embed_word data_len = len - SDI12_CRC_CHARS;
     char enc[SDI12_CRC_CHARS];
-    // The checksum is captured before the encode runs: both report through the one namespace. Thus
-    // nesting them would have the encode read its own outcome.
+    // Both calls report through the one namespace. Thus the checksum goes to a local before the encode runs.
     Sdi12V.crc16_args.data = (const embed_u8 *)resp;
     Sdi12V.crc16_args.len = data_len;
     protocore_sdi12_crc16(work);

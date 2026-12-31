@@ -14,11 +14,11 @@ the label, the data key, the min, the max and the unit:
 
 ```cpp
 static const protocore_widget WIDGETS[] = {
-    {protocore_widget_type::PROTOCORE_WIDGET_GAUGE,  "Free heap",  "heap",   0, 320000, "B"},
+    {protocore_widget_type::PROTOCORE_WIDGET_GAUGE,  "Free heap",  "heap",   0, 320000000, "B"},
     {protocore_widget_type::PROTOCORE_WIDGET_VALUE,  "Uptime",     "uptime", 0, 0,      "s"},
-    {protocore_widget_type::PROTOCORE_WIDGET_CHART,  "WiFi RSSI",  "rssi",  -100, 0,    "dBm"},
-    {protocore_widget_type::PROTOCORE_WIDGET_TOGGLE, "Onboard LED","led",    0, 1,      ""},
-    {protocore_widget_type::PROTOCORE_WIDGET_SLIDER, "Brightness", "bright", 0, 255,    ""},
+    {protocore_widget_type::PROTOCORE_WIDGET_CHART,  "WiFi RSSI",  "rssi",  -100000, 0, "dBm"},
+    {protocore_widget_type::PROTOCORE_WIDGET_TOGGLE, "Onboard LED","led",    0, 1000,   ""},
+    {protocore_widget_type::PROTOCORE_WIDGET_SLIDER, "Brightness", "bright", 0, 255000, ""},
     {protocore_widget_type::PROTOCORE_WIDGET_BUTTON, "Identify",   "ident",  0, 0,      ""},
 };
 ```
@@ -27,16 +27,16 @@ static const protocore_widget WIDGETS[] = {
 the browser moves a control:
 
 ```cpp
-static void on_control(const char *key, float value)
+static void on_control(const char *key, embed_i64 value_milli)
 {
-    Serial.printf("control %s = %.1f\n", key, (double)value);
+    Serial.printf("control %s = %ld / 1000\n", key, (long)value_milli);
     if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (key), .cap = MMGR_CARCER_MAX, .other = ("led"), .ci = EMBED_FALSE)) == 0)
     {
-        digitalWrite(LED_PIN, value >= 0.5f ? HIGH : LOW);
+        digitalWrite(LED_PIN, value_milli >= 500 ? HIGH : LOW);
     }
     else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (key), .cap = MMGR_CARCER_MAX, .other = ("bright"), .ci = EMBED_FALSE)) == 0)
     {
-        analogWrite(LED_PIN, (int)value);
+        analogWrite(LED_PIN, (int)(value_milli / 1000));
     }
     // "ident" is momentary - just log it above.
 }
@@ -54,13 +54,13 @@ frame to each connected browser over SSE:
 
 ```cpp
 DashboardV.set_args.key = "heap";
-DashboardV.set_args.value = (float)ESP.getFreeHeap();
+DashboardV.set_args.value_milli = (embed_i64)ESP.getFreeHeap() * 1000;
 Dashboard.set(protocore_dashboard_span());
 DashboardV.set_args.key = "uptime";
-DashboardV.set_args.value = (float)(now / 1000);
+DashboardV.set_args.value_milli = now;
 Dashboard.set(protocore_dashboard_span());
 DashboardV.set_args.key = "rssi";
-DashboardV.set_args.value = (float)protocore_physical_rssi();
+DashboardV.set_args.value_milli = protocore_physical_rssi() * 1000;
 Dashboard.set(protocore_dashboard_span());
 Dashboard.publish(protocore_dashboard_span());
 ```
@@ -92,7 +92,7 @@ The complete sketch ([`Dashboard.ino`](Dashboard.ino)), the same as the file:
  * Declares a fixed compile-time widget table and serves it at /dashboard. Display
  * widgets (gauge / value / chart) update live over SSE; control widgets (toggle /
  * slider / button) send values back to the device over WebSocket, delivered to a
- * control callback. The sketch feeds readings with protocore_dashboard_set(key, value)
+ * control callback. The sketch feeds readings with protocore_dashboard_set(key, value_milli)
  * and pushes a frame with protocore_dashboard_publish().
  *
  * NOTE: enable the dashboard for the whole build (a .ino #define does not reach
@@ -124,27 +124,27 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 static const int LED_PIN = 2; // onboard LED on many ESP32 dev boards
 
 // Compile-time widget table - the dashboard's deterministic source of truth.
-// Display widgets are fed over SSE; control widgets send values back over WS.
+// Display widgets are fed over SSE; control widgets send values back over WS. Each value is in thousandths.
 static const protocore_widget WIDGETS[] = {
-    {protocore_widget_type::PROTOCORE_WIDGET_GAUGE, "Free heap", "heap", 0, 320000, "B"},
+    {protocore_widget_type::PROTOCORE_WIDGET_GAUGE, "Free heap", "heap", 0, 320000000, "B"},
     {protocore_widget_type::PROTOCORE_WIDGET_VALUE, "Uptime", "uptime", 0, 0, "s"},
-    {protocore_widget_type::PROTOCORE_WIDGET_CHART, "WiFi RSSI", "rssi", -100, 0, "dBm"},
-    {protocore_widget_type::PROTOCORE_WIDGET_TOGGLE, "Onboard LED", "led", 0, 1, ""},
-    {protocore_widget_type::PROTOCORE_WIDGET_SLIDER, "Brightness", "bright", 0, 255, ""},
+    {protocore_widget_type::PROTOCORE_WIDGET_CHART, "WiFi RSSI", "rssi", -100000, 0, "dBm"},
+    {protocore_widget_type::PROTOCORE_WIDGET_TOGGLE, "Onboard LED", "led", 0, 1000, ""},
+    {protocore_widget_type::PROTOCORE_WIDGET_SLIDER, "Brightness", "bright", 0, 255000, ""},
     {protocore_widget_type::PROTOCORE_WIDGET_BUTTON, "Identify", "ident", 0, 0, ""},
 };
 
 // Invoked when a control widget sends a value from the browser.
-static void on_control(const char *key, float value)
+static void on_control(const char *key, embed_i64 value_milli)
 {
-    Serial.printf("control %s = %.1f\n", key, (double)value);
+    Serial.printf("control %s = %ld / 1000\n", key, (long)value_milli);
     if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (key), .cap = MMGR_CARCER_MAX, .other = ("led"), .ci = EMBED_FALSE)) == 0)
     {
-        digitalWrite(LED_PIN, value >= 0.5f ? HIGH : LOW);
+        digitalWrite(LED_PIN, value_milli >= 500 ? HIGH : LOW);
     }
     else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (key), .cap = MMGR_CARCER_MAX, .other = ("bright"), .ci = EMBED_FALSE)) == 0)
     {
-        analogWrite(LED_PIN, (int)value);
+        analogWrite(LED_PIN, (int)(value_milli / 1000));
     }
     // "ident" is momentary - just log it above.
 }
@@ -185,13 +185,13 @@ void loop()
     {
         last_ms = now;
         DashboardV.set_args.key = "heap";
-        DashboardV.set_args.value = (float)ESP.getFreeHeap();
+        DashboardV.set_args.value_milli = (embed_i64)ESP.getFreeHeap() * 1000;
         Dashboard.set(protocore_dashboard_span());
         DashboardV.set_args.key = "uptime";
-        DashboardV.set_args.value = (float)(now / 1000);
+        DashboardV.set_args.value_milli = now;
         Dashboard.set(protocore_dashboard_span());
         DashboardV.set_args.key = "rssi";
-        DashboardV.set_args.value = (float)protocore_physical_rssi();
+        DashboardV.set_args.value_milli = protocore_physical_rssi() * 1000;
         Dashboard.set(protocore_dashboard_span());
         Dashboard.publish(protocore_dashboard_span());
     }

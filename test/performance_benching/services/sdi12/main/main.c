@@ -1,10 +1,10 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
-// On-device CCOUNT microbenchmark for the SDI-12 sensor-bus codec (server/peripherals/sdi12): the command
-// builders, the measurement-response parser, the data-value parser, and the SDI-12 CRC-16. All
-// pure ASCII/codec logic - the 1200-baud UART line handling is real-hardware and out of scope; only
-// the deterministic per-message CPU path is benched.
+// On-device CCOUNT microbenchmark for the SDI-12 sensor-bus codec (server/peripherals/sdi12). It measures the command
+// builders, the parser of the measurement response, the parser of the data values, and the SDI-12 CRC-16.
+//
+// These calls work on ASCII text alone. The 1200-baud line needs real hardware, and it has no place here.
 //
 // Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
 //
@@ -28,8 +28,8 @@ void dbench_run(void)
         DBENCH_BANNER("sdi12");
         volatile embed_word sink = 0;
         static char buf[32];
-        // Every entry call stays inside DBENCH_OP so the timed loop measures the codec, not the
-        // read that follows it. The args do not vary across iterations. Thus they are staged once.
+        // Each entry call stays inside DBENCH_OP. Thus the timed loop measures the codec alone. The operands are the
+        // same in each turn, and the code sets them once.
         Sdi12V.build_measure_args.buf = buf;
         Sdi12V.build_measure_args.cap = EMBED_SIZEOF(buf);
         Sdi12V.build_measure_args.addr = '3';
@@ -44,7 +44,7 @@ void dbench_run(void)
         Sdi12V.parse_measure_args.ready_sec = &ready;
         Sdi12V.parse_measure_args.num_values = &nval;
         DBENCH_OP("Sdi12.parse_measure", 200000, (Sdi12.parse_measure(sdi12_work), sink += Sdi12V.ok));
-        float vals[8];
+        Sdi12Value vals[8];
         embed_word n;
         Sdi12V.parse_values_args.resp = values_resp;
         Sdi12V.parse_values_args.len = EMBED_SIZEOF(values_resp) - 1;

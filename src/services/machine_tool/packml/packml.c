@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -29,13 +29,13 @@ static embed_u32 now_ms(void)
 
 PackMlState protocore_packml_command(PackMlState s, PackMlCommand c)
 {
-    // Abort is legal from every state except the abort branch itself -> Aborting.
+    // Abort is legal from every state except the abort branch itself. It goes to `Aborting`.
     if (c == PACK_ML_COMMAND_ABORT && s != PACK_ML_STATE_ABORTING && s != PACK_ML_STATE_ABORTED)
     {
         return PACK_ML_STATE_ABORTING;
     }
-    // Stop is legal from every state except the abort branch and the already-stopping/stopped/clearing
-    // states -> Stopping.
+    // Stop is legal from every state except five: `Aborting`, `Aborted`, `Stopping`, `Stopped` and `Clearing`. It goes
+    // to `Stopping`.
     if (c == PACK_ML_COMMAND_STOP && s != PACK_ML_STATE_ABORTING && s != PACK_ML_STATE_ABORTED &&
         s != PACK_ML_STATE_STOPPING && s != PACK_ML_STATE_STOPPED && s != PACK_ML_STATE_CLEARING)
     {
@@ -91,7 +91,7 @@ PackMlState protocore_packml_command(PackMlState s, PackMlCommand c)
         }
         break;
     default:
-        break; // acting states accept only the Stop/Abort handled above
+        break; // a transient state accepts only the Stop and the Abort of the tests above
     }
     return s; // command not legal in this state: no transition
 }
@@ -229,20 +229,20 @@ const char *protocore_packml_command_name(PackMlCommand c)
 // Owned service (one named owner, internal linkage)
 // ---------------------------------------------------------------------------
 
-// All PackML service state - the current state, unit mode, commanded speed, the production counters, and the
-// state/reset timestamps - grouped in one owner (BSS, no heap), unreachable from any other translation unit.
+// All state of the PackML service, in one owner (BSS, no heap). It has the current state, the unit mode, the commanded
+// speed, the production counters and the times of the last changes. No other translation unit can reach it.
 typedef struct
 {
     PackMlState state;
     PackMlMode mode;
-    float mach_speed_cmd;
+    embed_u32 speed_milli; // the commanded speed, in 1/1000 of a unit per minute
     embed_u32 prod_processed;
     embed_u32 prod_defective;
     embed_u32 reset_ms;       // the clock at the last Reset -> AccTimeSinceReset base
     embed_u32 state_entry_ms; // the clock at the last state change -> StateCurrentTime base
 } PackMlSvcCtx;
-// mode is the only member whose default is not the zero fill: PACK_ML_MODE_PRODUCING is 1, and
-// nothing sets it before a read (protocore_packml_set_mode is a caller-driven setter).
+// Only mode has a default that is not the zero fill. PACK_ML_MODE_PRODUCING is 1, and no call of this module sets it
+// before a read.
 // PACK_ML_STATE_UNDEFINED is 0. Thus state needs no initializer.
 static PackMlSvcCtx s_pml = {
     .mode = PACK_ML_MODE_PRODUCING,
@@ -261,7 +261,7 @@ static void enter_state(PackMlState s)
 void protocore_packml_svc_init(PackMlMode mode)
 {
     s_pml.mode = mode;
-    s_pml.mach_speed_cmd = 0.0f;
+    s_pml.speed_milli = 0u;
     s_pml.prod_processed = 0;
     s_pml.prod_defective = 0;
     s_pml.reset_ms = now_ms();
@@ -294,7 +294,7 @@ void protocore_packml_svc_count(embed_bool defective)
 {
     if (s_pml.state != PACK_ML_STATE_EXECUTE)
     {
-        return; // units are only produced while executing
+        return; // the machine makes units only in Execute
     }
     s_pml.prod_processed++;
     if (defective)
@@ -316,7 +316,7 @@ embed_bool protocore_packml_svc_complete_run(void)
 
 embed_bool protocore_packml_svc_set_mode(PackMlMode mode)
 {
-    // A unit-mode change is only allowed in a stable, non-producing state (ISA-TR88.00.02 mode-change rules).
+    // A unit-mode change is legal only in a stable state with no production (ISA-TR88.00.02 mode-change rules).
     if (s_pml.state != PACK_ML_STATE_STOPPED && s_pml.state != PACK_ML_STATE_IDLE &&
         s_pml.state != PACK_ML_STATE_ABORTED)
     {
@@ -326,9 +326,9 @@ embed_bool protocore_packml_svc_set_mode(PackMlMode mode)
     return EMBED_TRUE;
 }
 
-void protocore_packml_svc_set_speed(float mach_speed)
+void protocore_packml_svc_set_speed(embed_u32 speed_milli)
 {
-    s_pml.mach_speed_cmd = mach_speed;
+    s_pml.speed_milli = speed_milli;
 }
 
 PackMlState protocore_packml_svc_state(void)
@@ -345,8 +345,8 @@ void protocore_packml_svc_status(PackMlStatus *out)
     embed_u32 now = now_ms();
     out->state_current = s_pml.state;
     out->unit_mode_current = s_pml.mode;
-    // MachSpeedActual is the commanded speed while producing, otherwise zero.
-    out->mach_speed_actual = (s_pml.state == PACK_ML_STATE_EXECUTE) ? s_pml.mach_speed_cmd : 0.0f;
+    // MachSpeedActual is the commanded speed in Execute, and zero in each other state.
+    out->mach_speed_milli = (s_pml.state == PACK_ML_STATE_EXECUTE) ? s_pml.speed_milli : 0u;
     out->state_current_ms = now - s_pml.state_entry_ms;
     out->acc_time_since_reset_ms = now - s_pml.reset_ms;
     out->prod_processed = s_pml.prod_processed;

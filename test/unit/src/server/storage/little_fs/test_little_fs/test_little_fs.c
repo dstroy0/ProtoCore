@@ -637,10 +637,10 @@ void test_a_program_that_is_larger_than_the_buffer()
 // A path that does not open is no flash, and a terminal is none. Its read position does not move.
 void test_a_path_that_is_no_image()
 {
-    LittleFsDevice device = {0};
-    TEST_ASSERT_FALSE(protocore_little_fs_flash("no/such/directory/image", &device));
-    TEST_ASSERT_FALSE(protocore_little_fs_flash("/dev/ptmx", &device));
-    TEST_ASSERT_EQUAL_UINT32(0u, device.block_count);
+    LittleFsDevice image = {0};
+    TEST_ASSERT_FALSE(protocore_little_fs_flash("no/such/directory/image", &image));
+    TEST_ASSERT_FALSE(protocore_little_fs_flash("/dev/ptmx", &image));
+    TEST_ASSERT_EQUAL_UINT32(0u, image.block_count);
 }
 
 // The flash of a host is an image file

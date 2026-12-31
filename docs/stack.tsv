@@ -1343,7 +1343,7 @@ src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_crc16	48	none
 src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_crc_encode	8	none
 src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_parse_identify	600	none
 src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_parse_measure	136	none
-src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_parse_values	1096	none
+src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_parse_values	184	none
 src/server/peripherals/sen0192/sen0192.c:protocore_sen0192_begin	8	none
 src/server/peripherals/sen0192/sen0192.c:protocore_sen0192_motion_active_age_ms	8	none
 src/server/peripherals/sen0192/sen0192.c:protocore_sen0192_motion_count	8	none
@@ -1560,20 +1560,20 @@ src/server/update/ota_rollback/ota_rollback.c:protocore_ota_rollback_tick	32	(*m
 src/server/update/ota_service/ota_service.c:protocore_ota_service_begin	872	(*persistent_buf_alloc) 176
 src/server/web/dashboard/dashboard.c:protocore_dashboard_begin	840	(*buf_release) 48; (*persistent_buf_alloc) 144; (*temporary_buf_alloc) 48
 src/server/web/dashboard/dashboard.c:protocore_dashboard_configure	296	none
-src/server/web/dashboard/dashboard.c:protocore_dashboard_dispatch_control	1128	(*buf_release) 48; (*control_cb) 48; (*temporary_buf_alloc) 48
-src/server/web/dashboard/dashboard.c:protocore_dashboard_layout_json	600	(*fn) 512
+src/server/web/dashboard/dashboard.c:protocore_dashboard_dispatch_control	1000	(*buf_release) 48; (*control_cb) 48; (*temporary_buf_alloc) 48
+src/server/web/dashboard/dashboard.c:protocore_dashboard_layout_json	696	(*fn) 608
 src/server/web/dashboard/dashboard.c:protocore_dashboard_on_control	8	none
-src/server/web/dashboard/dashboard.c:protocore_dashboard_parse_control	1080	none
-src/server/web/dashboard/dashboard.c:protocore_dashboard_publish	2232	(*buf_release) 32; (*cache_clean) 1744; (*conn_end) 352; (*fn) 448; (*persistent_buf_alloc) 240; (*temporary_buf_alloc) 32; (*tx_claim) 1600; (*tx_commit) 1744; (*write) 304; pointer 416
-src/server/web/dashboard/dashboard.c:protocore_dashboard_set	456	none
+src/server/web/dashboard/dashboard.c:protocore_dashboard_parse_control	952	none
+src/server/web/dashboard/dashboard.c:protocore_dashboard_publish	2232	(*buf_release) 32; (*cache_clean) 1744; (*conn_end) 352; (*fn) 496; (*persistent_buf_alloc) 240; (*temporary_buf_alloc) 32; (*tx_claim) 1600; (*tx_commit) 1744; (*write) 304; pointer 416
+src/server/web/dashboard/dashboard.c:protocore_dashboard_set	440	none
 src/server/web/dashboard/dashboard.c:protocore_dashboard_span	56	(*persistent_buf_alloc) 48
-src/server/web/dashboard/dashboard.c:protocore_dashboard_values_json	504	(*fn) 416
+src/server/web/dashboard/dashboard.c:protocore_dashboard_values_json	552	(*fn) 464
 src/server/web/dashboard/dashboard_routes/dashboard_routes.c:dash_layout_handler	4784	(*buf_available) 2544; (*buf_release) 2560; (*cache_clean) 4296; (*conn_end) 2904; (*fn) 2752; (*gone) 2560; (*log_cb) 2608; (*persistent_buf_alloc) 2792; (*room) 2560; (*temporary_buf_alloc) 32; (*tx_claim) 4152; (*tx_commit) 4296; (*write) 2856; pointer 2968
 src/server/web/dashboard/dashboard_routes/dashboard_routes.c:dash_page_handler	4760	(*buf_available) 2520; (*buf_release) 2536; (*cache_clean) 4272; (*conn_end) 2880; (*fn) 2728; (*gone) 2536; (*log_cb) 2584; (*persistent_buf_alloc) 2768; (*room) 2536; (*tx_claim) 4128; (*tx_commit) 4272; (*write) 2832; pointer 2944
-src/server/web/dashboard/dashboard_routes/dashboard_routes.c:dash_sse_connect	2136	(*buf_release) 32; (*cache_clean) 1648; (*conn_end) 256; (*fn) 448; (*persistent_buf_alloc) 144; (*temporary_buf_alloc) 32; (*tx_claim) 1504; (*tx_commit) 1648; (*write) 208; pointer 320
+src/server/web/dashboard/dashboard_routes/dashboard_routes.c:dash_sse_connect	2136	(*buf_release) 32; (*cache_clean) 1648; (*conn_end) 256; (*fn) 496; (*persistent_buf_alloc) 144; (*temporary_buf_alloc) 32; (*tx_claim) 1504; (*tx_commit) 1648; (*write) 208; pointer 320
 src/server/web/dashboard/dashboard_routes/dashboard_routes.c:dash_ws_close	8	none
 src/server/web/dashboard/dashboard_routes/dashboard_routes.c:dash_ws_connect	8	none
-src/server/web/dashboard/dashboard_routes/dashboard_routes.c:dash_ws_message	1144	(*buf_release) 64; (*control_cb) 64; (*persistent_buf_alloc) 64; (*temporary_buf_alloc) 64
+src/server/web/dashboard/dashboard_routes/dashboard_routes.c:dash_ws_message	1016	(*buf_release) 64; (*control_cb) 64; (*persistent_buf_alloc) 64; (*temporary_buf_alloc) 64
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_age_seconds	424	none
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_apply_304	1464	(*buf_release) 496; (*temporary_buf_alloc) 496
 src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_build_conditional	632	none

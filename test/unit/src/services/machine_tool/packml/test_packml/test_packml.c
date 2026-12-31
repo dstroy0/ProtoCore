@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the PackML / OMAC state model (services/machine_tool/packml/packml.h).
@@ -271,7 +271,7 @@ void test_service_initializes_stopped(void)
     TEST_ASSERT_EQUAL_INT(PACK_ML_MODE_MAINTENANCE, st.unit_mode_current);
     TEST_ASSERT_EQUAL_UINT32(0u, st.prod_processed);
     TEST_ASSERT_EQUAL_UINT32(0u, st.prod_defective);
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, st.mach_speed_actual);
+    TEST_ASSERT_EQUAL_UINT32(0u, st.mach_speed_milli);
 
     // A status call with no destination changes nothing.
     protocore_packml_svc_status(EMBED_NULL);
@@ -352,23 +352,23 @@ void test_service_mode_change_is_restricted(void)
 void test_service_speed_is_reported_only_while_executing(void)
 {
     protocore_packml_svc_init(PACK_ML_MODE_PRODUCING);
-    protocore_packml_svc_set_speed(120.5f);
+    protocore_packml_svc_set_speed(120500u);
     PackMlStatus st;
     protocore_packml_svc_status(&st);
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, st.mach_speed_actual);
+    TEST_ASSERT_EQUAL_UINT32(0u, st.mach_speed_milli);
 
     TEST_ASSERT_TRUE(protocore_packml_svc_command(PACK_ML_COMMAND_RESET));
     protocore_packml_svc_state_complete();
     TEST_ASSERT_TRUE(protocore_packml_svc_command(PACK_ML_COMMAND_START));
     protocore_packml_svc_state_complete();
     protocore_packml_svc_status(&st);
-    TEST_ASSERT_EQUAL_FLOAT(120.5f, st.mach_speed_actual);
+    TEST_ASSERT_EQUAL_UINT32(120500u, st.mach_speed_milli);
 
     TEST_ASSERT_TRUE(protocore_packml_svc_command(PACK_ML_COMMAND_HOLD));
     protocore_packml_svc_state_complete();
     protocore_packml_svc_status(&st);
     TEST_ASSERT_EQUAL_INT(PACK_ML_STATE_HELD, st.state_current);
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, st.mach_speed_actual);
+    TEST_ASSERT_EQUAL_UINT32(0u, st.mach_speed_milli);
 }
 
 // StateCurrentTime counts from the last state change. AccTimeSinceReset counts from the last Reset. Both come from a

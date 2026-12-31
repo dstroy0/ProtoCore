@@ -112,7 +112,7 @@ def read_matrix():
 def clauses_in(whole, sources):
     """(the clauses with code in @p sources, the ones whose code is in no file of the host build)."""
     inside, outside = [], []
-    for ident, text, names in verify.clauses_of(whole):
+    for ident, text, names in verify.clauses_of(whole, set(whole.tree.where)):
         files = {whole.tree.where[name].rpartition(":")[0] for name in names if name in whole.tree.where}
         there = any(path in sources or path.endswith(".h") for path in files)
         (inside if there else outside).append((ident, text, names))

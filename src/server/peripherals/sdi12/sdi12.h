@@ -8,14 +8,14 @@
  * SDI-12 is the 1200-baud single-wire ASCII bus used by environmental / agricultural sensors
  * (soil moisture, water level, weather). A recorder addresses a sensor by a single character
  * (0-9, A-Z, a-z) and sends `<addr><command>!`; the sensor replies `<addr>...<CR><LF>`. This
- * codec builds the standard commands, parses the measurement response (`atttn`: seconds until
- * ready + value count), splits the data values, and does the SDI-12 CRC (the `aMC!` / `aCC!`
- * CRC-protected variants).
+ * codec builds the standard commands and splits the data values. It parses the measurement response
+ * (`atttn`: the seconds until the data is ready, and the value count). It also does the SDI-12 CRC of
+ * the `aMC!` and `aCC!` commands.
  *
  * The wire is a single 1200-baud 7E1 line with a 5 V break / marking convention. On an ESP32
  * it needs a small level / direction circuit, and the UART transport is the application's.
- * Pure codec, host-tested. Bridge a sensor string onto Wi-Fi by polling `aM!` / `aD0!` and
- * publishing the values.
+ * Pure codec, host-tested. To put a sensor string on Wi-Fi, send `aM!` and `aD0!`, and
+ * publish the values.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -35,10 +35,10 @@ EMBED_BEGIN_DECLS
 
 #define SDI12_CRC_POLY 0xA001u ///< CRC-16 polynomial (reflected 0x8005), init 0x0000
 
-#define SDI12_CRC_CHARS 3 ///< the CRC is appended as 3 printable ASCII octets
+#define SDI12_CRC_CHARS 3 ///< the CRC is 3 printable ASCII octets at the end
 
 /** @brief A decoded identify (aI!) response. Each field is fixed-width per the SDI-12 spec and
- *  NUL-terminated (the spec pads short values with spaces, which are left in place). */
+ *  NUL-terminated (the spec pads short values with spaces, and the spaces stay). */
 typedef struct
 {
     char addr;              ///< sensor address
@@ -164,12 +164,24 @@ typedef struct
     embed_u8 *num_values;
 } Sdi12ParseMeasureArgs;
 
-/** @brief What parse_values takes: resp, len, out, max, n. */
+/** @brief The most digits that parse_values takes in one value. 32 bits hold each such value. */
+#define PROTOCORE_SDI12_VALUE_DIGITS 9u
+
+/** @brief One data value, with no loss. It is all its digits as a whole number, and the count of the digits behind the
+ * point. "+3.14" is 314 with 2 decimals. */
+typedef struct
+{
+    embed_i32 digits;
+    embed_u8 decimals;
+} Sdi12Value;
+
+/** @brief What parse_values takes: resp, len, out, max, n. A value with more digits than PROTOCORE_SDI12_VALUE_DIGITS
+ * gives no result. */
 typedef struct
 {
     const char *resp;
     embed_word len;
-    float *out;
+    Sdi12Value *out;
     embed_word max;
     embed_word *n;
 } Sdi12ParseValuesArgs;
@@ -206,8 +218,8 @@ typedef struct
 /**
  * @brief SDI-12 sensor-bus command / response codec (PROTOCORE_ENABLE_SDI12). SDI-12 is the 1200-baud single-wire ...
  *
- * A caller sets the members a call takes, invokes it through ::Sdi12 with the bytes it runs
- * out of, and reads the outcome off the same handle.
+ * A caller sets the members that a call takes, and invokes it through ::Sdi12 with its borrow. Then it reads the
+ * outcome from the same handle.
  *
  * @code{.c}
  *   Sdi12.build_args.buf = ...;
@@ -295,7 +307,7 @@ typedef struct
  * @var Sdi12Ns::crc_encode
  *                           encode a CRC into its 3 printable ASCII octets (out[0..2])
  * @var Sdi12Ns::check_crc
- *                          verify a CRC-protected response: the 3 octets before the trailing ...
+ *                          verify a CRC-protected response: the 3 octets before the <CR><LF> ...
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.

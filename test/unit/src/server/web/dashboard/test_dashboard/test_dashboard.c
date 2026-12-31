@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the dashboard widget table and its JSON serializers (server/web/dashboard/dashboard.h).
@@ -27,16 +27,16 @@
 #include <unity.h>
 
 static const protocore_widget WIDGETS[] = {
-    {PROTOCORE_WIDGET_GAUGE, "Temperature", "temp", -40.0f, 125.0f, "C"},
-    {PROTOCORE_WIDGET_VALUE, "Uptime", "up", 0.0f, 0.0f, ""},
+    {PROTOCORE_WIDGET_GAUGE, "Temperature", "temp", -40000, 125000, "C"},
+    {PROTOCORE_WIDGET_VALUE, "Uptime", "up", 0, 0, ""},
 };
 static const embed_word NW = EMBED_SIZEOF(WIDGETS) / EMBED_SIZEOF(WIDGETS[0]);
 
 static char g_key[32];
-static float g_value;
+static embed_i64 g_value;
 static int g_calls;
 
-static void on_control(const char *key, float value)
+static void on_control(const char *key, embed_i64 value)
 {
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_key), .src = (key), .cap = (EMBED_SIZEOF(g_key)));
     g_key[EMBED_SIZEOF(g_key) - 1] = '\0';
@@ -47,7 +47,7 @@ static void on_control(const char *key, float value)
 void setUp(void)
 {
     g_key[0] = '\0';
-    g_value = 0.0f;
+    g_value = 0;
     g_calls = 0;
     DashboardV.on_control_args.cb = EMBED_NULL;
     Dashboard.on_control(protocore_dashboard_span());
@@ -78,14 +78,14 @@ static const char *values(void)
 }
 
 // RFC 8259 sec 5: the layout is one array of widget objects, commas between them and none after the last. Sec 6: the
-// scale bounds are decimal numbers. Thus the layout writes -40 and 125 as they are.
+// scale bounds are decimal numbers. Thus the layout writes -40 and 125 with 3 decimals.
 void test_layout_is_an_rfc8259_array_of_objects(void)
 {
     TEST_ASSERT_EQUAL_STRING("["
                              "{\"type\":\"gauge\",\"label\":\"Temperature\",\"key\":\"temp\","
-                             "\"min\":-40,\"max\":125,\"unit\":\"C\"},"
+                             "\"min\":-40.000,\"max\":125.000,\"unit\":\"C\"},"
                              "{\"type\":\"value\",\"label\":\"Uptime\",\"key\":\"up\","
-                             "\"min\":0,\"max\":0,\"unit\":\"\"}"
+                             "\"min\":0.000,\"max\":0.000,\"unit\":\"\"}"
                              "]",
                              layout());
 
@@ -103,26 +103,26 @@ void test_layout_is_an_rfc8259_array_of_objects(void)
 // no reading.
 void test_values_is_an_rfc8259_object_of_every_key(void)
 {
-    TEST_ASSERT_EQUAL_STRING("{\"temp\":0,\"up\":0}", values());
+    TEST_ASSERT_EQUAL_STRING("{\"temp\":0.000,\"up\":0.000}", values());
 
     DashboardV.set_args.key = "temp";
-    DashboardV.set_args.value = 23.5f;
+    DashboardV.set_args.value_milli = 23500;
     Dashboard.set(protocore_dashboard_span());
     TEST_ASSERT_TRUE(DashboardV.ok);
-    TEST_ASSERT_EQUAL_STRING("{\"temp\":23.5,\"up\":0}", values());
+    TEST_ASSERT_EQUAL_STRING("{\"temp\":23.500,\"up\":0.000}", values());
 
     DashboardV.set_args.key = "up";
-    DashboardV.set_args.value = 0.25f;
+    DashboardV.set_args.value_milli = 250;
     Dashboard.set(protocore_dashboard_span());
     TEST_ASSERT_TRUE(DashboardV.ok);
-    TEST_ASSERT_EQUAL_STRING("{\"temp\":23.5,\"up\":0.25}", values());
+    TEST_ASSERT_EQUAL_STRING("{\"temp\":23.500,\"up\":0.250}", values());
 
     // Negative readings keep their sign, which sec 6's number production carries as a leading minus.
     DashboardV.set_args.key = "temp";
-    DashboardV.set_args.value = -12.5f;
+    DashboardV.set_args.value_milli = -12500;
     Dashboard.set(protocore_dashboard_span());
     TEST_ASSERT_TRUE(DashboardV.ok);
-    TEST_ASSERT_EQUAL_STRING("{\"temp\":-12.5,\"up\":0.25}", values());
+    TEST_ASSERT_EQUAL_STRING("{\"temp\":-12.500,\"up\":0.250}", values());
 }
 
 // A key addresses a reading. Thus the call refuses a key that the table does not declare, and the reading does not land
@@ -130,18 +130,18 @@ void test_values_is_an_rfc8259_object_of_every_key(void)
 void test_a_reading_for_an_undeclared_key_is_refused(void)
 {
     DashboardV.set_args.key = "nosuch";
-    DashboardV.set_args.value = 1.0f;
+    DashboardV.set_args.value_milli = 1000;
     Dashboard.set(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
     DashboardV.set_args.key = EMBED_NULL;
-    DashboardV.set_args.value = 1.0f;
+    DashboardV.set_args.value_milli = 1000;
     Dashboard.set(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
     DashboardV.set_args.key = "";
-    DashboardV.set_args.value = 1.0f;
+    DashboardV.set_args.value_milli = 1000;
     Dashboard.set(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
-    TEST_ASSERT_EQUAL_STRING("{\"temp\":0,\"up\":0}", values());
+    TEST_ASSERT_EQUAL_STRING("{\"temp\":0.000,\"up\":0.000}", values());
 }
 
 // Rebinding the table resets every reading. Thus a value fed against the previous layout cannot show
@@ -149,13 +149,13 @@ void test_a_reading_for_an_undeclared_key_is_refused(void)
 void test_rebinding_the_table_clears_the_readings(void)
 {
     DashboardV.set_args.key = "temp";
-    DashboardV.set_args.value = 99.0f;
+    DashboardV.set_args.value_milli = 99000;
     Dashboard.set(protocore_dashboard_span());
     TEST_ASSERT_TRUE(DashboardV.ok);
     DashboardV.configure_args.widgets = WIDGETS;
     DashboardV.configure_args.count = (embed_u8)NW;
     Dashboard.configure(protocore_dashboard_span());
-    TEST_ASSERT_EQUAL_STRING("{\"temp\":0,\"up\":0}", values());
+    TEST_ASSERT_EQUAL_STRING("{\"temp\":0.000,\"up\":0.000}", values());
 }
 
 // Every widget style has its own name in the layout. A style outside the enum shows as the plain readout, and not as
@@ -163,11 +163,11 @@ void test_rebinding_the_table_clears_the_readings(void)
 void test_every_widget_style_has_a_name(void)
 {
     static const protocore_widget ALL[] = {
-        {PROTOCORE_WIDGET_VALUE, "a", "a", 0.0f, 1.0f, ""},    {PROTOCORE_WIDGET_GAUGE, "b", "b", 0.0f, 1.0f, ""},
-        {PROTOCORE_WIDGET_BAR, "c", "c", 0.0f, 1.0f, ""},      {PROTOCORE_WIDGET_SPARKLINE, "d", "d", 0.0f, 1.0f, ""},
-        {PROTOCORE_WIDGET_CHART, "e", "e", 0.0f, 1.0f, ""},    {PROTOCORE_WIDGET_BUTTON, "f", "f", 0.0f, 1.0f, ""},
-        {PROTOCORE_WIDGET_TOGGLE, "g", "g", 0.0f, 1.0f, ""},   {PROTOCORE_WIDGET_SLIDER, "h", "h", 0.0f, 1.0f, ""},
-        {(protocore_widget_type)99, "i", "i", 0.0f, 1.0f, ""},
+        {PROTOCORE_WIDGET_VALUE, "a", "a", 0, 1000, ""},    {PROTOCORE_WIDGET_GAUGE, "b", "b", 0, 1000, ""},
+        {PROTOCORE_WIDGET_BAR, "c", "c", 0, 1000, ""},      {PROTOCORE_WIDGET_SPARKLINE, "d", "d", 0, 1000, ""},
+        {PROTOCORE_WIDGET_CHART, "e", "e", 0, 1000, ""},    {PROTOCORE_WIDGET_BUTTON, "f", "f", 0, 1000, ""},
+        {PROTOCORE_WIDGET_TOGGLE, "g", "g", 0, 1000, ""},   {PROTOCORE_WIDGET_SLIDER, "h", "h", 0, 1000, ""},
+        {(protocore_widget_type)99, "i", "i", 0, 1000, ""},
     };
     static const char *const NAMES[] = {"\"type\":\"value\",\"label\":\"a\"",  "\"type\":\"gauge\",\"label\":\"b\"",
                                         "\"type\":\"bar\",\"label\":\"c\"",    "\"type\":\"sparkline\",\"label\":\"d\"",
@@ -193,7 +193,7 @@ void test_every_widget_style_has_a_name(void)
 void test_a_label_is_escaped_per_rfc8259_section_7(void)
 {
     static const protocore_widget QUOTED[] = {
-        {PROTOCORE_WIDGET_VALUE, "say \"hi\"", "back\\slash", 0.0f, 1.0f, "\""},
+        {PROTOCORE_WIDGET_VALUE, "say \"hi\"", "back\\slash", 0, 1000, "\""},
     };
     DashboardV.configure_args.widgets = QUOTED;
     DashboardV.configure_args.count = 1;
@@ -222,7 +222,7 @@ void test_a_label_is_escaped_per_rfc8259_section_7(void)
 void test_a_control_character_in_a_label_is_escaped(void)
 {
     static const protocore_widget CTRL[] = {
-        {PROTOCORE_WIDGET_VALUE, "line\nfeed\ttab", "k", 0.0f, 1.0f, ""},
+        {PROTOCORE_WIDGET_VALUE, "line\nfeed\ttab", "k", 0, 1000, ""},
     };
     DashboardV.configure_args.widgets = CTRL;
     DashboardV.configure_args.count = 1;
@@ -240,7 +240,7 @@ void test_a_control_character_in_a_label_is_escaped(void)
 void test_a_control_message_yields_its_key_and_value(void)
 {
     char key[32];
-    float v = 0.0f;
+    embed_i64 v = 0;
 
     DashboardV.parse_control_args.msg = "{\"k\":\"temp\",\"v\":42.5}";
     DashboardV.parse_control_args.key_out = key;
@@ -249,7 +249,7 @@ void test_a_control_message_yields_its_key_and_value(void)
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_TRUE(DashboardV.ok);
     TEST_ASSERT_EQUAL_STRING("temp", key);
-    TEST_ASSERT_EQUAL_FLOAT(42.5f, v);
+    TEST_ASSERT_EQUAL_INT64(42500, v);
 
     // A key that begins with the letters that the parser searches for does not match them.
     DashboardV.parse_control_args.msg = "{\"k\":\"volts\",\"v\":-3.25}";
@@ -259,7 +259,7 @@ void test_a_control_message_yields_its_key_and_value(void)
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_TRUE(DashboardV.ok);
     TEST_ASSERT_EQUAL_STRING("volts", key);
-    TEST_ASSERT_EQUAL_FLOAT(-3.25f, v);
+    TEST_ASSERT_EQUAL_INT64(-3250, v);
 
     // The parser skips whitespace around the separators.
     DashboardV.parse_control_args.msg = "{\"k\" : \"led\", \"v\" : 1}";
@@ -269,7 +269,7 @@ void test_a_control_message_yields_its_key_and_value(void)
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_TRUE(DashboardV.ok);
     TEST_ASSERT_EQUAL_STRING("led", key);
-    TEST_ASSERT_EQUAL_FLOAT(1.0f, v);
+    TEST_ASSERT_EQUAL_INT64(1000, v);
 
     // The two members may arrive in either order.
     DashboardV.parse_control_args.msg = "{\"v\":7,\"k\":\"led\"}";
@@ -279,7 +279,7 @@ void test_a_control_message_yields_its_key_and_value(void)
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_TRUE(DashboardV.ok);
     TEST_ASSERT_EQUAL_STRING("led", key);
-    TEST_ASSERT_EQUAL_FLOAT(7.0f, v);
+    TEST_ASSERT_EQUAL_INT64(7000, v);
 }
 
 // The parser refuses a message without either member, without a number, or with an unterminated key. A control that
@@ -287,7 +287,7 @@ void test_a_control_message_yields_its_key_and_value(void)
 void test_a_malformed_control_message_is_refused(void)
 {
     char key[32];
-    float v = 0.0f;
+    embed_i64 v = 0;
 
     DashboardV.parse_control_args.msg = "{\"k\":\"led\"}";
     DashboardV.parse_control_args.key_out = key;
@@ -378,7 +378,7 @@ void test_dispatch_reaches_the_registered_callback(void)
     TEST_ASSERT_TRUE(DashboardV.ok);
     TEST_ASSERT_EQUAL_INT(1, g_calls);
     TEST_ASSERT_EQUAL_STRING("temp", g_key);
-    TEST_ASSERT_EQUAL_FLOAT(5.0f, g_value);
+    TEST_ASSERT_EQUAL_INT64(5000, g_value);
 
     // A malformed message never reaches the callback.
     DashboardV.dispatch_control_args.msg = "{\"k\":\"temp\"}";
@@ -401,8 +401,8 @@ void test_a_table_past_the_widget_limit_is_clamped(void)
         many[i].type = PROTOCORE_WIDGET_VALUE;
         many[i].label = keys[i];
         many[i].key = keys[i];
-        many[i].min = 0.0f;
-        many[i].max = 1.0f;
+        many[i].min_milli = 0;
+        many[i].max_milli = 1000;
         many[i].unit = "";
     }
     DashboardV.configure_args.widgets = many;
@@ -458,7 +458,7 @@ void test_serializing_with_nothing_to_serialize_is_refused(void)
     TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
     TEST_ASSERT_EQUAL_STRING("", out);
     DashboardV.set_args.key = "temp";
-    DashboardV.set_args.value = 1.0f;
+    DashboardV.set_args.value_milli = 1000;
     Dashboard.set(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
 }
@@ -527,7 +527,7 @@ void test_a_short_buffer_fails_closed(void)
 void test_a_member_name_with_no_separator_is_refused(void)
 {
     char key[16];
-    float v = 0.0f;
+    embed_i64 v = 0;
     DashboardV.parse_control_args.msg = "{\"k\" \"fan\",\"v\":1}";
     DashboardV.parse_control_args.key_out = key;
     DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key);
@@ -654,15 +654,15 @@ void test_the_stream_sends_a_seed_and_each_publish(void)
     begin_at("/panel");
     request("GET /panel/stream HTTP/1.1\r\nHost: x\r\nAccept: text/event-stream\r\n\r\n");
     TEST_ASSERT_TRUE(sent("text/event-stream"));
-    TEST_ASSERT_TRUE(sent("data: {\"temp\":0,\"up\":0}"));
+    TEST_ASSERT_TRUE(sent("data: {\"temp\":0.000,\"up\":0.000}"));
 
     DashboardV.set_args.key = "temp";
-    DashboardV.set_args.value = 21.5f;
+    DashboardV.set_args.value_milli = 21500;
     Dashboard.set(protocore_dashboard_span());
     TEST_ASSERT_TRUE(DashboardV.ok);
     tcp_capture_reset();
     Dashboard.publish(protocore_dashboard_span());
-    TEST_ASSERT_TRUE(sent("data: {\"temp\":21.5,\"up\":0}"));
+    TEST_ASSERT_TRUE(sent("data: {\"temp\":21.500,\"up\":0.000}"));
     tcp_capture_disable();
 }
 
@@ -685,7 +685,7 @@ void test_a_control_frame_reaches_the_callback(void)
     handle();
     TEST_ASSERT_EQUAL_INT(1, g_calls);
     TEST_ASSERT_EQUAL_STRING("fan", g_key);
-    TEST_ASSERT_EQUAL_FLOAT(0.5f, g_value);
+    TEST_ASSERT_EQUAL_INT64(500, g_value);
 
     // RFC 6455 sec 5.5.1: a masked Close frame with no body ends the connection, and the close callback runs.
     static const embed_u8 CLOSE[] = {0x88, 0x80, 0x37, 0xfa, 0x21, 0x3d};
@@ -752,7 +752,7 @@ void test_a_layout_past_its_buffer_answers_500(void)
     static protocore_widget many[PROTOCORE_DASHBOARD_MAX_WIDGETS];
     for (embed_word i = 0; i < PROTOCORE_DASHBOARD_MAX_WIDGETS; i++)
     {
-        many[i] = (protocore_widget){PROTOCORE_WIDGET_VALUE, LABEL, KEY, 0.0f, 0.0f, ""};
+        many[i] = (protocore_widget){PROTOCORE_WIDGET_VALUE, LABEL, KEY, 0, 0, ""};
     }
     server_reset();
     DashboardV.begin_args.path = EMBED_NULL;
@@ -844,7 +844,7 @@ void test_a_full_pool_fails_closed(void)
     tcp_capture_disable();
 }
 
-static embed_bool control(const char *msg, char *key, embed_word key_cap, float *value)
+static embed_bool control(const char *msg, char *key, embed_word key_cap, embed_i64 *value)
 {
     DashboardV.parse_control_args.msg = msg;
     DashboardV.parse_control_args.key_out = key;
@@ -862,33 +862,33 @@ void test_a_control_message_is_a_json_object(void)
     {
         const char *msg;
         const char *key;
-        float value;
+        embed_i64 value;
     } GOOD[] = {
-        {"{\"k\":\"v\",\"v\":5}", "v", 5.0f},
-        {"{\"k\":\"k\",\"v\":1e2}", "k", 100.0f},
-        {"{\"k\":\"a\\\"b\",\"v\":2}", "a\"b", 2.0f},
-        {"{\"x\":{\"k\":\"no\",\"v\":9},\"k\":\"yes\",\"v\":3}", "yes", 3.0f},
-        {"{\n\"k\":\"nl\",\r\n\"v\":4\n}", "nl", 4.0f},
+        {"{\"k\":\"v\",\"v\":5}", "v", 5000},
+        {"{\"k\":\"k\",\"v\":1e2}", "k", 100000},
+        {"{\"k\":\"a\\\"b\",\"v\":2}", "a\"b", 2000},
+        {"{\"x\":{\"k\":\"no\",\"v\":9},\"k\":\"yes\",\"v\":3}", "yes", 3000},
+        {"{\n\"k\":\"nl\",\r\n\"v\":4\n}", "nl", 4000},
     };
     char key[16];
-    float value = 0.0f;
+    embed_i64 value = 0;
     for (embed_word i = 0; i < EMBED_SIZEOF(GOOD) / EMBED_SIZEOF(GOOD[0]); i++)
     {
         TEST_ASSERT_TRUE_MESSAGE(control(GOOD[i].msg, key, EMBED_SIZEOF(key), &value), GOOD[i].msg);
         TEST_ASSERT_EQUAL_STRING(GOOD[i].key, key);
-        TEST_ASSERT_EQUAL_FLOAT(GOOD[i].value, value);
+        TEST_ASSERT_EQUAL_INT64(GOOD[i].value, value);
     }
-    // A text behind the number, a number that no float has, and a value that is no number give no value.
+    // A text behind the number, a number past the range, and a value that is no number give no value.
     static const char *const BAD[] = {
         "{\"k\":\"led\",\"v\":5abc}",  "{\"k\":\"led\",\"v\":1e39}", "{\"k\":\"led\",\"v\":-1e39}",
         "{\"k\":\"led\",\"v\":\"5\"}", "{\"k\":\"led\",\"v\":nan}",  "{\"x\":{\"k\":\"led\",\"v\":1}}",
     };
     for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
-        value = 7.0f;
+        value = 7000;
         TEST_ASSERT_FALSE_MESSAGE(control(BAD[i], key, EMBED_SIZEOF(key), &value), BAD[i]);
         TEST_ASSERT_EQUAL_STRING("", key);
-        TEST_ASSERT_EQUAL_FLOAT(7.0f, value);
+        TEST_ASSERT_EQUAL_INT64(7000, value);
     }
 }
 
@@ -896,14 +896,14 @@ void test_a_control_message_is_a_json_object(void)
 void test_a_widget_with_no_key_and_an_empty_path(void)
 {
     static const protocore_widget NO_KEY[] = {
-        {PROTOCORE_WIDGET_VALUE, "none", EMBED_NULL, 0.0f, 0.0f, ""},
-        {PROTOCORE_WIDGET_VALUE, "some", "some", 0.0f, 0.0f, ""},
+        {PROTOCORE_WIDGET_VALUE, "none", EMBED_NULL, 0, 0, ""},
+        {PROTOCORE_WIDGET_VALUE, "some", "some", 0, 0, ""},
     };
     DashboardV.configure_args.widgets = NO_KEY;
     DashboardV.configure_args.count = 2u;
     Dashboard.configure(protocore_dashboard_span());
     DashboardV.set_args.key = "some";
-    DashboardV.set_args.value = 1.0f;
+    DashboardV.set_args.value_milli = 1000;
     Dashboard.set(protocore_dashboard_span());
     TEST_ASSERT_TRUE(DashboardV.ok);
 

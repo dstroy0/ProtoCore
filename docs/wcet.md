@@ -71,7 +71,7 @@ CI does that on each push. A loop that no test enters has no check.
 | Entries of the library       | 2958  |
 | With a formula               | 2933  |
 | Open                         | 25    |
-| Ceilings that a person wrote | 494   |
+| Ceilings that a person wrote | 495   |
 
 | Class of a loop | Loops of `src/` |
 | --------------- | --------------- |
@@ -79,7 +79,7 @@ CI does that on each push. A loop that no test enters has no check.
 | `constant`      | 263             |
 | `clock`         | 10              |
 | `table`         | 19              |
-| `packet`        | 334             |
+| `packet`        | 335             |
 | `config`        | 51              |
 | `caller`        | 200             |
 | `rows`          | 48              |

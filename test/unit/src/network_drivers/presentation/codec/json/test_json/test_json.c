@@ -843,6 +843,30 @@ void test_rfc8259_s6_get_ceiling_reads_the_digits(void)
     TEST_ASSERT_FALSE(get_ceiling("{\"n\":1}", EMBED_NULL));
 }
 
+// The same number in thousandths. A digit behind them rounds up, and the range is that of the result.
+void test_get_ceiling_counts_in_thousandths(void)
+{
+    static const struct
+    {
+        const char *doc;
+        embed_i64 milli;
+    } ROW[] = {
+        {"{\"n\":23.5}", 23500}, {"{\"n\":-3.25}", -3250},    {"{\"n\":0.0001}", 1},
+        {"{\"n\":1e2}", 100000}, {"{\"n\":12345e-3}", 12345}, {"{\"n\":9000000000000000}", 9000000000000000000},
+    };
+    embed_i64 got = 0;
+    for (embed_word row = 0u; row < EMBED_SIZEOF(ROW) / EMBED_SIZEOF(ROW[0]); row++)
+    {
+        JsonV.get_ceiling_args = (JsonGetCeilingArgs){.json = ROW[row].doc, .key = "n", .out = &got, .decimals = 3u};
+        Json.get_ceiling(json_work);
+        TEST_ASSERT_TRUE_MESSAGE(JsonV.ok, ROW[row].doc);
+        TEST_ASSERT_EQUAL_INT64(ROW[row].milli, got);
+    }
+    JsonV.get_ceiling_args = (JsonGetCeilingArgs){.json = "{\"n\":1e16}", .key = "n", .out = &got, .decimals = 3u};
+    Json.get_ceiling(json_work);
+    TEST_ASSERT_FALSE(JsonV.ok);
+}
+
 static embed_bool get_double(const char *doc, double *out)
 {
     JsonV.get_double_args = (JsonGetDoubleArgs){.json = doc, .key = "n", .out = out};

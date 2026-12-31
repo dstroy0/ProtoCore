@@ -292,8 +292,6 @@ src/server/peripherals/rcwl0516/rcwl0516.c	6
 src/server/peripherals/rcwl0516/rcwl0516.h	21
 src/server/peripherals/rtc/rtc.c	2
 src/server/peripherals/rtc/rtc.h	4
-src/server/peripherals/sdi12/sdi12.c	5
-src/server/peripherals/sdi12/sdi12.h	7
 src/server/peripherals/sen0192/sen0192.c	1
 src/server/peripherals/sen0192/sen0192.h	14
 src/server/peripherals/sht3x/sht3x.c	7
@@ -335,7 +333,6 @@ src/server/storage/wearlevel/wearlevel.h	24
 src/server/update/ota_rollback/ota_rollback.c	1
 src/server/update/ota_rollback/ota_rollback.h	9
 src/server/update/ota_service/ota_service.h	2
-src/server/web/dashboard/dashboard.h	4
 src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.h	6
 src/server/web/edge_cache/edge_cache_sd/edge_cache_sd.h	15
 src/server/web/edge_cache/edge_fetch/edge_fetch.h	9
@@ -452,7 +449,6 @@ src/services/machine_tool/focas/focas.h	10
 src/services/machine_tool/lsv2/lsv2.h	16
 src/services/machine_tool/mtconnect/mtconnect.c	22
 src/services/machine_tool/mtconnect/mtconnect.h	15
-src/services/machine_tool/packml/packml.c	10
 src/services/net/flow_export/flow_export.c	5
 src/services/net/flow_export/flow_export.h	7
 src/services/net/http_client/http_client.h	11
@@ -722,7 +718,6 @@ test/performance_benching/services/cotp/main/main.c	2
 test/performance_benching/services/csrf/CMakeLists.txt	1
 test/performance_benching/services/csrf/main/main.c	5
 test/performance_benching/services/dashboard/CMakeLists.txt	1
-test/performance_benching/services/dashboard/main/main.c	4
 test/performance_benching/services/dbm/CMakeLists.txt	1
 test/performance_benching/services/dbm/main/main.c	16
 test/performance_benching/services/dds/CMakeLists.txt	1
@@ -936,7 +931,6 @@ test/performance_benching/services/safety_scl/main/main.c	2
 test/performance_benching/services/scpi/CMakeLists.txt	1
 test/performance_benching/services/scpi/main/main.c	1
 test/performance_benching/services/sdi12/CMakeLists.txt	1
-test/performance_benching/services/sdi12/main/main.c	3
 test/performance_benching/services/sen0192/CMakeLists.txt	1
 test/performance_benching/services/sen0192/main/main.c	1
 test/performance_benching/services/senml/CMakeLists.txt	1

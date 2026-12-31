@@ -814,7 +814,7 @@
 // control socket, each of MAX_PATH_LEN. Taken from the persistent end so the layout outlives the requests that render
 // it. Proved against EMBED_SIZEOF(DashboardCtx) by a static_assert in dashboard.c.
 #ifndef PROTOCORE_DASHBOARD_BORROW
-#define PROTOCORE_DASHBOARD_BORROW ((embed_word)PROTOCORE_DASHBOARD_MAX_WIDGETS * 4u + 2u * MAX_PATH_LEN + 64u)
+#define PROTOCORE_DASHBOARD_BORROW ((embed_word)PROTOCORE_DASHBOARD_MAX_WIDGETS * 8u + 2u * MAX_PATH_LEN + 64u)
 #endif
 
 // An I2C peripheral binding: the device address and the widest bus frame the part moves. Taken from the persistent end

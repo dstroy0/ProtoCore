@@ -266,6 +266,7 @@ src/server/peripherals/ldc1614/ldc1614.c:protocore_ldc1614_begin:1 (n/3) each tu
 src/server/peripherals/mpr121/mpr121.c:protocore_mpr121_begin:1 (n/2) each turn takes two octets
 src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_check_crc:1 len each turn takes one octet or more of the input
 src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_parse_values:1 len each turn takes one octet or more of the input
+src/server/peripherals/sdi12/sdi12.c:value_read:1 len each turn takes one octet of the input
 src/server/peripherals/tpm/tpm.c:protocore_tpm_sign_feed:1 (len/PROTOCORE_TPM_BUFFER_MAX+1) each turn takes a whole part, and the last turn takes the rest
 src/server/peripherals/tpm/tpm.c:tpm_block_send:1 TPM_BLOCK each turn sends one octet or more
 src/server/peripherals/tpm/tpm.c:tpm_put:1 (len/TPM_BLOCK+2) each turn takes a whole part, and the last turn takes the rest
@@ -765,6 +766,7 @@ src/server/peripherals/pn532/pn532.c:protocore_pn532_parse_frame packet
 src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_check_crc packet
 src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_parse_measure packet
 src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_parse_values packet
+src/server/peripherals/sdi12/sdi12.c:value_read packet
 src/server/peripherals/smbus/smbus.c:protocore_smbus_block_process_call packet
 src/server/peripherals/smbus/smbus.c:protocore_smbus_read_block packet
 src/server/peripherals/smbus/smbus.c:protocore_smbus_write_block caller

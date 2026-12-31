@@ -5,7 +5,7 @@
  * @file dashboard.h
  * @brief Real-time SVG telemetry dashboard (PROTOCORE_ENABLE_DASHBOARD).
  *
- * Widgets are declared once in a fixed compile-time protocore_widget table - no heap,
+ * One fixed compile-time protocore_widget table declares the widgets - no heap,
  * fixed at link. protocore_dashboard_begin() serves three things at @p path:
  * @code{.c}
  *   - GET path           the self-contained SVG dashboard page (from web);
@@ -50,8 +50,8 @@ EMBED_ENUM_BYTE(protocore_widget_type,
                 PROTOCORE_WIDGET_SLIDER  ///< range slider over [min, max] -> control value
 );
 
-/** @brief Control callback: invoked when a control widget sends a value over WebSocket. */
-typedef void (*protocore_control_cb)(const char *key, float value);
+/** @brief Control callback: invoked when a control widget sends a value over WebSocket. The value is in thousandths. */
+typedef void (*protocore_control_cb)(const char *key, embed_i64 value_milli);
 
 /** @brief One dashboard widget, declared in a fixed compile-time table. */
 typedef struct
@@ -59,8 +59,8 @@ typedef struct
     protocore_widget_type type; ///< rendering style.
     const char *label;          ///< display label.
     const char *key;            ///< telemetry source key (matches protocore_dashboard_set()).
-    float min;                  ///< scale minimum (gauge / bar / sparkline).
-    float max;                  ///< scale maximum.
+    embed_i64 min_milli;        ///< scale minimum in thousandths (gauge / bar / sparkline).
+    embed_i64 max_milli;        ///< scale maximum in thousandths.
     const char *unit;           ///< unit suffix shown by the widget (may be "").
 } protocore_widget;
 
@@ -71,11 +71,11 @@ typedef struct
     embed_u8 count;
 } DashboardConfigureArgs;
 
-/** @brief What set takes: key, value. */
+/** @brief What set takes: key, value_milli. The value is in thousandths: 23.5 is 23500. */
 typedef struct
 {
     const char *key;
-    float value;
+    embed_i64 value_milli;
 } DashboardSetArgs;
 
 /** @brief What layout_json takes: out, cap. */
@@ -98,13 +98,13 @@ typedef struct
     protocore_control_cb cb;
 } DashboardOnControlArgs;
 
-/** @brief What parse_control takes: msg, key_out, key_cap, value_out. */
+/** @brief What parse_control takes: msg, key_out, key_cap, value_out. The value is in thousandths. */
 typedef struct
 {
     const char *msg;
     char *key_out;
     embed_word key_cap;
-    float *value_out;
+    embed_i64 *value_out;
 } DashboardParseControlArgs;
 
 /** @brief What dispatch_control takes: msg. */
@@ -124,8 +124,8 @@ typedef struct
 /**
  * @brief Real-time SVG telemetry dashboard (PROTOCORE_ENABLE_DASHBOARD).
  *
- * A caller sets the members a call takes, invokes it through ::Dashboard with the bytes it runs
- * out of, and reads the outcome off the same handle.
+ * A caller sets the members that a call takes, and invokes it through ::Dashboard with its borrow. Then it reads the
+ * outcome from the same handle.
  *
  * @code{.c}
  *   Dashboard.configure_args.widgets = ...;
@@ -172,7 +172,7 @@ typedef struct
  * @var DashboardNs::publish
  *                            broadcast the current values to all SSE subscribers (after ...
  *
- * @c work is PROTOCORE_DASHBOARD_BORROW bytes the CALLER took, at an address it knows. It is not held past the call.
+ * @c work is PROTOCORE_DASHBOARD_BORROW bytes the CALLER took, at an address it knows. No call keeps it.
  * Thus nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  */
 typedef struct

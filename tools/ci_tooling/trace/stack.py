@@ -243,7 +243,7 @@ def problems_of(graph, known, register, turns, rows, table):
     for name, octets, _ in rows:
         if octets > limit:
             out.append(f"{name}: {octets} octets of stack, and the limit is {limit}")
-    before = dict(line.split("\t", 1) for line in table.splitlines()[1:])
+    before = {name: rest for name, rest in (line.split("\t", 1) for line in table.splitlines()[1:])}
     after = {name: f"{octets}\t{text}" for name, octets, text in rows}
     for name in sorted(set(before) | set(after)):
         if before.get(name) != after.get(name):

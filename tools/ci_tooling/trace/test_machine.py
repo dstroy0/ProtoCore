@@ -27,6 +27,7 @@ WORK = os.path.join(ROOT, "build", "test_machine").replace(os.sep, "/")
 SOURCE = WORK + "/src/frame.c"
 FULL = "gcc -DA=1 -DB=1 -flto -MD -MT x -MF x.d -o x.o -c " + SOURCE
 SMALL = "gcc -DC=1 -o y.o -c " + SOURCE
+READER = dict(vars(machine.verify))  # the functions of idemIP, before a test replaces one
 CLAUSE = ("RFC700-1-MUST-1", "the text", ["frame_begin"])
 
 
@@ -53,6 +54,10 @@ class Machine(unittest.TestCase):
         )
 
     def replace(self, owner, name, value):
+        real = READER.get(name)
+        if owner is machine.verify and callable(value) and value is not real:
+            # The stand-in takes the operands of the reader of idemIP and no others
+            value = mock.create_autospec(real, side_effect=value)
         self.stack.enter_context(mock.patch.object(owner, name, value))
 
     def put(self, name, text):
@@ -108,9 +113,9 @@ class TheObjects(Machine):
 
     def test_the_clauses_that_the_host_build_has(self):
         header = ("RFC700-1-MUST-2", "the text", ["frame_mask"])
-        other = ("RFC700-1-MUST-3", "the text", ["board_begin", "no_function"])
+        other = ("RFC700-1-MUST-3", "the text", ["board_begin"])
         self.whole.tree.where.update(frame_mask="src/frame.h:frame_mask", board_begin="src/board.c:board_begin")
-        self.replace(machine.verify, "clauses_of", lambda _: [CLAUSE, header, other])
+        self.replace(machine.verify, "clauses_of", lambda _, own: [CLAUSE, header, other])
         self.assertEqual(([CLAUSE, header], [other]), machine.clauses_in(self.whole, {"src/frame.c"}))
 
 
@@ -120,7 +125,7 @@ class TheComparison(Machine):
 
     def test_each_part_gives_what_is_wrong(self):
         self.readers(["one"], self.HAS, ["two"])
-        self.replace(machine.verify, "clauses_of", lambda _: [CLAUSE])
+        self.replace(machine.verify, "clauses_of", lambda _, own: [CLAUSE])
         problems, out = self.said(machine.check_objects, self.ROWS, self.whole, WORK)
         self.assertEqual(["one", "gcc: two", "gcc-14: two", "clang: two"], problems)
         self.assertIn("1 clauses in 1 functions, 0 with no code", out)
@@ -128,7 +133,7 @@ class TheComparison(Machine):
         self.assertEqual("", machine.verify.group_of("gcc"))
 
     def absent(self, lines, compile_says=()):
-        self.replace(machine.verify, "clauses_of", lambda _: [CLAUSE])
+        self.replace(machine.verify, "clauses_of", lambda _, own: [CLAUSE])
         self.replace(machine.verify, "holders", lambda *_: [])
         self.replace(machine, "compile_all", lambda rows: list(compile_says))
         return self.said(machine.check_objects, self.ROWS, self.whole, WORK, ({"src/frame.c": lines}, WORK, WORK))[0]
@@ -212,7 +217,7 @@ class TheProof(Machine):
         answers = iter(answers)
         self.replace(machine, "compile_all", lambda rows: [])
         self.replace(machine, "check_objects", lambda rows, whole, out: next(answers))
-        self.replace(machine.verify, "clauses_of", lambda _: [CLAUSE])
+        self.replace(machine.verify, "clauses_of", lambda _, own: [CLAUSE])
         return machine.prove(self.rows(), self.whole, WORK + "/out")
 
     def test_each_defect_has_its_name(self):
