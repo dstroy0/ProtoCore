@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-31 14:06:02
-**Command:** `harness.py run` over 430 native envs
-**Result:** ✅ 9448 passed, 0 failed - 3471s
+**Generated:** 2026-12-31 16:10:57
+**Command:** `harness.py run` over 431 native envs
+**Result:** ✅ 9457 passed, 0 failed - 4569s
 
 ---
 
@@ -168,8 +168,8 @@
 | test_ipsec_db              | native_system_ipsec_db          |    17 |   ✅   |        - |
 | test_j1939                 | native_j1939                    |    18 |   ✅   |        - |
 | test_j2735                 | native_j2735_uper               |    18 |   ✅   |        - |
-| test_json                  | native_json                     |    28 |   ✅   |        - |
-| test_json                  | native_json_codec               |    28 |   ✅   |        - |
+| test_json                  | native_json                     |    29 |   ✅   |        - |
+| test_json                  | native_json_codec               |    29 |   ✅   |        - |
 | test_jwt                   | native_jwt_rfc7515              |    20 |   ✅   |        - |
 | test_begin                 | native_begin                    |     8 |   ✅   |        - |
 | test_keepalive             | native_keepalive                |    13 |   ✅   |        - |
@@ -192,7 +192,7 @@
 | test_middleware            | native_middleware               |    12 |   ✅   |        - |
 | test_mms                   | native_mms                      |    11 |   ✅   |        - |
 | test_mnt                   | native_mnt                      |    54 |   ✅   |        - |
-| test_little_fs             | native_little_fs                |    25 |   ✅   |        - |
+| test_little_fs             | native_little_fs                |    27 |   ✅   |        - |
 | test_little_fs_wear        | native_little_fs_wear           |     9 |   ✅   |        - |
 | test_modbus                | native_modbus                   |    24 |   ✅   |        - |
 | test_modbus_master         | native_modbus_master            |    33 |   ✅   |        - |
@@ -249,6 +249,7 @@
 | test_presentation          | native_presentation             |    70 |   ✅   |        - |
 | test_presentation          | native_presentation_ws          |    71 |   ✅   |        - |
 | test_crc                   | native_primitives               |    12 |   ✅   |        - |
+| test_host_os               | native_host_os                  |     4 |   ✅   |        - |
 | test_crc                   | native_crc                      |    12 |   ✅   |        - |
 | test_profibus              | native_profibus                 |    13 |   ✅   |        - |
 | test_profinet              | native_profinet                 |     9 |   ✅   |        - |
@@ -292,7 +293,7 @@
 | test_scp                   | native_scp_wire                 |    16 |   ✅   |        - |
 | test_ssh_scp               | native_scp_server               |    27 |   ✅   |        - |
 | test_scpi                  | native_scpi                     |    33 |   ✅   |        - |
-| test_sdi12                 | native_sdi12                    |    14 |   ✅   |        - |
+| test_sdi12                 | native_sdi12                    |    15 |   ✅   |        - |
 | test_sen0192               | native_sen0192                  |    11 |   ✅   |        - |
 | test_senml                 | native_senml_pack               |    15 |   ✅   |        - |
 | test_sep2                  | native_sep2                     |     6 |   ✅   |        - |
@@ -1958,7 +1959,7 @@
 |  21 | `test_a_base_path_too_long_registers_nothing`               |   ✅   |                                                                                                          |
 |  22 | `test_a_layout_past_its_buffer_answers_500`                 |   ✅   | The values document of the same table is also larger than its buffer.                                    |
 |  23 | `test_a_full_pool_fails_closed`                             |   ✅   | A new subscriber with no room for the seed gets the stream and no seed.                                  |
-|  24 | `test_a_control_message_is_a_json_object`                   |   ✅   | A text behind the number, a number that no float has, and a value that is no number give no value.       |
+|  24 | `test_a_control_message_is_a_json_object`                   |   ✅   | A text behind the number, a number past the range, and a value that is no number give no value.          |
 |  25 | `test_a_widget_with_no_key_and_an_empty_path`               |   ✅   |                                                                                                          |
 
 </details>
@@ -5448,7 +5449,7 @@
 
 ---
 
-## test_json - native_json - ✅ 28 passed
+## test_json - native_json - ✅ 29 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -5481,14 +5482,15 @@
 |  24 | `test_writer_without_storage`                                |   ✅   |                                                                           |
 |  25 | `test_writer_raw_literal`                                    |   ✅   |                                                                           |
 |  26 | `test_rfc8259_s6_get_ceiling_reads_the_digits`               |   ✅   |                                                                           |
-|  27 | `test_rfc8259_s6_get_double_takes_each_form_of_a_number`     |   ✅   | Only a whole object can say that it does not have a member.               |
-|  28 | `test_lacks_needs_a_whole_object`                            |   ✅   |                                                                           |
+|  27 | `test_get_ceiling_counts_in_thousandths`                     |   ✅   |                                                                           |
+|  28 | `test_rfc8259_s6_get_double_takes_each_form_of_a_number`     |   ✅   | Only a whole object can say that it does not have a member.               |
+|  29 | `test_lacks_needs_a_whole_object`                            |   ✅   |                                                                           |
 
 </details>
 
 ---
 
-## test_json - native_json_codec - ✅ 28 passed
+## test_json - native_json_codec - ✅ 29 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -5521,8 +5523,9 @@
 |  24 | `test_writer_without_storage`                                |   ✅   |                                                                           |
 |  25 | `test_writer_raw_literal`                                    |   ✅   |                                                                           |
 |  26 | `test_rfc8259_s6_get_ceiling_reads_the_digits`               |   ✅   |                                                                           |
-|  27 | `test_rfc8259_s6_get_double_takes_each_form_of_a_number`     |   ✅   | Only a whole object can say that it does not have a member.               |
-|  28 | `test_lacks_needs_a_whole_object`                            |   ✅   |                                                                           |
+|  27 | `test_get_ceiling_counts_in_thousandths`                     |   ✅   |                                                                           |
+|  28 | `test_rfc8259_s6_get_double_takes_each_form_of_a_number`     |   ✅   | Only a whole object can say that it does not have a member.               |
+|  29 | `test_lacks_needs_a_whole_object`                            |   ✅   |                                                                           |
 
 </details>
 
@@ -6157,7 +6160,7 @@
 
 ---
 
-## test_little_fs - native_little_fs - ✅ 25 passed
+## test_little_fs - native_little_fs - ✅ 27 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -6166,29 +6169,31 @@
 | --: | :------------------------------------------------------- | :----: | :-------------------------------------------------------------------------------- |
 |   1 | `test_a_file_comes_back_after_a_restart`                 |   ✅   |                                                                                   |
 |   2 | `test_no_room_for_a_change_loses_nothing`                |   ✅   | Another borrow has the pool.                                                      |
-|   3 | `test_a_mount_with_no_room_is_not_blank`                 |   ✅   |                                                                                   |
-|   4 | `test_a_write_in_the_middle_keeps_the_rest`              |   ✅   |                                                                                   |
-|   5 | `test_a_gap_reads_as_zero`                               |   ✅   |                                                                                   |
-|   6 | `test_appends_go_to_the_end`                             |   ✅   |                                                                                   |
-|   7 | `test_a_partition_of_the_library`                        |   ✅   | A name comes behind each longer name that starts with it                          |
-|   8 | `test_a_directory_with_many_files`                       |   ✅   | A list goes on while each file that it gave goes away                             |
-|   9 | `test_an_open_file_follows_its_name`                     |   ✅   | A file that goes away while a writer has it does not come back                    |
-|  10 | `test_a_full_flash_keeps_the_files`                      |   ✅   |                                                                                   |
-|  11 | `test_bad_blocks_go_out_of_use`                          |   ✅   |                                                                                   |
-|  12 | `test_a_flash_that_takes_nothing_more`                   |   ✅   |                                                                                   |
-|  13 | `test_what_a_mount_refuses`                              |   ✅   | A filesystem with another count of blocks is not this one                         |
-|  14 | `test_a_program_that_is_larger_than_the_buffer`          |   ✅   |                                                                                   |
-|  15 | `test_a_path_that_is_no_image`                           |   ✅   |                                                                                   |
-|  16 | `test_an_image_file`                                     |   ✅   |                                                                                   |
-|  17 | `test_directories`                                       |   ✅   |                                                                                   |
-|  18 | `test_a_name_that_does_not_fit_the_buffer_ends_the_list` |   ✅   |                                                                                   |
-|  19 | `test_rename`                                            |   ✅   |                                                                                   |
-|  20 | `test_the_limits_of_the_handles`                         |   ✅   |                                                                                   |
-|  21 | `test_unmount_gives_each_open_file_to_the_flash`         |   ✅   |                                                                                   |
-|  22 | `test_no_two_versions_are_the_same`                      |   ✅   |                                                                                   |
-|  23 | `test_a_file_in_many_pieces`                             |   ✅   |                                                                                   |
-|  24 | `test_changes_in_two_places_of_a_file`                   |   ✅   |                                                                                   |
-|  25 | `test_the_power_goes_off_at_each_operation`              |   ✅   | The power goes off one more time, while the first change after the mount repairs. |
+|   3 | `test_a_flash_that_does_not_read_is_not_blank`           |   ✅   |                                                                                   |
+|   4 | `test_a_mount_with_no_room_is_not_blank`                 |   ✅   |                                                                                   |
+|   5 | `test_a_write_in_the_middle_keeps_the_rest`              |   ✅   |                                                                                   |
+|   6 | `test_a_gap_reads_as_zero`                               |   ✅   |                                                                                   |
+|   7 | `test_appends_go_to_the_end`                             |   ✅   |                                                                                   |
+|   8 | `test_a_partition_of_the_library`                        |   ✅   | A name comes behind each longer name that starts with it                          |
+|   9 | `test_a_directory_with_many_files`                       |   ✅   | A list goes on while each file that it gave goes away                             |
+|  10 | `test_an_open_file_follows_its_name`                     |   ✅   | A file that goes away while a writer has it does not come back                    |
+|  11 | `test_a_full_flash_keeps_the_files`                      |   ✅   |                                                                                   |
+|  12 | `test_bad_blocks_go_out_of_use`                          |   ✅   |                                                                                   |
+|  13 | `test_a_flash_that_takes_nothing_more`                   |   ✅   |                                                                                   |
+|  14 | `test_what_a_mount_refuses`                              |   ✅   | A filesystem with another count of blocks is not this one                         |
+|  15 | `test_a_program_that_is_larger_than_the_buffer`          |   ✅   |                                                                                   |
+|  16 | `test_a_path_that_is_no_image`                           |   ✅   |                                                                                   |
+|  17 | `test_a_closed_image_has_no_octets`                      |   ✅   |                                                                                   |
+|  18 | `test_an_image_file`                                     |   ✅   |                                                                                   |
+|  19 | `test_directories`                                       |   ✅   |                                                                                   |
+|  20 | `test_a_name_that_does_not_fit_the_buffer_ends_the_list` |   ✅   |                                                                                   |
+|  21 | `test_rename`                                            |   ✅   |                                                                                   |
+|  22 | `test_the_limits_of_the_handles`                         |   ✅   |                                                                                   |
+|  23 | `test_unmount_gives_each_open_file_to_the_flash`         |   ✅   |                                                                                   |
+|  24 | `test_no_two_versions_are_the_same`                      |   ✅   |                                                                                   |
+|  25 | `test_a_file_in_many_pieces`                             |   ✅   |                                                                                   |
+|  26 | `test_changes_in_two_places_of_a_file`                   |   ✅   |                                                                                   |
+|  27 | `test_the_power_goes_off_at_each_operation`              |   ✅   | The power goes off one more time, while the first change after the mount repairs. |
 
 </details>
 
@@ -7965,6 +7970,22 @@
 
 ---
 
+## test_host_os - native_host_os - ✅ 4 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                            | Status | Description |
+| --: | :---------------------------------------------- | :----: | :---------- |
+|   1 | `test_a_variable_has_its_whole_name`            |   ✅   |             |
+|   2 | `test_a_small_buffer_does_not_shorten_the_name` |   ✅   |             |
+|   3 | `test_the_environment_of_the_program`           |   ✅   |             |
+|   4 | `test_a_file_of_the_program`                    |   ✅   |             |
+
+</details>
+
+---
+
 ## test_crc - native_crc - ✅ 12 passed
 
 <details>
@@ -9427,7 +9448,7 @@
 
 ---
 
-## test_sdi12 - native_sdi12 - ✅ 14 passed
+## test_sdi12 - native_sdi12 - ✅ 15 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -9445,9 +9466,10 @@
 |   9 | `test_measurement_response_edges`                    |   ✅   |                                                                                      |
 |  10 | `test_spec_data_responses`                           |   ✅   | 4.4.8.2 / 4.4.8.4 a: one value                                                       |
 |  11 | `test_values_ignore_the_appended_crc`                |   ✅   |                                                                                      |
-|  12 | `test_values_are_bounded`                            |   ✅   | a sign with no digits after it is not a value                                        |
-|  13 | `test_spec_identify_field_widths`                    |   ✅   | vendor and model space-padded to their widths, the way the spec pads short values    |
-|  14 | `test_build_refuses_a_short_buffer`                  |   ✅   |                                                                                      |
+|  12 | `test_a_value_keeps_each_digit`                      |   ✅   |                                                                                      |
+|  13 | `test_values_are_bounded`                            |   ✅   | a sign with no digits after it is not a value                                        |
+|  14 | `test_spec_identify_field_widths`                    |   ✅   | vendor and model space-padded to their widths, the way the spec pads short values    |
+|  15 | `test_build_refuses_a_short_buffer`                  |   ✅   |                                                                                      |
 
 </details>
 

@@ -73,7 +73,7 @@ src/network_drivers/presentation/http/route/http_route/http_route.c	6	1
 src/network_drivers/presentation/http/sse/sse.c	82	2
 src/network_drivers/presentation/http/websocket/websocket.c	212	12
 src/network_drivers/presentation/presentation.c	78	1
-src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c	538	0
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c	540	0
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c	112	0
 src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.c	106	15
 src/network_drivers/presentation/ssh/app/client/client.c	2	0
@@ -121,11 +121,11 @@ src/ports/esp/esp_format_words/esp_format_words.c	34	1
 src/ports/esp/esp_sha_hal.c	8	0
 src/ports/esp/esp_stdlib/esp_stdlib.c	74	0
 src/ports/esp/esp_time/esp_time.c	160	12
-src/ports/host/host_little_fs.c	22	3
+src/ports/host/host_little_fs.c	22	0
 src/ports/host/host_nvs.c	64	9
-src/ports/host/host_os.h	8	4
+src/ports/host/host_os.h	26	1
 src/ports/idemip/idemip_answers.h	12	4
-src/ports/idemip/idemip_net.c	1306	187
+src/ports/idemip/idemip_net.c	1304	186
 src/protocore/protocore.c	80	1
 src/server/clock/clock.c	8	1
 src/server/clock/clock.h	12	0
@@ -168,7 +168,7 @@ src/server/peripherals/pmbus/pmbus.c	52	0
 src/server/peripherals/pn532/pn532.c	56	0
 src/server/peripherals/rcwl0516/rcwl0516.c	34	0
 src/server/peripherals/rtc/rtc.c	38	0
-src/server/peripherals/sdi12/sdi12.c	90	0
+src/server/peripherals/sdi12/sdi12.c	100	0
 src/server/peripherals/sen0192/sen0192.c	16	0
 src/server/peripherals/sht3x/sht3x.c	20	0
 src/server/peripherals/smbus/smbus.c	94	0
@@ -193,11 +193,11 @@ src/server/storage/config_io/config_io.c	54	0
 src/server/storage/config_store/config_store.c	20	0
 src/server/storage/filesystem/filesystem.c	240	0
 src/server/storage/hotswap/hotswap.c	60	0
-src/server/storage/little_fs/little_fs.c	276	21
+src/server/storage/little_fs/little_fs.c	276	20
 src/server/storage/little_fs/little_fs_commit/little_fs_commit.c	84	13
 src/server/storage/little_fs/little_fs_file/little_fs_file.c	220	22
 src/server/storage/little_fs/little_fs_list/little_fs_list.c	24	3
-src/server/storage/little_fs/little_fs_pair/little_fs_pair.c	112	7
+src/server/storage/little_fs/little_fs_pair/little_fs_pair.c	108	6
 src/server/storage/little_fs/little_fs_store/little_fs_store.c	596	122
 src/server/storage/little_fs/little_fs_tag/little_fs_tag.h	2	1
 src/server/storage/little_fs/little_fs_tree/little_fs_tree.c	132	23
@@ -208,7 +208,7 @@ src/server/storage/partition_monitor/partition_monitor_routes/partition_monitor_
 src/server/storage/wearlevel/wearlevel.c	24	0
 src/server/update/ota_rollback/ota_rollback.c	10	0
 src/server/update/ota_service/ota_service.c	68	0
-src/server/web/dashboard/dashboard.c	82	0
+src/server/web/dashboard/dashboard.c	86	1
 src/server/web/dashboard/dashboard_routes/dashboard_routes.c	10	0
 src/server/web/edge_cache/edge_cache/edge_cache.c	348	0
 src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.c	198	5
