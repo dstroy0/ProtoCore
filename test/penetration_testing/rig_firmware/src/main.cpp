@@ -2873,8 +2873,8 @@ static void h_sep2_derc(embed_u8 id, HttpReq *)
 static void h_openadr_event(embed_u8 id, HttpReq *)
 {
     static const OpenAdrInterval iv[2] = {
-        {1720000000u, 3600u, "SIMPLE", 1.0},
-        {1720003600u, 3600u, "PRICE", 0.125},
+        {1720000000u, 3600u, "SIMPLE", 1000},
+        {1720003600u, 3600u, "PRICE", 125},
     };
     static char buf[512];
     embed_word n = protocore_openadr_event("program-1", "pc-dr-event", iv, 2, buf, EMBED_SIZEOF(buf));
@@ -2884,7 +2884,7 @@ static void h_openadr_report(embed_u8 id, HttpReq *)
 {
     static char buf[512];
     embed_word n =
-        protocore_openadr_report("program-1", "event-9", "meter-A", -2.5, 1720000000u, buf, EMBED_SIZEOF(buf));
+        protocore_openadr_report("program-1", "event-9", "meter-A", -2500, 1720000000u, buf, EMBED_SIZEOF(buf));
     server.send(id, 200, "application/json", (const embed_u8 *)buf, n);
 }
 #endif // PROTOCORE_ENABLE_OPENADR

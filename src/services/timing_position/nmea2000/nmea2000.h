@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -139,8 +139,8 @@ embed_bool protocore_n2k_build_single(CanFrame *out, embed_u8 priority, embed_u3
 typedef struct
 {
     embed_bool valid; ///< false if either coordinate is not-available
-    double lat_deg;   ///< latitude in decimal degrees (1e-7 deg/bit)
-    double lon_deg;   ///< longitude in decimal degrees
+    embed_i32 lat_e7; ///< latitude (in 1e-7 degrees)
+    embed_i32 lon_e7; ///< longitude (in 1e-7 degrees)
 } N2kPositionRapid;
 
 /** @brief Decoded COG & SOG Rapid Update (PGN 129026). */
@@ -149,9 +149,9 @@ typedef struct
     embed_u8 sid;         ///< sequence id
     embed_u8 cog_ref;     ///< course reference (@ref N2K_COG_REF_TRUE / _MAGNETIC)
     embed_bool cog_valid; ///< false if the course over ground is not-available
-    float cog_rad;        ///< course over ground (radians, 0.0001 rad per bit)
+    embed_i32 cog_urad;   ///< course over ground (millionths of a radian, 100 per bit)
     embed_bool sog_valid; ///< false if the speed over ground is not-available
-    float sog_mps;        ///< speed over ground (m/s, 0.01 m/s per bit)
+    embed_u16 sog_cmps;   ///< speed over ground (cm/s, 1 per bit)
 } N2kCogSogRapid;
 
 /** @brief Decoded Engine Parameters, Rapid Update (PGN 127488). */
@@ -159,9 +159,9 @@ typedef struct
 {
     embed_u8 instance;      ///< engine instance (0 = single / port, 1 = starboard, ...)
     embed_bool speed_valid; ///< false if the engine speed is not-available
-    float speed_rpm;        ///< engine speed (rpm, 0.25 rpm per bit)
+    embed_u32 speed_mrpm;   ///< engine speed (thousandths of a rpm, 250 per bit)
     embed_bool boost_valid; ///< false if the boost pressure is not-available
-    float boost_pa;         ///< engine boost pressure (Pa, 100 Pa per bit)
+    embed_u32 boost_pa;     ///< engine boost pressure (Pa, 100 per bit)
     embed_bool tilt_valid;  ///< false if the tilt/trim is not-available
     embed_i8 tilt_pct;      ///< engine tilt / trim (percent, 1 %/bit, signed)
 } N2kEngineRapid;
@@ -177,9 +177,9 @@ typedef struct
     embed_u8 instance;            ///< rudder instance
     embed_u8 direction_order;     ///< commanded direction (@ref N2K_RUDDER_NO_ORDER etc.)
     embed_bool angle_order_valid; ///< false if the angle order is not-available
-    float angle_order_rad;        ///< commanded rudder angle (radians, 0.0001 rad per bit)
+    embed_i32 angle_order_urad;   ///< commanded rudder angle (millionths of a radian, 100 per bit)
     embed_bool position_valid;    ///< false if the position is not-available
-    float position_rad;           ///< actual rudder position (radians, 0.0001 rad per bit)
+    embed_i32 position_urad;      ///< actual rudder position (millionths of a radian, 100 per bit)
 } N2kRudder;
 
 /** @brief Decoded Attitude (PGN 127257): the vessel's orientation. Each angle is signed at 0.0001 rad/bit. */
@@ -187,11 +187,11 @@ typedef struct
 {
     embed_u8 sid;           ///< sequence id
     embed_bool yaw_valid;   ///< false if yaw is not-available
-    float yaw_rad;          ///< yaw (radians); + = bow rotating to starboard
+    embed_i32 yaw_urad;     ///< yaw (millionths of a radian, 100 per bit); + = bow rotating to starboard
     embed_bool pitch_valid; ///< false if pitch is not-available
-    float pitch_rad;        ///< pitch (radians); + = bow up
+    embed_i32 pitch_urad;   ///< pitch (millionths of a radian, 100 per bit); + = bow up
     embed_bool roll_valid;  ///< false if roll is not-available
-    float roll_rad;         ///< roll (radians); + = starboard side down
+    embed_i32 roll_urad;    ///< roll (millionths of a radian, 100 per bit); + = starboard side down
 } N2kAttitude;
 
 /** @brief Decoded Temperature (PGN 130312). Temperatures are carried in Kelvin (0.01 K/bit) on the wire and
@@ -202,9 +202,9 @@ typedef struct
     embed_u8 instance;       ///< temperature instance
     embed_u8 source;         ///< temperature source (@ref N2K_TEMP_SRC_SEA etc.)
     embed_bool actual_valid; ///< false if the actual temperature is not-available
-    float actual_c;          ///< actual temperature (degrees Celsius)
+    embed_i32 actual_mc;     ///< actual temperature (thousandths of a degree Celsius; 0.01 K/bit on the wire)
     embed_bool set_valid;    ///< false if the set/target temperature is not-available
-    float set_c;             ///< set / target temperature (degrees Celsius)
+    embed_i32 set_mc;        ///< set / target temperature (thousandths of a degree Celsius; 0.01 K/bit on the wire)
 } N2kTemperature;
 
 /** @brief Decoded Engine Parameters, Dynamic (PGN 127489): the full engine-monitoring picture. Each measured
@@ -214,21 +214,21 @@ typedef struct // NOSONAR(cpp:S1820): one decoded PGN is one logical message; th
 {
     embed_u8 instance; ///< engine instance
     embed_bool oil_pressure_valid;
-    float oil_pressure_pa; ///< engine oil pressure (Pa, 100 Pa per bit)
+    embed_u32 oil_pressure_pa; ///< engine oil pressure (Pa, 100 per bit)
     embed_bool oil_temp_valid;
-    float oil_temp_c; ///< engine oil temperature (degrees Celsius; 0.1 K/bit on the wire)
+    embed_i32 oil_temp_mc; ///< engine oil temperature (thousandths of a degree Celsius; 0.1 K/bit on the wire)
     embed_bool coolant_temp_valid;
-    float coolant_temp_c; ///< engine coolant temperature (degrees Celsius; 0.01 K/bit on the wire)
+    embed_i32 coolant_temp_mc; ///< engine coolant temperature (thousandths of a degree Celsius; 0.01 K/bit on the wire)
     embed_bool alt_voltage_valid;
-    float alt_voltage_v; ///< alternator potential (V, 0.01 V per bit, signed)
+    embed_i32 alt_voltage_mv; ///< alternator potential (mV, 10 per bit)
     embed_bool fuel_rate_valid;
-    float fuel_rate_lph; ///< fuel rate (L/h, 0.1 L/h per bit, signed)
+    embed_i32 fuel_rate_mlph; ///< fuel rate (mL/h, 100 per bit)
     embed_bool engine_hours_valid;
     embed_u32 engine_hours_s; ///< total engine hours (seconds, 1 s per bit)
     embed_bool coolant_pressure_valid;
-    float coolant_pressure_pa; ///< coolant pressure (Pa, 100 Pa per bit)
+    embed_u32 coolant_pressure_pa; ///< coolant pressure (Pa, 100 per bit)
     embed_bool fuel_pressure_valid;
-    float fuel_pressure_pa;      ///< fuel pressure (Pa, 1000 Pa per bit)
+    embed_u32 fuel_pressure_pa;  ///< fuel pressure (Pa, 1000 per bit)
     embed_u16 discrete_status_1; ///< discrete status 1 (raw bitfield)
     embed_u16 discrete_status_2; ///< discrete status 2 (raw bitfield)
     embed_bool load_valid;
@@ -242,9 +242,9 @@ typedef struct
 {
     embed_u8 sid;           ///< sequence id
     embed_bool speed_valid; ///< false if the wind speed is not-available
-    float speed_mps;        ///< wind speed (m/s, 0.01 m/s per bit)
+    embed_u16 speed_cmps;   ///< wind speed (cm/s, 1 per bit)
     embed_bool angle_valid; ///< false if the wind angle is not-available
-    float angle_rad;        ///< wind angle (radians, 0.0001 rad per bit)
+    embed_i32 angle_urad;   ///< wind angle (millionths of a radian, 100 per bit)
     embed_u8 reference;     ///< wind reference (@ref N2K_WIND_REF_TRUE_NORTH etc.)
 } N2kWindData;
 
@@ -260,9 +260,9 @@ typedef struct
 {
     embed_u8 sid;            ///< sequence id
     embed_bool water_valid;  ///< false if the water-referenced speed is not-available
-    float water_mps;         ///< speed through water (m/s, 0.01 m/s per bit)
+    embed_u16 water_cmps;    ///< speed through water (cm/s, 1 per bit)
     embed_bool ground_valid; ///< false if the ground-referenced speed is not-available
-    float ground_mps;        ///< speed over ground (m/s, 0.01 m/s per bit)
+    embed_u16 ground_cmps;   ///< speed over ground (cm/s, 1 per bit)
     embed_u8 water_ref_type; ///< water-speed sensor type (@ref N2K_SPEED_TYPE_PADDLE_WHEEL etc.)
 } N2kSpeed;
 
@@ -271,9 +271,9 @@ typedef struct
 {
     embed_u8 sid;            ///< sequence id
     embed_bool depth_valid;  ///< false if the depth is not-available
-    float depth_m;           ///< water depth below the transducer (metres, 0.01 m per bit)
+    embed_u32 depth_cm;      ///< water depth below the transducer (cm, 1 per bit)
     embed_bool offset_valid; ///< false if the offset is not-available
-    float offset_m;          ///< transducer offset (m); positive = distance to waterline, negative = to keel
+    embed_i16 offset_mm; ///< transducer offset (mm, 1 per bit); positive = distance to waterline, negative = to keel
 } N2kWaterDepth;
 
 /** @brief Decoded Vessel Heading (PGN 127250). */
@@ -281,11 +281,11 @@ typedef struct
 {
     embed_u8 sid;               ///< sequence id
     embed_bool heading_valid;   ///< false if the heading is not-available
-    float heading_rad;          ///< heading (radians, 0.0001 rad per bit)
+    embed_i32 heading_urad;     ///< heading (millionths of a radian, 100 per bit)
     embed_bool deviation_valid; ///< false if the deviation is not-available
-    float deviation_rad;        ///< magnetic deviation (radians)
+    embed_i32 deviation_urad;   ///< magnetic deviation (millionths of a radian, 100 per bit)
     embed_bool variation_valid; ///< false if the variation is not-available
-    float variation_rad;        ///< magnetic variation (radians)
+    embed_i32 variation_urad;   ///< magnetic variation (millionths of a radian, 100 per bit)
     embed_u8 reference;         ///< heading reference (@ref N2K_HEADING_REF_TRUE / _MAGNETIC)
 } N2kVesselHeading;
 
@@ -338,12 +338,12 @@ typedef struct
 {
     embed_u8 instance;        ///< battery instance
     embed_bool voltage_valid; ///< false when the raw voltage is in the not-available range
-    float voltage_v;          ///< battery voltage (V, 0.01 V/bit)
+    embed_i32 voltage_mv;     ///< battery voltage (mV, 10 per bit)
     embed_bool current_valid;
-    float current_a; ///< battery current (A, 0.1 A/bit, signed)
+    embed_i32 current_ma; ///< battery current (mA, 100 per bit)
     embed_bool temp_valid;
-    float temp_c; ///< battery temperature (degrees C; carried as Kelvin at 0.01 K/bit on the wire)
-    embed_u8 sid; ///< sequence id (correlates related messages)
+    embed_i32 temp_mc; ///< battery temperature (thousandths of a degree Celsius; 0.01 K/bit on the wire)
+    embed_u8 sid;      ///< sequence id (correlates related messages)
 } N2kBatteryStatus;
 
 /**
@@ -367,9 +367,9 @@ typedef struct
     embed_u8 instance;      ///< tank instance (0..15)
     embed_u8 fluid_type;    ///< fluid / tank type (PROTOCORE_N2K_FLUID_*)
     embed_bool level_valid; ///< false when the raw level is in the not-available range
-    float level_pct;        ///< tank level as a percentage full (0.004 %/bit)
+    embed_i32 level_ppm;    ///< tank level (millionths of full, 40 per bit)
     embed_bool capacity_valid;
-    float capacity_l; ///< total tank capacity (litres, 0.1 L/bit)
+    embed_u32 capacity_dl; ///< total tank capacity (tenths of a litre, 1 per bit)
 } N2kFluidLevel;
 
 /**
@@ -397,7 +397,7 @@ typedef struct
     embed_u8 instance;         ///< pressure instance
     embed_u8 source;           ///< pressure source (PROTOCORE_N2K_PRESSURE_*)
     embed_bool pressure_valid; ///< false when the raw pressure is in the not-available range
-    float pressure_pa;         ///< measured pressure (Pa, 0.1 Pa/bit, signed)
+    embed_i32 pressure_dpa;    ///< measured pressure (tenths of a Pa, 1 per bit)
 } N2kActualPressure;
 
 /**

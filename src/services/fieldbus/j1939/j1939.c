@@ -457,7 +457,7 @@ void protocore_j1939_decode_eec1(const embed_u8 *work)
     out->actual_engine_torque_pct = (f->data[2] <= 0xFAu) ? (embed_i16)((int)f->data[2] - 125) : J1939_TORQUE_NA;
     embed_u16 raw = (embed_u16)(f->data[3] | ((embed_u16)f->data[4] << 8)); // little-endian
     out->engine_speed_valid = (raw <= 0xFAFFu);                             // >= 0xFB00 is error / not-available
-    out->engine_speed_rpm = (float)raw * 0.125f;
+    out->engine_speed_mrpm = (embed_u32)raw * 125u;
     J1939V.ok = EMBED_TRUE;
 }
 
@@ -472,12 +472,12 @@ void protocore_j1939_decode_et1(const embed_u8 *work)
         return;
     }
     out->coolant_valid = (f->data[0] <= 0xFAu);
-    out->coolant_temp_c = (float)((int)f->data[0] - 40); // 1 degC/bit, -40 offset
+    out->coolant_temp_c = (embed_i16)((int)f->data[0] - 40);
     out->fuel_valid = (f->data[1] <= 0xFAu);
-    out->fuel_temp_c = (float)((int)f->data[1] - 40);
+    out->fuel_temp_c = (embed_i16)((int)f->data[1] - 40);
     embed_u16 oilraw = (embed_u16)(f->data[2] | ((embed_u16)f->data[3] << 8));
     out->oil_valid = (oilraw <= 0xFAFFu);
-    out->oil_temp_c = (float)oilraw * 0.03125f - 273.0f; // 0.03125 degC/bit, -273 offset
+    out->oil_temp_uc = (embed_i32)oilraw * 31250 - 273000000;
     J1939V.ok = EMBED_TRUE;
 }
 
@@ -493,15 +493,15 @@ void protocore_j1939_decode_lfe(const embed_u8 *work)
     }
     embed_u16 fr = (embed_u16)(f->data[0] | ((embed_u16)f->data[1] << 8)); // SPN 183, 0.05 L/h/bit
     out->fuel_rate_valid = (fr <= 0xFAFFu);
-    out->fuel_rate_lph = (float)fr * 0.05f;
+    out->fuel_rate_mlph = (embed_u32)fr * 50u;
     embed_u16 ie = (embed_u16)(f->data[2] | ((embed_u16)f->data[3] << 8)); // SPN 184, 1/512 km/L per bit
     out->instant_econ_valid = (ie <= 0xFAFFu);
-    out->instant_econ_kmpl = (float)ie * (1.0f / 512.0f);
+    out->instant_econ_kmpl_512 = ie;
     embed_u16 ae = (embed_u16)(f->data[4] | ((embed_u16)f->data[5] << 8)); // SPN 185, 1/512 km/L per bit
     out->avg_econ_valid = (ae <= 0xFAFFu);
-    out->avg_econ_kmpl = (float)ae * (1.0f / 512.0f);
+    out->avg_econ_kmpl_512 = ae;
     out->throttle_valid = (f->data[6] <= 0xFAu); // SPN 51, 0.4 %/bit
-    out->throttle_pct = (float)f->data[6] * 0.4f;
+    out->throttle_permille = (embed_u16)(f->data[6] * 4u);
     J1939V.ok = EMBED_TRUE;
 }
 
@@ -516,18 +516,18 @@ void protocore_j1939_decode_amb(const embed_u8 *work)
         return;
     }
     out->baro_valid = (f->data[0] <= 0xFAu); // SPN 108, 0.5 kPa/bit
-    out->baro_kpa = (float)f->data[0] * 0.5f;
+    out->baro_pa = (embed_u32)f->data[0] * 500u;
     embed_u16 cab = (embed_u16)(f->data[1] | ((embed_u16)f->data[2] << 8)); // SPN 170
     out->cab_temp_valid = (cab <= 0xFAFFu);
-    out->cab_temp_c = (float)cab * 0.03125f - 273.0f;                       // 0.03125 degC/bit, -273 offset
+    out->cab_temp_uc = (embed_i32)cab * 31250 - 273000000;
     embed_u16 amb = (embed_u16)(f->data[3] | ((embed_u16)f->data[4] << 8)); // SPN 171
     out->ambient_temp_valid = (amb <= 0xFAFFu);
-    out->ambient_temp_c = (float)amb * 0.03125f - 273.0f;
+    out->ambient_temp_uc = (embed_i32)amb * 31250 - 273000000;
     out->inlet_temp_valid = (f->data[5] <= 0xFAu); // SPN 172, 1 degC/bit, -40 offset
-    out->inlet_temp_c = (float)((int)f->data[5] - 40);
+    out->inlet_temp_c = (embed_i16)((int)f->data[5] - 40);
     embed_u16 road = (embed_u16)(f->data[6] | ((embed_u16)f->data[7] << 8)); // SPN 79
     out->road_temp_valid = (road <= 0xFAFFu);
-    out->road_temp_c = (float)road * 0.03125f - 273.0f;
+    out->road_temp_uc = (embed_i32)road * 31250 - 273000000;
     J1939V.ok = EMBED_TRUE;
 }
 
@@ -542,20 +542,20 @@ void protocore_j1939_decode_ic1(const embed_u8 *work)
         return;
     }
     out->trap_inlet_valid = (f->data[0] <= 0xFAu); // SPN 81, 0.5 kPa/bit
-    out->trap_inlet_kpa = (float)f->data[0] * 0.5f;
+    out->trap_inlet_pa = (embed_u32)f->data[0] * 500u;
     out->boost_valid = (f->data[1] <= 0xFAu); // SPN 102, 2 kPa/bit
-    out->boost_kpa = (float)f->data[1] * 2.0f;
+    out->boost_pa = (embed_u32)f->data[1] * 2000u;
     out->intake_temp_valid = (f->data[2] <= 0xFAu); // SPN 105, 1 degC/bit, -40 offset
-    out->intake_temp_c = (float)((int)f->data[2] - 40);
+    out->intake_temp_c = (embed_i16)((int)f->data[2] - 40);
     out->air_inlet_valid = (f->data[3] <= 0xFAu); // SPN 106, 2 kPa/bit
-    out->air_inlet_kpa = (float)f->data[3] * 2.0f;
+    out->air_inlet_pa = (embed_u32)f->data[3] * 2000u;
     out->air_filter_valid = (f->data[4] <= 0xFAu); // SPN 107, 0.05 kPa/bit
-    out->air_filter_kpa = (float)f->data[4] * 0.05f;
+    out->air_filter_pa = (embed_u32)f->data[4] * 50u;
     embed_u16 egt = (embed_u16)(f->data[5] | ((embed_u16)f->data[6] << 8)); // SPN 173
     out->exhaust_temp_valid = (egt <= 0xFAFFu);
-    out->exhaust_temp_c = (float)egt * 0.03125f - 273.0f; // 0.03125 degC/bit, -273 offset
-    out->coolant_filter_valid = (f->data[7] <= 0xFAu);    // SPN 112, 0.5 kPa/bit
-    out->coolant_filter_kpa = (float)f->data[7] * 0.5f;
+    out->exhaust_temp_uc = (embed_i32)egt * 31250 - 273000000;
+    out->coolant_filter_valid = (f->data[7] <= 0xFAu); // SPN 112, 0.5 kPa/bit
+    out->coolant_filter_pa = (embed_u32)f->data[7] * 500u;
     J1939V.ok = EMBED_TRUE;
 }
 
@@ -573,11 +573,11 @@ void protocore_j1939_decode_vd(const embed_u8 *work)
     embed_u32 trip = (embed_u32)f->data[0] | ((embed_u32)f->data[1] << 8) | ((embed_u32)f->data[2] << 16) |
                      ((embed_u32)f->data[3] << 24);
     out->trip_valid = (trip <= 0xFAFFFFFFu); // >= 0xFB000000 is error / not-available
-    out->trip_km = (double)trip * 0.125;
+    out->trip_m = (embed_u64)trip * 125u;
     embed_u32 total = (embed_u32)f->data[4] | ((embed_u32)f->data[5] << 8) | ((embed_u32)f->data[6] << 16) |
                       ((embed_u32)f->data[7] << 24);
     out->total_valid = (total <= 0xFAFFFFFFu);
-    out->total_km = (double)total * 0.125;
+    out->total_m = (embed_u64)total * 125u;
     J1939V.ok = EMBED_TRUE;
 }
 
@@ -594,7 +594,7 @@ void protocore_j1939_decode_ccvs(const embed_u8 *work)
     // SPN 84 Wheel-Based Vehicle Speed: bytes 2-3, little-endian, 1/256 km/h per bit, 0 offset.
     embed_u16 ws = (embed_u16)(f->data[1] | ((embed_u16)f->data[2] << 8));
     out->speed_valid = (ws <= 0xFAFFu); // >= 0xFB00 is error / not-available
-    out->wheel_speed_kmh = (float)ws * (1.0f / 256.0f);
+    out->wheel_speed_kmh_256 = ws;
     // SPN 595 Cruise Control Active: byte 4, bits 1-2 (the low 2 bits) - a 2-bit state.
     out->cruise_active = (embed_u8)(f->data[3] & 0x03u);
     J1939V.ok = EMBED_TRUE;

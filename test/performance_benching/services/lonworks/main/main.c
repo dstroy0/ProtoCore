@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the LonWorks / LON-IP network-variable codec
@@ -33,14 +33,14 @@ void dbench_run(void)
     static const embed_u8 nv_pdu[4] = {0x92, 0x34, 0xAB, 0xCD};
     static embed_u8 out[16];
     // A SNVT_temp value encoding 25.0 C, and a SNVT_switch value encoding 50% / state 1.
-    static const embed_u8 snvt_temp_val[2] = {0x74, 0x77}; // (25 + 273.15)*100 = 29815 = 0x7477
+    static const embed_u8 snvt_temp_val[2] = {0x0B, 0xAE}; // 250 tenths + 2740 = 2990 = 0x0BAE
     static const embed_u8 snvt_switch_val[2] = {100, 1};   // 50% * 2 = 100, state 1
 
     for (;;)
     {
         DBENCH_BANNER("lonworks");
         volatile embed_word sink = 0;
-        volatile double sinkd = 0;
+        volatile embed_i64 sink64 = 0;
 
         LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
         LonworksV.build_nv_args.selector = 0x1234;
@@ -56,29 +56,29 @@ void dbench_run(void)
         LonworksV.parse_nv_args.out = &nv;
         DBENCH_OP("Lonworks.parse_nv", 200000, sink += (Lonworks.parse_nv(lonworks_work), LonworksV.ok) ? 1u : 0u);
 
-        LonworksV.snvt_temp_encode_args.celsius = 25.0;
+        LonworksV.snvt_temp_encode_args.tenths = 250;
         LonworksV.snvt_temp_encode_args.out = out;
         DBENCH_OP("Lonworks.snvt_temp_encode", 100000, Lonworks.snvt_temp_encode(lonworks_work));
         LonworksV.snvt_temp_decode_args.in = snvt_temp_val;
         DBENCH_OP("Lonworks.snvt_temp_decode", 200000,
-                  sinkd += (Lonworks.snvt_temp_decode(lonworks_work), LonworksV.value));
+                  sink64 += (Lonworks.snvt_temp_decode(lonworks_work), LonworksV.value));
 
-        LonworksV.snvt_switch_encode_args.percent = 50.0;
+        LonworksV.snvt_switch_encode_args.halves = 100;
         LonworksV.snvt_switch_encode_args.state = 1;
         LonworksV.snvt_switch_encode_args.out = out;
         DBENCH_OP("Lonworks.snvt_switch_encode", 100000, Lonworks.snvt_switch_encode(lonworks_work));
         {
-            double pct = 0;
+            embed_u8 level = 0;
             embed_u8 st = 0;
             LonworksV.snvt_switch_decode_args.in = snvt_switch_val;
-            LonworksV.snvt_switch_decode_args.percent = &pct;
+            LonworksV.snvt_switch_decode_args.halves = &level;
             LonworksV.snvt_switch_decode_args.state = &st;
             DBENCH_OP("Lonworks.snvt_switch_decode", 200000, Lonworks.snvt_switch_decode(lonworks_work));
-            sinkd += pct + st;
+            sink64 += level + st;
         }
 
         (void)sink;
-        (void)sinkd;
+        (void)sink64;
         DBENCH_DONE();
     }
 }

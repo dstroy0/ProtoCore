@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NMEA 2000 codec (services/timing_position/nmea2000/nmea2000.h).
@@ -20,21 +20,6 @@ void setUp(void)
 }
 void tearDown(void)
 {
-}
-
-static float absf(float v)
-{
-    return v < 0.0f ? -v : v;
-}
-
-static void near_f(float want, float got, float tol)
-{
-    TEST_ASSERT_TRUE(absf(want - got) <= tol);
-}
-
-static double dabs(double v)
-{
-    return v < 0 ? -v : v;
 }
 
 // The first frame carries six payload octets after the control and length bytes; each continuation
@@ -224,8 +209,8 @@ void test_position_rapid_update(void)
     N2kPositionRapid pos;
     TEST_ASSERT_TRUE(protocore_n2k_decode_position_rapid(p, EMBED_SIZEOF(p), &pos));
     TEST_ASSERT_TRUE(pos.valid);
-    TEST_ASSERT_TRUE(dabs(pos.lat_deg - 44.0690060) < 1e-7);
-    TEST_ASSERT_TRUE(dabs(pos.lon_deg - (-121.3143268)) < 1e-7);
+    TEST_ASSERT_EQUAL_INT32(lat_raw, pos.lat_e7);
+    TEST_ASSERT_EQUAL_INT32(lon_raw, pos.lon_e7);
 
     // The all-ones signed raw is the not-available marker.
     p[0] = 0xFF;
@@ -266,9 +251,9 @@ void test_cog_sog_rapid_update(void)
     TEST_ASSERT_EQUAL_UINT8(0x2A, c.sid);
     TEST_ASSERT_EQUAL_UINT8(N2K_COG_REF_TRUE, c.cog_ref);
     TEST_ASSERT_TRUE(c.cog_valid);
-    near_f(3.1416f, c.cog_rad, 1e-4f);
+    TEST_ASSERT_EQUAL_INT32(3141600, c.cog_urad);
     TEST_ASSERT_TRUE(c.sog_valid);
-    near_f(5.50f, c.sog_mps, 1e-4f);
+    TEST_ASSERT_EQUAL_UINT32(550u, c.sog_cmps);
 
     p[2] = 0xFF;
     p[3] = 0xFF;
@@ -297,9 +282,9 @@ void test_engine_rapid_update(void)
     TEST_ASSERT_TRUE(protocore_n2k_decode_engine_rapid(p, EMBED_SIZEOF(p), &e));
     TEST_ASSERT_EQUAL_UINT8(1, e.instance);
     TEST_ASSERT_TRUE(e.speed_valid);
-    near_f(1800.0f, e.speed_rpm, 1e-3f);
+    TEST_ASSERT_EQUAL_UINT32(1800000u, e.speed_mrpm);
     TEST_ASSERT_TRUE(e.boost_valid);
-    near_f(120000.0f, e.boost_pa, 1.0f);
+    TEST_ASSERT_EQUAL_UINT32(120000u, e.boost_pa);
     TEST_ASSERT_TRUE(e.tilt_valid);
     TEST_ASSERT_EQUAL_INT8(-25, e.tilt_pct);
 
@@ -327,9 +312,9 @@ void test_wind_data(void)
     TEST_ASSERT_TRUE(protocore_n2k_decode_wind_data(p, EMBED_SIZEOF(p), &w));
     TEST_ASSERT_EQUAL_UINT8(7, w.sid);
     TEST_ASSERT_TRUE(w.speed_valid);
-    near_f(12.34f, w.speed_mps, 1e-4f);
+    TEST_ASSERT_EQUAL_UINT32(1234u, w.speed_cmps);
     TEST_ASSERT_TRUE(w.angle_valid);
-    near_f(1.5708f, w.angle_rad, 1e-4f);
+    TEST_ASSERT_EQUAL_INT32(1570800, w.angle_urad);
     TEST_ASSERT_EQUAL_UINT8(N2K_WIND_REF_APPARENT, w.reference);
 
     p[1] = 0xFF;
@@ -359,9 +344,8 @@ void test_water_depth(void)
     TEST_ASSERT_TRUE(protocore_n2k_decode_water_depth(p, EMBED_SIZEOF(p), &d));
     TEST_ASSERT_EQUAL_UINT8(3, d.sid);
     TEST_ASSERT_TRUE(d.depth_valid);
-    near_f(12.34f, d.depth_m, 1e-3f);
-    TEST_ASSERT_TRUE(absf(d.offset_m) > 0.0f); // a negative offset means "to the keel"
-    TEST_ASSERT_TRUE(d.offset_m < 0.0f);
+    TEST_ASSERT_EQUAL_UINT32(1234u, d.depth_cm);
+    TEST_ASSERT_EQUAL_INT32(-500, d.offset_mm); // a negative offset means "to the keel"
     TEST_ASSERT_TRUE(d.offset_valid);
     p[5] = 0xFF;
     p[6] = 0x7F;
@@ -396,7 +380,7 @@ void test_vessel_heading(void)
     TEST_ASSERT_TRUE(protocore_n2k_decode_vessel_heading(p, EMBED_SIZEOF(p), &h));
     TEST_ASSERT_EQUAL_UINT8(9, h.sid);
     TEST_ASSERT_TRUE(h.heading_valid);
-    near_f(1.7453f, h.heading_rad, 1e-4f);
+    TEST_ASSERT_EQUAL_INT32(1745300, h.heading_urad);
     TEST_ASSERT_EQUAL_UINT8(N2K_HEADING_REF_MAGNETIC, h.reference);
     TEST_ASSERT_TRUE(h.deviation_valid);
     TEST_ASSERT_TRUE(h.variation_valid);
@@ -437,9 +421,9 @@ void test_temperature_converts_kelvin_to_celsius(void)
     TEST_ASSERT_EQUAL_UINT8(2, t.instance);
     TEST_ASSERT_EQUAL_UINT8(N2K_TEMP_SRC_SEA, t.source);
     TEST_ASSERT_TRUE(t.actual_valid);
-    near_f(20.0f, t.actual_c, 0.01f);
+    TEST_ASSERT_EQUAL_INT32(20000, t.actual_mc);
     TEST_ASSERT_TRUE(t.set_valid);
-    near_f(30.0f, t.set_c, 0.01f);
+    TEST_ASSERT_EQUAL_INT32(30000, t.set_mc);
 
     p[3] = 0xFF;
     p[4] = 0xFF;
@@ -468,11 +452,11 @@ void test_attitude_angles_are_signed(void)
     TEST_ASSERT_TRUE(protocore_n2k_decode_attitude(p, EMBED_SIZEOF(p), &a));
     TEST_ASSERT_EQUAL_UINT8(4, a.sid);
     TEST_ASSERT_TRUE(a.yaw_valid);
-    near_f(1.5708f, a.yaw_rad, 1e-4f);
+    TEST_ASSERT_EQUAL_INT32(1570800, a.yaw_urad);
     TEST_ASSERT_TRUE(a.pitch_valid);
-    near_f(-0.1000f, a.pitch_rad, 1e-4f);
+    TEST_ASSERT_EQUAL_INT32(-100000, a.pitch_urad);
     TEST_ASSERT_TRUE(a.roll_valid);
-    near_f(0.0500f, a.roll_rad, 1e-4f);
+    TEST_ASSERT_EQUAL_INT32(50000, a.roll_urad);
     TEST_ASSERT_FALSE(protocore_n2k_decode_attitude(p, 6, &a));
 }
 
@@ -497,11 +481,11 @@ void test_battery_status(void)
     TEST_ASSERT_TRUE(protocore_n2k_decode_battery_status(p, EMBED_SIZEOF(p), &b));
     TEST_ASSERT_EQUAL_UINT8(0, b.instance);
     TEST_ASSERT_TRUE(b.voltage_valid);
-    near_f(12.64f, b.voltage_v, 1e-3f);
+    TEST_ASSERT_EQUAL_INT32(12640, b.voltage_mv);
     TEST_ASSERT_TRUE(b.current_valid);
-    near_f(-15.2f, b.current_a, 1e-3f);
+    TEST_ASSERT_EQUAL_INT32(-15200, b.current_ma);
     TEST_ASSERT_TRUE(b.temp_valid);
-    near_f(25.0f, b.temp_c, 0.01f);
+    TEST_ASSERT_EQUAL_INT32(25000, b.temp_mc);
     TEST_ASSERT_EQUAL_UINT8(6, b.sid);
     TEST_ASSERT_FALSE(protocore_n2k_decode_battery_status(p, 7, &b));
 }
@@ -537,7 +521,7 @@ void test_engine_dynamic_rides_the_fast_packet(void)
     TEST_ASSERT_TRUE(protocore_n2k_decode_engine_dynamic(rx.buf, rx.total_len, &e));
     TEST_ASSERT_EQUAL_UINT8(0, e.instance);
     TEST_ASSERT_TRUE(e.oil_pressure_valid);
-    near_f(450000.0f, e.oil_pressure_pa, 1.0f);
+    TEST_ASSERT_EQUAL_UINT32(450000u, e.oil_pressure_pa);
     // A record short of the full 26 octets is not decodable.
     TEST_ASSERT_FALSE(protocore_n2k_decode_engine_dynamic(rx.buf, 25, &e));
 }

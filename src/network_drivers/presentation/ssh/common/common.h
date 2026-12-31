@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -384,8 +384,8 @@ EMBED_STATIC_ASSERT(SSH_WIRE_CAP >= 2u * SSH_PKT_WIRE_MAX,
      (PROTOCORE_SSH_LOGIN_NEST > SSH_MAX_EFFECTIVE_PAYLOAD ? PROTOCORE_SSH_LOGIN_NEST : SSH_MAX_EFFECTIVE_PAYLOAD) +   \
      (PROTOCORE_SSH_NEST_CELLS * PROTOCORE_CELL_COST))
 #if PROTOCORE_ENABLE_SSH
-EMBED_STATIC_ASSERT(PROTOCORE_SSH_NEST <= PROTOCORE_PLAIN_WORK_SSH,
-                    "PROTOCORE_PLAIN_WORK_SSH must cover the deepest nest of an SSH dispatch");
+EMBED_STATIC_ASSERT(PROTOCORE_SSH_NEST <= PROTOCORE_PLAIN_WORK_SSH + PROTOCORE_PLAIN_WORK_SSH_UNDER,
+                    "PROTOCORE_PLAIN_WORK_SSH and what is under it must cover the deepest nest of an SSH dispatch");
 #endif
 #if PROTOCORE_ENABLE_SSH_CLIENT
 EMBED_STATIC_ASSERT(PROTOCORE_SSH_NEST <= PROTOCORE_PLAIN_WORK_SSH_CLIENT,

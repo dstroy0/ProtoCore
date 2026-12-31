@@ -8,6 +8,7 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "server/core/worker/worker.h"
 #include "server/storage/little_fs/little_fs.h"
 #include "shared/octets/octets.h"
 
@@ -233,6 +234,62 @@ void test_a_file_comes_back_after_a_restart()
     TEST_ASSERT_EQUAL_UINT32(2u * SECTOR + 77u, stat.size);
     TEST_ASSERT_EQUAL_UINT32(1000u, stat.mtime);
     TEST_ASSERT_FALSE(fs->stat("/large.bin", EMBED_NULL));
+}
+
+void test_no_room_for_a_change_loses_nothing()
+{
+    protocore_mnt_stat stat = {0};
+    TEST_ASSERT_TRUE(put("/old", PROTOCORE_MNT_WRITE, 1u, 5000u));
+    TEST_ASSERT_TRUE(put("/open", PROTOCORE_MNT_WRITE, 2u, 700u));
+    const int half = fs->open("/open", PROTOCORE_MNT_WRITE);
+    const int idle = fs->open("/idle", PROTOCORE_MNT_WRITE);
+    TEST_ASSERT_TRUE(half >= 0 && idle >= 0);
+    pattern(3u, 5000u);
+    TEST_ASSERT_EQUAL_INT(5000, fs->write(idle, text_out, 5000u));
+    TEST_ASSERT_TRUE(fs->seek(idle, 0u));
+    // Another borrow has the pool. Each change then ends at its start, and the reads go on.
+    const MinimumSecurityGuard *const guard = protocore_plain_guard();
+    void *const taken = guard->temporary_buf_alloc(guard->buf_available() - 1024u, protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(taken);
+    TEST_ASSERT_EQUAL_INT(-1, fs->write(half, text_out, 700u));
+    TEST_ASSERT_EQUAL_INT(-1, fs->read(idle, text_in, 8u)); // the new content must end on the flash first
+    TEST_ASSERT_FALSE(fs->sync(idle));
+    TEST_ASSERT_EQUAL_INT(-1, fs->open("/new", PROTOCORE_MNT_WRITE));
+    TEST_ASSERT_FALSE(fs->mkdir("/dir"));
+    TEST_ASSERT_FALSE(fs->remove("/old"));
+    TEST_ASSERT_FALSE(fs->rename("/old", "/other"));
+    LittleFs.usage(fs_work);
+    TEST_ASSERT_FALSE(LittleFsV.ok);
+    has("/old", 1u, 5000u);
+    TEST_ASSERT_TRUE(fs->stat("/old", &stat));
+    TEST_ASSERT_FALSE(fs->exists("/new"));
+    // A file that lost a write does not take the place of the old one
+    TEST_ASSERT_FALSE(fs->close(half));
+    has("/open", 2u, 700u);
+    guard->buf_release(taken, protocore_plain_owner());
+
+    TEST_ASSERT_TRUE(fs->sync(idle));
+    TEST_ASSERT_TRUE(fs->close(idle));
+    has("/idle", 3u, 5000u);
+    TEST_ASSERT_TRUE(fs->rename("/old", "/other"));
+    has("/other", 1u, 5000u);
+}
+
+// A mount that has no room did not look at the flash. Thus it must not say that the flash is blank.
+void test_a_mount_with_no_room_is_not_blank()
+{
+    TEST_ASSERT_TRUE(put("/a", PROTOCORE_MNT_WRITE, 1u, 300u));
+    const MinimumSecurityGuard *const guard = protocore_plain_guard();
+    void *const taken = guard->temporary_buf_alloc(guard->buf_available() - 1024u, protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(taken);
+    LittleFs.mount(fs_work);
+    TEST_ASSERT_FALSE(LittleFsV.ok);
+    TEST_ASSERT_FALSE(LittleFsV.blank);
+    LittleFs.format(fs_work);
+    TEST_ASSERT_FALSE(LittleFsV.ok);
+    guard->buf_release(taken, protocore_plain_owner());
+    restart();
+    has("/a", 1u, 300u);
 }
 
 void test_a_write_in_the_middle_keeps_the_rest()

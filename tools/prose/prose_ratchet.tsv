@@ -350,7 +350,7 @@ src/services/energy/dnp3/dnp3.h	29
 src/services/energy/goose/goose.h	8
 src/services/energy/iccp/iccp.c	1
 src/services/energy/iccp/iccp.h	5
-src/services/energy/iec60870/iec60870.h	15
+src/services/energy/iec60870/iec60870.h	14
 src/services/energy/mms/mms.h	6
 src/services/energy/openadr/openadr.h	4
 src/services/energy/sep2/sep2.h	2
@@ -379,7 +379,7 @@ src/services/fieldbus/hostlink/hostlink.h	1
 src/services/fieldbus/interbus/interbus.h	8
 src/services/fieldbus/iolink/iolink.h	5
 src/services/fieldbus/j1939/j1939.c	3
-src/services/fieldbus/j1939/j1939.h	17
+src/services/fieldbus/j1939/j1939.h	15
 src/services/fieldbus/lonworks/lonworks.h	10
 src/services/fieldbus/mbplus/mbplus.c	2
 src/services/fieldbus/mbplus/mbplus.h	10
@@ -518,10 +518,10 @@ src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.c	
 src/services/timing_position/gnss/ntrip_caster_listener/ntrip_caster_listener.h	7
 src/services/timing_position/gnss/rtcm3/rtcm3.c	3
 src/services/timing_position/gnss/rtcm3/rtcm3.h	16
-src/services/timing_position/nmea0183/nmea0183.c	8
-src/services/timing_position/nmea0183/nmea0183.h	29
+src/services/timing_position/nmea0183/nmea0183.c	7
+src/services/timing_position/nmea0183/nmea0183.h	24
 src/services/timing_position/nmea2000/nmea2000.c	1
-src/services/timing_position/nmea2000/nmea2000.h	15
+src/services/timing_position/nmea2000/nmea2000.h	14
 src/services/timing_position/ubx/ubx.h	12
 src/services/transportation/j2735/j2735.c	1
 src/services/transportation/j2735/j2735.h	5
@@ -1148,7 +1148,7 @@ test/unit/src/server/update/test_ota_rollback/test_ota_rollback.c	21
 test/unit/src/services/energy/dnp3/test_dnp3/test_dnp3.c	17
 test/unit/src/services/energy/goose/test_goose/test_goose.c	13
 test/unit/src/services/energy/iccp/test_iccp/test_iccp.c	11
-test/unit/src/services/energy/openadr/test_openadr/test_openadr.c	16
+test/unit/src/services/energy/openadr/test_openadr/test_openadr.c	15
 test/unit/src/services/energy/sunspec/test_sunspec/test_sunspec.c	16
 test/unit/src/services/fieldbus/bacnet/test_bacnet/test_bacnet.c	17
 test/unit/src/services/fieldbus/canopen/test_canopen/test_canopen.c	18
@@ -1160,7 +1160,7 @@ test/unit/src/services/fieldbus/directnet/test_directnet/test_directnet.c	13
 test/unit/src/services/fieldbus/hostlink/test_hostlink/test_hostlink.c	21
 test/unit/src/services/fieldbus/interbus/test_interbus/test_interbus.c	11
 test/unit/src/services/fieldbus/iolink/test_iolink/test_iolink.c	21
-test/unit/src/services/fieldbus/j1939/test_j1939/test_j1939.c	27
+test/unit/src/services/fieldbus/j1939/test_j1939/test_j1939.c	26
 test/unit/src/services/fieldbus/mbplus/test_mbplus/test_mbplus.c	11
 test/unit/src/services/fieldbus/mbus/test_mbus/test_mbus.c	20
 test/unit/src/services/fieldbus/powerlink/test_powerlink/test_powerlink.c	16

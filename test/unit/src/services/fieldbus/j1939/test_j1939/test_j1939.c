@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SAE J1939 message codec (services/fieldbus/j1939/j1939.h).
@@ -674,7 +674,7 @@ void test_decode_eec1(void)
     TEST_ASSERT_EQUAL_INT16(0, e.drivers_demand_torque_pct); // raw 125 -> 0 %
     TEST_ASSERT_EQUAL_INT16(125, e.actual_engine_torque_pct);
     TEST_ASSERT_TRUE(e.engine_speed_valid);
-    TEST_ASSERT_EQUAL_FLOAT(1250.0f, e.engine_speed_rpm);
+    TEST_ASSERT_EQUAL_UINT64(1250000u, e.engine_speed_mrpm);
 
     // A 1-octet SPN is valid to 0xFA and a 2-octet one to 0xFAFF; above that is not available.
     embed_u8 na[8];
@@ -724,11 +724,11 @@ void test_decode_et1(void)
     J1939.decode_et1(protocore_j1939_span());
     TEST_ASSERT_TRUE(J1939V.ok);
     TEST_ASSERT_TRUE(t.coolant_valid);
-    TEST_ASSERT_EQUAL_FLOAT(40.0f, t.coolant_temp_c);
+    TEST_ASSERT_EQUAL_INT32(40, t.coolant_temp_c);
     TEST_ASSERT_TRUE(t.fuel_valid);
-    TEST_ASSERT_EQUAL_FLOAT(-40.0f, t.fuel_temp_c);
+    TEST_ASSERT_EQUAL_INT32(-40, t.fuel_temp_c);
     TEST_ASSERT_TRUE(t.oil_valid);
-    TEST_ASSERT_EQUAL_FLOAT(20.0f, t.oil_temp_c);
+    TEST_ASSERT_EQUAL_INT32(20000000, t.oil_temp_uc);
 }
 
 // CCVS (PGN 65265): wheel-based vehicle speed in bytes 2-3, little-endian, 1/256 km/h per bit, and
@@ -746,13 +746,13 @@ void test_decode_ccvs(void)
     J1939.decode_ccvs(protocore_j1939_span());
     TEST_ASSERT_TRUE(J1939V.ok);
     TEST_ASSERT_TRUE(c.speed_valid);
-    TEST_ASSERT_EQUAL_FLOAT(25.0f, c.wheel_speed_kmh);
+    TEST_ASSERT_EQUAL_UINT64(6400u, c.wheel_speed_kmh_256);
     TEST_ASSERT_EQUAL_UINT8(1u, c.cruise_active);
 }
 
 // VD (PGN 65248): trip and total distance as 4-octet little-endian counts at 0.125 km/bit. Raw
-// 8000 is 1000.0 km; the totals are held as double because a full-scale odometer exceeds float's
-// precision. Raw 0xFAFFFFFF is the last valid count. Thus 0xFB000000 upward is not available.
+// 8000 is 1000 km. The distances take 64 bits, because a full-scale odometer in metres does not fit in 32.
+// Raw 0xFAFFFFFF is the last valid count. Thus 0xFB000000 upward is not available.
 void test_decode_vd(void)
 {
     static const embed_u8 DATA[8] = {0x40, 0x1F, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFB};
@@ -766,7 +766,7 @@ void test_decode_vd(void)
     J1939.decode_vd(protocore_j1939_span());
     TEST_ASSERT_TRUE(J1939V.ok);
     TEST_ASSERT_TRUE(v.trip_valid);
-    TEST_ASSERT_EQUAL_DOUBLE(1000.0, v.trip_km);
+    TEST_ASSERT_EQUAL_UINT64(1000000u, v.trip_m);
     TEST_ASSERT_FALSE(v.total_valid);
 
     // 0xFAFFFFFF is still a reading: 4211081215 * 0.125 = 526385151.875 km.
@@ -777,7 +777,7 @@ void test_decode_vd(void)
     J1939.decode_vd(protocore_j1939_span());
     TEST_ASSERT_TRUE(J1939V.ok);
     TEST_ASSERT_TRUE(v.trip_valid);
-    TEST_ASSERT_EQUAL_DOUBLE(526385151.875, v.trip_km);
+    TEST_ASSERT_EQUAL_UINT64(526385151875u, v.trip_m);
 }
 
 // LFE (65266), AMB (65269) and IC1 (65270) each apply their published slope and offset per SPN.
@@ -797,11 +797,11 @@ void test_decode_lfe_amb_ic1(void)
     J1939.decode_lfe(protocore_j1939_span());
     TEST_ASSERT_TRUE(J1939V.ok);
     TEST_ASSERT_TRUE(l.fuel_rate_valid);
-    TEST_ASSERT_EQUAL_FLOAT(50.0f, l.fuel_rate_lph);
-    TEST_ASSERT_EQUAL_FLOAT(1.0f, l.instant_econ_kmpl);
-    TEST_ASSERT_EQUAL_FLOAT(1.0f, l.avg_econ_kmpl);
+    TEST_ASSERT_EQUAL_UINT64(50000u, l.fuel_rate_mlph);
+    TEST_ASSERT_EQUAL_UINT64(512u, l.instant_econ_kmpl_512);
+    TEST_ASSERT_EQUAL_UINT64(512u, l.avg_econ_kmpl_512);
     TEST_ASSERT_TRUE(l.throttle_valid);
-    TEST_ASSERT_EQUAL_FLOAT(50.0f, l.throttle_pct);
+    TEST_ASSERT_EQUAL_UINT64(500u, l.throttle_permille);
 
     static const embed_u8 AMB[8] = {0xC8, 0xA0, 0x24, 0xA0, 0x24, 0x41, 0xA0, 0x24};
     pdu2(&f, J1939_PGN_AMB, AMB);
@@ -812,12 +812,12 @@ void test_decode_lfe_amb_ic1(void)
     J1939.decode_amb(protocore_j1939_span());
     TEST_ASSERT_TRUE(J1939V.ok);
     TEST_ASSERT_TRUE(a.baro_valid);
-    TEST_ASSERT_EQUAL_FLOAT(100.0f, a.baro_kpa);
-    TEST_ASSERT_EQUAL_FLOAT(20.0f, a.cab_temp_c);
-    TEST_ASSERT_EQUAL_FLOAT(20.0f, a.ambient_temp_c);
+    TEST_ASSERT_EQUAL_UINT64(100000u, a.baro_pa);
+    TEST_ASSERT_EQUAL_INT32(20000000, a.cab_temp_uc);
+    TEST_ASSERT_EQUAL_INT32(20000000, a.ambient_temp_uc);
     TEST_ASSERT_TRUE(a.inlet_temp_valid);
-    TEST_ASSERT_EQUAL_FLOAT(25.0f, a.inlet_temp_c);
-    TEST_ASSERT_EQUAL_FLOAT(20.0f, a.road_temp_c);
+    TEST_ASSERT_EQUAL_INT32(25, a.inlet_temp_c);
+    TEST_ASSERT_EQUAL_INT32(20000000, a.road_temp_uc);
 
     static const embed_u8 IC1[8] = {0xC8, 0x64, 0x3C, 0x64, 0x14, 0xA0, 0x24, 0xC8};
     pdu2(&f, J1939_PGN_IC1, IC1);
@@ -827,14 +827,14 @@ void test_decode_lfe_amb_ic1(void)
     J1939V.decode_ic1_args.out = &i;
     J1939.decode_ic1(protocore_j1939_span());
     TEST_ASSERT_TRUE(J1939V.ok);
-    TEST_ASSERT_EQUAL_FLOAT(100.0f, i.trap_inlet_kpa);
+    TEST_ASSERT_EQUAL_UINT64(100000u, i.trap_inlet_pa);
     TEST_ASSERT_TRUE(i.boost_valid);
-    TEST_ASSERT_EQUAL_FLOAT(200.0f, i.boost_kpa);
-    TEST_ASSERT_EQUAL_FLOAT(20.0f, i.intake_temp_c);
-    TEST_ASSERT_EQUAL_FLOAT(200.0f, i.air_inlet_kpa);
-    TEST_ASSERT_EQUAL_FLOAT(1.0f, i.air_filter_kpa);
-    TEST_ASSERT_EQUAL_FLOAT(20.0f, i.exhaust_temp_c);
-    TEST_ASSERT_EQUAL_FLOAT(100.0f, i.coolant_filter_kpa);
+    TEST_ASSERT_EQUAL_UINT64(200000u, i.boost_pa);
+    TEST_ASSERT_EQUAL_INT32(20, i.intake_temp_c);
+    TEST_ASSERT_EQUAL_UINT64(200000u, i.air_inlet_pa);
+    TEST_ASSERT_EQUAL_UINT64(1000u, i.air_filter_pa);
+    TEST_ASSERT_EQUAL_INT32(20000000, i.exhaust_temp_uc);
+    TEST_ASSERT_EQUAL_UINT64(100000u, i.coolant_filter_pa);
 }
 
 // DM1 (PGN 65226), J1939-73: the lamp-status octet holds four 2-bit lamps, MIL in bits 8-7 down to

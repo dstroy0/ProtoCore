@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the StatsD metrics client (services/iot/statsd):
@@ -20,7 +20,7 @@ static embed_word statsd_counter_line(char *out, embed_word cap)
     StatsdV.line.cap = cap;
     StatsdV.metric.name = "api.requests";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 0.1f;
+    StatsdV.metric.rate_milli = 100u;
     StatsdV.value.text = "1";
     StatsdV.tags.metric = "env:prod,host:pc-rig";
     Statsd.format(protocore_statsd_span());

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the FANUC FOCAS Ethernet codec (services/machine_tool/focas): building
@@ -52,7 +52,7 @@ void dbench_run(void)
         DBENCH_BANNER("focas");
         volatile embed_word sinkz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
-        volatile float sinkf = 0.0f;
+        volatile embed_i64 sink64 = 0;
 
         DBENCH_OP("protocore_focas_build_sysinfo", 50000,
                   sinkz += protocore_focas_build_sysinfo(buf, EMBED_SIZEOF(buf)));
@@ -69,11 +69,11 @@ void dbench_run(void)
 
         FocasValue fv;
         DBENCH_OP("protocore_focas_decode8", 50000, sinkb = protocore_focas_decode8(value8, EMBED_SIZEOF(value8), &fv));
-        DBENCH_OP("protocore_focas_value_f", 50000, sinkf = protocore_focas_value_f(&fv));
+        DBENCH_OP("protocore_focas_value_micro", 50000, sink64 = protocore_focas_value_micro(&fv));
 
         (void)sinkz;
         (void)sinkb;
-        (void)sinkf;
+        (void)sink64;
         DBENCH_DONE();
     }
 }

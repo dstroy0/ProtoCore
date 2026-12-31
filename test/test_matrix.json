@@ -3402,6 +3402,7 @@
         "-DPROTOCORE_ENABLE_LITTLE_FS=1"
       ],
       "src": [
+        "+<server/core/worker/worker.c>",
         "+<server/storage/little_fs/little_fs.c>",
         "+<server/storage/little_fs/little_fs_commit/little_fs_commit.c>",
         "+<server/storage/little_fs/little_fs_file/little_fs_file.c>",
@@ -3425,6 +3426,7 @@
         "-DPROTOCORE_MNT_MAX_OPEN=12"
       ],
       "src": [
+        "+<server/core/worker/worker.c>",
         "+<server/storage/little_fs/little_fs.c>",
         "+<server/storage/little_fs/little_fs_commit/little_fs_commit.c>",
         "+<server/storage/little_fs/little_fs_file/little_fs_file.c>",

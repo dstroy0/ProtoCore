@@ -239,7 +239,7 @@ typedef struct
 typedef struct
 {
     const MbusRecord *r;
-    float *out;
+    embed_u32 *out; ///< the 32 bits of the IEEE 754 single
 } MbusRecordValueRealArgs;
 
 /** @brief What vif_decode takes: vif, unit, exp10. */
@@ -324,7 +324,7 @@ typedef struct
  * @var MbusNs::record_value_int
  *                                decode a record's value as a signed 64-bit integer (the integer and ...
  * @var MbusNs::record_value_real
- *                                 decode a record's value as an IEEE-754 float (only the REAL32 DIF ...
+ *                                 read a record's value as the 32 bits of an IEEE-754 single (only the REAL32 DIF ...
  * @var MbusNs::vif_decode
  *                          decode a VIF octet into its unit and the base-10 exponent applied ...
  * @var MbusNs::parse_var_header

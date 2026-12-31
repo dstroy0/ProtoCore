@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the OpenADR 3.0 event / report JSON codec (services/energy/openadr/openadr.h).
@@ -35,7 +35,7 @@ void test_event_document_shape(void)
     iv.start = 1700000000u;
     iv.duration = 3600u;
     iv.type = "SIMPLE";
-    iv.value = 1.0;
+    iv.value_milli = 1000;
 
     embed_word n = protocore_openadr_event("P1", "E1", &iv, 1u, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"objectType\":\"EVENT\",\"programID\":\"P1\",\"eventName\":\"E1\",\"intervals\":["
@@ -55,7 +55,7 @@ void test_event_carries_every_interval_in_order(void)
         iv[i].start = (embed_u32)(1000u + i);
         iv[i].duration = 60u;
         iv[i].type = "PRICE";
-        iv[i].value = 0.25;
+        iv[i].value_milli = 250;
     }
 
     embed_word n = protocore_openadr_event("P", "E", iv, 3u, g_out, EMBED_SIZEOF(g_out));
@@ -87,7 +87,7 @@ void test_event_carries_every_interval_in_order(void)
 // The report document, member for member.
 void test_report_document_shape(void)
 {
-    embed_word n = protocore_openadr_report("P1", "EV-7", "meter-1", -1.5, 1700000000u, g_out, EMBED_SIZEOF(g_out));
+    embed_word n = protocore_openadr_report("P1", "EV-7", "meter-1", -1500, 1700000000u, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"objectType\":\"REPORT\",\"programID\":\"P1\",\"eventID\":\"EV-7\","
                              "\"resources\":[{\"resourceName\":\"meter-1\","
                              "\"intervals\":[{\"interval\":{\"start\":1700000000},"
@@ -101,7 +101,7 @@ void test_report_document_shape(void)
 // range takes \u00XX.
 void test_rfc8259_string_escaping(void)
 {
-    embed_word n = protocore_openadr_report("a\"b", "c\\d", "e\tf\rg\nh", 0.0, 0u, g_out, EMBED_SIZEOF(g_out));
+    embed_word n = protocore_openadr_report("a\"b", "c\\d", "e\tf\rg\nh", 0, 0u, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_TRUE(n > 0u);
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
@@ -119,14 +119,14 @@ void test_rfc8259_string_escaping(void)
     }
 
     // A control character with no named form takes the six-character \u00XX escape.
-    n = protocore_openadr_report("\x01\x1f", "e", "r", 0.0, 0u, g_out, EMBED_SIZEOF(g_out));
+    n = protocore_openadr_report("\x01\x1f", "e", "r", 0, 0u, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_TRUE(n > 0u);
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
         .other = ("\"programID\":\"\\u0001\\u001f\""), .other_cap = MMGR_CARCER_MAX)));
 
     // A null string member serializes as the empty string and not being dropped.
-    n = protocore_openadr_report(EMBED_NULL, EMBED_NULL, EMBED_NULL, 0.0, 0u, g_out, EMBED_SIZEOF(g_out));
+    n = protocore_openadr_report(EMBED_NULL, EMBED_NULL, EMBED_NULL, 0, 0u, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_TRUE(n > 0u);
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
@@ -139,21 +139,26 @@ void test_rfc8259_string_escaping(void)
                                            .other = ("\"resourceName\":\"\""), .other_cap = MMGR_CARCER_MAX)));
 }
 
-// Values are emitted with three decimal places and half-up rounding at the milli-unit. Each case
-// below is exact in binary. Thus the expected text follows from the definition and not from what
-// the formatter happens to produce: 0.0625 * 1000 = 62.5, +0.5 = 63 -> "0.063".
+// A value in thousandths goes out with three decimal places. The smallest and the largest value have their whole
+// magnitude.
 void test_payload_value_formatting(void)
 {
     struct
     {
-        double value;
+        embed_i64 value;
         const char *want;
     } static const CASES[] = {
-        {0.0, "\"values\":[0.000]"},         {1.0, "\"values\":[1.000]"},
-        {0.5, "\"values\":[0.500]"},         {0.25, "\"values\":[0.250]"},
-        {0.0625, "\"values\":[0.063]"},      {-0.5, "\"values\":[-0.500]"},
-        {-2.75, "\"values\":[-2.750]"},      {1024.5, "\"values\":[1024.500]"},
-        {0.001953125, "\"values\":[0.002]"}, // 1/512 = 1.953125 milli, rounds to 2
+        {0, "\"values\":[0.000]"},
+        {1000, "\"values\":[1.000]"},
+        {500, "\"values\":[0.500]"},
+        {63, "\"values\":[0.063]"},
+        {2, "\"values\":[0.002]"},
+        {-1, "\"values\":[-0.001]"},
+        {-500, "\"values\":[-0.500]"},
+        {-2750, "\"values\":[-2.750]"},
+        {1024500, "\"values\":[1024.500]"},
+        {9223372036854775807LL, "\"values\":[9223372036854775.807]"},
+        {-9223372036854775807LL - 1, "\"values\":[-9223372036854775.808]"},
     };
     for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
@@ -169,11 +174,11 @@ void test_payload_value_formatting(void)
 // Epoch seconds are decimal integers with no separators or quotes, up to the 32-bit ceiling.
 void test_timestamps_are_plain_decimal_integers(void)
 {
-    TEST_ASSERT_TRUE(protocore_openadr_report("P", "E", "R", 0.0, 0u, g_out, EMBED_SIZEOF(g_out)) > 0u);
+    TEST_ASSERT_TRUE(protocore_openadr_report("P", "E", "R", 0, 0u, g_out, EMBED_SIZEOF(g_out)) > 0u);
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
                                            .other = ("{\"start\":0}"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_TRUE(protocore_openadr_report("P", "E", "R", 0.0, 4294967295u, g_out, EMBED_SIZEOF(g_out)) > 0u);
+    TEST_ASSERT_TRUE(protocore_openadr_report("P", "E", "R", 0, 4294967295u, g_out, EMBED_SIZEOF(g_out)) > 0u);
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
                                            .other = ("{\"start\":4294967295}"), .other_cap = MMGR_CARCER_MAX)));
@@ -182,7 +187,7 @@ void test_timestamps_are_plain_decimal_integers(void)
     iv.start = 4294967295u;
     iv.duration = 4294967295u;
     iv.type = "LOAD_CONTROL";
-    iv.value = 0.0;
+    iv.value_milli = 0;
     TEST_ASSERT_TRUE(protocore_openadr_event("P", "E", &iv, 1u, g_out, EMBED_SIZEOF(g_out)) > 0u);
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
@@ -197,7 +202,7 @@ void test_overflow_reports_zero(void)
     iv.start = 1u;
     iv.duration = 1u;
     iv.type = "SIMPLE";
-    iv.value = 1.0;
+    iv.value_milli = 1000;
 
     embed_word full = protocore_openadr_event("P1", "E1", &iv, 1u, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_TRUE(full > 0u);
@@ -212,9 +217,9 @@ void test_overflow_reports_zero(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_openadr_event("P1", "E1", &iv, 1u, EMBED_NULL, EMBED_SIZEOF(g_out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_openadr_event("P1", "E1", EMBED_NULL, 1u, g_out, EMBED_SIZEOF(g_out)));
 
-    embed_word rep = protocore_openadr_report("P1", "E1", "R", 1.0, 1u, g_out, EMBED_SIZEOF(g_out));
+    embed_word rep = protocore_openadr_report("P1", "E1", "R", 1000, 1u, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_TRUE(rep > 0u);
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_openadr_report("P1", "E1", "R", 1.0, 1u, g_out, rep));
-    TEST_ASSERT_EQUAL_UINT(rep, protocore_openadr_report("P1", "E1", "R", 1.0, 1u, g_out, rep + 1u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_openadr_report("P1", "E1", "R", 1.0, 1u, EMBED_NULL, EMBED_SIZEOF(g_out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_openadr_report("P1", "E1", "R", 1000, 1u, g_out, rep));
+    TEST_ASSERT_EQUAL_UINT(rep, protocore_openadr_report("P1", "E1", "R", 1000, 1u, g_out, rep + 1u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_openadr_report("P1", "E1", "R", 1000, 1u, EMBED_NULL, EMBED_SIZEOF(g_out)));
 }

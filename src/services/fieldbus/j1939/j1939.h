@@ -111,31 +111,31 @@ typedef struct
     embed_i16 drivers_demand_torque_pct; ///< driver's demand percent torque (-125..125), or J1939_TORQUE_NA
     embed_i16 actual_engine_torque_pct;  ///< actual engine percent torque (-125..125), or J1939_TORQUE_NA
     embed_bool engine_speed_valid;       ///< false when the raw speed is in the not-available range
-    float engine_speed_rpm;              ///< engine speed (rpm, 0.125 rpm/bit)
+    embed_u32 engine_speed_mrpm;         ///< engine speed (thousandths of a rpm, 125 per bit)
 } J1939Eec1;
 
 /** @brief Decoded ET1 (PGN 65262). Each temperature has its own validity flag. */
 typedef struct
 {
     embed_bool coolant_valid;
-    float coolant_temp_c; ///< engine coolant temperature (degC, 1 degC/bit, -40 offset)
+    embed_i16 coolant_temp_c; ///< engine coolant temperature (degC, 1 degC/bit, -40 offset)
     embed_bool fuel_valid;
-    float fuel_temp_c; ///< fuel temperature (degC, 1 degC/bit, -40 offset)
+    embed_i16 fuel_temp_c; ///< fuel temperature (degC, 1 degC/bit, -40 offset)
     embed_bool oil_valid;
-    float oil_temp_c; ///< engine oil temperature (degC, 0.03125 degC/bit, -273 offset)
+    embed_i32 oil_temp_uc; ///< engine oil temperature (millionths of a degC, 31250 per bit, -273 degC offset)
 } J1939Et1;
 
 /** @brief Decoded LFE (PGN 65266). Each value has its own validity flag (cleared for a not-available raw). */
 typedef struct
 {
     embed_bool fuel_rate_valid;
-    float fuel_rate_lph; ///< engine fuel rate (L/h, 0.05 L/h per bit)
+    embed_u32 fuel_rate_mlph; ///< engine fuel rate (mL/h, 50 per bit)
     embed_bool instant_econ_valid;
-    float instant_econ_kmpl; ///< instantaneous fuel economy (km/L, 1/512 km/L per bit)
+    embed_u16 instant_econ_kmpl_512; ///< instantaneous fuel economy (in 1/512 km/L)
     embed_bool avg_econ_valid;
-    float avg_econ_kmpl; ///< average fuel economy (km/L, 1/512 km/L per bit)
+    embed_u16 avg_econ_kmpl_512; ///< average fuel economy (in 1/512 km/L)
     embed_bool throttle_valid;
-    float throttle_pct; ///< throttle valve 1 position (percent, 0.4 %/bit)
+    embed_u16 throttle_permille; ///< throttle valve 1 position (tenths of a percent, 4 per bit)
 } J1939Lfe;
 
 /** @brief Decoded AMB (PGN 65269). Each measurement has its own validity flag (cleared for a
@@ -144,15 +144,18 @@ typedef struct
 typedef struct
 {
     embed_bool baro_valid;
-    float baro_kpa; ///< barometric pressure (kPa, 0.5 kPa/bit) - SPN 108
+    embed_u32 baro_pa; ///< barometric pressure (Pa, 500 per bit) - SPN 108
     embed_bool cab_temp_valid;
-    float cab_temp_c; ///< cab interior temperature (degC, 0.03125 degC/bit, -273 offset) - SPN 170
+    embed_i32
+        cab_temp_uc; ///< cab interior temperature (millionths of a degC, 31250 per bit, -273 degC offset) - SPN 170
     embed_bool ambient_temp_valid;
-    float ambient_temp_c; ///< ambient air temperature (degC, 0.03125 degC/bit, -273 offset) - SPN 171
+    embed_i32
+        ambient_temp_uc; ///< ambient air temperature (millionths of a degC, 31250 per bit, -273 degC offset) - SPN 171
     embed_bool inlet_temp_valid;
-    float inlet_temp_c; ///< engine air inlet temperature (degC, 1 degC/bit, -40 offset) - SPN 172
+    embed_i16 inlet_temp_c; ///< engine air inlet temperature (degC, 1 degC/bit, -40 offset) - SPN 172
     embed_bool road_temp_valid;
-    float road_temp_c; ///< road surface temperature (degC, 0.03125 degC/bit, -273 offset) - SPN 79
+    embed_i32
+        road_temp_uc; ///< road surface temperature (millionths of a degC, 31250 per bit, -273 degC offset) - SPN 79
 } J1939Amb;
 
 /** @brief Decoded IC1 (PGN 65270). Each measurement has its own validity flag (cleared for a
@@ -160,29 +163,30 @@ typedef struct
 typedef struct
 {
     embed_bool trap_inlet_valid;
-    float trap_inlet_kpa; ///< particulate trap inlet pressure (kPa, 0.5 kPa/bit) - SPN 81
+    embed_u32 trap_inlet_pa; ///< particulate trap inlet pressure (Pa, 500 per bit) - SPN 81
     embed_bool boost_valid;
-    float boost_kpa; ///< boost pressure (kPa, 2 kPa/bit) - SPN 102
+    embed_u32 boost_pa; ///< boost pressure (Pa, 2000 per bit) - SPN 102
     embed_bool intake_temp_valid;
-    float intake_temp_c; ///< intake manifold 1 temperature (degC, 1 degC/bit, -40 offset) - SPN 105
+    embed_i16 intake_temp_c; ///< intake manifold 1 temperature (degC, 1 degC/bit, -40 offset) - SPN 105
     embed_bool air_inlet_valid;
-    float air_inlet_kpa; ///< air inlet pressure (kPa, 2 kPa/bit) - SPN 106
+    embed_u32 air_inlet_pa; ///< air inlet pressure (Pa, 2000 per bit) - SPN 106
     embed_bool air_filter_valid;
-    float air_filter_kpa; ///< air filter 1 differential pressure (kPa, 0.05 kPa/bit) - SPN 107
+    embed_u32 air_filter_pa; ///< air filter 1 differential pressure (Pa, 50 per bit) - SPN 107
     embed_bool exhaust_temp_valid;
-    float exhaust_temp_c; ///< exhaust gas temperature (degC, 0.03125 degC/bit, -273 offset) - SPN 173
+    embed_i32
+        exhaust_temp_uc; ///< exhaust gas temperature (millionths of a degC, 31250 per bit, -273 degC offset) - SPN 173
     embed_bool coolant_filter_valid;
-    float coolant_filter_kpa; ///< coolant filter differential pressure (kPa, 0.5 kPa/bit) - SPN 112
+    embed_u32 coolant_filter_pa; ///< coolant filter differential pressure (Pa, 500 per bit) - SPN 112
 } J1939Ic1;
 
-/** @brief Decoded VD (PGN 65248). The distances are held as double: at 0.125 km/bit a 32-bit odometer
- *  spans hundreds of millions of km, beyond float's ~7-digit precision. */
+/** @brief Decoded VD (PGN 65248). The distances take 64 bits: at 125 m per bit, a 32-bit odometer spans hundreds of
+ *  millions of km. */
 typedef struct
 {
     embed_bool trip_valid;
-    double trip_km; ///< trip distance (km, 0.125 km/bit) - SPN 244
+    embed_u64 trip_m; ///< trip distance (m, 125 per bit) - SPN 244
     embed_bool total_valid;
-    double total_km; ///< total vehicle distance (km, 0.125 km/bit) - SPN 245
+    embed_u64 total_m; ///< total vehicle distance (m, 125 per bit) - SPN 245
 } J1939Vd;
 
 /** @brief Decoded CCVS (PGN 65265): the wheel-based vehicle speed plus the cruise-control-active state.
@@ -190,8 +194,8 @@ typedef struct
  *  this PGN are left to the caller (their bit positions vary between vendor definitions). */
 typedef struct
 {
-    embed_bool speed_valid; ///< false when the raw wheel-based speed is in the not-available range
-    float wheel_speed_kmh;  ///< wheel-based vehicle speed (km/h, 1/256 km/h per bit) - SPN 84
+    embed_bool speed_valid;        ///< false when the raw wheel-based speed is in the not-available range
+    embed_u16 wheel_speed_kmh_256; ///< wheel-based vehicle speed (in 1/256 km/h) - SPN 84
     embed_u8
         cruise_active; ///< cruise control active state, a 2-bit value (0 off / 1 active / 2 error / 3 n/a) - SPN 595
 } J1939Ccvs;

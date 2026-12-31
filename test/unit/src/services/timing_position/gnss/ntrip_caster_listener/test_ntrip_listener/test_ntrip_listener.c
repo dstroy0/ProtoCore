@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the listener of the NTRIP caster (ntrip_caster_listener.h). The peer of the host link plays the
@@ -20,8 +20,8 @@
 #define CASTER_PORT 2101u
 #define OTHER_PORT 2102u
 
-static const NtripMount BASE1 = {.mountpoint = "BASE1", .identifier = "Roof", .lat_deg = 37.77, .lon_deg = -122.42};
-static const NtripMount BASE2 = {.mountpoint = "BASE2", .identifier = "Mast", .lat_deg = 1.0, .lon_deg = 2.0};
+static const NtripMount BASE1 = {.mountpoint = "BASE1", .identifier = "Roof", .lat_cdeg = 3777, .lon_cdeg = -12242};
+static const NtripMount BASE2 = {.mountpoint = "BASE2", .identifier = "Mast", .lat_cdeg = 100, .lon_cdeg = 200};
 static embed_u8 g_listener; ///< the id of the listener on CASTER_PORT
 
 static void pass(void)
@@ -249,7 +249,7 @@ void test_a_mount_that_is_refused(void)
     mount.mountpoint = name;
     TEST_ASSERT_FALSE(protocore_ntrip_caster_add_mount(g_listener, &mount, EMBED_NULL));
     mount = BASE2;
-    mount.lat_deg = 91.0;
+    mount.lat_cdeg = 9100;
     TEST_ASSERT_FALSE(protocore_ntrip_caster_add_mount(g_listener, &mount, EMBED_NULL));
     mount = BASE2;
     mount.identifier = identifier;

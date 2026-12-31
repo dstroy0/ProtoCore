@@ -11,6 +11,7 @@ protocore_add_module(server/storage/little_fs
   PRIVATE_DEPS
     mmgr
     ports
+    server/core/worker
     server/storage/little_fs/little_fs_file
     server/storage/little_fs/little_fs_tag
 )

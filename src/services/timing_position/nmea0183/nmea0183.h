@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -8,8 +8,8 @@
  * NMEA 0183 sentences look like `$GPGGA,123519,4807.038,N,...*47<CR><LF>`: a `$` (or `!` for
  * AIS-encapsulated), a comma-separated field list whose first field is the 5-char address
  * (2-char talker id + 3-char sentence type), a `*`, and a two-hex-digit XOR checksum. This
- * codec builds a sentence (adding the `$`, checksum, and CR/LF) and parses one (validating the
- * checksum and splitting the fields), with `cellul.to_float` / `cellul.to_long` field-value helpers.
+ * codec builds a sentence, and it adds the `$`, the checksum and the CR/LF. It parses a sentence: it does a check of
+ * the checksum, and it splits the fields. Two helpers read whole and decimal numbers.
  *
  * GPS / marine receivers are cheap UART breakouts. Thus on an ESP32 this is a plain
  * `HardwareSerial` link (commonly 4800 or 9600 baud); the UART is the application's. Pure
@@ -54,46 +54,51 @@ embed_word protocore_nmea0183_build(char *buf, embed_word cap, const char *body)
  */
 embed_bool protocore_nmea0183_parse(const char *s, embed_word len, Nmea0183 *out);
 
-/** @brief Decode field @p idx as a float (false if absent / empty / non-numeric). */
-embed_bool protocore_nmea0183_field_float(const Nmea0183 *m, embed_u8 idx, float *out);
+/**
+ * @brief Decode the decimal number of field @p idx as a whole count of 10^-@p decimals.
+ *
+ * With 3 decimals the field "4807.038" gives 4807038. The call drops each digit after them.
+ * @return false if the field is absent, empty or no number, and if the count is past 9 * 10^18.
+ */
+embed_bool protocore_nmea0183_field_fixed(const Nmea0183 *m, embed_u8 idx, embed_u8 decimals, embed_i64 *out);
 
 /** @brief Decode field @p idx as a long integer (false if absent / empty / non-numeric). */
 embed_bool protocore_nmea0183_field_int(const Nmea0183 *m, embed_u8 idx, long *out);
 
 // -- typed decoders for the two common GPS position sentences --
 //
-// These lift a parsed sentence (protocore_nmea0183_parse) into a position struct: the ddmm.mmmm coordinates
-// become signed decimal degrees (hemisphere-adjusted), and the hhmmss.ss / ddmmyy fields split into their
-// components. Coordinates are read through the float field helper. Thus their precision is float's (~1 m).
+// These put a parsed sentence (protocore_nmea0183_parse) into a position struct. The ddmm.mmmm coordinates become
+// counts of 1e-7 degrees, 11 mm or less, with the sign of the hemisphere. The hhmmss.ss and ddmmyy fields split into
+// their parts. Each other decimal number is a whole count of thousandths.
 
 /** @brief Decoded GGA (fix data). */
 typedef struct
 {
-    embed_u8 hour;   ///< UTC time of the fix
-    embed_u8 minute; ///< UTC time of the fix
-    float second;
-    double lat_deg;       ///< latitude in signed decimal degrees (+ N, - S); 0 if absent
-    double lon_deg;       ///< longitude in signed decimal degrees (+ E, - W); 0 if absent
+    embed_u8 hour;        ///< UTC time of the fix
+    embed_u8 minute;      ///< UTC time of the fix
+    embed_u32 second_ms;  ///< seconds of that time, in thousandths
+    embed_i32 lat_e7;     ///< latitude in 1e-7 degrees (+ N, - S); 0 if absent
+    embed_i32 lon_e7;     ///< longitude in 1e-7 degrees (+ E, - W); 0 if absent
     embed_u8 fix_quality; ///< 0 = no fix, 1 = GPS, 2 = DGPS, ... (field 6)
     embed_u8 num_sats;    ///< satellites used in the fix
-    float hdop;           ///< horizontal dilution of precision
-    float alt_m;          ///< altitude above mean sea level (metres)
+    embed_i32 hdop_milli; ///< horizontal dilution of precision, in thousandths
+    embed_i32 alt_mm;     ///< altitude above mean sea level, in mm
 } protocore_nmea_gga;
 
 /** @brief Decoded RMC (recommended minimum: position + velocity + date). */
 typedef struct
 {
-    embed_bool valid; ///< true when the status field is 'A' (data valid), false for 'V' (warning)
-    embed_u8 hour;    ///< UTC time
-    embed_u8 minute;  ///< UTC time
-    float second;
-    embed_u8 day;      ///< UTC date (year is the 2-digit field value, 0..99)
-    embed_u8 month;    ///< UTC date (year is the 2-digit field value, 0..99)
-    embed_u8 year;     ///< UTC date (year is the 2-digit field value, 0..99)
-    double lat_deg;    ///< latitude in signed decimal degrees
-    double lon_deg;    ///< longitude in signed decimal degrees
-    float speed_knots; ///< speed over ground (knots)
-    float course_deg;  ///< course over ground (degrees true)
+    embed_bool valid;       ///< true when the status field is 'A' (data valid), false for 'V' (warning)
+    embed_u8 hour;          ///< UTC time
+    embed_u8 minute;        ///< UTC time
+    embed_u32 second_ms;    ///< seconds of that time, in thousandths
+    embed_u8 day;           ///< UTC date (year is the 2-digit field value, 0..99)
+    embed_u8 month;         ///< UTC date (year is the 2-digit field value, 0..99)
+    embed_u8 year;          ///< UTC date (year is the 2-digit field value, 0..99)
+    embed_i32 lat_e7;       ///< latitude in 1e-7 degrees
+    embed_i32 lon_e7;       ///< longitude in 1e-7 degrees
+    embed_i32 speed_mknots; ///< speed over ground, in thousandths of a knot
+    embed_i32 course_mdeg;  ///< course over ground true, in thousandths of a degree
 } protocore_nmea_rmc;
 
 /**
@@ -139,9 +144,9 @@ embed_bool protocore_nmea0183_parse_gsv(const Nmea0183 *m, protocore_nmea_gsv *o
  *  4-digit year. Thus it is the sentence to read for wall-clock time sync. */
 typedef struct
 {
-    embed_u8 hour;   ///< UTC time
-    embed_u8 minute; ///< UTC time
-    float second;
+    embed_u8 hour;         ///< UTC time
+    embed_u8 minute;       ///< UTC time
+    embed_u32 second_ms;   ///< seconds of that time, in thousandths
     embed_u8 day;          ///< UTC date
     embed_u8 month;        ///< UTC date
     embed_u16 year;        ///< UTC year (4-digit)
@@ -159,11 +164,11 @@ embed_bool protocore_nmea0183_parse_zda(const Nmea0183 *m, protocore_nmea_zda *o
  *  RMC/GGA position - it is the sentence to read for heading and speed. */
 typedef struct
 {
-    float course_true_deg; ///< course over ground, degrees true (0 if the field is absent)
-    float course_mag_deg;  ///< course over ground, degrees magnetic (0 if absent)
-    float speed_knots;     ///< speed over ground in knots (0 if absent)
-    float speed_kmh;       ///< speed over ground in km/h (0 if absent)
-    char mode;             ///< NMEA 2.3+ mode indicator ('A'/'D'/'E'/'N'), or '\0' when the field is absent
+    embed_i32 course_true_mdeg; ///< course over ground true (0 if the field is absent), in thousandths of a degree
+    embed_i32 course_mag_mdeg;  ///< course over ground magnetic (0 if absent), in thousandths of a degree
+    embed_i32 speed_mknots;     ///< speed over ground (0 if absent), in thousandths of a knot
+    embed_i32 speed_m_per_h;    ///< speed over ground (0 if absent), in meters an hour
+    char mode;                  ///< NMEA 2.3+ mode indicator ('A'/'D'/'E'/'N'), or '\0' when the field is absent
 } protocore_nmea_vtg;
 
 /**
@@ -176,13 +181,13 @@ embed_bool protocore_nmea0183_parse_vtg(const Nmea0183 *m, protocore_nmea_vtg *o
  *  GGA gives the fix quality, GSA gives the 2D/3D fix mode, which satellites were used, and all three DOPs. */
 typedef struct
 {
-    char mode;          ///< selection mode: 'M' manual, 'A' automatic 2D/3D
-    embed_u8 fix_type;  ///< 1 = no fix, 2 = 2D, 3 = 3D
-    embed_u8 sat_count; ///< number of satellite PRNs present (0..12)
-    embed_u8 sats[12];  ///< PRNs of the satellites used in the fix
-    float pdop;         ///< position (3D) dilution of precision
-    float hdop;         ///< horizontal dilution of precision
-    float vdop;         ///< vertical dilution of precision
+    char mode;            ///< selection mode: 'M' manual, 'A' automatic 2D/3D
+    embed_u8 fix_type;    ///< 1 = no fix, 2 = 2D, 3 = 3D
+    embed_u8 sat_count;   ///< number of satellite PRNs present (0..12)
+    embed_u8 sats[12];    ///< PRNs of the satellites used in the fix
+    embed_i32 pdop_milli; ///< position (3D) dilution of precision, in thousandths
+    embed_i32 hdop_milli; ///< horizontal dilution of precision, in thousandths
+    embed_i32 vdop_milli; ///< vertical dilution of precision, in thousandths
 } protocore_nmea_gsa;
 
 /**
@@ -194,11 +199,11 @@ embed_bool protocore_nmea0183_parse_gsa(const Nmea0183 *m, protocore_nmea_gsa *o
 /** @brief Decoded MWV (wind speed + angle): the standard wind-instrument sentence. */
 typedef struct
 {
-    float wind_angle_deg; ///< wind angle (0..359 degrees)
-    char reference;       ///< 'R' relative (apparent) or 'T' true, or '\0' if the field is absent
-    float wind_speed;     ///< wind speed, in the units given by @ref speed_units
-    char speed_units;     ///< 'K' km/h, 'M' m/s, 'N' knots, or '\0' if absent
-    embed_bool valid;     ///< status field: true for 'A' (valid), false for 'V'
+    embed_i32 wind_angle_mdeg;  ///< wind angle, in thousandths of a degree
+    char reference;             ///< 'R' relative (apparent) or 'T' true, or '\0' if the field is absent
+    embed_i32 wind_speed_milli; ///< wind speed in thousandths of the unit that @ref speed_units gives
+    char speed_units;           ///< 'K' km/h, 'M' m/s, 'N' knots, or '\0' if absent
+    embed_bool valid;           ///< status field: true for 'A' (valid), false for 'V'
 } protocore_nmea_mwv;
 
 /**
@@ -210,10 +215,10 @@ embed_bool protocore_nmea0183_parse_mwv(const Nmea0183 *m, protocore_nmea_mwv *o
 /** @brief Decoded DPT (depth of water): depth relative to the transducer plus the transducer offset. */
 typedef struct
 {
-    float depth_m;        ///< water depth relative to the transducer (meters)
-    float offset_m;       ///< transducer offset (meters): + = transducer to waterline, - = transducer to keel
+    embed_i32 depth_mm;   ///< water depth relative to the transducer, in mm
+    embed_i32 offset_mm;  ///< transducer offset: + = transducer to waterline, - = transducer to keel, in mm
     embed_bool has_range; ///< true when the optional maximum-range-scale field is present
-    float range_m;        ///< maximum range scale in use (meters), valid only when @ref has_range
+    embed_i32 range_mm;   ///< maximum range scale in use, valid only when @ref has_range, in mm
 } protocore_nmea_dpt;
 
 /**
@@ -226,9 +231,9 @@ embed_bool protocore_nmea0183_parse_dpt(const Nmea0183 *m, protocore_nmea_dpt *o
  *  variation are signed with East positive / West negative. Thus true heading = heading + deviation + variation. */
 typedef struct
 {
-    float heading_deg;   ///< magnetic sensor heading (degrees)
-    float deviation_deg; ///< magnetic deviation (degrees), + East / - West; 0 if absent
-    float variation_deg; ///< magnetic variation (degrees), + East / - West; 0 if absent
+    embed_i32 heading_mdeg;   ///< magnetic sensor heading, in thousandths of a degree
+    embed_i32 deviation_mdeg; ///< magnetic deviation, + East / - West; 0 if absent, in thousandths of a degree
+    embed_i32 variation_mdeg; ///< magnetic variation, + East / - West; 0 if absent, in thousandths of a degree
 } protocore_nmea_hdg;
 
 /**
@@ -241,13 +246,13 @@ embed_bool protocore_nmea0183_parse_hdg(const Nmea0183 *m, protocore_nmea_hdg *o
  *  GGA carries the full fix quality and RMC adds velocity, GLL is the minimal position report. */
 typedef struct
 {
-    double lat_deg;  ///< latitude in signed decimal degrees (+ N, - S); 0 if absent
-    double lon_deg;  ///< longitude in signed decimal degrees (+ E, - W); 0 if absent
-    embed_u8 hour;   ///< UTC time of the position
-    embed_u8 minute; ///< UTC time of the position
-    float second;
-    embed_bool valid; ///< true when the status field is 'A' (data valid), false for 'V' (warning)
-    char mode;        ///< FAA mode indicator (NMEA 2.3+), or '\0' if the field is absent
+    embed_i32 lat_e7;    ///< latitude in 1e-7 degrees (+ N, - S); 0 if absent
+    embed_i32 lon_e7;    ///< longitude in 1e-7 degrees (+ E, - W); 0 if absent
+    embed_u8 hour;       ///< UTC time of the position
+    embed_u8 minute;     ///< UTC time of the position
+    embed_u32 second_ms; ///< seconds of that time, in thousandths
+    embed_bool valid;    ///< true when the status field is 'A' (data valid), false for 'V' (warning)
+    char mode;           ///< FAA mode indicator (NMEA 2.3+), or '\0' if the field is absent
 } protocore_nmea_gll;
 
 /**
@@ -262,10 +267,10 @@ embed_bool protocore_nmea0183_parse_gll(const Nmea0183 *m, protocore_nmea_gll *o
  *  the water (from a paddlewheel / pitot log). */
 typedef struct
 {
-    float heading_true_deg; ///< vessel heading, degrees true (0 if the field is absent)
-    float heading_mag_deg;  ///< vessel heading, degrees magnetic (0 if absent)
-    float speed_knots;      ///< speed through the water in knots (0 if absent)
-    float speed_kmh;        ///< speed through the water in km/h (0 if absent)
+    embed_i32 heading_true_mdeg; ///< vessel heading true (0 if the field is absent), in thousandths of a degree
+    embed_i32 heading_mag_mdeg;  ///< vessel heading magnetic (0 if absent), in thousandths of a degree
+    embed_i32 speed_mknots;      ///< speed through the water (0 if absent), in thousandths of a knot
+    embed_i32 speed_m_per_h;     ///< speed through the water (0 if absent), in meters an hour
 } protocore_nmea_vhw;
 
 /**
@@ -278,8 +283,8 @@ embed_bool protocore_nmea0183_parse_vhw(const Nmea0183 *m, protocore_nmea_vhw *o
  *  paddlewheel / pitot log - the marine odometer, the through-water companion to VHW's speed. */
 typedef struct
 {
-    float total_water_nm; ///< total cumulative water distance (nautical miles; 0 if absent)
-    float trip_water_nm;  ///< water distance since the last reset (nautical miles; 0 if absent)
+    embed_i32 total_water_mnm; ///< total cumulative water distance (0 if absent), in thousandths of a nautical mile
+    embed_i32 trip_water_mnm;  ///< water distance since the last reset (0 if absent), in thousandths of a nautical mile
 } protocore_nmea_vlw;
 
 /**

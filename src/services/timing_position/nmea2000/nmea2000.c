@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -190,8 +190,8 @@ embed_bool protocore_n2k_decode_position_rapid(const embed_u8 *payload, embed_wo
     embed_i32 lat = rd_i32le(payload); // 1e-7 deg/bit
     embed_i32 lon = rd_i32le(payload + 4);
     out->valid = (lat != (embed_i32)0x7FFFFFFF && lon != (embed_i32)0x7FFFFFFF); // 0x7FFFFFFF = not available
-    out->lat_deg = (double)lat * 1e-7;
-    out->lon_deg = (double)lon * 1e-7;
+    out->lat_e7 = lat;
+    out->lon_e7 = lon;
     return EMBED_TRUE;
 }
 
@@ -206,9 +206,9 @@ embed_bool protocore_n2k_decode_cog_sog_rapid(const embed_u8 *payload, embed_wor
     embed_u16 cog = rd_u16le(payload + 2); // 0.0001 rad per bit
     embed_u16 sog = rd_u16le(payload + 4); // 0.01 m/s per bit
     out->cog_valid = (cog != 0xFFFFu);
-    out->cog_rad = (float)cog * 0.0001f;
+    out->cog_urad = (embed_i32)cog * 100;
     out->sog_valid = (sog != 0xFFFFu);
-    out->sog_mps = (float)sog * 0.01f;
+    out->sog_cmps = sog;
     return EMBED_TRUE;
 }
 
@@ -221,10 +221,10 @@ embed_bool protocore_n2k_decode_engine_rapid(const embed_u8 *payload, embed_word
     out->instance = payload[0];
     embed_u16 rpm = rd_u16le(payload + 1); // 0.25 rpm per bit
     out->speed_valid = (rpm != 0xFFFFu);
-    out->speed_rpm = (float)rpm * 0.25f;
+    out->speed_mrpm = (embed_u32)rpm * 250u;
     embed_u16 boost = rd_u16le(payload + 3); // 100 Pa per bit
     out->boost_valid = (boost != 0xFFFFu);
-    out->boost_pa = (float)boost * 100.0f;
+    out->boost_pa = (embed_u32)boost * 100u;
     out->tilt_valid = (payload[5] != 0x7Fu); // 0x7F = not-available for a signed 1-octet field
     out->tilt_pct = (embed_i8)payload[5];
     return EMBED_TRUE;
@@ -241,10 +241,10 @@ embed_bool protocore_n2k_decode_temperature(const embed_u8 *payload, embed_word 
     out->source = payload[2];
     embed_u16 act = rd_u16le(payload + 3); // 0.01 K per bit
     out->actual_valid = (act != 0xFFFFu);
-    out->actual_c = (float)act * 0.01f - 273.15f; // Kelvin -> Celsius
+    out->actual_mc = (embed_i32)act * 10 - 273150;
     embed_u16 set = rd_u16le(payload + 5);
     out->set_valid = (set != 0xFFFFu);
-    out->set_c = (float)set * 0.01f - 273.15f;
+    out->set_mc = (embed_i32)set * 10 - 273150;
     return EMBED_TRUE;
 }
 
@@ -257,13 +257,13 @@ embed_bool protocore_n2k_decode_battery_status(const embed_u8 *payload, embed_wo
     out->instance = payload[0];
     embed_i16 v = rd_i16le(payload + 1); // 0.01 V per bit, signed (0x7FFF = not available)
     out->voltage_valid = (v != (embed_i16)0x7FFF);
-    out->voltage_v = (float)v * 0.01f;
+    out->voltage_mv = (embed_i32)v * 10;
     embed_i16 c = rd_i16le(payload + 3); // 0.1 A per bit, signed
     out->current_valid = (c != (embed_i16)0x7FFF);
-    out->current_a = (float)c * 0.1f;
+    out->current_ma = (embed_i32)c * 100;
     embed_u16 t = rd_u16le(payload + 5); // 0.01 K per bit, unsigned (0xFFFF = not available)
     out->temp_valid = (t != 0xFFFFu);
-    out->temp_c = (float)t * 0.01f - 273.15f; // Kelvin -> Celsius
+    out->temp_mc = (embed_i32)t * 10 - 273150;
     out->sid = payload[7];
     return EMBED_TRUE;
 }
@@ -278,10 +278,10 @@ embed_bool protocore_n2k_decode_fluid_level(const embed_u8 *payload, embed_word 
     out->fluid_type = (embed_u8)((payload[0] >> 4) & 0x0F); // fluid type in the high nibble
     embed_i16 lv = rd_i16le(payload + 1);                   // 0.004 % per bit, signed (0x7FFF = not available)
     out->level_valid = (lv != (embed_i16)0x7FFF);
-    out->level_pct = (float)lv * 0.004f;
+    out->level_ppm = (embed_i32)lv * 40;
     embed_u32 cap = rd_u32le(payload + 3); // 0.1 L per bit, unsigned (0xFFFFFFFF = not available)
     out->capacity_valid = (cap != 0xFFFFFFFFu);
-    out->capacity_l = (float)cap * 0.1f;
+    out->capacity_dl = cap;
     return EMBED_TRUE;
 }
 
@@ -296,7 +296,7 @@ embed_bool protocore_n2k_decode_actual_pressure(const embed_u8 *payload, embed_w
     out->source = payload[2];
     embed_i32 p = rd_i32le(payload + 3); // 0.1 Pa per bit, signed (0x7FFFFFFF = not available)
     out->pressure_valid = (p != (embed_i32)0x7FFFFFFF);
-    out->pressure_pa = (float)p * 0.1f;
+    out->pressure_dpa = p;
     return EMBED_TRUE;
 }
 
@@ -310,10 +310,10 @@ embed_bool protocore_n2k_decode_rudder(const embed_u8 *payload, embed_word len, 
     out->direction_order = (embed_u8)(payload[1] & 0x07u); // low 3 bits
     embed_i16 angle = rd_i16le(payload + 2);               // 0.0001 rad per bit, signed
     out->angle_order_valid = ((embed_u16)angle != 0x7FFFu);
-    out->angle_order_rad = (float)angle * 0.0001f;
+    out->angle_order_urad = (embed_i32)angle * 100;
     embed_i16 pos = rd_i16le(payload + 4);
     out->position_valid = ((embed_u16)pos != 0x7FFFu);
-    out->position_rad = (float)pos * 0.0001f;
+    out->position_urad = (embed_i32)pos * 100;
     return EMBED_TRUE;
 }
 
@@ -326,13 +326,13 @@ embed_bool protocore_n2k_decode_attitude(const embed_u8 *payload, embed_word len
     out->sid = payload[0];
     embed_i16 yaw = rd_i16le(payload + 1); // 0.0001 rad per bit, signed
     out->yaw_valid = ((embed_u16)yaw != 0x7FFFu);
-    out->yaw_rad = (float)yaw * 0.0001f;
+    out->yaw_urad = (embed_i32)yaw * 100;
     embed_i16 pitch = rd_i16le(payload + 3);
     out->pitch_valid = ((embed_u16)pitch != 0x7FFFu);
-    out->pitch_rad = (float)pitch * 0.0001f;
+    out->pitch_urad = (embed_i32)pitch * 100;
     embed_i16 roll = rd_i16le(payload + 5);
     out->roll_valid = ((embed_u16)roll != 0x7FFFu);
-    out->roll_rad = (float)roll * 0.0001f;
+    out->roll_urad = (embed_i32)roll * 100;
     return EMBED_TRUE;
 }
 
@@ -345,28 +345,28 @@ embed_bool protocore_n2k_decode_engine_dynamic(const embed_u8 *payload, embed_wo
     out->instance = payload[0];
     embed_u16 oilp = rd_u16le(payload + 1); // 100 Pa per bit
     out->oil_pressure_valid = (oilp != 0xFFFFu);
-    out->oil_pressure_pa = (float)oilp * 100.0f;
+    out->oil_pressure_pa = (embed_u32)oilp * 100u;
     embed_u16 oilt = rd_u16le(payload + 3); // 0.1 K per bit
     out->oil_temp_valid = (oilt != 0xFFFFu);
-    out->oil_temp_c = (float)oilt * 0.1f - 273.15f;
+    out->oil_temp_mc = (embed_i32)oilt * 100 - 273150;
     embed_u16 clt = rd_u16le(payload + 5); // 0.01 K per bit
     out->coolant_temp_valid = (clt != 0xFFFFu);
-    out->coolant_temp_c = (float)clt * 0.01f - 273.15f;
+    out->coolant_temp_mc = (embed_i32)clt * 10 - 273150;
     embed_i16 alt = rd_i16le(payload + 7); // 0.01 V per bit, signed
     out->alt_voltage_valid = ((embed_u16)alt != 0x7FFFu);
-    out->alt_voltage_v = (float)alt * 0.01f;
+    out->alt_voltage_mv = (embed_i32)alt * 10;
     embed_i16 fr = rd_i16le(payload + 9); // 0.1 L/h per bit, signed
     out->fuel_rate_valid = ((embed_u16)fr != 0x7FFFu);
-    out->fuel_rate_lph = (float)fr * 0.1f;
+    out->fuel_rate_mlph = (embed_i32)fr * 100;
     embed_u32 hrs = rd_u32le(payload + 11); // 1 s per bit
     out->engine_hours_valid = (hrs != 0xFFFFFFFFu);
     out->engine_hours_s = hrs;
     embed_u16 clp = rd_u16le(payload + 15); // 100 Pa per bit
     out->coolant_pressure_valid = (clp != 0xFFFFu);
-    out->coolant_pressure_pa = (float)clp * 100.0f;
+    out->coolant_pressure_pa = (embed_u32)clp * 100u;
     embed_u16 fp = rd_u16le(payload + 17); // 1000 Pa per bit
     out->fuel_pressure_valid = (fp != 0xFFFFu);
-    out->fuel_pressure_pa = (float)fp * 1000.0f;
+    out->fuel_pressure_pa = (embed_u32)fp * 1000u;
     // payload[19] is reserved
     out->discrete_status_1 = rd_u16le(payload + 20);
     out->discrete_status_2 = rd_u16le(payload + 22);
@@ -387,9 +387,9 @@ embed_bool protocore_n2k_decode_wind_data(const embed_u8 *payload, embed_word le
     embed_u16 speed = rd_u16le(payload + 1); // 0.01 m/s per bit
     embed_u16 angle = rd_u16le(payload + 3); // 0.0001 rad per bit
     out->speed_valid = (speed != 0xFFFFu);
-    out->speed_mps = (float)speed * 0.01f;
+    out->speed_cmps = speed;
     out->angle_valid = (angle != 0xFFFFu);
-    out->angle_rad = (float)angle * 0.0001f;
+    out->angle_urad = (embed_i32)angle * 100;
     out->reference = (embed_u8)(payload[5] & 0x07u);
     return EMBED_TRUE;
 }
@@ -403,10 +403,10 @@ embed_bool protocore_n2k_decode_speed(const embed_u8 *payload, embed_word len, N
     out->sid = payload[0];
     embed_u16 w = rd_u16le(payload + 1); // 0.01 m/s per bit
     out->water_valid = (w != 0xFFFFu);
-    out->water_mps = (float)w * 0.01f;
+    out->water_cmps = w;
     embed_u16 g = rd_u16le(payload + 3);
     out->ground_valid = (g != 0xFFFFu);
-    out->ground_mps = (float)g * 0.01f;
+    out->ground_cmps = g;
     out->water_ref_type = payload[5];
     return EMBED_TRUE;
 }
@@ -420,10 +420,10 @@ embed_bool protocore_n2k_decode_water_depth(const embed_u8 *payload, embed_word 
     out->sid = payload[0];
     embed_u32 depth = rd_u32le(payload + 1); // 0.01 m per bit
     out->depth_valid = (depth != 0xFFFFFFFFu);
-    out->depth_m = (float)depth * 0.01f;
+    out->depth_cm = depth;
     const embed_i16 offset = rd_i16le(payload + 5); // 0.001 m per bit, signed
     out->offset_valid = (offset != 32767);
-    out->offset_m = (float)offset * 0.001f;
+    out->offset_mm = offset;
     return EMBED_TRUE;
 }
 
@@ -436,13 +436,13 @@ embed_bool protocore_n2k_decode_vessel_heading(const embed_u8 *payload, embed_wo
     out->sid = payload[0];
     embed_u16 heading = rd_u16le(payload + 1); // 0.0001 rad per bit
     out->heading_valid = (heading != 0xFFFFu);
-    out->heading_rad = (float)heading * 0.0001f;
+    out->heading_urad = (embed_i32)heading * 100;
     const embed_i16 deviation = rd_i16le(payload + 3); // 0.0001 rad per bit, signed
     out->deviation_valid = (deviation != 32767);
-    out->deviation_rad = (float)deviation * 0.0001f;
+    out->deviation_urad = (embed_i32)deviation * 100;
     const embed_i16 variation = rd_i16le(payload + 5);
     out->variation_valid = (variation != 32767);
-    out->variation_rad = (float)variation * 0.0001f;
+    out->variation_urad = (embed_i32)variation * 100;
     out->reference = (embed_u8)(payload[7] & 0x03u);
     return EMBED_TRUE;
 }

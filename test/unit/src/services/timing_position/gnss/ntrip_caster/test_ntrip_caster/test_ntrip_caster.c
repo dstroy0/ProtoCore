@@ -464,8 +464,8 @@ void test_str_record_field_positions(void)
     m.nav_system = "GPS+GLO";
     m.country = "USA";
     m.generator = "ProtoCore";
-    m.lat_deg = 44.07;
-    m.lon_deg = -121.31;
+    m.lat_cdeg = 4407;
+    m.lon_cdeg = -12131;
     m.nmea_required = EMBED_FALSE;
 
     char rec[256];
@@ -504,13 +504,12 @@ void test_str_record_field_positions(void)
 }
 
 // [N1] Table 1 fields 10 and 11, and [N2]: latitude and longitude are a decimal number with two
-// digits after the dot. Two digits exactly. Thus a third decimal rounds into the second, and the
-// codec pads a value with fewer.
+// digits after the dot. Two digits exactly. Thus the codec pads a value with fewer.
 //
 // ```
 //   50.12 and 8.68 are the coordinates [N1] Appendix A prints for STR;FFMJ2;Frankfurt.
 //   -33.92 is the latitude it prints for STR;SYDN0;Sydney, a southern base.
-//   44.069 rounds to 44.07; 8.6 pads to 8.60.
+//   8.6 pads to 8.60.
 // ```
 void test_str_record_latitude_and_longitude_carry_two_decimals(void)
 {
@@ -519,20 +518,20 @@ void test_str_record_latitude_and_longitude_carry_two_decimals(void)
     m.mountpoint = "M";
     char rec[256];
 
-    m.lat_deg = 50.12;
-    m.lon_deg = 8.68;
+    m.lat_cdeg = 5012;
+    m.lon_cdeg = 868;
     TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)protocore_ntrip_build_str_record(rec, EMBED_SIZEOF(rec), &m));
     assert_field(rec, 9, "50.12");
     assert_field(rec, 10, "8.68");
 
-    m.lat_deg = -33.92;
-    m.lon_deg = 151.23;
+    m.lat_cdeg = -3392;
+    m.lon_cdeg = 15123;
     TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)protocore_ntrip_build_str_record(rec, EMBED_SIZEOF(rec), &m));
     assert_field(rec, 9, "-33.92");
     assert_field(rec, 10, "151.23");
 
-    m.lat_deg = 44.069;
-    m.lon_deg = 8.6;
+    m.lat_cdeg = 4407;
+    m.lon_cdeg = 860;
     TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)protocore_ntrip_build_str_record(rec, EMBED_SIZEOF(rec), &m));
     assert_field(rec, 9, "44.07");
     assert_field(rec, 10, "8.60");
@@ -616,12 +615,12 @@ void test_ntrip_sourcetable_frames_its_body(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (mounts), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(mounts)));
     mounts[0].mountpoint = "BASE1";
     mounts[0].identifier = "Roof";
-    mounts[0].lat_deg = 44.07;
-    mounts[0].lon_deg = -121.31;
+    mounts[0].lat_cdeg = 4407;
+    mounts[0].lon_cdeg = -12131;
     mounts[1].mountpoint = "BASE2";
     mounts[1].country = "DEU";
-    mounts[1].lat_deg = 52.52;
-    mounts[1].lon_deg = 13.40;
+    mounts[1].lat_cdeg = 5252;
+    mounts[1].lon_cdeg = 1340;
     mounts[2].mountpoint = "BASE3";
     mounts[2].nmea_required = EMBED_TRUE;
 
@@ -794,25 +793,24 @@ void test_headers_with_another_value(void)
     TEST_ASSERT_EQUAL_INT(NTRIP_V2, r.version);
 }
 
-// A coordinate that is not on the Earth gets no record. A NaN and an infinity are such coordinates. A small negative
-// one keeps its sign.
+// A coordinate that is not on the Earth gets no record. A small negative one keeps its sign.
 void test_a_record_needs_a_coordinate_on_the_earth(void)
 {
-    static const double ZERO = 0.0;
-    const double BAD[] = {90.01, -90.01, 1e300, -1e300, 1.0 / ZERO, ZERO / ZERO};
+    static const embed_i32 BAD_LAT[] = {9001, -9001, 2147483647, -2147483647 - 1};
+    static const embed_i32 BAD_LON[] = {36001, -36001, 2147483647, -2147483647 - 1};
     char out[256];
-    NtripMount m = {.mountpoint = "BASE1", .lat_deg = -0.25, .lon_deg = -360.0};
+    NtripMount m = {.mountpoint = "BASE1", .lat_cdeg = -25, .lon_cdeg = -36000};
     TEST_ASSERT_TRUE(protocore_ntrip_build_str_record(out, EMBED_SIZEOF(out), &m) > 0u);
     TEST_ASSERT_NOT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = out, .cap = EMBED_SIZEOF(out),
                                     .other = ";-0.25;-360.00;", .other_cap = EMBED_SIZEOF(";-0.25;-360.00;"),
                                     .ci = EMBED_FALSE));
-    for (embed_word at = 0u; at < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); at++)
+    for (embed_word at = 0u; at < EMBED_SIZEOF(BAD_LAT) / EMBED_SIZEOF(BAD_LAT[0]); at++)
     {
-        m.lat_deg = BAD[at];
-        m.lon_deg = 0.0;
+        m.lat_cdeg = BAD_LAT[at];
+        m.lon_cdeg = 0;
         TEST_ASSERT_EQUAL_UINT(0u, protocore_ntrip_build_str_record(out, EMBED_SIZEOF(out), &m));
-        m.lat_deg = 0.0;
-        m.lon_deg = 5.0 * BAD[at];
+        m.lat_cdeg = 0;
+        m.lon_cdeg = BAD_LON[at];
         TEST_ASSERT_EQUAL_UINT(0u, protocore_ntrip_build_str_record(out, EMBED_SIZEOF(out), &m));
     }
     TEST_ASSERT_EQUAL_UINT(0u, protocore_ntrip_build_str_record(out, EMBED_SIZEOF(out), EMBED_NULL));
@@ -826,8 +824,8 @@ void test_a_sourcetable_fits_whole_or_not_at_all(void)
 {
     static char out[1024];
     static char long_text[201];
-    NtripMount mounts[2] = {{.mountpoint = "BASE1", .lat_deg = 1.0, .lon_deg = 2.0},
-                            {.mountpoint = "BASE2", .lat_deg = -1.0, .lon_deg = -2.0}};
+    NtripMount mounts[2] = {{.mountpoint = "BASE1", .lat_cdeg = 100, .lon_cdeg = 200},
+                            {.mountpoint = "BASE2", .lat_cdeg = -100, .lon_cdeg = -200}};
     static const NtripVersion VERSIONS[2] = {NTRIP_V1, NTRIP_V2};
     for (embed_word at = 0u; at < 2u; at++)
     {

@@ -786,6 +786,62 @@ void test_writer_raw_literal(void)
     TEST_ASSERT_EQUAL_STRING("{\"f\":1.25e-3,\"arr\":[1,2],\"z\":null}", protocore_json_c_str(w));
 }
 
+static embed_bool get_ceiling(const char *doc, embed_i64 *out)
+{
+    JsonV.get_ceiling_args = (JsonGetCeilingArgs){.json = doc, .key = "n", .out = out};
+    Json.get_ceiling(json_work);
+    return JsonV.ok;
+}
+
+// RFC 8259 sec 6: a number has a fraction and an exponent, and "1E400" is a number of the grammar. The answer is the
+// smallest integer that is not below it.
+void test_rfc8259_s6_get_ceiling_reads_the_digits(void)
+{
+    static const struct
+    {
+        const char *doc;
+        embed_i64 ceiling;
+    } ROW[] = {
+        {"{\"n\":0}", 0},
+        {"{\"n\":-0.0}", 0},
+        {"{\"n\":1300819380}", 1300819380},
+        {"{\"n\":1000.5}", 1001},
+        {"{\"n\":1000.000}", 1000},
+        {"{\"n\":-1000.5}", -1000},
+        {"{\"n\":0.0001}", 1},
+        {"{\"n\":-0.9}", 0},
+        {"{\"n\":1e3}", 1000},
+        {"{\"n\":1.2345E+3}", 1235},
+        {"{\"n\":1.234E3}", 1234},
+        {"{\"n\":12345e-3}", 13},
+        {"{\"n\":12000e-3}", 12},
+        {"{\"n\":5e-40}", 1},
+        {"{\"n\":0e99999999999999999999}", 0},
+        {"{\"n\":7e-99999999999999999999}", 1},
+        {"{\"n\":9007199254740993}", 9007199254740993},
+        {"{\"n\":9000000000000000000}", 9000000000000000000},
+        {"{\"n\":0.00000000000000000000000000012e29}", 12},
+    };
+    for (embed_word row = 0u; row < EMBED_SIZEOF(ROW) / EMBED_SIZEOF(ROW[0]); row++)
+    {
+        embed_i64 got = -7;
+        TEST_ASSERT_TRUE_MESSAGE(get_ceiling(ROW[row].doc, &got), ROW[row].doc);
+        TEST_ASSERT_TRUE_MESSAGE(got == ROW[row].ceiling, ROW[row].doc);
+    }
+    static const char *const REFUSED[] = {
+        "{\"n\":\"1\"}", "{\"n\":01}", "{\"n\":1.}", "{\"n\":.5}",   "{\"n\":1e}",   "{\"n\":+1}",
+        "{\"n\":-}",     "{\"n\":1x}", "{\"m\":1}",  "{\"n\":null}", "{\"n\":1e19}", "{\"n\":99999999999999999999}",
+        "{\"n\":1E400}",
+    };
+    for (embed_word row = 0u; row < EMBED_SIZEOF(REFUSED) / EMBED_SIZEOF(REFUSED[0]); row++)
+    {
+        embed_i64 got = -7;
+        TEST_ASSERT_FALSE_MESSAGE(get_ceiling(REFUSED[row], &got), REFUSED[row]);
+        TEST_ASSERT_TRUE(got == -7);
+    }
+    TEST_ASSERT_FALSE(get_ceiling("{\"n\":1}", EMBED_NULL));
+}
+
 static embed_bool get_double(const char *doc, double *out)
 {
     JsonV.get_double_args = (JsonGetDoubleArgs){.json = doc, .key = "n", .out = out};

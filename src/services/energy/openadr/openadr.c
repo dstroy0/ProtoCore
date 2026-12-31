@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -20,23 +20,19 @@ static embed_word put_u64(char *out, embed_word cap, embed_word at, embed_u64 v)
     return EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = out, .cap = cap, .at = at, .val = v);
 }
 
-// Format a double with 3 decimal places (no stdlib). Rounds to milli-units; handles the sign.
-static embed_word put_double(char *out, embed_word cap, embed_word at, double v)
+// Write a value in thousandths with 3 decimal places.
+static embed_word put_milli(char *out, embed_word cap, embed_word at, embed_i64 value)
 {
-    if (v < 0)
+    // Explicit casts: the difference from 0 in 64 unsigned bits is the magnitude, also of the smallest value
+    const embed_u64 magnitude = value < 0 ? 0u - (embed_u64)value : (embed_u64)value;
+    if (value < 0)
     {
         at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = "-");
-        v = -v;
     }
-    // scale by 1000 and round.
-    embed_u64 scaled = (embed_u64)(v * 1000.0 + 0.5);
-    embed_u64 whole = scaled / 1000;
-    embed_u32 frac = (embed_u32)(scaled % 1000);
-    at = put_u64(out, cap, at, whole);
+    at = put_u64(out, cap, at, magnitude / 1000u);
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = ".");
-    // three digits, zero-padded.
-    char f[4] = {(char)('0' + (frac / 100) % 10), (char)('0' + (frac / 10) % 10), (char)('0' + frac % 10), '\0'};
-    return EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = f);
+    return EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = out, .cap = cap, .at = at,
+                      .val = (embed_u32)(magnitude % 1000u), .min = 3); // explicit cast: below 1000
 }
 
 embed_word protocore_openadr_event(const char *program_id, const char *event_name, const OpenAdrInterval *intervals,
@@ -70,7 +66,7 @@ embed_word protocore_openadr_event(const char *program_id, const char *event_nam
                        .text = "},\"payloads\":[{\"type\":");
         b = EMBED_CALL(verba_textus.json, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = intervals[i].type);
         b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = ",\"values\":[");
-        b = put_double(out, cap, b, intervals[i].value);
+        b = put_milli(out, cap, b, intervals[i].value_milli);
         b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = "]}]}");
     }
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = "]}");
@@ -78,7 +74,7 @@ embed_word protocore_openadr_event(const char *program_id, const char *event_nam
 }
 
 embed_word protocore_openadr_report(const char *program_id, const char *event_id, const char *resource_name,
-                                    double value, embed_u32 timestamp, char *out, embed_word cap)
+                                    embed_i64 value_milli, embed_u32 timestamp, char *out, embed_word cap)
 {
     if (!out)
     {
@@ -98,7 +94,7 @@ embed_word protocore_openadr_report(const char *program_id, const char *event_id
     b2 = put_u64(out, cap, b2, timestamp);
     b2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b2,
                     .text = "},\"payloads\":[{\"type\":\"READING\",\"values\":[");
-    b2 = put_double(out, cap, b2, value);
+    b2 = put_milli(out, cap, b2, value_milli);
     b2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b2, .text = "]}]}]}]}");
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = b2);
 }

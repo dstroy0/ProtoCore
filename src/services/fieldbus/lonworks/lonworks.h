@@ -69,11 +69,11 @@ typedef struct
     LonNv *out;
 } LonworksParseNvArgs;
 
-/** @brief What snvt_temp_encode takes: celsius, out. */
+/** @brief What snvt_temp_encode takes: tenths, out. */
 typedef struct
 {
-    double celsius;
-    embed_u8 *out; ///< 2 bytes.
+    embed_i32 tenths; ///< tenths of a degree Celsius
+    embed_u8 *out;    ///< 2 bytes.
 } LonworksSnvtTempEncodeArgs;
 
 /** @brief What snvt_temp_decode takes: in. */
@@ -82,19 +82,19 @@ typedef struct
     const embed_u8 *in; ///< 2 bytes.
 } LonworksSnvtTempDecodeArgs;
 
-/** @brief What snvt_switch_encode takes: percent, state, out. */
+/** @brief What snvt_switch_encode takes: halves, state, out. */
 typedef struct
 {
-    double percent;
+    embed_i32 halves; ///< the level in steps of 0.5 %, 0..200
     embed_u8 state;
     embed_u8 *out; ///< 2 bytes.
 } LonworksSnvtSwitchEncodeArgs;
 
-/** @brief What snvt_switch_decode takes: in, percent, state. */
+/** @brief What snvt_switch_decode takes: in, halves, state. */
 typedef struct
 {
     const embed_u8 *in; ///< 2 bytes.
-    double *percent;
+    embed_u8 *halves;   ///< the level in steps of 0.5 %
     embed_u8 *state;
 } LonworksSnvtSwitchDecodeArgs;
 
@@ -120,31 +120,32 @@ typedef struct
  * @var LonworksVars::parse_nv_args
  *                                   what parse_nv takes: pdu, len, out
  * @var LonworksVars::snvt_temp_encode_args
- *                                           what snvt_temp_encode takes: celsius, out
+ *                                           what snvt_temp_encode takes: tenths, out
  * @var LonworksVars::snvt_temp_decode_args
  *                                           what snvt_temp_decode takes: in
  * @var LonworksVars::snvt_switch_encode_args
- *                                             what snvt_switch_encode takes: percent, state, out
+ *                                             what snvt_switch_encode takes: halves, state, out
  * @var LonworksVars::snvt_switch_decode_args
- *                                             what snvt_switch_decode takes: in, percent, state
+ *                                             what snvt_switch_decode takes: in, halves, state
  * @var LonworksVars::ok
  *                        a call's true/false outcome
  * @var LonworksVars::n
  *                       the PDU length (2 + value_len), or 0 on overflow / bad args
  * @var LonworksVars::value
- *                           the value a call reports
+ *                           the temperature that snvt_temp_decode reports, in tenths of a degree Celsius
  * @var LonworksNs::build_nv
  *                            build a LonTalk NV application PDU: ...
  * @var LonworksNs::parse_nv
  *                            parse a LonTalk NV PDU. true if len >= 3
  * @var LonworksNs::snvt_temp_encode
- *                                    encode degrees C as the 2-byte big-endian SNVT_temp raw: (celsius * ...
+ *                                    encode tenths of a degree Celsius as the 2-byte big-endian SNVT_temp raw: tenths +
+ * 2740
  * @var LonworksNs::snvt_temp_decode
- *                                    decode a SNVT_temp 2-byte value to degrees C: (raw - 2740) / 10
+ *                                    decode a SNVT_temp 2-byte value to tenths of a degree Celsius: raw - 2740
  * @var LonworksNs::snvt_switch_encode
- *                                      encode a SNVT_switch (value 0..100 % in 0.5 % steps, state 0 OFF / ...
+ *                                      encode a SNVT_switch (value 0..200 in steps of 0.5 %, state 0 OFF / ...
  * @var LonworksNs::snvt_switch_decode
- *                                      decode a SNVT_switch 2-byte value (percent out via percent, state ...
+ *                                      decode a SNVT_switch 2-byte value (the level out via halves, state ...
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
@@ -159,7 +160,7 @@ typedef struct
     LonworksSnvtSwitchDecodeArgs snvt_switch_decode_args;
     embed_bool ok;
     embed_word n;
-    double value;
+    embed_i32 value;
 } LonworksVars;
 
 /** @brief The operands and the outcome. */

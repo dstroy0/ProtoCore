@@ -780,7 +780,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7625 test cases**, in **389** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7630 test cases**, in **389** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -5371,9 +5371,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_segment_command_octet_layout</b> &mdash; <i>An upload segment request is command specifier 3.</i></summary>
+    <summary><b>test_segment_command_octet_layout</b> &mdash; <i>A full segment with toggle 0 that is not the last</i></summary>
 
-    * **Objective**: An upload segment request is command specifier 3.
+    * **Objective**: A full segment with toggle 0 that is not the last
     * **Assertions**:
       * `Assert true (CanopenV.ok)`
       * `TEST_ASSERT_EQUAL_HEX8(0x00u, f.data[0]);`
@@ -10021,7 +10021,6 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     <summary><b>test_setpoint_step_produces_no_derivative_kick</b></summary>
 
     * **Assertions**:
-      * `Assert true (pid_update(&held, 0.0f, 1.0f, 0.5f) == pid_update(&stepped, 0.0f, 1.0f, 0.5f))`
       * `Assert true ((b - a) == 16.0f)`
   </details>
 
@@ -10107,7 +10106,6 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert true (fixed.dt == 0.5f)`
       * `Assert true (fixed.inv_dt == 2.0f)`
       * `Assert true (fixed.dt == 0.5f)`
-      * `Assert true (pid_update_fixed(&fixed, 8.0f, MEAS[i]) == pid_update(&variable, 8.0f, MEAS[i], 0.5f))`
       * `Assert true (pid_update_fixed(EMBED_NULL, 1.0f, 0.0f) == 0.0f)`
   </details>
 
@@ -10123,7 +10121,6 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert false (p.primed)`
       * `Assert true (p.kp == 2.0f)`
       * `Assert true (p.out_max == 100.0f)`
-      * `Assert true (pid_update(&p, 8.0f, 0.0f, 0.5f) == pid_update(&fresh, 8.0f, 0.0f, 0.5f))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -10148,7 +10145,6 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 
     * **Objective**: A null array does nothing, and the call does not write through it.
     * **Assertions**:
-      * `Assert true (out[i] == pid_update(&one[i], SP[i], meas[i], 0.25f))`
       * `Assert true (out[0] == 42.0f)`
   </details>
 
@@ -10376,9 +10372,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_connection_confirm_echoes_the_peer_reference</b> &mdash; <i>A CR's src-ref becomes the CC's dst-ref: the two halves of one connection.</i></summary>
+    <summary><b>test_connection_confirm_echoes_the_peer_reference</b> &mdash; <i>The octets of a CC: the reference of the peer first, then the own one</i></summary>
 
-    * **Objective**: A CR's src-ref becomes the CC's dst-ref: the two halves of one connection.
+    * **Objective**: The octets of a CC: the reference of the peer first, then the own one
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(10u, n);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 10);`
@@ -15524,8 +15520,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_hrr_group_renegotiation</b></summary>
+    <summary><b>test_hrr_group_renegotiation</b> &mdash; <i>A ClientHello with no key share that the server takes</i></summary>
 
+    * **Objective**: A ClientHello with no key share that the server takes
     * **Assertions**:
       * `Assert true (hf > 0)`
       * `Assert false (DtlsServerV.ok)`
@@ -15808,8 +15805,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_app_records_before_and_after_established</b></summary>
+    <summary><b>test_app_records_before_and_after_established</b> &mdash; <i>Before the handshake, no call gives data, keys or a connection ID</i></summary>
 
+    * **Objective**: Before the handshake, no call gives data, keys or a connection ID
     * **Assertions**:
       * `Assert false (DtlsServerV.ok)`
       * `TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)sealed);`
@@ -16756,7 +16754,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 
     * **Objective**: A destination too small writes nothing.
     * **Assertions**:
-      * `Assert equal uint (0u, dtls_record_n)`
+      * `Assert equal uint (0u, parsed_n)`
       * `Assert equal uint (n, dtls_record_n)`
       * `Assert equal uint (n, dtls_record_n)`
       * `Assert equal uint (0u, dtls_record_n)`
@@ -19054,7 +19052,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert equal ptr (wire + 6 + EMBED_SIZEOF(DATA), p.opt)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, p.data, EMBED_SIZEOF(DATA));`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(OPT, p.opt, EMBED_SIZEOF(OPT));`
-      * `Assert equal int ((int)m, enocean_n)`
+      * `Assert equal int ((int)m, parsed_n)`
       * `TEST_ASSERT_EQUAL_HEX8((embed_u8)TYPES[i], (embed_u8)p.type);`
   </details>
 
@@ -19294,8 +19292,8 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert true (esp_ok)`
       * `Assert true (esp_ok)`
-      * `Assert true (esp_ok)`
-      * `Assert false (esp_ok)`
+      * `Assert true (seen_ok)`
+      * `Assert false (seen_ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -19848,8 +19846,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_every_value_comes_from_the_bound_model</b></summary>
+    <summary><b>test_every_value_comes_from_the_bound_model</b> &mdash; <i>The value goes through with no conversion.</i></summary>
 
+    * **Objective**: The value goes through with no conversion.
     * **Assertions**:
       * `Assert not null message (r, STR[i].name)`
       * `Assert true message (read_value(r->target_id, &v), STR[i].name)`
@@ -19860,7 +19859,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT64_MESSAGE(U64[i].want, v.u64, U64[i].name);`
       * `Assert not null message (r, F64[i].name)`
       * `Assert true message (read_value(r->target_id, &v), F64[i].name)`
-      * `Assert true message (v.f64 == F64[i].want, F64[i].name)`
+      * `Assert equal memory message (&F64[i].want, &v.f64, EMBED_SIZEOF(v.f64), F64[i].name)`
       * `Assert true (read_value(child(g_refs, sn, "MachineMode")->target_id, &v))`
       * `TEST_ASSERT_EQUAL_INT32((embed_i32)EM_MODE_AUTOMATIC, v.i32);`
       * `Assert true (read_value(child(g_refs, sn, "IsPresent")->target_id, &v))`
@@ -20310,7 +20309,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     * **Objective**: One byte short still fails; exactly enough succeeds.
     * **Assertions**:
       * `Assert equal int (0, extension_n)`
-      * `Assert equal int (-1, extension_n)`
+      * `Assert equal int (-1, short_n)`
       * `Assert equal int (-1, extension_n)`
       * `Assert equal int (0, extension_n)`
       * `TEST_ASSERT_EQUAL_UINT32((embed_u32)full, (embed_u32)len);`
@@ -21838,14 +21837,14 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_INT32(12345, v.data);`
       * `TEST_ASSERT_EQUAL_UINT8(10u, v.base);`
       * `TEST_ASSERT_EQUAL_UINT8(3u, v.exp);`
-      * `Assert float within (0.0005f, 12.345f, protocore_focas_value_f(&v))`
+      * `TEST_ASSERT_EQUAL_INT64(12345000, protocore_focas_value_micro(&v));`
       * `Assert true (protocore_focas_decode8(BIN, EMBED_SIZEOF(BIN), &v))`
-      * `Assert float within (0.0005f, 3.0f, protocore_focas_value_f(&v))`
+      * `TEST_ASSERT_EQUAL_INT64(3000000, protocore_focas_value_micro(&v));`
       * `Assert true (protocore_focas_decode8(NEG, EMBED_SIZEOF(NEG), &v))`
       * `TEST_ASSERT_EQUAL_INT32(-1, v.data);`
-      * `Assert float within (0.0005f, -0.1f, protocore_focas_value_f(&v))`
+      * `TEST_ASSERT_EQUAL_INT64(-100000, protocore_focas_value_micro(&v));`
       * `Assert true (protocore_focas_decode8(UNIT, EMBED_SIZEOF(UNIT), &v))`
-      * `Assert float within (0.0005f, 7.0f, protocore_focas_value_f(&v))`
+      * `TEST_ASSERT_EQUAL_INT64(7000000, protocore_focas_value_micro(&v));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -21855,7 +21854,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert false (protocore_focas_decode8(SENTINEL, EMBED_SIZEOF(SENTINEL), &v))`
       * `Assert false (v.valid)`
-      * `Assert equal float (0.0f, protocore_focas_value_f(&v))`
+      * `TEST_ASSERT_EQUAL_INT64(0, protocore_focas_value_micro(&v));`
       * `Assert false (protocore_focas_decode8(BASE8, EMBED_SIZEOF(BASE8), &v))`
       * `Assert false (v.valid)`
       * `Assert false (protocore_focas_decode8(SHORT, EMBED_SIZEOF(SHORT), &v))`
@@ -21909,7 +21908,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert false (protocore_focas_decode8(EMBED_NULL, FOCAS_VALUE_LEN, &v))`
       * `Assert false (protocore_focas_decode8(buf, FOCAS_VALUE_LEN, EMBED_NULL))`
       * `Assert false (protocore_focas_decode8(buf, FOCAS_VALUE_LEN - 1u, &v))`
-      * `Assert equal float (0.0f, protocore_focas_value_f(EMBED_NULL))`
+      * `TEST_ASSERT_EQUAL_INT64(0, protocore_focas_value_micro(EMBED_NULL));`
       * `Assert false (protocore_focas_parse_alarm(EMBED_NULL, EMBED_SIZEOF(STATUS), &alarm))`
       * `Assert false (protocore_focas_parse_alarm(STATUS, EMBED_SIZEOF(STATUS), EMBED_NULL))`
       * `Assert false (protocore_focas_parse_alarm(STATUS, EMBED_SIZEOF(STATUS) - 1u, &alarm))`
@@ -21923,7 +21922,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 
     * **Assertions**:
       * `Assert true (protocore_focas_decode8(FIRST_ONLY, EMBED_SIZEOF(FIRST_ONLY), &v))`
-      * `Assert equal float (5.0f, protocore_focas_value_f(&v))`
+      * `TEST_ASSERT_EQUAL_INT64(5000000, protocore_focas_value_micro(&v));`
   </details>
 
 </details>
@@ -23077,7 +23076,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert true (gateway_n > 0)`
       * `TEST_ASSERT_EQUAL_UINT16(0, gateway_n);`
       * `TEST_ASSERT_EQUAL_UINT16(0, gateway_n);`
-      * `TEST_ASSERT_EQUAL_UINT16(0, gateway_n);`
+      * `TEST_ASSERT_EQUAL_UINT16(0, short_n);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -26389,9 +26388,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 <summary><b>test_h3_e2e (1 tests)</b></summary>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_http3_get_end_to_end</b> &mdash; <i>Send until the engine has no datagram left</i></summary>
+    <summary><b>test_http3_get_end_to_end</b> &mdash; <i>The server</i></summary>
 
-    * **Objective**: Send until the engine has no datagram left
+    * **Objective**: The server
     * **Assertions**:
       * `Assert true (QuicConnV.established)`
       * `Assert equal string ("GET", g_method)`
@@ -32514,7 +32513,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 
     * **Objective**: -2.0 is sign 1, biased exponent 128 (0x80), zero significand: 1 10000000 0000...
     * **Assertions**:
-      * `Assert equal uint (8u, protocore_iec_io_build_float(buf, EMBED_SIZEOF(buf), 0x010203u, 1.0f, IEC_QUAL_OV))`
+      * `TEST_ASSERT_EQUAL_UINT(8u,`
       * `TEST_ASSERT_EQUAL_HEX8(0x03u, buf[0]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x02u, buf[1]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x01u, buf[2]);`
@@ -32525,16 +32524,16 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(IEC_QUAL_OV, buf[7]);`
       * `Assert true (protocore_iec_io_parse_float(buf, 8u, &ioa, &v, &qds))`
       * `TEST_ASSERT_EQUAL_UINT32(0x010203u, ioa);`
-      * `Assert equal float (1.0f, v)`
+      * `TEST_ASSERT_EQUAL_HEX32(0x3F800000u, v);`
       * `TEST_ASSERT_EQUAL_HEX8(IEC_QUAL_OV, qds);`
-      * `Assert equal uint (8u, protocore_iec_io_build_float(buf, EMBED_SIZEOF(buf), 0u, -2.0f, 0u))`
+      * `Assert equal uint (8u, protocore_iec_io_build_float(buf, EMBED_SIZEOF(buf), 0u, 0xC0000000u, 0u))`
       * `TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x00u, buf[4]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x00u, buf[5]);`
       * `TEST_ASSERT_EQUAL_HEX8(0xC0u, buf[6]);`
       * `Assert true (protocore_iec_io_parse_float(buf, 8u, EMBED_NULL, &v, EMBED_NULL))`
-      * `Assert equal float (-2.0f, v)`
-      * `Assert equal uint (0u, protocore_iec_io_build_float(buf, 7u, 0u, 1.0f, 0u))`
+      * `TEST_ASSERT_EQUAL_HEX32(0xC0000000u, v);`
+      * `Assert equal uint (0u, protocore_iec_io_build_float(buf, 7u, 0u, 0x3F800000u, 0u))`
       * `Assert false (protocore_iec_io_parse_float(buf, 7u, &ioa, &v, &qds))`
   </details>
 
@@ -32555,32 +32554,14 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_normalized_measured_value</b> &mdash; <i>Values beyond the interval clamp to the field and not wrapping through it.</i></summary>
+    <summary><b>test_normalized_measured_value</b></summary>
 
-    * **Objective**: Values beyond the interval clamp to the field and not wrapping through it.
     * **Assertions**:
-      * `Assert equal uint (6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, 0.5f, 0u))`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]); // 0.5 * 32768 = 16384 = 0x4000`
-      * `TEST_ASSERT_EQUAL_HEX8(0x40u, buf[4]);`
+      * `Assert equal uint (6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, VALUE[k], 0u))`
+      * `TEST_ASSERT_EQUAL_HEX16(WIRE[k], (embed_u16)(buf[3] | (buf[4] << 8)));`
       * `Assert true (protocore_iec_io_parse_normalized(buf, 6u, EMBED_NULL, &v, EMBED_NULL))`
-      * `Assert equal float (0.5f, v)`
-      * `Assert equal uint (6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, -1.0f, 0u))`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]); // -1 * 32768 = -32768 = 0x8000`
-      * `TEST_ASSERT_EQUAL_HEX8(0x80u, buf[4]);`
-      * `Assert true (protocore_iec_io_parse_normalized(buf, 6u, EMBED_NULL, &v, EMBED_NULL))`
-      * `Assert equal float (-1.0f, v)`
-      * `Assert equal uint (6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, 1.0f, 0u))`
-      * `TEST_ASSERT_EQUAL_HEX8(0xFFu, buf[3]); // saturated to 32767 = 0x7FFF`
-      * `TEST_ASSERT_EQUAL_HEX8(0x7Fu, buf[4]);`
-      * `Assert true (protocore_iec_io_parse_normalized(buf, 6u, EMBED_NULL, &v, EMBED_NULL))`
-      * `Assert equal float (32767.0f / 32768.0f, v)`
-      * `Assert equal uint (6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, -4.0f, 0u))`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]);`
-      * `TEST_ASSERT_EQUAL_HEX8(0x80u, buf[4]);`
-      * `Assert equal uint (6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, 4.0f, 0u))`
-      * `TEST_ASSERT_EQUAL_HEX8(0xFFu, buf[3]);`
-      * `TEST_ASSERT_EQUAL_HEX8(0x7Fu, buf[4]);`
-      * `Assert equal uint (0u, protocore_iec_io_build_normalized(buf, 5u, 0u, 0.0f, 0u))`
+      * `TEST_ASSERT_EQUAL_INT16(VALUE[k], v);`
+      * `Assert equal uint (0u, protocore_iec_io_build_normalized(buf, 5u, 0u, 0, 0u))`
       * `Assert false (protocore_iec_io_parse_normalized(buf, 5u, EMBED_NULL, &v, EMBED_NULL))`
   </details>
 
@@ -32793,17 +32774,14 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_normalized_value_is_clamped</b></summary>
+    <summary><b>test_a_normalized_object_has_three_parts</b></summary>
 
     * **Assertions**:
-      * `Assert equal uint (6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, VALUE[k], 0u))`
-      * `TEST_ASSERT_EQUAL_HEX16(WIRE[k], (embed_u16)(buf[3] | (buf[4] << 8)));`
-      * `Assert equal uint (6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 0x010203u, -2.0f, 0x80u))`
+      * `Assert equal uint (6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 0x010203u, -32768, 0x80u))`
       * `Assert true (protocore_iec_io_parse_normalized(buf, EMBED_SIZEOF(buf), &ioa, &value, &quality))`
       * `TEST_ASSERT_EQUAL_HEX32(0x010203u, ioa);`
-      * `Assert true (value == -1.0f)`
+      * `TEST_ASSERT_EQUAL_INT16(-32768, value);`
       * `TEST_ASSERT_EQUAL_HEX8(0x80u, quality);`
-      * `Assert equal uint (0u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, nan, 0u))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -35775,7 +35753,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_INT16(0, e.drivers_demand_torque_pct); // raw 125 -> 0 %`
       * `TEST_ASSERT_EQUAL_INT16(125, e.actual_engine_torque_pct);`
       * `Assert true (e.engine_speed_valid)`
-      * `Assert equal float (1250.0f, e.engine_speed_rpm)`
+      * `TEST_ASSERT_EQUAL_UINT64(1250000u, e.engine_speed_mrpm);`
       * `Assert true (J1939V.ok)`
       * `TEST_ASSERT_EQUAL_INT16(J1939_TORQUE_NA, e.drivers_demand_torque_pct);`
       * `TEST_ASSERT_EQUAL_INT16(J1939_TORQUE_NA, e.actual_engine_torque_pct);`
@@ -35790,11 +35768,11 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert true (J1939V.ok)`
       * `Assert true (t.coolant_valid)`
-      * `Assert equal float (40.0f, t.coolant_temp_c)`
+      * `TEST_ASSERT_EQUAL_INT32(40, t.coolant_temp_c);`
       * `Assert true (t.fuel_valid)`
-      * `Assert equal float (-40.0f, t.fuel_temp_c)`
+      * `TEST_ASSERT_EQUAL_INT32(-40, t.fuel_temp_c);`
       * `Assert true (t.oil_valid)`
-      * `Assert equal float (20.0f, t.oil_temp_c)`
+      * `TEST_ASSERT_EQUAL_INT32(20000000, t.oil_temp_uc);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -35803,7 +35781,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert true (J1939V.ok)`
       * `Assert true (c.speed_valid)`
-      * `Assert equal float (25.0f, c.wheel_speed_kmh)`
+      * `TEST_ASSERT_EQUAL_UINT64(6400u, c.wheel_speed_kmh_256);`
       * `TEST_ASSERT_EQUAL_UINT8(1u, c.cruise_active);`
   </details>
 
@@ -35814,11 +35792,11 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert true (J1939V.ok)`
       * `Assert true (v.trip_valid)`
-      * `Assert equal double (1000.0, v.trip_km)`
+      * `TEST_ASSERT_EQUAL_UINT64(1000000u, v.trip_m);`
       * `Assert false (v.total_valid)`
       * `Assert true (J1939V.ok)`
       * `Assert true (v.trip_valid)`
-      * `Assert equal double (526385151.875, v.trip_km)`
+      * `TEST_ASSERT_EQUAL_UINT64(526385151875u, v.trip_m);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -35827,28 +35805,28 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert true (J1939V.ok)`
       * `Assert true (l.fuel_rate_valid)`
-      * `Assert equal float (50.0f, l.fuel_rate_lph)`
-      * `Assert equal float (1.0f, l.instant_econ_kmpl)`
-      * `Assert equal float (1.0f, l.avg_econ_kmpl)`
+      * `TEST_ASSERT_EQUAL_UINT64(50000u, l.fuel_rate_mlph);`
+      * `TEST_ASSERT_EQUAL_UINT64(512u, l.instant_econ_kmpl_512);`
+      * `TEST_ASSERT_EQUAL_UINT64(512u, l.avg_econ_kmpl_512);`
       * `Assert true (l.throttle_valid)`
-      * `Assert equal float (50.0f, l.throttle_pct)`
+      * `TEST_ASSERT_EQUAL_UINT64(500u, l.throttle_permille);`
       * `Assert true (J1939V.ok)`
       * `Assert true (a.baro_valid)`
-      * `Assert equal float (100.0f, a.baro_kpa)`
-      * `Assert equal float (20.0f, a.cab_temp_c)`
-      * `Assert equal float (20.0f, a.ambient_temp_c)`
+      * `TEST_ASSERT_EQUAL_UINT64(100000u, a.baro_pa);`
+      * `TEST_ASSERT_EQUAL_INT32(20000000, a.cab_temp_uc);`
+      * `TEST_ASSERT_EQUAL_INT32(20000000, a.ambient_temp_uc);`
       * `Assert true (a.inlet_temp_valid)`
-      * `Assert equal float (25.0f, a.inlet_temp_c)`
-      * `Assert equal float (20.0f, a.road_temp_c)`
+      * `TEST_ASSERT_EQUAL_INT32(25, a.inlet_temp_c);`
+      * `TEST_ASSERT_EQUAL_INT32(20000000, a.road_temp_uc);`
       * `Assert true (J1939V.ok)`
-      * `Assert equal float (100.0f, i.trap_inlet_kpa)`
+      * `TEST_ASSERT_EQUAL_UINT64(100000u, i.trap_inlet_pa);`
       * `Assert true (i.boost_valid)`
-      * `Assert equal float (200.0f, i.boost_kpa)`
-      * `Assert equal float (20.0f, i.intake_temp_c)`
-      * `Assert equal float (200.0f, i.air_inlet_kpa)`
-      * `Assert equal float (1.0f, i.air_filter_kpa)`
-      * `Assert equal float (20.0f, i.exhaust_temp_c)`
-      * `Assert equal float (100.0f, i.coolant_filter_kpa)`
+      * `TEST_ASSERT_EQUAL_UINT64(200000u, i.boost_pa);`
+      * `TEST_ASSERT_EQUAL_INT32(20, i.intake_temp_c);`
+      * `TEST_ASSERT_EQUAL_UINT64(200000u, i.air_inlet_pa);`
+      * `TEST_ASSERT_EQUAL_UINT64(1000u, i.air_filter_pa);`
+      * `TEST_ASSERT_EQUAL_INT32(20000000, i.exhaust_temp_uc);`
+      * `TEST_ASSERT_EQUAL_UINT64(100000u, i.coolant_filter_pa);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -36167,7 +36145,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_json (27 tests)</b></summary>
+<summary><b>test_json (28 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8259_section_13_example_document</b></summary>
@@ -36385,8 +36363,13 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert equal uint (0u, protocore_json_length(&w))`
       * `Assert true (protocore_json_ok(w))`
       * `Assert equal string ("{\"f\":1.25e-3,\"arr\":[1,2],\"z\":null}", protocore_json_c_str(w))`
+      * `Assert true message (get_ceiling(ROW[row].doc, &got), ROW[row].doc)`
+      * `Assert true message (got == ROW[row].ceiling, ROW[row].doc)`
+      * `Assert false message (get_ceiling(REFUSED[row], &got), REFUSED[row])`
+      * `Assert true (got == -7)`
+      * `Assert false (get_ceiling("{\"n\":1}", EMBED_NULL))`
       * `Assert true message (get_double(DOC[row], &got), DOC[row])`
-      * `Assert true message (got == WANT[row], DOC[row])`
+      * `Assert equal memory message (&WANT[row], &got, EMBED_SIZEOF(got), DOC[row])`
       * `Assert false message (get_double(REFUSED[row], &got), REFUSED[row])`
       * `Assert true message (got == 7.0, REFUSED[row])`
       * `Assert false (get_double("{\"n\":1}", EMBED_NULL))`
@@ -36451,8 +36434,13 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert equal uint (0u, protocore_json_length(&w))`
       * `Assert true (protocore_json_ok(w))`
       * `Assert equal string ("{\"f\":1.25e-3,\"arr\":[1,2],\"z\":null}", protocore_json_c_str(w))`
+      * `Assert true message (get_ceiling(ROW[row].doc, &got), ROW[row].doc)`
+      * `Assert true message (got == ROW[row].ceiling, ROW[row].doc)`
+      * `Assert false message (get_ceiling(REFUSED[row], &got), REFUSED[row])`
+      * `Assert true (got == -7)`
+      * `Assert false (get_ceiling("{\"n\":1}", EMBED_NULL))`
       * `Assert true message (get_double(DOC[row], &got), DOC[row])`
-      * `Assert true message (got == WANT[row], DOC[row])`
+      * `Assert equal memory message (&WANT[row], &got, EMBED_SIZEOF(got), DOC[row])`
       * `Assert false message (get_double(REFUSED[row], &got), REFUSED[row])`
       * `Assert true message (got == 7.0, REFUSED[row])`
       * `Assert false (get_double("{\"n\":1}", EMBED_NULL))`
@@ -36502,8 +36490,13 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert equal uint (0u, protocore_json_length(&w))`
       * `Assert true (protocore_json_ok(w))`
       * `Assert equal string ("{\"f\":1.25e-3,\"arr\":[1,2],\"z\":null}", protocore_json_c_str(w))`
+      * `Assert true message (get_ceiling(ROW[row].doc, &got), ROW[row].doc)`
+      * `Assert true message (got == ROW[row].ceiling, ROW[row].doc)`
+      * `Assert false message (get_ceiling(REFUSED[row], &got), REFUSED[row])`
+      * `Assert true (got == -7)`
+      * `Assert false (get_ceiling("{\"n\":1}", EMBED_NULL))`
       * `Assert true message (get_double(DOC[row], &got), DOC[row])`
-      * `Assert true message (got == WANT[row], DOC[row])`
+      * `Assert equal memory message (&WANT[row], &got, EMBED_SIZEOF(got), DOC[row])`
       * `Assert false message (get_double(REFUSED[row], &got), REFUSED[row])`
       * `Assert true message (got == 7.0, REFUSED[row])`
       * `Assert false (get_double("{\"n\":1}", EMBED_NULL))`
@@ -36545,8 +36538,13 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert equal uint (0u, protocore_json_length(&w))`
       * `Assert true (protocore_json_ok(w))`
       * `Assert equal string ("{\"f\":1.25e-3,\"arr\":[1,2],\"z\":null}", protocore_json_c_str(w))`
+      * `Assert true message (get_ceiling(ROW[row].doc, &got), ROW[row].doc)`
+      * `Assert true message (got == ROW[row].ceiling, ROW[row].doc)`
+      * `Assert false message (get_ceiling(REFUSED[row], &got), REFUSED[row])`
+      * `Assert true (got == -7)`
+      * `Assert false (get_ceiling("{\"n\":1}", EMBED_NULL))`
       * `Assert true message (get_double(DOC[row], &got), DOC[row])`
-      * `Assert true message (got == WANT[row], DOC[row])`
+      * `Assert equal memory message (&WANT[row], &got, EMBED_SIZEOF(got), DOC[row])`
       * `Assert false message (get_double(REFUSED[row], &got), REFUSED[row])`
       * `Assert true message (got == 7.0, REFUSED[row])`
       * `Assert false (get_double("{\"n\":1}", EMBED_NULL))`
@@ -36613,12 +36611,23 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_rfc8259_s6_get_ceiling_reads_the_digits</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (get_ceiling(ROW[row].doc, &got), ROW[row].doc)`
+      * `Assert true message (got == ROW[row].ceiling, ROW[row].doc)`
+      * `Assert false message (get_ceiling(REFUSED[row], &got), REFUSED[row])`
+      * `Assert true (got == -7)`
+      * `Assert false (get_ceiling("{\"n\":1}", EMBED_NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_rfc8259_s6_get_double_takes_each_form_of_a_number</b> &mdash; <i>Only a whole object can say that it does not have a member.</i></summary>
 
     * **Objective**: Only a whole object can say that it does not have a member.
     * **Assertions**:
       * `Assert true message (get_double(DOC[row], &got), DOC[row])`
-      * `Assert true message (got == WANT[row], DOC[row])`
+      * `Assert equal memory message (&WANT[row], &got, EMBED_SIZEOF(got), DOC[row])`
       * `Assert false message (get_double(REFUSED[row], &got), REFUSED[row])`
       * `Assert true message (got == 7.0, REFUSED[row])`
       * `Assert false (get_double("{\"n\":1}", EMBED_NULL))`
@@ -38096,7 +38105,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_little_fs (22 tests)</b></summary>
+<summary><b>test_little_fs (24 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_file_comes_back_after_a_restart</b></summary>
@@ -38115,6 +38124,44 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(2u * SECTOR + 77u, stat.size);`
       * `TEST_ASSERT_EQUAL_UINT32(1000u, stat.mtime);`
       * `Assert false (fs->stat("/large.bin", EMBED_NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_no_room_for_a_change_loses_nothing</b> &mdash; <i>Another borrow has the pool.</i></summary>
+
+    * **Objective**: Another borrow has the pool.
+    * **Assertions**:
+      * `Assert true (put("/old", PROTOCORE_MNT_WRITE, 1u, 5000u))`
+      * `Assert true (put("/open", PROTOCORE_MNT_WRITE, 2u, 700u))`
+      * `Assert true (half >= 0 && idle >= 0)`
+      * `Assert equal int (5000, fs->write(idle, text_out, 5000u))`
+      * `Assert true (fs->seek(idle, 0u))`
+      * `Assert not null (taken)`
+      * `Assert equal int (-1, fs->write(half, text_out, 700u))`
+      * `Assert equal int (-1, fs->read(idle, text_in, 8u))`
+      * `Assert false (fs->sync(idle))`
+      * `Assert equal int (-1, fs->open("/new", PROTOCORE_MNT_WRITE))`
+      * `Assert false (fs->mkdir("/dir"))`
+      * `Assert false (fs->remove("/old"))`
+      * `Assert false (fs->rename("/old", "/other"))`
+      * `Assert false (LittleFsV.ok)`
+      * `Assert true (fs->stat("/old", &stat))`
+      * `Assert false (fs->exists("/new"))`
+      * `Assert false (fs->close(half))`
+      * `Assert true (fs->sync(idle))`
+      * `Assert true (fs->close(idle))`
+      * `Assert true (fs->rename("/old", "/other"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_mount_with_no_room_is_not_blank</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put("/a", PROTOCORE_MNT_WRITE, 1u, 300u))`
+      * `Assert not null (taken)`
+      * `Assert false (LittleFsV.ok)`
+      * `Assert false (LittleFsV.blank)`
+      * `Assert false (LittleFsV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -38907,9 +38954,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     <summary><b>test_snvt_temp_published_scaling</b></summary>
 
     * **Assertions**:
-      * `Assert equal double (-274.0, LonworksV.value)`
-      * `Assert equal double (0.0, LonworksV.value)`
-      * `Assert equal double (6279.5, LonworksV.value)`
+      * `TEST_ASSERT_EQUAL_INT32(-2740, LonworksV.value);`
+      * `TEST_ASSERT_EQUAL_INT32(0, LonworksV.value);`
+      * `TEST_ASSERT_EQUAL_INT32(62795, LonworksV.value);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(MIN, enc, 2);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(ZERO_C, enc, 2);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(MAX, enc, 2);`
@@ -38924,10 +38971,10 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_HEX8(0x00u, enc[0]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x00u, enc[1]);`
-      * `Assert equal double (-274.0, LonworksV.value)`
+      * `TEST_ASSERT_EQUAL_INT32(-2740, LonworksV.value);`
       * `TEST_ASSERT_EQUAL_HEX8(0xFFu, enc[0]);`
       * `TEST_ASSERT_EQUAL_HEX8(0xFFu, enc[1]);`
-      * `Assert equal double (6279.5, LonworksV.value)`
+      * `TEST_ASSERT_EQUAL_INT32(62795, LonworksV.value);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(in, back, 2);`
   </details>
 
@@ -38942,11 +38989,11 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(0x01u, enc[1]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x64u, enc[0]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x01u, enc[0]);`
-      * `Assert equal double (0.5, pct)`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, level);`
       * `TEST_ASSERT_EQUAL_HEX8(0x01u, state);`
       * `TEST_ASSERT_EQUAL_HEX8(0xFFu, enc[1]);`
       * `TEST_ASSERT_EQUAL_HEX8(0xFFu, state);`
-      * `Assert equal double (100.0, pct)`
+      * `TEST_ASSERT_EQUAL_UINT8(200u, level);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -39891,7 +39938,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 
     * **Assertions**:
       * `Assert true (MbusV.ok)`
-      * `Assert equal float (1.0f, f)`
+      * `TEST_ASSERT_EQUAL_HEX32(0x3F800000u, bits);`
       * `Assert false (MbusV.ok)`
       * `Assert false (MbusV.ok)`
   </details>
@@ -45484,7 +45531,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_nmea0183 (28 tests)</b></summary>
+<summary><b>test_nmea0183 (30 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_published_sentence_checksums</b></summary>
@@ -45548,8 +45595,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert false (protocore_nmea0183_field_int(&m, 8, &v))`
       * `Assert true (protocore_nmea0183_field_int(&m, 2, &v))`
       * `TEST_ASSERT_EQUAL_INT32(3, (embed_i32)v); // 3D fix`
-      * `Assert true (protocore_nmea0183_field_float(&m, 16, &f))`
-      * `Assert false (protocore_nmea0183_field_float(&m, m.field_count, &f))`
+      * `Assert true (protocore_nmea0183_field_fixed(&m, 16, 3u, &f))`
+      * `TEST_ASSERT_EQUAL_INT64(1090, f);`
+      * `Assert false (protocore_nmea0183_field_fixed(&m, m.field_count, 3u, &f))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -45582,8 +45630,13 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert true (protocore_nmea0183_parse_gga(&m, &g))`
       * `TEST_ASSERT_EQUAL_UINT8(0, g.hour);`
       * `TEST_ASSERT_EQUAL_UINT8(10, g.minute);`
+      * `TEST_ASSERT_EQUAL_UINT32(43000u, g.second_ms);`
+      * `TEST_ASSERT_EQUAL_INT32(440690060, g.lat_e7);`
+      * `TEST_ASSERT_EQUAL_INT32(-1213143268, g.lon_e7);`
       * `TEST_ASSERT_EQUAL_UINT8(1, g.fix_quality);`
       * `TEST_ASSERT_EQUAL_UINT8(12, g.num_sats);`
+      * `TEST_ASSERT_EQUAL_INT32(980, g.hdop_milli);`
+      * `TEST_ASSERT_EQUAL_INT32(1113000, g.alt_mm);`
       * `Assert true (parse(RMC, &m))`
       * `Assert false (protocore_nmea0183_parse_gga(&m, &g))`
   </details>
@@ -45597,6 +45650,10 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert true (r.valid)`
       * `TEST_ASSERT_EQUAL_UINT8(0, r.hour);`
       * `TEST_ASSERT_EQUAL_UINT8(10, r.minute);`
+      * `TEST_ASSERT_EQUAL_UINT32(31000u, r.second_ms);`
+      * `TEST_ASSERT_EQUAL_INT32(440689988, r.lat_e7);   // 44 + 4.13993/60`
+      * `TEST_ASSERT_EQUAL_INT32(-1213143372, r.lon_e7); // -(121 + 18.86023/60)`
+      * `TEST_ASSERT_EQUAL_INT32(146, r.speed_mknots);`
       * `TEST_ASSERT_EQUAL_UINT8(10, r.day); // 100117 = 10 Jan 2017`
       * `TEST_ASSERT_EQUAL_UINT8(1, r.month);`
       * `TEST_ASSERT_EQUAL_UINT8(17, r.year);`
@@ -45630,6 +45687,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert true (protocore_nmea0183_parse_zda(&m, &z))`
       * `TEST_ASSERT_EQUAL_UINT8(16, z.hour);`
       * `TEST_ASSERT_EQUAL_UINT8(0, z.minute);`
+      * `TEST_ASSERT_EQUAL_UINT32(12710u, z.second_ms);`
       * `TEST_ASSERT_EQUAL_UINT8(11, z.day);`
       * `TEST_ASSERT_EQUAL_UINT8(3, z.month);`
       * `TEST_ASSERT_EQUAL_UINT16(2004, z.year);`
@@ -45643,6 +45701,10 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert true (parse(VTG, &m))`
       * `Assert true (protocore_nmea0183_parse_vtg(&m, &v))`
+      * `TEST_ASSERT_EQUAL_INT32(220860, v.course_true_mdeg);`
+      * `TEST_ASSERT_EQUAL_INT32(0, v.course_mag_mdeg);`
+      * `TEST_ASSERT_EQUAL_INT32(2550, v.speed_mknots);`
+      * `TEST_ASSERT_EQUAL_INT32(4724, v.speed_m_per_h);`
       * `Assert equal char ('A', v.mode)`
   </details>
 
@@ -45660,6 +45722,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(73, g.sats[2]);`
       * `TEST_ASSERT_EQUAL_UINT8(79, g.sats[3]);`
       * `TEST_ASSERT_EQUAL_UINT8(69, g.sats[4]);`
+      * `TEST_ASSERT_EQUAL_INT32(1830, g.pdop_milli);`
+      * `TEST_ASSERT_EQUAL_INT32(1090, g.hdop_milli);`
+      * `TEST_ASSERT_EQUAL_INT32(1470, g.vdop_milli);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -45668,8 +45733,11 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert true (parse(GLL, &m))`
       * `Assert true (protocore_nmea0183_parse_gll(&m, &g))`
+      * `TEST_ASSERT_EQUAL_INT32(440690020, g.lat_e7);   // 44 + 4.14012/60`
+      * `TEST_ASSERT_EQUAL_INT32(-1213143322, g.lon_e7); // -(121 + 18.85993/60)`
       * `TEST_ASSERT_EQUAL_UINT8(0, g.hour);`
       * `TEST_ASSERT_EQUAL_UINT8(10, g.minute);`
+      * `TEST_ASSERT_EQUAL_UINT32(37000u, g.second_ms);`
       * `Assert true (g.valid)`
       * `Assert equal char ('A', g.mode)`
   </details>
@@ -45680,11 +45748,16 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert true (parse(DPT, &m))`
       * `Assert true (protocore_nmea0183_parse_dpt(&m, &d))`
+      * `TEST_ASSERT_EQUAL_INT32(2300, d.depth_mm);`
+      * `TEST_ASSERT_EQUAL_INT32(0, d.offset_mm);`
       * `Assert false (d.has_range)`
       * `TEST_ASSERT_GREATER_THAN_UINT32(`
       * `TEST_ASSERT_TRUE(protocore_nmea0183_parse(`
       * `Assert true (protocore_nmea0183_parse_dpt(&m, &d))`
+      * `TEST_ASSERT_EQUAL_INT32(12500, d.depth_mm);`
+      * `TEST_ASSERT_EQUAL_INT32(-500, d.offset_mm);`
       * `Assert true (d.has_range)`
+      * `TEST_ASSERT_EQUAL_INT32(200000, d.range_mm);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -45695,18 +45768,29 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_GREATER_THAN_UINT32(`
       * `TEST_ASSERT_TRUE(protocore_nmea0183_parse(`
       * `Assert true (protocore_nmea0183_parse_mwv(&m, &w))`
+      * `TEST_ASSERT_EQUAL_INT32(214800, w.wind_angle_mdeg);`
       * `Assert equal char ('R', w.reference)`
+      * `TEST_ASSERT_EQUAL_INT32(100, w.wind_speed_milli);`
       * `Assert equal char ('K', w.speed_units)`
       * `Assert true (w.valid)`
       * `TEST_ASSERT_GREATER_THAN_UINT32(`
       * `TEST_ASSERT_TRUE(protocore_nmea0183_parse(`
       * `Assert true (protocore_nmea0183_parse_hdg(&m, &h))`
+      * `TEST_ASSERT_EQUAL_INT32(98300, h.heading_mdeg);`
+      * `TEST_ASSERT_EQUAL_INT32(2000, h.deviation_mdeg);`
+      * `TEST_ASSERT_EQUAL_INT32(-3500, h.variation_mdeg);`
       * `TEST_ASSERT_GREATER_THAN_UINT32(`
       * `TEST_ASSERT_TRUE(protocore_nmea0183_parse(`
       * `Assert true (protocore_nmea0183_parse_vhw(&m, &v))`
+      * `TEST_ASSERT_EQUAL_INT32(100000, v.heading_true_mdeg);`
+      * `TEST_ASSERT_EQUAL_INT32(102000, v.heading_mag_mdeg);`
+      * `TEST_ASSERT_EQUAL_INT32(5500, v.speed_mknots);`
+      * `TEST_ASSERT_EQUAL_INT32(10200, v.speed_m_per_h);`
       * `TEST_ASSERT_GREATER_THAN_UINT32(`
       * `TEST_ASSERT_TRUE(protocore_nmea0183_parse(`
       * `Assert true (protocore_nmea0183_parse_vlw(&m, &l))`
+      * `TEST_ASSERT_EQUAL_INT32(1234500, l.total_water_mnm);`
+      * `TEST_ASSERT_EQUAL_INT32(12300, l.trip_water_mnm);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -45738,11 +45822,16 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_GREATER_THAN_UINT32(`
       * `TEST_ASSERT_TRUE(protocore_nmea0183_parse(`
       * `Assert true (protocore_nmea0183_parse_gga(&m, &g))`
+      * `TEST_ASSERT_EQUAL_INT32(-481173000, g.lat_e7); // -(48 + 7.038/60)`
+      * `TEST_ASSERT_EQUAL_INT32(115166667, g.lon_e7);  // 11 + 31.000/60`
       * `TEST_ASSERT_EQUAL_UINT8(12, g.hour);`
       * `TEST_ASSERT_EQUAL_UINT8(35, g.minute);`
+      * `TEST_ASSERT_EQUAL_UINT32(19000u, g.second_ms);`
       * `TEST_ASSERT_GREATER_THAN_UINT32(`
       * `TEST_ASSERT_TRUE(protocore_nmea0183_parse(`
       * `Assert true (protocore_nmea0183_parse_gga(&m, &g))`
+      * `TEST_ASSERT_EQUAL_INT32(481173000, g.lat_e7);`
+      * `TEST_ASSERT_EQUAL_INT32(-115166667, g.lon_e7);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -45758,9 +45847,11 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(0u, gga.hour);`
       * `TEST_ASSERT_EQUAL_UINT8(0u, gga.fix_quality);`
       * `TEST_ASSERT_EQUAL_UINT8(0u, gga.num_sats);`
+      * `TEST_ASSERT_EQUAL_INT32(0, gga.lat_e7);`
       * `Assert true (protocore_nmea0183_parse_rmc(&m, &rmc))`
       * `Assert false (rmc.valid)`
       * `TEST_ASSERT_EQUAL_UINT8(0u, rmc.day);`
+      * `TEST_ASSERT_EQUAL_INT32(0, rmc.lon_e7);`
       * `Assert true (protocore_nmea0183_parse_gsv(&m, &gsv))`
       * `TEST_ASSERT_EQUAL_UINT8(0u, gsv.total_msgs);`
       * `TEST_ASSERT_EQUAL_UINT8(1u, gsv.sat_count);`
@@ -45778,6 +45869,8 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert equal char ('\0', mwv.speed_units)`
       * `Assert false (mwv.valid)`
       * `Assert true (protocore_nmea0183_parse_hdg(&m, &hdg))`
+      * `TEST_ASSERT_EQUAL_INT32(0, hdg.deviation_mdeg);`
+      * `TEST_ASSERT_EQUAL_INT32(0, hdg.variation_mdeg);`
       * `Assert true (protocore_nmea0183_parse_gll(&m, &gll))`
       * `Assert false (gll.valid)`
       * `Assert equal char ('\0', gll.mode)`
@@ -45788,11 +45881,17 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 
     * **Assertions**:
       * `Assert true (protocore_nmea0183_parse_gga(&m, &gga))`
+      * `TEST_ASSERT_EQUAL_INT32(0, gga.lat_e7);`
+      * `TEST_ASSERT_EQUAL_INT32(0, gga.lon_e7);`
       * `Assert true (protocore_nmea0183_parse_rmc(&m, &rmc))`
       * `Assert false (rmc.valid)`
+      * `TEST_ASSERT_EQUAL_INT32(0, rmc.lat_e7);`
+      * `TEST_ASSERT_EQUAL_INT32(0, rmc.lon_e7);`
       * `Assert true (protocore_nmea0183_parse_gll(&m, &gll))`
       * `Assert false (gll.valid)`
       * `Assert equal char ('\0', gll.mode)`
+      * `TEST_ASSERT_EQUAL_INT32(0, gll.lat_e7);`
+      * `TEST_ASSERT_EQUAL_INT32(0, gll.lon_e7);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -45801,11 +45900,14 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert true (protocore_nmea0183_parse_rmc(&m, &rmc))`
       * `Assert true (rmc.valid)`
+      * `TEST_ASSERT_EQUAL_INT32(-445000000, rmc.lat_e7);`
+      * `TEST_ASSERT_EQUAL_INT32(-1215000000, rmc.lon_e7);`
       * `TEST_ASSERT_EQUAL_UINT8(4u, rmc.day);`
       * `TEST_ASSERT_EQUAL_UINT8(5u, rmc.month);`
       * `TEST_ASSERT_EQUAL_UINT8(6u, rmc.year);`
       * `Assert true (protocore_nmea0183_parse_gll(&m, &gll))`
       * `Assert true (gll.valid)`
+      * `TEST_ASSERT_EQUAL_INT32(-445000000, gll.lat_e7);`
       * `Assert true (protocore_nmea0183_parse_mwv(&m, &mwv))`
       * `Assert true (mwv.valid)`
       * `Assert true (protocore_nmea0183_parse_mwv(&m, &mwv))`
@@ -45817,6 +45919,8 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 
     * **Assertions**:
       * `Assert true (protocore_nmea0183_parse_hdg(&m, &hdg))`
+      * `TEST_ASSERT_EQUAL_INT32(CASE[i].deviation, hdg.deviation_mdeg);`
+      * `TEST_ASSERT_EQUAL_INT32(CASE[i].variation, hdg.variation_mdeg);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -45860,14 +45964,41 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     <summary><b>test_a_field_that_is_no_number_is_refused</b></summary>
 
     * **Assertions**:
-      * `Assert false (protocore_nmea0183_field_float(&m, 1, &real))`
+      * `Assert false (protocore_nmea0183_field_fixed(&m, 1, 3u, &real))`
       * `Assert false (protocore_nmea0183_field_int(&m, 1, &whole))`
       * `Assert false (protocore_nmea0183_field_int(&m, m.field_count, &whole))`
-      * `Assert false (protocore_nmea0183_field_float(EMBED_NULL, 2, &real))`
-      * `Assert false (protocore_nmea0183_field_float(&m, 2, EMBED_NULL))`
+      * `Assert false (protocore_nmea0183_field_fixed(EMBED_NULL, 2, 3u, &real))`
+      * `Assert false (protocore_nmea0183_field_fixed(&m, 2, 3u, EMBED_NULL))`
       * `Assert false (protocore_nmea0183_field_int(EMBED_NULL, 2, &whole))`
       * `Assert false (protocore_nmea0183_field_int(&m, 2, EMBED_NULL))`
+      * `TEST_ASSERT_EQUAL_INT64(7, real);`
       * `TEST_ASSERT_EQUAL_INT32(7, (embed_i32)whole);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_decimal_field_gives_a_whole_count</b></summary>
+
+    * **Assertions**:
+      * `Assert equal message (CASE[i].ok, protocore_nmea0183_field_fixed(&m, 1, CASE[i].decimals, &value)`
+      * `TEST_ASSERT_EQUAL_INT64_MESSAGE(CASE[i].want, value, CASE[i].body);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_value_out_of_its_range_reads_as_zero</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_nmea0183_parse_gga(&m, &gga))`
+      * `TEST_ASSERT_EQUAL_INT32(0, gga.lat_e7);`
+      * `TEST_ASSERT_EQUAL_INT32(0, gga.lon_e7);`
+      * `TEST_ASSERT_EQUAL_INT32(0, gga.hdop_milli);`
+      * `TEST_ASSERT_EQUAL_INT32(0, gga.alt_mm);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, gga.second_ms);`
+      * `Assert true (protocore_nmea0183_parse_gga(&m, &gga))`
+      * `TEST_ASSERT_EQUAL_INT32(-1800000000, gga.lat_e7);`
+      * `TEST_ASSERT_EQUAL_INT32(0, gga.lon_e7); // no hemisphere letter`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, gga.second_ms);`
+      * `Assert true (protocore_nmea0183_parse_gga(&m, &gga))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, gga.second_ms);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -45973,8 +46104,8 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert true (protocore_n2k_decode_position_rapid(p, EMBED_SIZEOF(p), &pos))`
       * `Assert true (pos.valid)`
-      * `Assert true (dabs(pos.lat_deg - 44.0690060) < 1e-7)`
-      * `Assert true (dabs(pos.lon_deg - (-121.3143268)) < 1e-7)`
+      * `TEST_ASSERT_EQUAL_INT32(lat_raw, pos.lat_e7);`
+      * `TEST_ASSERT_EQUAL_INT32(lon_raw, pos.lon_e7);`
       * `Assert true (protocore_n2k_decode_position_rapid(p, EMBED_SIZEOF(p), &pos))`
       * `Assert false (pos.valid)`
       * `Assert true (protocore_n2k_decode_position_rapid(p, EMBED_SIZEOF(p), &pos))`
@@ -45990,7 +46121,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(0x2A, c.sid);`
       * `TEST_ASSERT_EQUAL_UINT8(N2K_COG_REF_TRUE, c.cog_ref);`
       * `Assert true (c.cog_valid)`
+      * `TEST_ASSERT_EQUAL_INT32(3141600, c.cog_urad);`
       * `Assert true (c.sog_valid)`
+      * `TEST_ASSERT_EQUAL_UINT32(550u, c.sog_cmps);`
       * `Assert true (protocore_n2k_decode_cog_sog_rapid(p, EMBED_SIZEOF(p), &c))`
       * `Assert false (c.cog_valid)`
       * `Assert false (c.sog_valid)`
@@ -46004,7 +46137,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert true (protocore_n2k_decode_engine_rapid(p, EMBED_SIZEOF(p), &e))`
       * `TEST_ASSERT_EQUAL_UINT8(1, e.instance);`
       * `Assert true (e.speed_valid)`
+      * `TEST_ASSERT_EQUAL_UINT32(1800000u, e.speed_mrpm);`
       * `Assert true (e.boost_valid)`
+      * `TEST_ASSERT_EQUAL_UINT32(120000u, e.boost_pa);`
       * `Assert true (e.tilt_valid)`
       * `TEST_ASSERT_EQUAL_INT8(-25, e.tilt_pct);`
       * `Assert true (protocore_n2k_decode_engine_rapid(p, EMBED_SIZEOF(p), &e))`
@@ -46019,7 +46154,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert true (protocore_n2k_decode_wind_data(p, EMBED_SIZEOF(p), &w))`
       * `TEST_ASSERT_EQUAL_UINT8(7, w.sid);`
       * `Assert true (w.speed_valid)`
+      * `TEST_ASSERT_EQUAL_UINT32(1234u, w.speed_cmps);`
       * `Assert true (w.angle_valid)`
+      * `TEST_ASSERT_EQUAL_INT32(1570800, w.angle_urad);`
       * `TEST_ASSERT_EQUAL_UINT8(N2K_WIND_REF_APPARENT, w.reference);`
       * `Assert true (protocore_n2k_decode_wind_data(p, EMBED_SIZEOF(p), &w))`
       * `Assert false (w.speed_valid)`
@@ -46033,8 +46170,8 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert true (protocore_n2k_decode_water_depth(p, EMBED_SIZEOF(p), &d))`
       * `TEST_ASSERT_EQUAL_UINT8(3, d.sid);`
       * `Assert true (d.depth_valid)`
-      * `Assert true (absf(d.offset_m) > 0.0f)`
-      * `Assert true (d.offset_m < 0.0f)`
+      * `TEST_ASSERT_EQUAL_UINT32(1234u, d.depth_cm);`
+      * `TEST_ASSERT_EQUAL_INT32(-500, d.offset_mm); // a negative offset means "to the keel"`
       * `Assert true (d.offset_valid)`
       * `Assert true (protocore_n2k_decode_water_depth(p, EMBED_SIZEOF(p), &d))`
       * `Assert false (d.offset_valid)`
@@ -46050,6 +46187,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert true (protocore_n2k_decode_vessel_heading(p, EMBED_SIZEOF(p), &h))`
       * `TEST_ASSERT_EQUAL_UINT8(9, h.sid);`
       * `Assert true (h.heading_valid)`
+      * `TEST_ASSERT_EQUAL_INT32(1745300, h.heading_urad);`
       * `TEST_ASSERT_EQUAL_UINT8(N2K_HEADING_REF_MAGNETIC, h.reference);`
       * `Assert true (h.deviation_valid)`
       * `Assert true (h.variation_valid)`
@@ -46072,7 +46210,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(2, t.instance);`
       * `TEST_ASSERT_EQUAL_UINT8(N2K_TEMP_SRC_SEA, t.source);`
       * `Assert true (t.actual_valid)`
+      * `TEST_ASSERT_EQUAL_INT32(20000, t.actual_mc);`
       * `Assert true (t.set_valid)`
+      * `TEST_ASSERT_EQUAL_INT32(30000, t.set_mc);`
       * `Assert true (protocore_n2k_decode_temperature(p, EMBED_SIZEOF(p), &t))`
       * `Assert false (t.actual_valid)`
       * `Assert false (protocore_n2k_decode_temperature(p, 6, &t))`
@@ -46085,8 +46225,11 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert true (protocore_n2k_decode_attitude(p, EMBED_SIZEOF(p), &a))`
       * `TEST_ASSERT_EQUAL_UINT8(4, a.sid);`
       * `Assert true (a.yaw_valid)`
+      * `TEST_ASSERT_EQUAL_INT32(1570800, a.yaw_urad);`
       * `Assert true (a.pitch_valid)`
+      * `TEST_ASSERT_EQUAL_INT32(-100000, a.pitch_urad);`
       * `Assert true (a.roll_valid)`
+      * `TEST_ASSERT_EQUAL_INT32(50000, a.roll_urad);`
       * `Assert false (protocore_n2k_decode_attitude(p, 6, &a))`
   </details>
 
@@ -46097,8 +46240,11 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert true (protocore_n2k_decode_battery_status(p, EMBED_SIZEOF(p), &b))`
       * `TEST_ASSERT_EQUAL_UINT8(0, b.instance);`
       * `Assert true (b.voltage_valid)`
+      * `TEST_ASSERT_EQUAL_INT32(12640, b.voltage_mv);`
       * `Assert true (b.current_valid)`
+      * `TEST_ASSERT_EQUAL_INT32(-15200, b.current_ma);`
       * `Assert true (b.temp_valid)`
+      * `TEST_ASSERT_EQUAL_INT32(25000, b.temp_mc);`
       * `TEST_ASSERT_EQUAL_UINT8(6, b.sid);`
       * `Assert false (protocore_n2k_decode_battery_status(p, 7, &b))`
   </details>
@@ -46115,6 +46261,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert true (protocore_n2k_decode_engine_dynamic(rx.buf, rx.total_len, &e))`
       * `TEST_ASSERT_EQUAL_UINT8(0, e.instance);`
       * `Assert true (e.oil_pressure_valid)`
+      * `TEST_ASSERT_EQUAL_UINT32(450000u, e.oil_pressure_pa);`
       * `Assert false (protocore_n2k_decode_engine_dynamic(rx.buf, 25, &e))`
   </details>
 
@@ -50314,9 +50461,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert true (n > 0u)`
       * `TEST_ASSERT_NOT_NULL_MESSAGE(`
-      * `Assert true (protocore_openadr_report("P", "E", "R", 0.0, 0u, g_out, EMBED_SIZEOF(g_out)) > 0u)`
+      * `Assert true (protocore_openadr_report("P", "E", "R", 0, 0u, g_out, EMBED_SIZEOF(g_out)) > 0u)`
       * `TEST_ASSERT_NOT_NULL(`
-      * `Assert true (protocore_openadr_report("P", "E", "R", 0.0, 4294967295u, g_out, EMBED_SIZEOF(g_out)) > 0u)`
+      * `Assert true (protocore_openadr_report("P", "E", "R", 0, 4294967295u, g_out, EMBED_SIZEOF(g_out)) > 0u)`
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert true (protocore_openadr_event("P", "E", &iv, 1u, g_out, EMBED_SIZEOF(g_out)) > 0u)`
       * `Assert not null (((char *)(embed_address)`
@@ -50329,9 +50476,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert equal uint (0u, protocore_openadr_event("P1", "E1", &iv, 1u, EMBED_NULL, EMBED_SIZEOF(g_out)))`
       * `Assert equal uint (0u, protocore_openadr_event("P1", "E1", EMBED_NULL, 1u, g_out, EMBED_SIZEOF(g_out)))`
       * `Assert true (rep > 0u)`
-      * `Assert equal uint (0u, protocore_openadr_report("P1", "E1", "R", 1.0, 1u, g_out, rep))`
-      * `Assert equal uint (rep, protocore_openadr_report("P1", "E1", "R", 1.0, 1u, g_out, rep + 1u))`
-      * `Assert equal uint (0u, protocore_openadr_report("P1", "E1", "R", 1.0, 1u, EMBED_NULL, EMBED_SIZEOF(g_out)))`
+      * `Assert equal uint (0u, protocore_openadr_report("P1", "E1", "R", 1000, 1u, g_out, rep))`
+      * `Assert equal uint (rep, protocore_openadr_report("P1", "E1", "R", 1000, 1u, g_out, rep + 1u))`
+      * `Assert equal uint (0u, protocore_openadr_report("P1", "E1", "R", 1000, 1u, EMBED_NULL, EMBED_SIZEOF(g_out)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -50372,9 +50519,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     <summary><b>test_timestamps_are_plain_decimal_integers</b></summary>
 
     * **Assertions**:
-      * `Assert true (protocore_openadr_report("P", "E", "R", 0.0, 0u, g_out, EMBED_SIZEOF(g_out)) > 0u)`
+      * `Assert true (protocore_openadr_report("P", "E", "R", 0, 0u, g_out, EMBED_SIZEOF(g_out)) > 0u)`
       * `TEST_ASSERT_NOT_NULL(`
-      * `Assert true (protocore_openadr_report("P", "E", "R", 0.0, 4294967295u, g_out, EMBED_SIZEOF(g_out)) > 0u)`
+      * `Assert true (protocore_openadr_report("P", "E", "R", 0, 4294967295u, g_out, EMBED_SIZEOF(g_out)) > 0u)`
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert true (protocore_openadr_event("P", "E", &iv, 1u, g_out, EMBED_SIZEOF(g_out)) > 0u)`
       * `Assert not null (((char *)(embed_address)`
@@ -50393,9 +50540,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert equal uint (0u, protocore_openadr_event("P1", "E1", &iv, 1u, EMBED_NULL, EMBED_SIZEOF(g_out)))`
       * `Assert equal uint (0u, protocore_openadr_event("P1", "E1", EMBED_NULL, 1u, g_out, EMBED_SIZEOF(g_out)))`
       * `Assert true (rep > 0u)`
-      * `Assert equal uint (0u, protocore_openadr_report("P1", "E1", "R", 1.0, 1u, g_out, rep))`
-      * `Assert equal uint (rep, protocore_openadr_report("P1", "E1", "R", 1.0, 1u, g_out, rep + 1u))`
-      * `Assert equal uint (0u, protocore_openadr_report("P1", "E1", "R", 1.0, 1u, EMBED_NULL, EMBED_SIZEOF(g_out)))`
+      * `Assert equal uint (0u, protocore_openadr_report("P1", "E1", "R", 1000, 1u, g_out, rep))`
+      * `Assert equal uint (rep, protocore_openadr_report("P1", "E1", "R", 1000, 1u, g_out, rep + 1u))`
+      * `Assert equal uint (0u, protocore_openadr_report("P1", "E1", "R", 1000, 1u, EMBED_NULL, EMBED_SIZEOF(g_out)))`
   </details>
 
 </details>
@@ -51507,7 +51654,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     * **Assertions**:
       * `Assert true (smb2_ok)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(signed_copy, msg, EMBED_SIZEOF(signed_copy));`
-      * `Assert false (smb2_ok)`
+      * `Assert false (mutant_ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -59149,9 +59296,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_build_refuses_bad_arguments</b> &mdash; <i>A tagged frame needs a source address and a place to go.</i></summary>
+    <summary><b>test_build_refuses_bad_arguments</b> &mdash; <i>An output one octet too short, and each shorter one, with no tag and with one</i></summary>
 
-    * **Objective**: A tagged frame needs a source address and a place to go.
+    * **Objective**: An output one octet too short, and each shorter one, with no tag and with one
     * **Assertions**:
       * `Assert equal uint (0u, Rawl2V.n)`
       * `Assert equal uint (0u, Rawl2V.n)`
@@ -60010,7 +60157,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 
     * **Assertions**:
       * `Assert true message (parse_z(CASES[i].wire), CASES[i].wire)`
-      * `Assert true message (CASES[i].value == RespV.reply.dval, CASES[i].wire)`
+      * `Assert equal memory message (&CASES[i].value, &RespV.reply.dval, EMBED_SIZEOF(RespV.reply.dval)`
       * `Assert true (parse_z(",+INF\r\n"))`
       * `Assert true (RespV.reply.dval > 1e308)`
       * `Assert true (parse_z(",9e9999999\r\n"))`
@@ -63421,7 +63568,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 
     * **Assertions**:
       * `Assert true message (number_of(CASES[i].s, &v), CASES[i].s)`
-      * `Assert true message (CASES[i].want == v, CASES[i].s)`
+      * `Assert equal memory message (&CASES[i].want, &v, EMBED_SIZEOF(v), CASES[i].s)`
       * `Assert true (number_of("1E99999999999", &v))`
       * `Assert true (v > 1e308)`
       * `Assert false (number_of("1E-", &v))`
@@ -63580,9 +63727,9 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_spec_indexed_commands</b> &mdash; <i>section 4.4.8: the send data commands stop at D9</i></summary>
+    <summary><b>test_spec_indexed_commands</b> &mdash; <i>aD0!</i></summary>
 
-    * **Objective**: section 4.4.8: the send data commands stop at D9
+    * **Objective**: aD0!
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(4, Sdi12V.n);`
       * `Assert equal string (want, buf)`
@@ -63785,8 +63932,8 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     * **Objective**: and the window still runs from the last of them
     * **Assertions**:
       * `Assert true (sen0192_ok)`
-      * `Assert false (sen0192_ok)`
-      * `Assert true (sen0192_ok)`
+      * `Assert false (held_ok)`
+      * `Assert true (held_ok)`
       * `TEST_ASSERT_EQUAL_UINT32(1, sen0192_n);`
       * `Assert true (sen0192_ok)`
       * `Assert false (sen0192_ok)`
@@ -63850,8 +63997,8 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 
     * **Assertions**:
       * `Assert true (sen0192_ok)`
-      * `Assert false (sen0192_ok)`
-      * `Assert true (sen0192_ok)`
+      * `Assert false (held_ok)`
+      * `Assert true (held_ok)`
       * `Assert true (sen0192_ok)`
       * `TEST_ASSERT_EQUAL_UINT32(1, sen0192_n);`
   </details>
@@ -72084,10 +72231,10 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
     <summary><b>test_begin_positions_past_the_two_marker_registers</b></summary>
 
     * **Assertions**:
-      * `Assert true (protocore_sunspec_begin(MAP, EMBED_SIZEOF(MAP), &off))`
+      * `Assert true (protocore_sunspec_begin(SHORT_MAP, EMBED_SIZEOF(SHORT_MAP), &off))`
       * `TEST_ASSERT_EQUAL_size_t(4u, off);`
       * `Assert false (protocore_sunspec_begin(NOT_A_MAP, EMBED_SIZEOF(NOT_A_MAP), &off))`
-      * `Assert false (protocore_sunspec_begin(MAP, EMBED_SIZEOF(MAP), EMBED_NULL))`
+      * `Assert false (protocore_sunspec_begin(SHORT_MAP, EMBED_SIZEOF(SHORT_MAP), EMBED_NULL))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -75049,7 +75196,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert equal string ("EMPTY", thread_text3)`
       * `Assert equal int (112, SPINEL_STATUS_RESET_POWER_ON)`
       * `Assert equal int (128, SPINEL_STATUS_RESET_END)`
-      * `Assert equal string ("RESET", thread_text)`
+      * `Assert equal string ("RESET", reset_text)`
       * `Assert equal string ("RESET", thread_text4)`
       * `Assert equal string ("RESET", thread_text5)`
       * `Assert equal string ("UNKNOWN", thread_text6)`
@@ -86015,7 +86162,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(TOKEN, out + 4, 4);`
       * `TEST_ASSERT_EQUAL_HEX8(0xB4, out[8]); // delta 11, length 4`
       * `Assert equal memory ("temp", out + 9, 4)`
-      * `TEST_ASSERT_EQUAL_size_t(0, wisun_n);`
+      * `TEST_ASSERT_EQUAL_size_t(0, short_n);`
       * `TEST_ASSERT_EQUAL_size_t(0, wisun_n);`
   </details>
 
@@ -86068,7 +86215,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(16, exact);`
-      * `TEST_ASSERT_EQUAL_size_t(0, wisun_n);`
+      * `TEST_ASSERT_EQUAL_size_t(0, short_n);`
       * `TEST_ASSERT_EQUAL_size_t(exact, wisun_n);`
       * `TEST_ASSERT_EQUAL_size_t(0, wisun_n);`
   </details>
@@ -86127,7 +86274,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
       * `Assert equal int (1, wisun_i32)`
       * `TEST_ASSERT_EQUAL_STRING("[{\"addr\":\"fd00::a\",\"joined\":true},{\"addr\":\"2001:db8::1\",\"joined\":true}]",`
       * `TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);`
-      * `TEST_ASSERT_EQUAL_size_t(0, wisun_n);`
+      * `TEST_ASSERT_EQUAL_size_t(0, short_n);`
       * `TEST_ASSERT_EQUAL_size_t(0, wisun_n);`
       * `TEST_ASSERT_EQUAL_size_t(0, wisun_n);`
       * `TEST_ASSERT_EQUAL_size_t(0, wisun_n);`
@@ -88302,7 +88449,7 @@ A full directory of all **7625 test cases**, in **389** test suite directories. 
 
     * **Assertions**:
       * `Assert equal int (0, zwave_n)`
-      * `Assert equal int (0, zwave_n)`
+      * `Assert equal int (0, short_n)`
       * `Assert equal int (5, zwave_n)`
   </details>
 

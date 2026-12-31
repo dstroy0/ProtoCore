@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -210,17 +210,18 @@ embed_bool protocore_gnss_gga_to_geodetic(const Nmea0183 *m, GnssGeodetic *out)
         return EMBED_FALSE;
     }
 
-    float msl = 0.0f;
-    if (!protocore_nmea0183_field_float(m, 9, &msl)) // orthometric (mean-sea-level) altitude
+    embed_i64 msl = 0;
+    if (!protocore_nmea0183_field_fixed(m, 9, 3u, &msl)) // orthometric (mean-sea-level) altitude, in mm
     {
         return EMBED_FALSE;
     }
-    float geoid = 0.0f;
-    protocore_nmea0183_field_float(m, 11, &geoid); // geoid separation; absent -> 0 (ellipsoidal height = MSL)
+    embed_i64 geoid = 0;
+    // geoid separation, in mm; absent -> 0 (ellipsoidal height = MSL)
+    (void)protocore_nmea0183_field_fixed(m, 11, 3u, &geoid);
 
     out->lat_deg = lat;
     out->lon_deg = lon;
-    out->height_m = (double)msl + (double)geoid; // ellipsoidal height above WGS84
+    out->height_m = ((double)msl + (double)geoid) / 1000.0; // ellipsoidal height above WGS84
     return EMBED_TRUE;
 }
 

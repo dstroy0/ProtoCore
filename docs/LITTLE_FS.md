@@ -53,11 +53,12 @@ While a repair is open, the chain can have the old address of a pair. The search
 
 ## Memory
 
-With blocks of 4096 bytes and four open files, the filesystem takes about 12.7 KB of RAM. No part of it is on a heap.
+With blocks of 4096 bytes and four open files, the filesystem takes about 8.6 KB of RAM. A call that changes a file takes a
+second block from the pool of its worker, and it gives the block back before its return. No part of it is on a heap.
 
 | Part                                               | Octets    | Set with                                                                           |
 | -------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- |
-| Two blocks, and room for one change                | 9560      | `PROTOCORE_LITTLE_FS_BLOCK`                                                        |
+| One block, and room for one change                 | 5460      | `PROTOCORE_LITTLE_FS_BLOCK`                                                        |
 | Each open file: its buffer, its path and its state | about 590 | `PROTOCORE_LITTLE_FS_BUFFER`, `PROTOCORE_LITTLE_FS_PATH`, `PROTOCORE_MNT_MAX_OPEN` |
 | The map of the free blocks, and the state          | about 700 |                                                                                    |
 

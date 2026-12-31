@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,25 +33,19 @@ static const char *skip_ws(const char *s, const char *end)
     return s + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = s, .cap = (embed_word)(end - s), .other = " \t");
 }
 
-// Format a degree value to 2 decimals with integer math (newlib-nano often stubs %f). The caller checked the value.
-// Thus the hundredths fit an int, and the text fits 16 characters.
-static void fmt_deg2(char *out, embed_word cap, double v)
+// Write hundredths of a degree with 2 decimals. The caller checked the value. Thus the text fits 16 characters.
+static void fmt_deg2(char *out, embed_word cap, embed_i32 hundredths)
 {
-    int hundredths = (int)(v * 100.0 + (v >= 0.0 ? 0.5 : -0.5));
-    int whole = hundredths / 100;
-    int frac = hundredths % 100;
-    if (frac < 0)
-    {
-        frac = -frac;
-    }
-    const char *sign = (v < 0.0 && whole == 0) ? "-" : ""; // preserve "-0.xx"
+    // Explicit cast: the caller holds the value in -36000..36000
+    const embed_u32 magnitude = (embed_u32)(hundredths < 0 ? -hundredths : hundredths);
     embed_word sb_out = 0;
-    sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = sign);
-    sb_out = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .sval = (embed_i64)(whole));
+    sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out,
+                        .text = hundredths < 0 ? "-" : "");
+    sb_out =
+        EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out, .val = magnitude / 100u);
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = ".");
     sb_out = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .val = (embed_u32)(frac), .min = 2);
+                        .val = magnitude % 100u, .min = 2);
     (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
 }
 
@@ -267,15 +261,15 @@ embed_word protocore_ntrip_build_str_record(char *out, embed_word cap, const Ntr
     {
         return 0;
     }
-    // A NaN fails each compare. Thus it gets no record, as a coordinate that is not on the Earth does.
-    if (!(m->lat_deg >= -90.0 && m->lat_deg <= 90.0 && m->lon_deg >= -360.0 && m->lon_deg <= 360.0))
+    // A coordinate that is not on the Earth gets no record
+    if (m->lat_cdeg < -9000 || m->lat_cdeg > 9000 || m->lon_cdeg < -36000 || m->lon_cdeg > 36000)
     {
         return 0;
     }
     char lat[16];
     char lon[16];
-    fmt_deg2(lat, EMBED_SIZEOF(lat), m->lat_deg);
-    fmt_deg2(lon, EMBED_SIZEOF(lon), m->lon_deg);
+    fmt_deg2(lat, EMBED_SIZEOF(lat), m->lat_cdeg);
+    fmt_deg2(lon, EMBED_SIZEOF(lon), m->lon_cdeg);
     const char *ident = m->identifier ? m->identifier : "";
     const char *fmtd = m->format_details ? m->format_details : "1005(1)";
     const char *nav = m->nav_system ? m->nav_system : "GPS";

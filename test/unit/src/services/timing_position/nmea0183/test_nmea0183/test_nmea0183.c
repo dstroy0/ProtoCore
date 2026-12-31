@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NMEA 0183 sentence codec (services/timing_position/nmea0183/nmea0183.h).
@@ -43,23 +43,6 @@ static embed_bool parse(const char *s, Nmea0183 *out)
 {
     return protocore_nmea0183_parse(s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX),
                                     out);
-}
-
-static double dabs(double v)
-{
-    return v < 0 ? -v : v;
-}
-
-// The float field helper carries coordinates. Thus degrees land to about a millionth.
-static void deg_close(double want, double got)
-{
-    TEST_ASSERT_TRUE(dabs(want - got) < 2e-5);
-}
-
-static void f_close(float want, float got)
-{
-    float d = want - got;
-    TEST_ASSERT_TRUE((d < 0 ? -d : d) <= 1e-3f);
 }
 
 // The load-bearing case: every published sentence validates, and every single-character edit of one
@@ -181,10 +164,10 @@ void test_empty_fields_are_counted(void)
     TEST_ASSERT_FALSE(protocore_nmea0183_field_int(&m, 8, &v)); // empty is not a number
     TEST_ASSERT_TRUE(protocore_nmea0183_field_int(&m, 2, &v));
     TEST_ASSERT_EQUAL_INT32(3, (embed_i32)v); // 3D fix
-    float f = 0.0f;
-    TEST_ASSERT_TRUE(protocore_nmea0183_field_float(&m, 16, &f));
-    f_close(1.09f, f);
-    TEST_ASSERT_FALSE(protocore_nmea0183_field_float(&m, m.field_count, &f)); // past the end
+    embed_i64 f = 0;
+    TEST_ASSERT_TRUE(protocore_nmea0183_field_fixed(&m, 16, 3u, &f));
+    TEST_ASSERT_EQUAL_INT64(1090, f);
+    TEST_ASSERT_FALSE(protocore_nmea0183_field_fixed(&m, m.field_count, 3u, &f)); // past the end
 }
 
 // A sentence must start with '$' or '!', must carry a '*HH' checksum, and must have two hex digits
@@ -232,13 +215,13 @@ void test_gga_decodes_the_published_fix(void)
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_gga(&m, &g));
     TEST_ASSERT_EQUAL_UINT8(0, g.hour);
     TEST_ASSERT_EQUAL_UINT8(10, g.minute);
-    f_close(43.0f, g.second);
-    deg_close(44.0690060, g.lat_deg);
-    deg_close(-121.3143268, g.lon_deg);
+    TEST_ASSERT_EQUAL_UINT32(43000u, g.second_ms);
+    TEST_ASSERT_EQUAL_INT32(440690060, g.lat_e7);
+    TEST_ASSERT_EQUAL_INT32(-1213143268, g.lon_e7);
     TEST_ASSERT_EQUAL_UINT8(1, g.fix_quality);
     TEST_ASSERT_EQUAL_UINT8(12, g.num_sats);
-    f_close(0.98f, g.hdop);
-    f_close(1113.0f, g.alt_m);
+    TEST_ASSERT_EQUAL_INT32(980, g.hdop_milli);
+    TEST_ASSERT_EQUAL_INT32(1113000, g.alt_mm);
 
     // A GGA decoder refuses a sentence that is not a GGA.
     TEST_ASSERT_TRUE(parse(RMC, &m));
@@ -255,10 +238,10 @@ void test_rmc_decodes_the_published_fix(void)
     TEST_ASSERT_TRUE(r.valid); // status 'A'
     TEST_ASSERT_EQUAL_UINT8(0, r.hour);
     TEST_ASSERT_EQUAL_UINT8(10, r.minute);
-    f_close(31.0f, r.second);
-    deg_close(44.0689988, r.lat_deg);   // 44 + 4.13993/60
-    deg_close(-121.3143372, r.lon_deg); // -(121 + 18.86023/60)
-    f_close(0.146f, r.speed_knots);
+    TEST_ASSERT_EQUAL_UINT32(31000u, r.second_ms);
+    TEST_ASSERT_EQUAL_INT32(440689988, r.lat_e7);   // 44 + 4.13993/60
+    TEST_ASSERT_EQUAL_INT32(-1213143372, r.lon_e7); // -(121 + 18.86023/60)
+    TEST_ASSERT_EQUAL_INT32(146, r.speed_mknots);
     TEST_ASSERT_EQUAL_UINT8(10, r.day); // 100117 = 10 Jan 2017
     TEST_ASSERT_EQUAL_UINT8(1, r.month);
     TEST_ASSERT_EQUAL_UINT8(17, r.year);
@@ -296,7 +279,7 @@ void test_zda_decodes_the_published_time(void)
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_zda(&m, &z));
     TEST_ASSERT_EQUAL_UINT8(16, z.hour);
     TEST_ASSERT_EQUAL_UINT8(0, z.minute);
-    f_close(12.71f, z.second);
+    TEST_ASSERT_EQUAL_UINT32(12710u, z.second_ms);
     TEST_ASSERT_EQUAL_UINT8(11, z.day);
     TEST_ASSERT_EQUAL_UINT8(3, z.month);
     TEST_ASSERT_EQUAL_UINT16(2004, z.year);
@@ -312,10 +295,10 @@ void test_vtg_decodes_the_published_course(void)
     protocore_nmea_vtg v;
     TEST_ASSERT_TRUE(parse(VTG, &m));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_vtg(&m, &v));
-    f_close(220.86f, v.course_true_deg);
-    f_close(0.0f, v.course_mag_deg);
-    f_close(2.550f, v.speed_knots);
-    f_close(4.724f, v.speed_kmh);
+    TEST_ASSERT_EQUAL_INT32(220860, v.course_true_mdeg);
+    TEST_ASSERT_EQUAL_INT32(0, v.course_mag_mdeg);
+    TEST_ASSERT_EQUAL_INT32(2550, v.speed_mknots);
+    TEST_ASSERT_EQUAL_INT32(4724, v.speed_m_per_h);
     TEST_ASSERT_EQUAL_CHAR('A', v.mode);
 }
 
@@ -335,9 +318,9 @@ void test_gsa_decodes_the_published_fix_set(void)
     TEST_ASSERT_EQUAL_UINT8(73, g.sats[2]);
     TEST_ASSERT_EQUAL_UINT8(79, g.sats[3]);
     TEST_ASSERT_EQUAL_UINT8(69, g.sats[4]);
-    f_close(1.83f, g.pdop);
-    f_close(1.09f, g.hdop);
-    f_close(1.47f, g.vdop);
+    TEST_ASSERT_EQUAL_INT32(1830, g.pdop_milli);
+    TEST_ASSERT_EQUAL_INT32(1090, g.hdop_milli);
+    TEST_ASSERT_EQUAL_INT32(1470, g.vdop_milli);
 }
 
 // GLL is the minimal position report: coordinates, time, status, and the NMEA 2.3 mode indicator.
@@ -347,11 +330,11 @@ void test_gll_decodes_the_published_position(void)
     protocore_nmea_gll g;
     TEST_ASSERT_TRUE(parse(GLL, &m));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_gll(&m, &g));
-    deg_close(44.0690020, g.lat_deg);   // 44 + 4.14012/60
-    deg_close(-121.3143322, g.lon_deg); // -(121 + 18.85993/60)
+    TEST_ASSERT_EQUAL_INT32(440690020, g.lat_e7);   // 44 + 4.14012/60
+    TEST_ASSERT_EQUAL_INT32(-1213143322, g.lon_e7); // -(121 + 18.85993/60)
     TEST_ASSERT_EQUAL_UINT8(0, g.hour);
     TEST_ASSERT_EQUAL_UINT8(10, g.minute);
-    f_close(37.0f, g.second);
+    TEST_ASSERT_EQUAL_UINT32(37000u, g.second_ms);
     TEST_ASSERT_TRUE(g.valid);
     TEST_ASSERT_EQUAL_CHAR('A', g.mode);
 }
@@ -363,8 +346,8 @@ void test_dpt_decodes_the_published_depth(void)
     protocore_nmea_dpt d;
     TEST_ASSERT_TRUE(parse(DPT, &m));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_dpt(&m, &d));
-    f_close(2.3f, d.depth_m);
-    f_close(0.0f, d.offset_m);
+    TEST_ASSERT_EQUAL_INT32(2300, d.depth_mm);
+    TEST_ASSERT_EQUAL_INT32(0, d.offset_mm);
     TEST_ASSERT_FALSE(d.has_range);
 
     char with_range[64];
@@ -373,10 +356,10 @@ void test_dpt_decodes_the_published_depth(void)
     TEST_ASSERT_TRUE(protocore_nmea0183_parse(
         with_range, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (with_range), .cap = MMGR_CARCER_MAX), &m));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_dpt(&m, &d));
-    f_close(12.5f, d.depth_m);
-    f_close(-0.5f, d.offset_m);
+    TEST_ASSERT_EQUAL_INT32(12500, d.depth_mm);
+    TEST_ASSERT_EQUAL_INT32(-500, d.offset_mm);
     TEST_ASSERT_TRUE(d.has_range);
-    f_close(200.0f, d.range_m);
+    TEST_ASSERT_EQUAL_INT32(200000, d.range_mm);
 }
 
 // The instrument sentences the standard templates but gpsd prints no complete example for: built
@@ -394,9 +377,9 @@ void test_instrument_sentences_round_trip(void)
         buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
     protocore_nmea_mwv w;
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_mwv(&m, &w));
-    f_close(214.8f, w.wind_angle_deg);
+    TEST_ASSERT_EQUAL_INT32(214800, w.wind_angle_mdeg);
     TEST_ASSERT_EQUAL_CHAR('R', w.reference);
-    f_close(0.1f, w.wind_speed);
+    TEST_ASSERT_EQUAL_INT32(100, w.wind_speed_milli);
     TEST_ASSERT_EQUAL_CHAR('K', w.speed_units);
     TEST_ASSERT_TRUE(w.valid);
 
@@ -408,9 +391,9 @@ void test_instrument_sentences_round_trip(void)
         buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
     protocore_nmea_hdg h;
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_hdg(&m, &h));
-    f_close(98.3f, h.heading_deg);
-    f_close(2.0f, h.deviation_deg);
-    f_close(-3.5f, h.variation_deg);
+    TEST_ASSERT_EQUAL_INT32(98300, h.heading_mdeg);
+    TEST_ASSERT_EQUAL_INT32(2000, h.deviation_mdeg);
+    TEST_ASSERT_EQUAL_INT32(-3500, h.variation_mdeg);
 
     // VHW: heading true / magnetic, then speed in knots and km/h.
     TEST_ASSERT_GREATER_THAN_UINT32(
@@ -419,10 +402,10 @@ void test_instrument_sentences_round_trip(void)
         buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
     protocore_nmea_vhw v;
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_vhw(&m, &v));
-    f_close(100.0f, v.heading_true_deg);
-    f_close(102.0f, v.heading_mag_deg);
-    f_close(5.5f, v.speed_knots);
-    f_close(10.2f, v.speed_kmh);
+    TEST_ASSERT_EQUAL_INT32(100000, v.heading_true_mdeg);
+    TEST_ASSERT_EQUAL_INT32(102000, v.heading_mag_mdeg);
+    TEST_ASSERT_EQUAL_INT32(5500, v.speed_mknots);
+    TEST_ASSERT_EQUAL_INT32(10200, v.speed_m_per_h);
 
     // VLW: cumulative and trip water distance.
     TEST_ASSERT_GREATER_THAN_UINT32(
@@ -431,8 +414,8 @@ void test_instrument_sentences_round_trip(void)
         buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
     protocore_nmea_vlw l;
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_vlw(&m, &l));
-    f_close(1234.5f, l.total_water_nm);
-    f_close(12.3f, l.trip_water_nm);
+    TEST_ASSERT_EQUAL_INT32(1234500, l.total_water_mnm);
+    TEST_ASSERT_EQUAL_INT32(12300, l.trip_water_mnm);
 }
 
 // Every typed decoder refuses a sentence of the wrong type and not reading another sentence's
@@ -488,11 +471,11 @@ void test_hemisphere_letters_set_the_sign(void)
     TEST_ASSERT_TRUE(protocore_nmea0183_parse(
         buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_gga(&m, &g));
-    deg_close(-48.1173000, g.lat_deg); // -(48 + 7.038/60)
-    deg_close(11.5166667, g.lon_deg);  // 11 + 31.000/60
+    TEST_ASSERT_EQUAL_INT32(-481173000, g.lat_e7); // -(48 + 7.038/60)
+    TEST_ASSERT_EQUAL_INT32(115166667, g.lon_e7);  // 11 + 31.000/60
     TEST_ASSERT_EQUAL_UINT8(12, g.hour);
     TEST_ASSERT_EQUAL_UINT8(35, g.minute);
-    f_close(19.0f, g.second);
+    TEST_ASSERT_EQUAL_UINT32(19000u, g.second_ms);
 
     TEST_ASSERT_GREATER_THAN_UINT32(
         0, (embed_u32)protocore_nmea0183_build(buf, EMBED_SIZEOF(buf),
@@ -500,8 +483,8 @@ void test_hemisphere_letters_set_the_sign(void)
     TEST_ASSERT_TRUE(protocore_nmea0183_parse(
         buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_gga(&m, &g));
-    deg_close(48.1173000, g.lat_deg);
-    deg_close(-11.5166667, g.lon_deg);
+    TEST_ASSERT_EQUAL_INT32(481173000, g.lat_e7);
+    TEST_ASSERT_EQUAL_INT32(-115166667, g.lon_e7);
 }
 
 // The sentence that make_sentence() builds. The fields of a parsed sentence point into it.
@@ -552,14 +535,14 @@ void test_empty_fields_decode_as_zero(void)
     TEST_ASSERT_EQUAL_UINT8(0u, gga.hour);
     TEST_ASSERT_EQUAL_UINT8(0u, gga.fix_quality);
     TEST_ASSERT_EQUAL_UINT8(0u, gga.num_sats);
-    deg_close(0.0, gga.lat_deg);
+    TEST_ASSERT_EQUAL_INT32(0, gga.lat_e7);
 
     m = make_sentence("GPRMC,,,,,,,,,");
     protocore_nmea_rmc rmc;
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_rmc(&m, &rmc));
     TEST_ASSERT_FALSE(rmc.valid);
     TEST_ASSERT_EQUAL_UINT8(0u, rmc.day);
-    deg_close(0.0, rmc.lon_deg);
+    TEST_ASSERT_EQUAL_INT32(0, rmc.lon_e7);
 
     m = make_sentence("GPGSV,,,,,,,");
     protocore_nmea_gsv gsv;
@@ -592,8 +575,8 @@ void test_empty_fields_decode_as_zero(void)
     m = make_sentence("HCHDG,,,,,");
     protocore_nmea_hdg hdg;
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_hdg(&m, &hdg));
-    f_close(0.0f, hdg.deviation_deg);
-    f_close(0.0f, hdg.variation_deg);
+    TEST_ASSERT_EQUAL_INT32(0, hdg.deviation_mdeg);
+    TEST_ASSERT_EQUAL_INT32(0, hdg.variation_mdeg);
 
     m = make_sentence("GPGLL,,,,,,");
     protocore_nmea_gll gll;
@@ -608,23 +591,23 @@ void test_a_coordinate_with_no_hemisphere_stays_at_zero(void)
     Nmea0183 m = make_sentence("GPGGA,,4404.0,,12118.0,,,,,");
     protocore_nmea_gga gga;
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_gga(&m, &gga));
-    deg_close(0.0, gga.lat_deg);
-    deg_close(0.0, gga.lon_deg);
+    TEST_ASSERT_EQUAL_INT32(0, gga.lat_e7);
+    TEST_ASSERT_EQUAL_INT32(0, gga.lon_e7);
 
     m = make_sentence("GPRMC,,V,4404.0,,12118.0,,,,");
     protocore_nmea_rmc rmc;
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_rmc(&m, &rmc));
     TEST_ASSERT_FALSE(rmc.valid);
-    deg_close(0.0, rmc.lat_deg);
-    deg_close(0.0, rmc.lon_deg);
+    TEST_ASSERT_EQUAL_INT32(0, rmc.lat_e7);
+    TEST_ASSERT_EQUAL_INT32(0, rmc.lon_e7);
 
     m = make_sentence("GPGLL,4404.0,,12118.0,,,V,");
     protocore_nmea_gll gll;
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_gll(&m, &gll));
     TEST_ASSERT_FALSE(gll.valid);
     TEST_ASSERT_EQUAL_CHAR('\0', gll.mode);
-    deg_close(0.0, gll.lat_deg);
-    deg_close(0.0, gll.lon_deg);
+    TEST_ASSERT_EQUAL_INT32(0, gll.lat_e7);
+    TEST_ASSERT_EQUAL_INT32(0, gll.lon_e7);
 }
 
 // The decoders take a letter in either case.
@@ -634,8 +617,8 @@ void test_lower_case_letters_decode_as_upper_case(void)
     protocore_nmea_rmc rmc;
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_rmc(&m, &rmc));
     TEST_ASSERT_TRUE(rmc.valid);
-    deg_close(-44.5, rmc.lat_deg);
-    deg_close(-121.5, rmc.lon_deg);
+    TEST_ASSERT_EQUAL_INT32(-445000000, rmc.lat_e7);
+    TEST_ASSERT_EQUAL_INT32(-1215000000, rmc.lon_e7);
     TEST_ASSERT_EQUAL_UINT8(4u, rmc.day);
     TEST_ASSERT_EQUAL_UINT8(5u, rmc.month);
     TEST_ASSERT_EQUAL_UINT8(6u, rmc.year);
@@ -644,7 +627,7 @@ void test_lower_case_letters_decode_as_upper_case(void)
     protocore_nmea_gll gll;
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_gll(&m, &gll));
     TEST_ASSERT_TRUE(gll.valid);
-    deg_close(-44.5, gll.lat_deg);
+    TEST_ASSERT_EQUAL_INT32(-445000000, gll.lat_e7);
 
     m = make_sentence("WIMWV,1.0,T,2.0,N,a");
     protocore_nmea_mwv mwv;
@@ -661,21 +644,21 @@ void test_heading_corrections_take_their_sign(void)
     static const struct
     {
         const char *body;
-        float deviation;
-        float variation;
+        embed_i32 deviation;
+        embed_i32 variation;
     } CASE[] = {
-        {"HCHDG,10.0,2.0,W,3.0,W", -2.0f, -3.0f},
-        {"HCHDG,10.0,2.0,w,3.0,w", -2.0f, -3.0f},
-        {"HCHDG,10.0,2.0,E,3.0,E", 2.0f, 3.0f},
-        {"HCHDG,10.0,2.0,,3.0,", 2.0f, 3.0f},
+        {"HCHDG,10.0,2.0,W,3.0,W", -2000, -3000},
+        {"HCHDG,10.0,2.0,w,3.0,w", -2000, -3000},
+        {"HCHDG,10.0,2.0,E,3.0,E", 2000, 3000},
+        {"HCHDG,10.0,2.0,,3.0,", 2000, 3000},
     };
     for (embed_word i = 0u; i < EMBED_SIZEOF(CASE) / EMBED_SIZEOF(CASE[0]); i++)
     {
         const Nmea0183 m = make_sentence(CASE[i].body);
         protocore_nmea_hdg hdg;
         TEST_ASSERT_TRUE(protocore_nmea0183_parse_hdg(&m, &hdg));
-        f_close(CASE[i].deviation, hdg.deviation_deg);
-        f_close(CASE[i].variation, hdg.variation_deg);
+        TEST_ASSERT_EQUAL_INT32(CASE[i].deviation, hdg.deviation_mdeg);
+        TEST_ASSERT_EQUAL_INT32(CASE[i].variation, hdg.variation_mdeg);
     }
 }
 
@@ -738,17 +721,69 @@ void test_the_checksum_digits_are_hexadecimal(void)
 void test_a_field_that_is_no_number_is_refused(void)
 {
     const Nmea0183 m = make_sentence("INDPT,x,1.5");
-    float real = 7.0f;
+    embed_i64 real = 7;
     long whole = 7;
-    TEST_ASSERT_FALSE(protocore_nmea0183_field_float(&m, 1, &real));
+    TEST_ASSERT_FALSE(protocore_nmea0183_field_fixed(&m, 1, 3u, &real));
     TEST_ASSERT_FALSE(protocore_nmea0183_field_int(&m, 1, &whole));
     TEST_ASSERT_FALSE(protocore_nmea0183_field_int(&m, m.field_count, &whole));
-    TEST_ASSERT_FALSE(protocore_nmea0183_field_float(EMBED_NULL, 2, &real));
-    TEST_ASSERT_FALSE(protocore_nmea0183_field_float(&m, 2, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_nmea0183_field_fixed(EMBED_NULL, 2, 3u, &real));
+    TEST_ASSERT_FALSE(protocore_nmea0183_field_fixed(&m, 2, 3u, EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_nmea0183_field_int(EMBED_NULL, 2, &whole));
     TEST_ASSERT_FALSE(protocore_nmea0183_field_int(&m, 2, EMBED_NULL));
-    f_close(7.0f, real);
+    TEST_ASSERT_EQUAL_INT64(7, real);
     TEST_ASSERT_EQUAL_INT32(7, (embed_i32)whole);
+}
+
+// A decimal number comes from its digits. The call drops a digit past the count, and it refuses a count past 63 bits.
+void test_a_decimal_field_gives_a_whole_count(void)
+{
+    static const struct
+    {
+        const char *body;
+        embed_i64 want;
+        embed_u8 decimals;
+        embed_bool ok;
+    } CASE[] = {
+        {"INDPT,4807.038", 4807038, 3u, EMBED_TRUE},
+        {"INDPT,-0.5", -500, 3u, EMBED_TRUE},
+        {"INDPT,+7", 7, 0u, EMBED_TRUE},
+        {"INDPT,.25", 2, 1u, EMBED_TRUE},
+        {"INDPT,3.", 300, 2u, EMBED_TRUE},
+        {"INDPT,1.99999", 1999, 3u, EMBED_TRUE},
+        {"INDPT,-", 0, 3u, EMBED_FALSE},
+        {"INDPT,.", 0, 3u, EMBED_FALSE},
+        {"INDPT,", 0, 3u, EMBED_FALSE},
+        {"INDPT,99999999999999999999", 0, 0u, EMBED_FALSE},
+    };
+    for (embed_word i = 0u; i < EMBED_SIZEOF(CASE) / EMBED_SIZEOF(CASE[0]); i++)
+    {
+        const Nmea0183 m = make_sentence(CASE[i].body);
+        embed_i64 value = 0;
+        TEST_ASSERT_EQUAL_MESSAGE(CASE[i].ok, protocore_nmea0183_field_fixed(&m, 1, CASE[i].decimals, &value),
+                                  CASE[i].body);
+        TEST_ASSERT_EQUAL_INT64_MESSAGE(CASE[i].want, value, CASE[i].body);
+    }
+}
+
+// A coordinate past 180 degrees, seconds that are no two digits, and a value past 32 bits leave their fields at zero.
+void test_a_value_out_of_its_range_reads_as_zero(void)
+{
+    Nmea0183 m = make_sentence("GPGGA,1235-9,18000.001,N,-1131.0,E,1,08,3000000.0,-3000000.0,M");
+    protocore_nmea_gga gga;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_gga(&m, &gga));
+    TEST_ASSERT_EQUAL_INT32(0, gga.lat_e7);
+    TEST_ASSERT_EQUAL_INT32(0, gga.lon_e7);
+    TEST_ASSERT_EQUAL_INT32(0, gga.hdop_milli);
+    TEST_ASSERT_EQUAL_INT32(0, gga.alt_mm);
+    TEST_ASSERT_EQUAL_UINT32(0u, gga.second_ms);
+    m = make_sentence("GPGGA,1235199,18000.0,W,11.0,,1,08,1.0,2.0,M");
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_gga(&m, &gga));
+    TEST_ASSERT_EQUAL_INT32(-1800000000, gga.lat_e7);
+    TEST_ASSERT_EQUAL_INT32(0, gga.lon_e7); // no hemisphere letter
+    TEST_ASSERT_EQUAL_UINT32(0u, gga.second_ms);
+    m = make_sentence("GPGGA,1235:x,,,,,1,08,1.0,2.0,M");
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_gga(&m, &gga));
+    TEST_ASSERT_EQUAL_UINT32(0u, gga.second_ms);
 }
 
 void test_build_refuses_a_null(void)

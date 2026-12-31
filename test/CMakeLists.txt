@@ -5798,6 +5798,7 @@ protocore_env(native_link_manager
 protocore_env(native_little_fs
   SUITE unit/src/server/storage/little_fs/test_little_fs
   SOURCES
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs.c"
     "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_commit/little_fs_commit.c"
     "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_file/little_fs_file.c"
@@ -5823,6 +5824,7 @@ protocore_env(native_little_fs
 protocore_env(native_little_fs_wear
   SUITE unit/src/server/storage/little_fs/test_little_fs_wear
   SOURCES
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs.c"
     "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_commit/little_fs_commit.c"
     "${PROTOCORE_ROOT}/src/server/storage/little_fs/little_fs_file/little_fs_file.c"

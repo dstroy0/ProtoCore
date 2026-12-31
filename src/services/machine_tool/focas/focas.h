@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -209,8 +209,9 @@ embed_bool protocore_focas_parse_alarm(const embed_u8 *data, embed_word data_len
 /// is set the same way); false if fewer than 8 octets are available.
 embed_bool protocore_focas_decode8(const embed_u8 *chunk, embed_word len, FocasValue *out);
 
-/// The scaled value `data / base^exp` as a float (0 for an invalid value).
-float protocore_focas_value_f(const FocasValue *v);
+/// The scaled value `data / base^exp` in millionths, cut toward zero (0 for an invalid value). A value with more
+/// than 6 decimal places loses the rest here, and `data`, `base` and `exp` hold it whole.
+embed_i64 protocore_focas_value_micro(const FocasValue *v);
 
 EMBED_END_DECLS
 

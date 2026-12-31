@@ -1154,8 +1154,8 @@ the envelope. `protocore_focas_parse_response` reads the selector that comes bac
 and the data. `protocore_focas_parse_sysinfo` reads ODBSYS, and `protocore_focas_parse_alarm` reads the
 alarm bitmask.
 
-`protocore_focas_decode8` / `protocore_focas_value_f` read the 8-byte FANUC `data / base^exp` numeric
-encoding. Positions, feeds and macros use it.
+`protocore_focas_decode8` reads the 8-byte FANUC `data / base^exp` numeric encoding, and
+`protocore_focas_value_micro` gives that value in millionths. Positions, feeds and macros use it.
 
 The frame layout, the selector encoding, the SysInfo and alarm response layouts and the value encoding
 come from `diohpix/pyfanuc`. That project did the reverse engineering, and a check against it gives
@@ -1868,11 +1868,11 @@ common type ids:
 
 - `protocore_iec_io_build_sp` / `_parse_sp`: single point M_SP_NA_1 (IOA + SPI + quality).
 - `protocore_iec_io_build_float` / `_parse_float`: the short float measured value M_ME_NC_1 (IOA +
-  IEEE-754 float + QDS).
+  the 32 bits of an IEEE-754 float + QDS).
 - `protocore_iec_io_build_scaled` / `_parse_scaled`: the scaled measured value M_ME_NB_1 (IOA + a signed
   16-bit value + QDS). It is the integer range counterpart of the short float.
 - `protocore_iec_io_build_normalized` / `_parse_normalized`: the normalized measured value M_ME_NA_1 (IOA +
-  a signed 16-bit NVA + QDS). The API gives it as the fraction NVA/32768 in [-1, +1). It is the fixed
+  a signed 16-bit NVA + QDS). The API gives it in steps of 1/32768. It is the fixed
   point counterpart, and it completes the three forms of a measured value.
 - `protocore_iec_io_build_counter` / `_parse_counter`: the integrated total M_IT_NA_1 (IOA + a Binary
   Counter Reading). That is a signed 32-bit counter value, then a sequence byte with the 5-bit sequence
@@ -2491,7 +2491,7 @@ variable form. Then the value of each record becomes a number and a unit:
 
 - `protocore_mbus_record_value_int` reads the integer code (little-endian, with sign extension) and the
   BCD code (with the 0xF nibble for a negative sign) into an `int64`.
-- `protocore_mbus_record_value_real` reads the REAL32 code into a `float`.
+- `protocore_mbus_record_value_real` reads the 32 bits of the REAL32 code.
 - `protocore_mbus_vif_decode` maps a VIF byte to its physical unit (Wh / J / m³ / kg / W / m³·h⁻¹ / °C / K /
   bar), and to the base 10 exponent to apply.
 
@@ -2772,13 +2772,13 @@ the marine and GPS ASCII protocol, with sentences such as `$GPGGA,123519,4807.03
 - `protocore_nmea0183_checksum` calculates the XOR check.
 - `protocore_nmea0183_parse` checks the `*HH` checksum, and splits the fields that commas separate. It
   gets the talker id and the sentence type from the address field.
-- `protocore_nmea0183_field_float` / `protocore_nmea0183_field_int` read the field values. Each field has
-  a clear end, and thus `protocore_strtof` / `protocore_strtol` stop cleanly.
+- `protocore_nmea0183_field_fixed` / `protocore_nmea0183_field_int` read the field values. A decimal number
+  becomes a whole count, for example of thousandths. Thus each digit stays.
 
 Typed decode functions put a sentence, after the parse, into a position structure:
 
-- `protocore_nmea0183_parse_gga`: the fix data. That is the time, the latitude and longitude (from
-  `ddmm.mmmm` to signed decimal degrees), the fix quality, the satellite count, the HDOP and the MSL
+- `protocore_nmea0183_parse_gga`: the fix data. That is the time, the latitude and longitude (signed
+  counts of 1e-7 degrees), the fix quality, the satellite count, the HDOP and the MSL
   altitude.
 - `protocore_nmea0183_parse_rmc`: the recommended minimum. That is the A/V validity, the time and date,
   the position, the speed over ground in knots, and the course.
@@ -2810,7 +2810,7 @@ Typed decode functions put a sentence, after the parse, into a position structur
   negative. Thus the true heading = heading + deviation + variation. It is the compass sentence, and it is
   different from the GPS course over ground of VTG.
 - `protocore_nmea0183_parse_gll`: the GLL (geographic position, latitude and longitude). That is the
-  position in signed decimal degrees, the UTC time and the A/V validity. It also has the optional FAA mode
+  position in signed counts of 1e-7 degrees, the UTC time and the A/V validity. It also has the optional FAA mode
   indicator of NMEA 2.3+, which reads back as `\0` on an older receiver. It is the minimum position
   report. GGA adds the fix quality, and RMC adds the velocity.
 - `protocore_nmea0183_parse_vhw`: the VHW (water speed and heading). That is the heading of the vessel
@@ -2851,8 +2851,8 @@ raw value that means "not available". That raw value is 0x7FFFFFFF for the signe
 and 0x7F for the signed tilt and trim. It is all ones for a course, speed, engine, wind, depth or heading
 field.
 
-- `protocore_n2k_decode_position_rapid`: PGN 129025. The latitude and longitude at 1e-7 degree/bit, into
-  decimal degrees.
+- `protocore_n2k_decode_position_rapid`: PGN 129025. The latitude and longitude, as signed counts
+  of 1e-7 degree.
 - `protocore_n2k_decode_cog_sog_rapid`: PGN 129026. The course over ground at 0.0001 radian, the speed over
   ground at 0.01 m/s, and the true or magnetic course reference.
 - `protocore_n2k_decode_engine_rapid`: PGN 127488. The engine instance, the engine speed at 0.25 rpm/bit,

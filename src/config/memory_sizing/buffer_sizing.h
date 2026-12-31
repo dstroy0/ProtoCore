@@ -3671,11 +3671,20 @@
 #define PROTOCORE_PLAIN_WORK_CONSOLE (576u + (2u * PROTOCORE_CELL_COST))
 // The document of diag(): each flag as "false", and each size with ten digits.
 #define PROTOCORE_PLAIN_WORK_DIAG (975u + PROTOCORE_CELL_COST)
-// One dispatch of the SSH server: its reply, and the parts of a public key login or the output of the compressor.
+// One dispatch of the SSH server: its reply. Under it, the parts of a public key login, or the output of the
+// compressor.
 #if PROTOCORE_ENABLE_SSH
-#define PROTOCORE_PLAIN_WORK_SSH ((2u * SSH_PKT_BUF_SIZE) + 512u + (8u * PROTOCORE_CELL_COST))
+#define PROTOCORE_PLAIN_WORK_SSH (SSH_PKT_BUF_SIZE + PROTOCORE_CELL_COST)
+#define PROTOCORE_PLAIN_WORK_SSH_UNDER (SSH_PKT_BUF_SIZE + 512u + (7u * PROTOCORE_CELL_COST))
 #else
 #define PROTOCORE_PLAIN_WORK_SSH 0u
+#define PROTOCORE_PLAIN_WORK_SSH_UNDER 0u
+#endif
+// The second block of one change of a LittleFS partition, with the word that its last read can take.
+#if PROTOCORE_ENABLE_LITTLE_FS
+#define PROTOCORE_PLAIN_WORK_LITTLE_FS (PROTOCORE_LITTLE_FS_BLOCK + EMBED_SIZEOF(embed_word) + PROTOCORE_CELL_COST)
+#else
+#define PROTOCORE_PLAIN_WORK_LITTLE_FS 0u
 #endif
 // One dispatch of the SSH client. It can run in another context at the same time as the server.
 #if PROTOCORE_ENABLE_SSH_CLIENT
@@ -3775,11 +3784,14 @@
  * @brief The octets that the temporary borrows of one context take together, DERIVED.
  *
  * This is the sum of each term, and not the deepest nest. Thus it covers each nest of the modules, also one that a
- * callback of the application makes. The compressor and the decompressor of a WebSocket message do not nest.
+ * callback of the application makes. The compressor and the decompressor of a WebSocket message do not nest. A login
+ * and the compressor of SSH call no storage and no callback. Thus they do not nest with a change of a file.
  */
 #define PROTOCORE_PLAINTEXT_SCRATCH                                                                                    \
     (PROTOCORE_PLAIN_WORK_CONSOLE + PROTOCORE_PLAIN_WORK_DIAG + PROTOCORE_PLAIN_WORK_SSH +                             \
      PROTOCORE_PLAIN_WORK_SSH_CLIENT +                                                                                 \
+     (PROTOCORE_PLAIN_WORK_SSH_UNDER > PROTOCORE_PLAIN_WORK_LITTLE_FS ? PROTOCORE_PLAIN_WORK_SSH_UNDER                 \
+                                                                      : PROTOCORE_PLAIN_WORK_LITTLE_FS) +              \
      (PROTOCORE_PLAIN_WORK_WS_SEND > PROTOCORE_PLAIN_WORK_WS_RECV ? PROTOCORE_PLAIN_WORK_WS_SEND                       \
                                                                   : PROTOCORE_PLAIN_WORK_WS_RECV) +                    \
      PROTOCORE_PLAIN_WORK_DASHBOARD + PROTOCORE_PLAIN_WORK_TERMINAL + PROTOCORE_PLAIN_WORK_FILE +                      \
@@ -4203,7 +4215,8 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 #if PROTOCORE_ENABLE_LITTLE_FS
 // -- A LittleFS partition (server/storage/little_fs) --
 #ifndef PROTOCORE_LITTLE_FS_BLOCK
-#define PROTOCORE_LITTLE_FS_BLOCK 4096u ///< The largest block of a flash. The filesystem takes two of them in RAM.
+#define PROTOCORE_LITTLE_FS_BLOCK                                                                                      \
+    4096u ///< The largest block of a flash. The filesystem has one in RAM, and a change borrows one.
 #endif
 #ifndef PROTOCORE_LITTLE_FS_BUFFER
 #define PROTOCORE_LITTLE_FS_BUFFER 256u ///< The buffer of each open file. A shorter file goes into its directory.

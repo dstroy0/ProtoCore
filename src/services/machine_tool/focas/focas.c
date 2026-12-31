@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -246,18 +246,19 @@ embed_bool protocore_focas_decode8(const embed_u8 *chunk, embed_word len, FocasV
     return out->valid;
 }
 
-float protocore_focas_value_f(const FocasValue *v)
+embed_i64 protocore_focas_value_micro(const FocasValue *v)
 {
     if (!v || !v->valid)
     {
-        return 0.0f;
+        return 0;
     }
-    float div = 1.0f;
+    // 32 bits times a million fits in 64. Each division cuts toward zero, and thus the whole of them does so too.
+    embed_i64 value = (embed_i64)v->data * 1000000;
     for (embed_u8 i = 0; i < v->exp; i++)
     {
-        div *= (float)v->base;
+        value /= v->base;
     }
-    return (float)v->data / div;
+    return value;
 }
 
 EMBED_END_DECLS

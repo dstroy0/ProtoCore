@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -31,10 +31,10 @@ EMBED_BEGIN_DECLS
 /** @brief One OpenADR interval payload point (a single value over a time interval). */
 typedef struct
 {
-    embed_u32 start;    ///< interval start (epoch seconds).
-    embed_u32 duration; ///< interval duration (seconds).
-    const char *type;   ///< payload type, e.g. "SIMPLE", "PRICE", "LOAD_CONTROL".
-    double value;       ///< the payload value (a level, price, or setpoint).
+    embed_u32 start;       ///< interval start (epoch seconds).
+    embed_u32 duration;    ///< interval duration (seconds).
+    const char *type;      ///< payload type, e.g. "SIMPLE", "PRICE", "LOAD_CONTROL".
+    embed_i64 value_milli; ///< the payload value (a level, price, or setpoint), in thousandths.
 } OpenAdrInterval;
 
 /**
@@ -55,14 +55,14 @@ embed_word protocore_openadr_event(const char *program_id, const char *event_nam
  * @param program_id    the program id.
  * @param event_id      the event id this report answers.
  * @param resource_name the reporting resource.
- * @param value         the reading value.
+ * @param value_milli   the reading value, in thousandths.
  * @param timestamp     the reading time (epoch seconds).
  * @param out           the destination buffer.
  * @param cap           the capacity of @p out, in bytes.
  * @return length written (excl NUL), or 0 on overflow.
  */
 embed_word protocore_openadr_report(const char *program_id, const char *event_id, const char *resource_name,
-                                    double value, embed_u32 timestamp, char *out, embed_word cap);
+                                    embed_i64 value_milli, embed_u32 timestamp, char *out, embed_word cap);
 
 EMBED_END_DECLS
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OpenADR 3.0 JSON codec (services/energy/openadr): the two
@@ -28,14 +28,14 @@ void dbench_run(void)
 {
     // Two-interval event (SIMPLE level + PRICE point) - straight from test_event().
     static const OpenAdrInterval iv2[2] = {
-        {1720000000u, 3600, "SIMPLE", 1.0},
-        {1720003600u, 3600, "PRICE", 0.125},
+        {1720000000u, 3600, "SIMPLE", 1000},
+        {1720003600u, 3600, "PRICE", 125},
     };
     // Eight-interval price schedule to show how the builder scales with the intervals array.
     static const OpenAdrInterval iv8[8] = {
-        {1720000000u, 3600, "PRICE", 0.125}, {1720003600u, 3600, "PRICE", 0.148}, {1720007200u, 3600, "PRICE", 0.201},
-        {1720010800u, 3600, "PRICE", 0.312}, {1720014400u, 3600, "PRICE", 0.289}, {1720018000u, 3600, "PRICE", 0.175},
-        {1720021600u, 3600, "PRICE", 0.133}, {1720025200u, 3600, "PRICE", 0.110},
+        {1720000000u, 3600, "PRICE", 125}, {1720003600u, 3600, "PRICE", 148}, {1720007200u, 3600, "PRICE", 201},
+        {1720010800u, 3600, "PRICE", 312}, {1720014400u, 3600, "PRICE", 289}, {1720018000u, 3600, "PRICE", 175},
+        {1720021600u, 3600, "PRICE", 133}, {1720025200u, 3600, "PRICE", 110},
     };
     static char out[1024];
 
@@ -48,7 +48,7 @@ void dbench_run(void)
         DBENCH_OP("protocore_openadr_event x8 intervals", 10000,
                   sink += protocore_openadr_event("program-1", "day-ahead", iv8, 8, out, EMBED_SIZEOF(out)));
         DBENCH_OP("protocore_openadr_report reading", 20000,
-                  sink += protocore_openadr_report("program-1", "event-9", "meter-A", -2.5, 1720000000u, out,
+                  sink += protocore_openadr_report("program-1", "event-9", "meter-A", -2500, 1720000000u, out,
                                                    EMBED_SIZEOF(out)));
         (void)sink;
         DBENCH_DONE();

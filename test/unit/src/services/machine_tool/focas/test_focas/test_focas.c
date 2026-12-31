@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the FANUC FOCAS Ethernet codec (services/machine_tool/focas/focas.h).
@@ -271,22 +271,22 @@ void test_value8_scales_by_base_and_exponent(void)
     TEST_ASSERT_EQUAL_INT32(12345, v.data);
     TEST_ASSERT_EQUAL_UINT8(10u, v.base);
     TEST_ASSERT_EQUAL_UINT8(3u, v.exp);
-    TEST_ASSERT_FLOAT_WITHIN(0.0005f, 12.345f, protocore_focas_value_f(&v));
+    TEST_ASSERT_EQUAL_INT64(12345000, protocore_focas_value_micro(&v));
 
     static const embed_u8 BIN[FOCAS_VALUE_LEN] = {0x00, 0x00, 0x00, 0x30, 0x00, 0x02, 0x00, 0x04};
     TEST_ASSERT_TRUE(protocore_focas_decode8(BIN, EMBED_SIZEOF(BIN), &v));
-    TEST_ASSERT_FLOAT_WITHIN(0.0005f, 3.0f, protocore_focas_value_f(&v));
+    TEST_ASSERT_EQUAL_INT64(3000000, protocore_focas_value_micro(&v));
 
     // data is signed: 0xFFFFFFFF is -1. Thus -1 / 10^1 = -0.1
     static const embed_u8 NEG[FOCAS_VALUE_LEN] = {0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x0A, 0x00, 0x01};
     TEST_ASSERT_TRUE(protocore_focas_decode8(NEG, EMBED_SIZEOF(NEG), &v));
     TEST_ASSERT_EQUAL_INT32(-1, v.data);
-    TEST_ASSERT_FLOAT_WITHIN(0.0005f, -0.1f, protocore_focas_value_f(&v));
+    TEST_ASSERT_EQUAL_INT64(-100000, protocore_focas_value_micro(&v));
 
     // exponent 0 divides by one
     static const embed_u8 UNIT[FOCAS_VALUE_LEN] = {0x00, 0x00, 0x00, 0x07, 0x00, 0x0A, 0x00, 0x00};
     TEST_ASSERT_TRUE(protocore_focas_decode8(UNIT, EMBED_SIZEOF(UNIT), &v));
-    TEST_ASSERT_FLOAT_WITHIN(0.0005f, 7.0f, protocore_focas_value_f(&v));
+    TEST_ASSERT_EQUAL_INT64(7000000, protocore_focas_value_micro(&v));
 }
 
 // The 0xFFFF exponent sentinel and any base other than 2 or 10 mark the value unusable, and an
@@ -297,7 +297,7 @@ void test_value8_sentinel_and_unknown_base_are_invalid(void)
     static const embed_u8 SENTINEL[FOCAS_VALUE_LEN] = {0x00, 0x00, 0x00, 0x01, 0x00, 0x0A, 0xFF, 0xFF};
     TEST_ASSERT_FALSE(protocore_focas_decode8(SENTINEL, EMBED_SIZEOF(SENTINEL), &v));
     TEST_ASSERT_FALSE(v.valid);
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, protocore_focas_value_f(&v));
+    TEST_ASSERT_EQUAL_INT64(0, protocore_focas_value_micro(&v));
 
     static const embed_u8 BASE8[FOCAS_VALUE_LEN] = {0x00, 0x00, 0x00, 0x64, 0x00, 0x08, 0x00, 0x00};
     TEST_ASSERT_FALSE(protocore_focas_decode8(BASE8, EMBED_SIZEOF(BASE8), &v));
@@ -379,7 +379,7 @@ void test_parser_refusals(void)
     TEST_ASSERT_FALSE(protocore_focas_decode8(EMBED_NULL, FOCAS_VALUE_LEN, &v));
     TEST_ASSERT_FALSE(protocore_focas_decode8(buf, FOCAS_VALUE_LEN, EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_focas_decode8(buf, FOCAS_VALUE_LEN - 1u, &v));
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, protocore_focas_value_f(EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT64(0, protocore_focas_value_micro(EMBED_NULL));
 
     static const embed_u8 STATUS[4] = {0x80, 0x00, 0x00, 0x01};
     TEST_ASSERT_FALSE(protocore_focas_parse_alarm(EMBED_NULL, EMBED_SIZEOF(STATUS), &alarm));
@@ -396,5 +396,5 @@ void test_value8_sentinel_needs_both_octets(void)
     static const embed_u8 FIRST_ONLY[FOCAS_VALUE_LEN] = {0, 0, 0, 5, 0, 10, 0xFF, 0};
     FocasValue v;
     TEST_ASSERT_TRUE(protocore_focas_decode8(FIRST_ONLY, EMBED_SIZEOF(FIRST_ONLY), &v));
-    TEST_ASSERT_EQUAL_FLOAT(5.0f, protocore_focas_value_f(&v));
+    TEST_ASSERT_EQUAL_INT64(5000000, protocore_focas_value_micro(&v));
 }

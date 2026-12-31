@@ -253,6 +253,14 @@ typedef struct
     double *out;
 } JsonGetDoubleArgs;
 
+/** @brief What get_ceiling takes: json, key, out. */
+typedef struct
+{
+    const char *json;
+    const char *key;
+    embed_i64 *out;
+} JsonGetCeilingArgs;
+
 /** @brief What lacks takes: json, key. */
 typedef struct
 {
@@ -317,6 +325,8 @@ typedef struct
  *                               what get_bool takes: json, key, out
  * @var JsonVars::get_double_args
  *                                 what get_double takes: json, key, out
+ * @var JsonVars::get_ceiling_args
+ *                                  what get_ceiling takes: json, key, out
  * @var JsonVars::lacks_args
  *                            what lacks takes: json, key
  * @var JsonVars::ok
@@ -365,6 +375,9 @@ typedef struct
  *                        a top-level member that is a JSON boolean
  * @var JsonNs::get_double
  *                          a top-level member that is a JSON number
+ * @var JsonNs::get_ceiling
+ *                           the smallest integer that is not below a top-level member that is a JSON number. It
+ *                           comes from the digits, with no rounding. The call refuses a number past 9 * 10^18
  * @var JsonNs::lacks
  *                     true when the document is a whole object that does not have the member. A get that fails and a
  *                     lacks that fails name a member that is there with another value, or a text that is no JSON
@@ -396,6 +409,7 @@ typedef struct
     JsonGetIntArgs get_int_args;
     JsonGetBoolArgs get_bool_args;
     JsonGetDoubleArgs get_double_args;
+    JsonGetCeilingArgs get_ceiling_args;
     JsonLacksArgs lacks_args;
     embed_bool ok;
 } JsonVars;
@@ -428,6 +442,7 @@ typedef struct
     void (*const get_int)(const embed_u8 *work);
     void (*const get_bool)(const embed_u8 *work);
     void (*const get_double)(const embed_u8 *work);
+    void (*const get_ceiling)(const embed_u8 *work);
     void (*const lacks)(const embed_u8 *work);
 } JsonNs;
 
@@ -455,6 +470,7 @@ void protocore_json_get_str(const embed_u8 *work);
 void protocore_json_get_int(const embed_u8 *work);
 void protocore_json_get_bool(const embed_u8 *work);
 void protocore_json_get_double(const embed_u8 *work);
+void protocore_json_get_ceiling(const embed_u8 *work);
 void protocore_json_lacks(const embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
@@ -484,6 +500,7 @@ static const JsonNs Json EMBED_UNUSED = {
     .get_int = protocore_json_get_int,
     .get_bool = protocore_json_get_bool,
     .get_double = protocore_json_get_double,
+    .get_ceiling = protocore_json_get_ceiling,
     .lacks = protocore_json_lacks,
 };
 

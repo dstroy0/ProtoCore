@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -186,13 +186,14 @@ static embed_bool claim_absent(const embed_u8 *work, const char *claims, const c
     return JsonV.ok;
 }
 
-// Read the NumericDate claim @p name into @p date (RFC 7519 sec 2: seconds, with or without a fraction). A claim that
-// is absent leaves @p date as it is. False when the claim is there and is no number, and when the payload is no JSON
-// object. The token then fails closed.
-static embed_bool claim_date(const embed_u8 *work, const char *claims, const char *name, double *date)
+// Read the NumericDate claim @p name into @p date (RFC 7519 sec 2: seconds, with or without a fraction). A date with a
+// fraction gives the next whole second. The clock has whole seconds, thus each compare has the answer of the date
+// itself. A claim that is absent leaves @p date as it is. False when the claim is there and is no number, and when the
+// payload is no JSON object. The token then fails closed.
+static embed_bool claim_date(const embed_u8 *work, const char *claims, const char *name, embed_i64 *date)
 {
-    JsonV.get_double_args = (JsonGetDoubleArgs){.json = claims, .key = name, .out = date};
-    Json.get_double(work);
+    JsonV.get_ceiling_args = (JsonGetCeilingArgs){.json = claims, .key = name, .out = date};
+    Json.get_ceiling(work);
     if (JsonV.ok)
     {
         return EMBED_TRUE;
@@ -270,14 +271,14 @@ void protocore_jwt_verify_bearer(const embed_u8 *work)
 
 // RFC 7519 sec 4.1.4: a verifier MUST NOT accept a token at or after its `exp`. Sec 4.1.5: it MUST NOT accept one
 // before its `nbf`. Both are OPTIONAL. Thus an absent claim has no effect. Both get the small leeway that those
-// sections give for the skew of a clock. A double has each second of the calendar with no error.
+// sections give for the skew of a clock.
 //
 // With no wall clock, the call cannot check a claim that the token has. Thus it refuses that token.
 void protocore_jwt_time_claims_valid(const embed_u8 *work)
 {
-    // Explicit casts widen a long, and a date in seconds keeps its value
-    const double now = (double)JwtV.time.now;
-    const double leeway_s = (double)JwtV.time.leeway_s;
+    // Explicit casts widen a long
+    const embed_i64 now = (embed_i64)JwtV.time.now;
+    const embed_i64 leeway_s = (embed_i64)JwtV.time.leeway_s;
     JwtV.ok = EMBED_FALSE;
     if (!JwtV.token.jws)
     {
@@ -294,8 +295,8 @@ void protocore_jwt_time_claims_valid(const embed_u8 *work)
     }
     else
     {
-        double exp = now + 1.0; // an absent `exp` is still to come, and an absent `nbf` is here
-        double nbf = now;
+        embed_i64 exp = now + 1; // an absent `exp` is still to come, and an absent `nbf` is here
+        embed_i64 nbf = now;
         JwtV.ok = claim_date(work, claims, "exp", &exp) && claim_date(work, claims, "nbf", &nbf) &&
                   now - leeway_s < exp && nbf <= now + leeway_s;
     }

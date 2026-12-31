@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -50,7 +50,7 @@ void test_format_types()
     StatsdV.metric.name = "api.hits";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_TRUE(StatsdV.n);
@@ -60,7 +60,7 @@ void test_format_types()
     StatsdV.metric.name = "temp";
     StatsdV.value.text = "42";
     StatsdV.metric.type = STATSD_GAUGE;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("temp:42|g", out);
@@ -69,7 +69,7 @@ void test_format_types()
     StatsdV.metric.name = "req.latency";
     StatsdV.value.text = "120";
     StatsdV.metric.type = STATSD_TIMING;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("req.latency:120|ms", out);
@@ -78,7 +78,7 @@ void test_format_types()
     StatsdV.metric.name = "users";
     StatsdV.value.text = "u42";
     StatsdV.metric.type = STATSD_SET;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("users:u42|s", out);
@@ -92,7 +92,7 @@ void test_format_sample_rate()
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 0.1f;
+    StatsdV.metric.rate_milli = 100u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("x:1|c|@0.1", out);
@@ -101,7 +101,7 @@ void test_format_sample_rate()
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 0.5f;
+    StatsdV.metric.rate_milli = 500u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("x:1|c|@0.5", out);
@@ -110,7 +110,7 @@ void test_format_sample_rate()
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 0.01f;
+    StatsdV.metric.rate_milli = 10u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("x:1|c|@0.01", out);
@@ -119,7 +119,7 @@ void test_format_sample_rate()
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("x:1|c", out);
@@ -133,7 +133,7 @@ void test_format_tags_and_both()
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = "env:prod,host:a";
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("x:1|c|#env:prod,host:a", out);
@@ -142,7 +142,7 @@ void test_format_tags_and_both()
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 0.1f;
+    StatsdV.metric.rate_milli = 100u;
     StatsdV.tags.metric = "env:prod";
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("x:1|c|@0.1|#env:prod", out);
@@ -156,7 +156,7 @@ void test_format_guards()
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = (StatsdType)'z';
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_UINT(0, StatsdV.n);
@@ -165,7 +165,7 @@ void test_format_guards()
     StatsdV.metric.name = EMBED_NULL;
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_UINT(0, StatsdV.n);
@@ -174,7 +174,7 @@ void test_format_guards()
     StatsdV.metric.name = "";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_UINT(0, StatsdV.n);
@@ -183,7 +183,7 @@ void test_format_guards()
     StatsdV.metric.name = "x";
     StatsdV.value.text = EMBED_NULL;
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_UINT(0, StatsdV.n);
@@ -192,7 +192,7 @@ void test_format_guards()
     StatsdV.metric.name = "toolongname";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_UINT(0, StatsdV.n);
@@ -206,13 +206,13 @@ void test_emit_counter_and_negative()
     Statsd.init(protocore_statsd_span());
     StatsdV.metric.name = "api.hits";
     StatsdV.value.i64 = 3;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     Statsd.count(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("api.hits:3|c", captured());
     protocore_net_host_udp_reset();
     StatsdV.metric.name = "api.hits";
     StatsdV.value.i64 = -4;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     Statsd.count(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("api.hits:-4|c", captured());
 }
@@ -257,7 +257,7 @@ void test_emit_timing_set_sampled()
     protocore_net_host_udp_reset();
     StatsdV.metric.name = "rare";
     StatsdV.value.i64 = 1;
-    StatsdV.metric.rate = 0.25f;
+    StatsdV.metric.rate_milli = 250u;
     Statsd.count(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("rare:1|c|@0.25", captured());
 }
@@ -270,7 +270,7 @@ void test_emit_global_tags()
     Statsd.init(protocore_statsd_span());
     StatsdV.metric.name = "x";
     StatsdV.value.i64 = 1;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     Statsd.count(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("x:1|c|#env:prod,region:us", captured());
 }
@@ -284,7 +284,7 @@ void test_empty_global_tags_add_nothing()
     Statsd.init(protocore_statsd_span());
     StatsdV.metric.name = "x";
     StatsdV.value.i64 = 1;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     Statsd.count(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("x:1|c", captured());
 }
@@ -298,7 +298,7 @@ void test_emit_noop_until_begin()
     protocore_net_host_udp_reset();
     StatsdV.metric.name = "x";
     StatsdV.value.i64 = 1;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     Statsd.count(protocore_statsd_span());
     TEST_ASSERT_EQUAL_UINT(0, udp_cap_len());
 }
@@ -312,7 +312,7 @@ void test_rate_clamp_and_stage_overflow()
     StatsdV.metric.name = "m";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 0.0001f;
+    StatsdV.metric.rate_milli = 0u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_TRUE(StatsdV.n > 0);
@@ -321,7 +321,7 @@ void test_rate_clamp_and_stage_overflow()
     StatsdV.metric.name = "m";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 0.9999f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_TRUE(StatsdV.n > 0);
@@ -331,7 +331,7 @@ void test_rate_clamp_and_stage_overflow()
     StatsdV.metric.name = "metric";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_size_t(0, StatsdV.n);
@@ -340,7 +340,7 @@ void test_rate_clamp_and_stage_overflow()
     StatsdV.metric.name = "m";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_TIMING;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_size_t(0, StatsdV.n);
@@ -349,7 +349,7 @@ void test_rate_clamp_and_stage_overflow()
     StatsdV.metric.name = "m";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 0.5f;
+    StatsdV.metric.rate_milli = 500u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_size_t(0, StatsdV.n);
@@ -358,7 +358,7 @@ void test_rate_clamp_and_stage_overflow()
     StatsdV.metric.name = "m";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = "#tag:x";
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_size_t(0, StatsdV.n);
@@ -372,7 +372,7 @@ void test_format_guard_null_out_and_zero_cap()
     StatsdV.metric.name = "a";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_size_t(0, StatsdV.n);
@@ -381,7 +381,7 @@ void test_format_guard_null_out_and_zero_cap()
     StatsdV.metric.name = "a";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_size_t(0, StatsdV.n);
@@ -395,7 +395,7 @@ void test_format_append_chain_overflow_points()
     StatsdV.metric.name = "a";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_size_t(0, StatsdV.n);
@@ -404,7 +404,7 @@ void test_format_append_chain_overflow_points()
     StatsdV.metric.name = "a";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_size_t(0, StatsdV.n);
@@ -413,7 +413,7 @@ void test_format_append_chain_overflow_points()
     StatsdV.metric.name = "a";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_size_t(0, StatsdV.n);
@@ -422,7 +422,7 @@ void test_format_append_chain_overflow_points()
     StatsdV.metric.name = "a";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_TIMING;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_size_t(0, StatsdV.n);
@@ -431,7 +431,7 @@ void test_format_append_chain_overflow_points()
     StatsdV.metric.name = "a";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 0.5f;
+    StatsdV.metric.rate_milli = 500u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_size_t(0, StatsdV.n);
@@ -440,7 +440,7 @@ void test_format_append_chain_overflow_points()
     StatsdV.metric.name = "a";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = "tg";
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_size_t(0, StatsdV.n);
@@ -454,7 +454,7 @@ void test_format_rate_zero_and_empty_tags()
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 0.0f;
+    StatsdV.metric.rate_milli = 0u;
     StatsdV.tags.metric = EMBED_NULL;
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("x:1|c", out);
@@ -463,7 +463,7 @@ void test_format_rate_zero_and_empty_tags()
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     StatsdV.tags.metric = "";
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("x:1|c", out);
@@ -501,7 +501,7 @@ void test_emit_overlong_name_is_noop()
     protocore_net_host_udp_reset();
     StatsdV.metric.name = longname;
     StatsdV.value.i64 = 1;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     Statsd.count(protocore_statsd_span());
     TEST_ASSERT_EQUAL_UINT(0, udp_cap_len());
 }

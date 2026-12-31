@@ -8,6 +8,14 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## A GPS position from an NMEA 0183 sentence can be 1 m wrong
+
+- **Status:** FIXED 2026-12-31. The code shows it. No report from a device names it.
+- **What happens:** a receiver sends a position with 5 digits behind the point of a minute, which is 2 cm. The records of GGA, RMC and GLL
+  had it with an error of up to 1 m.
+- **Root cause:** the number went through a `float`, which has about 7 digits. A longitude has 10.
+- **Fix:** the position comes from its digits, as a whole count of 1e-7 degrees. `native_gnss_nmea0183` covers this.
+
 ## A thread on a big-endian Linux machine can sleep with no wake
 
 - **Status:** FIXED 2026-12-30. The code shows it. No report from a device names it.

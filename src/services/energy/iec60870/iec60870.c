@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -12,8 +12,6 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/energy/iec60870/iec60870.h"
-
-#include "verba_scribo/verba_scribo.h" // verba_fractio.is_nan
 
 // --- -104 APCI ---
 
@@ -212,16 +210,13 @@ embed_bool protocore_iec_io_parse_sp(const embed_u8 *buf, embed_word len, embed_
     return EMBED_TRUE;
 }
 
-embed_word protocore_iec_io_build_float(embed_u8 *buf, embed_word cap, embed_u32 ioa, float value, embed_u8 qds)
+embed_word protocore_iec_io_build_float(embed_u8 *buf, embed_word cap, embed_u32 ioa, embed_u32 bits, embed_u8 qds)
 {
     if (!buf || cap < 8)
     {
         return 0;
     }
     protocore_iec_put_ioa(buf, cap, ioa);
-    embed_u32 bits;
-    // the IEEE-754 bit pattern, written little-endian (endian-safe)
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &value, .bytes = 4);
     buf[3] = (embed_u8)bits;
     buf[4] = (embed_u8)(bits >> 8);
     buf[5] = (embed_u8)(bits >> 16);
@@ -230,7 +225,7 @@ embed_word protocore_iec_io_build_float(embed_u8 *buf, embed_word cap, embed_u32
     return 8;
 }
 
-embed_bool protocore_iec_io_parse_float(const embed_u8 *buf, embed_word len, embed_u32 *ioa, float *value,
+embed_bool protocore_iec_io_parse_float(const embed_u8 *buf, embed_word len, embed_u32 *ioa, embed_u32 *bits,
                                         embed_u8 *qds)
 {
     if (!buf || len < 8)
@@ -241,11 +236,9 @@ embed_bool protocore_iec_io_parse_float(const embed_u8 *buf, embed_word len, emb
     {
         *ioa = protocore_iec_get_ioa(buf);
     }
-    if (value)
+    if (bits)
     {
-        embed_u32 bits =
-            (embed_u32)buf[3] | ((embed_u32)buf[4] << 8) | ((embed_u32)buf[5] << 16) | ((embed_u32)buf[6] << 24);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = &bits, .bytes = 4);
+        *bits = (embed_u32)buf[3] | ((embed_u32)buf[4] << 8) | ((embed_u32)buf[5] << 16) | ((embed_u32)buf[6] << 24);
     }
     if (qds)
     {
@@ -290,32 +283,22 @@ embed_bool protocore_iec_io_parse_scaled(const embed_u8 *buf, embed_word len, em
     return EMBED_TRUE;
 }
 
-embed_word protocore_iec_io_build_normalized(embed_u8 *buf, embed_word cap, embed_u32 ioa, float value, embed_u8 qds)
+embed_word protocore_iec_io_build_normalized(embed_u8 *buf, embed_word cap, embed_u32 ioa, embed_i16 value,
+                                             embed_u8 qds)
 {
-    if (!buf || cap < 6 ||
-        EMBED_CALL(verba_fractio.is_nan, VerbaFractioCfg, .real = value)) // a NaN has no normalized form
+    if (!buf || cap < 6)
     {
         return 0;
     }
     protocore_iec_put_ioa(buf, cap, ioa);
-    // The clamp comes before the cast. C gives no result for a cast of a float past the integer type.
-    float nva = value * 32768.0f;
-    if (nva > 32767.0f)
-    {
-        nva = 32767.0f;
-    }
-    if (nva < -32768.0f)
-    {
-        nva = -32768.0f;
-    }
-    embed_u16 u = (embed_u16)(embed_i16)nva; // two's-complement wire form, little-endian
+    const embed_u16 u = (embed_u16)value; // two's-complement wire form, little-endian
     buf[3] = (embed_u8)u;
     buf[4] = (embed_u8)(u >> 8);
     buf[5] = qds;
     return 6;
 }
 
-embed_bool protocore_iec_io_parse_normalized(const embed_u8 *buf, embed_word len, embed_u32 *ioa, float *value,
+embed_bool protocore_iec_io_parse_normalized(const embed_u8 *buf, embed_word len, embed_u32 *ioa, embed_i16 *value,
                                              embed_u8 *qds)
 {
     if (!buf || len < 6)
@@ -328,8 +311,7 @@ embed_bool protocore_iec_io_parse_normalized(const embed_u8 *buf, embed_word len
     }
     if (value)
     {
-        embed_i16 nva = (embed_i16)((embed_u16)buf[3] | ((embed_u16)buf[4] << 8));
-        *value = (float)nva / 32768.0f;
+        *value = (embed_i16)((embed_u16)buf[3] | ((embed_u16)buf[4] << 8));
     }
     if (qds)
     {

@@ -111,21 +111,12 @@ static embed_word i64_delta_str(char *b, embed_i64 v)
     return i64_str(b, v); // already carries the '-'
 }
 
-// A rate in (0,1) to "0.xxx", thousandths, trailing zeros dropped. 0 or >= 1 renders nothing.
-static embed_word rate_str(char *b, float r)
+// A rate in thousandths to "0.xxx", trailing zeros dropped. 0 or >= 1000 renders nothing.
+static embed_word rate_str(char *b, embed_u16 m)
 {
-    if (r >= 1.0f || r <= 0.0f)
+    if (m == 0u || m >= 1000u)
     {
         return 0;
-    }
-    int m = (int)(r * 1000.0f + 0.5f);
-    if (m <= 0)
-    {
-        m = 1;
-    }
-    if (m > 999)
-    {
-        m = 999;
     }
     b[0] = '0';
     b[1] = '.';
@@ -252,7 +243,7 @@ void protocore_statsd_format(const embed_u8 *work)
 
     // `|@<rate>` then `|#<tags>`, each written only when it renders to something.
     char rbuf[PROTOCORE_STATSD_RATE_MAX];
-    const embed_word rn = rate_str(rbuf, StatsdV.metric.rate);
+    const embed_word rn = rate_str(rbuf, StatsdV.metric.rate_milli);
     if (rn && (!line_append(out, cap, &pos, "|@", 2) || !line_append(out, cap, &pos, rbuf, rn)))
     {
         return;
@@ -295,7 +286,7 @@ static void statsd_emit(embed_u8 *work)
     StatsdV.ok = UdpClientV.ok;
 }
 
-// Add value.i64 to the bucket, annotated with metric.rate.
+// Add value.i64 to the bucket, annotated with metric.rate_milli.
 void protocore_statsd_count(embed_u8 *work)
 {
     STATSD_CTX(work)->val[i64_str(STATSD_CTX(work)->val, StatsdV.value.i64)] = '\0';
@@ -310,7 +301,7 @@ void protocore_statsd_gauge(embed_u8 *work)
     STATSD_CTX(work)->val[i64_str(STATSD_CTX(work)->val, StatsdV.value.i64)] = '\0';
     StatsdV.value.text = STATSD_CTX(work)->val;
     StatsdV.metric.type = STATSD_GAUGE;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     statsd_emit(work);
 }
 
@@ -320,7 +311,7 @@ void protocore_statsd_gauge_delta(embed_u8 *work)
     STATSD_CTX(work)->val[i64_delta_str(STATSD_CTX(work)->val, StatsdV.value.i64)] = '\0';
     StatsdV.value.text = STATSD_CTX(work)->val;
     StatsdV.metric.type = STATSD_GAUGE;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     statsd_emit(work);
 }
 
@@ -330,7 +321,7 @@ void protocore_statsd_timing(embed_u8 *work)
     STATSD_CTX(work)->val[u64_str(STATSD_CTX(work)->val, StatsdV.value.ms)] = '\0';
     StatsdV.value.text = STATSD_CTX(work)->val;
     StatsdV.metric.type = STATSD_TIMING;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     statsd_emit(work);
 }
 
@@ -339,7 +330,7 @@ void protocore_statsd_set(embed_u8 *work)
 {
     StatsdV.value.text = StatsdV.value.member ? StatsdV.value.member : "";
     StatsdV.metric.type = STATSD_SET;
-    StatsdV.metric.rate = 1.0f;
+    StatsdV.metric.rate_milli = 1000u;
     statsd_emit(work);
 }
 

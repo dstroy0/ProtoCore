@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -453,16 +453,15 @@ void protocore_mbus_record_value_real(const embed_u8 *work)
 {
     (void)work;
     const MbusRecord *r = MbusV.record_value_real_args.r;
-    float *out = MbusV.record_value_real_args.out;
+    embed_u32 *out = MbusV.record_value_real_args.out;
 
     if (!r || !out || !r->data || (MbusDifCoding)r->coding != MBUS_DIF_REAL32 || r->data_len < 4)
     {
         MbusV.ok = EMBED_FALSE;
         return;
     }
-    embed_u32 bits = (embed_u32)r->data[0] | ((embed_u32)r->data[1] << 8) | ((embed_u32)r->data[2] << 16) |
-                     ((embed_u32)r->data[3] << 24);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = &bits, .bytes = 4);
+    *out = (embed_u32)r->data[0] | ((embed_u32)r->data[1] << 8) | ((embed_u32)r->data[2] << 16) |
+           ((embed_u32)r->data[3] << 24);
     MbusV.ok = EMBED_TRUE;
 }
 

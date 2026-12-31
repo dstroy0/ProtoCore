@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -187,12 +187,14 @@ embed_bool protocore_iec_io_parse_sp(const embed_u8 *buf, embed_word len, embed_
 
 /**
  * @brief Build a short-float measured-value object (M_ME_NC_1, type 13): IOA(3) + IEEE-754 float(4, LE) + QDS(1).
+ * @param bits the 32 bits of the IEEE-754 single.
  * @return 8 on success, 0 on overflow / a null buffer.
  */
-embed_word protocore_iec_io_build_float(embed_u8 *buf, embed_word cap, embed_u32 ioa, float value, embed_u8 qds);
+embed_word protocore_iec_io_build_float(embed_u8 *buf, embed_word cap, embed_u32 ioa, embed_u32 bits, embed_u8 qds);
 
-/** @brief Parse a short-float measured-value object into its IOA, value, and quality byte. False if < 8 octets. */
-embed_bool protocore_iec_io_parse_float(const embed_u8 *buf, embed_word len, embed_u32 *ioa, float *value,
+/** @brief Parse a short-float measured-value object into its IOA, the 32 bits of its value, and quality byte. False if
+ * < 8 octets. */
+embed_bool protocore_iec_io_parse_float(const embed_u8 *buf, embed_word len, embed_u32 *ioa, embed_u32 *bits,
                                         embed_u8 *qds);
 
 /**
@@ -208,15 +210,15 @@ embed_bool protocore_iec_io_parse_scaled(const embed_u8 *buf, embed_word len, em
 
 /**
  * @brief Build a normalized measured-value object (M_ME_NA_1, type 9): IOA(3) + NVA(2, signed 16-bit LE) +
- *        QDS(1). @p value is the normalized fraction in [-1, +1), stored as value * 32768 (clamped to the
- *        signed-16-bit range) - the fixed-point companion to the scaled (raw integer) and short-float forms.
+ *        QDS(1). @p value counts steps of 1/32768. Thus -32768 is -1, and 32767 is the largest value below +1.
  * @return 6 on success, 0 on overflow / a null buffer.
  */
-embed_word protocore_iec_io_build_normalized(embed_u8 *buf, embed_word cap, embed_u32 ioa, float value, embed_u8 qds);
+embed_word protocore_iec_io_build_normalized(embed_u8 *buf, embed_word cap, embed_u32 ioa, embed_i16 value,
+                                             embed_u8 qds);
 
-/** @brief Parse a normalized measured-value object into its IOA, the fraction value (NVA / 32768), and the
+/** @brief Parse a normalized measured-value object into its IOA, its value in steps of 1/32768, and the
  *  quality byte. False if < 6 octets. */
-embed_bool protocore_iec_io_parse_normalized(const embed_u8 *buf, embed_word len, embed_u32 *ioa, float *value,
+embed_bool protocore_iec_io_parse_normalized(const embed_u8 *buf, embed_word len, embed_u32 *ioa, embed_i16 *value,
                                              embed_u8 *qds);
 
 /**

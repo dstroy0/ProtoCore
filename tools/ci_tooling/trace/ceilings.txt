@@ -484,6 +484,7 @@ src/services/storage/wal/wal_store/wal_store.c:protocore_wal_store_scan:1 (s->he
 src/services/storage/wal/wal_store/wal_store.c:tail_record_read:1 (*plen/EMBED_SIZEOF(chunk)+1) each turn takes a whole part, and the last turn takes the rest
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:find_header_end:1 (len+1) each turn takes one octet or more of the input
 src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:scan_headers:1 text_length=((embed_word)(end-line)) each turn takes one octet or more of the input
+src/services/timing_position/nmea0183/nmea0183.c:fixed_read:1 digits=(whole+decimals) each turn takes one digit of the number, or puts one 0 behind it
 src/services/transportation/j2735/j2735.c:protocore_uper_cint_bits:1 64 the head of the loop has this limit
 src/services/transportation/utmc/utmc.c:protocore_utmc_parse_request:1 len each turn takes one octet or more of the input
 src/services/transportation/utmc/utmc.c:protocore_utmc_parse_request:2 len each turn takes one octet or more of the input
@@ -577,6 +578,7 @@ src/network_drivers/presentation/codec/json/json.c:json_copy_string caller
 src/network_drivers/presentation/codec/json/json.c:json_find_value packet
 src/network_drivers/presentation/codec/json/json.c:json_name packet
 src/network_drivers/presentation/codec/json/json.c:json_utf8 packet
+src/network_drivers/presentation/codec/json/json.c:protocore_json_get_ceiling packet
 src/network_drivers/presentation/codec/json/json.c:skip_string packet
 src/network_drivers/presentation/codec/json/json.c:skip_value packet
 src/network_drivers/presentation/codec/multipart/multipart.c:mem_find packet
@@ -960,7 +962,7 @@ src/services/machine_tool/dnc/dnc_stream/dnc_stream.c:emit_runout caller
 src/services/machine_tool/dnc/dnc_stream/dnc_stream.c:flow_drain packet
 src/services/machine_tool/fanuc_j519/fanuc_j519.c:rd_f32_block caller
 src/services/machine_tool/fanuc_j519/fanuc_j519.c:wr_f32_block caller
-src/services/machine_tool/focas/focas.c:protocore_focas_value_f constant
+src/services/machine_tool/focas/focas.c:protocore_focas_value_micro constant
 src/services/machine_tool/haas_mdc/haas_mdc.c:parse_u32 packet
 src/services/machine_tool/mtconnect/mtconnect.c:protocore_mt_connect_ring_query rows
 src/services/machine_tool/mtconnect/mtconnect.c:put_creation_time constant
@@ -1090,6 +1092,7 @@ src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm3_crc24q caller
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm3_sync packet
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm_br_u constant
 src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm_bw_u constant
+src/services/timing_position/nmea0183/nmea0183.c:fixed_read packet
 src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_checksum caller
 src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse packet
 src/services/timing_position/nmea0183/nmea0183.c:protocore_nmea0183_parse_gsv packet

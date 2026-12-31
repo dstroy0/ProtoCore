@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IEC 60870-5-101 / -104 telecontrol codec (services/energy/iec60870/iec60870.h).
@@ -309,10 +309,11 @@ void test_short_float_measured_value(void)
 {
     embed_u8 buf[16];
     embed_u32 ioa = 0;
-    float v = 0.0f;
+    embed_u32 v = 0u;
     embed_u8 qds = 0;
 
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_iec_io_build_float(buf, EMBED_SIZEOF(buf), 0x010203u, 1.0f, IEC_QUAL_OV));
+    TEST_ASSERT_EQUAL_UINT(8u,
+                           protocore_iec_io_build_float(buf, EMBED_SIZEOF(buf), 0x010203u, 0x3F800000u, IEC_QUAL_OV));
     TEST_ASSERT_EQUAL_HEX8(0x03u, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0x02u, buf[1]);
     TEST_ASSERT_EQUAL_HEX8(0x01u, buf[2]);
@@ -324,19 +325,19 @@ void test_short_float_measured_value(void)
 
     TEST_ASSERT_TRUE(protocore_iec_io_parse_float(buf, 8u, &ioa, &v, &qds));
     TEST_ASSERT_EQUAL_UINT32(0x010203u, ioa);
-    TEST_ASSERT_EQUAL_FLOAT(1.0f, v);
+    TEST_ASSERT_EQUAL_HEX32(0x3F800000u, v);
     TEST_ASSERT_EQUAL_HEX8(IEC_QUAL_OV, qds);
 
     // -2.0 is sign 1, biased exponent 128 (0x80), zero significand: 1 10000000 0000... = 0xC0000000.
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_iec_io_build_float(buf, EMBED_SIZEOF(buf), 0u, -2.0f, 0u));
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_iec_io_build_float(buf, EMBED_SIZEOF(buf), 0u, 0xC0000000u, 0u));
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[4]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[5]);
     TEST_ASSERT_EQUAL_HEX8(0xC0u, buf[6]);
     TEST_ASSERT_TRUE(protocore_iec_io_parse_float(buf, 8u, EMBED_NULL, &v, EMBED_NULL));
-    TEST_ASSERT_EQUAL_FLOAT(-2.0f, v);
+    TEST_ASSERT_EQUAL_HEX32(0xC0000000u, v);
 
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_io_build_float(buf, 7u, 0u, 1.0f, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_io_build_float(buf, 7u, 0u, 0x3F800000u, 0u));
     TEST_ASSERT_FALSE(protocore_iec_io_parse_float(buf, 7u, &ioa, &v, &qds));
 }
 
@@ -375,40 +376,22 @@ void test_scaled_measured_value(void)
     TEST_ASSERT_FALSE(protocore_iec_io_parse_scaled(buf, 5u, EMBED_NULL, &v, EMBED_NULL));
 }
 
-// M_ME_NA_1: the normalized fraction stored as value * 32768 in a signed 16-bit field. Thus +1 has no
-// exact encoding and saturates at 32767 while -1 lands exactly on -32768.
+// M_ME_NA_1: the normalized value is a signed 16-bit field in steps of 1/32768. Thus -1 is -32768, and the largest
+// value is 32767, one step below +1.
 void test_normalized_measured_value(void)
 {
+    static const embed_i16 VALUE[4] = {16384, -32768, 32767, -1};
+    static const embed_u16 WIRE[4] = {0x4000u, 0x8000u, 0x7FFFu, 0xFFFFu};
     embed_u8 buf[8];
-    float v = 0.0f;
-
-    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, 0.5f, 0u));
-    TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]); // 0.5 * 32768 = 16384 = 0x4000
-    TEST_ASSERT_EQUAL_HEX8(0x40u, buf[4]);
-    TEST_ASSERT_TRUE(protocore_iec_io_parse_normalized(buf, 6u, EMBED_NULL, &v, EMBED_NULL));
-    TEST_ASSERT_EQUAL_FLOAT(0.5f, v);
-
-    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, -1.0f, 0u));
-    TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]); // -1 * 32768 = -32768 = 0x8000
-    TEST_ASSERT_EQUAL_HEX8(0x80u, buf[4]);
-    TEST_ASSERT_TRUE(protocore_iec_io_parse_normalized(buf, 6u, EMBED_NULL, &v, EMBED_NULL));
-    TEST_ASSERT_EQUAL_FLOAT(-1.0f, v);
-
-    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, 1.0f, 0u));
-    TEST_ASSERT_EQUAL_HEX8(0xFFu, buf[3]); // saturated to 32767 = 0x7FFF
-    TEST_ASSERT_EQUAL_HEX8(0x7Fu, buf[4]);
-    TEST_ASSERT_TRUE(protocore_iec_io_parse_normalized(buf, 6u, EMBED_NULL, &v, EMBED_NULL));
-    TEST_ASSERT_EQUAL_FLOAT(32767.0f / 32768.0f, v);
-
-    // Values beyond the interval clamp to the field and not wrapping through it.
-    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, -4.0f, 0u));
-    TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]);
-    TEST_ASSERT_EQUAL_HEX8(0x80u, buf[4]);
-    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, 4.0f, 0u));
-    TEST_ASSERT_EQUAL_HEX8(0xFFu, buf[3]);
-    TEST_ASSERT_EQUAL_HEX8(0x7Fu, buf[4]);
-
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_io_build_normalized(buf, 5u, 0u, 0.0f, 0u));
+    embed_i16 v = 0;
+    for (embed_word k = 0u; k < 4u; k++)
+    {
+        TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, VALUE[k], 0u));
+        TEST_ASSERT_EQUAL_HEX16(WIRE[k], (embed_u16)(buf[3] | (buf[4] << 8)));
+        TEST_ASSERT_TRUE(protocore_iec_io_parse_normalized(buf, 6u, EMBED_NULL, &v, EMBED_NULL));
+        TEST_ASSERT_EQUAL_INT16(VALUE[k], v);
+    }
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_io_build_normalized(buf, 5u, 0u, 0, 0u));
     TEST_ASSERT_FALSE(protocore_iec_io_parse_normalized(buf, 5u, EMBED_NULL, &v, EMBED_NULL));
 }
 
@@ -664,11 +647,11 @@ static embed_word build_one(embed_word which, embed_u8 *buf, embed_word cap)
     case 4:
         return protocore_iec_io_build_sp(buf, cap, 1u, EMBED_TRUE, 0u);
     case 5:
-        return protocore_iec_io_build_float(buf, cap, 1u, 1.0f, 0u);
+        return protocore_iec_io_build_float(buf, cap, 1u, 0x3F800000u, 0u);
     case 6:
         return protocore_iec_io_build_scaled(buf, cap, 1u, 1, 0u);
     case 7:
-        return protocore_iec_io_build_normalized(buf, cap, 1u, 0.5f, 0u);
+        return protocore_iec_io_build_normalized(buf, cap, 1u, 16384, 0u);
     case 8:
         return protocore_iec_io_build_counter(buf, cap, 1u, 1, 0u);
     case 9:
@@ -793,31 +776,18 @@ void test_ft12_each_wrong_octet_is_refused(void)
     TEST_ASSERT_FALSE(protocore_iec101_parse(SHORT_LEN, EMBED_SIZEOF(SHORT_LEN), &frame, EMBED_NULL));
 }
 
-// A value past the range of the field takes the end of the range, also where the product passes 32 bits. A NaN has no
-// normalized form.
-void test_a_normalized_value_is_clamped(void)
+// The reader gives the address and the quality with the value.
+void test_a_normalized_object_has_three_parts(void)
 {
-    static const float VALUE[4] = {1.0f, 1e30f, -1.5f, -1e30f};
-    static const embed_u16 WIRE[4] = {0x7FFFu, 0x7FFFu, 0x8000u, 0x8000u};
     embed_u8 buf[6];
-    for (embed_word k = 0u; k < 4u; k++)
-    {
-        TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, VALUE[k], 0u));
-        TEST_ASSERT_EQUAL_HEX16(WIRE[k], (embed_u16)(buf[3] | (buf[4] << 8)));
-    }
     embed_u32 ioa = 0u;
-    float value = 0.0f;
+    embed_i16 value = 0;
     embed_u8 quality = 0u;
-    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 0x010203u, -2.0f, 0x80u));
+    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 0x010203u, -32768, 0x80u));
     TEST_ASSERT_TRUE(protocore_iec_io_parse_normalized(buf, EMBED_SIZEOF(buf), &ioa, &value, &quality));
     TEST_ASSERT_EQUAL_HEX32(0x010203u, ioa);
-    TEST_ASSERT_TRUE(value == -1.0f);
+    TEST_ASSERT_EQUAL_INT16(-32768, value);
     TEST_ASSERT_EQUAL_HEX8(0x80u, quality);
-
-    float nan = 1e30f;
-    nan = nan * nan;
-    nan = nan - nan; // infinity less infinity
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, nan, 0u));
 }
 
 // The variable frame builder takes an ASDU of no octets, and refuses a length with no octets behind it.

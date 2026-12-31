@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the LonWorks network-variable codec (services/fieldbus/lonworks/lonworks.h).
@@ -213,34 +213,34 @@ void test_snvt_temp_published_scaling(void)
 
     LonworksV.snvt_temp_decode_args.in = MIN;
     Lonworks.snvt_temp_decode(lonworks_work);
-    TEST_ASSERT_EQUAL_DOUBLE(-274.0, LonworksV.value);
+    TEST_ASSERT_EQUAL_INT32(-2740, LonworksV.value);
     LonworksV.snvt_temp_decode_args.in = ZERO_C;
     Lonworks.snvt_temp_decode(lonworks_work);
-    TEST_ASSERT_EQUAL_DOUBLE(0.0, LonworksV.value);
+    TEST_ASSERT_EQUAL_INT32(0, LonworksV.value);
     LonworksV.snvt_temp_decode_args.in = MAX;
     Lonworks.snvt_temp_decode(lonworks_work);
-    TEST_ASSERT_EQUAL_DOUBLE(6279.5, LonworksV.value);
+    TEST_ASSERT_EQUAL_INT32(62795, LonworksV.value);
 
     embed_u8 enc[2];
-    LonworksV.snvt_temp_encode_args.celsius = -274.0;
+    LonworksV.snvt_temp_encode_args.tenths = -2740;
     LonworksV.snvt_temp_encode_args.out = enc;
     Lonworks.snvt_temp_encode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(MIN, enc, 2);
-    LonworksV.snvt_temp_encode_args.celsius = 0.0;
+    LonworksV.snvt_temp_encode_args.tenths = 0;
     LonworksV.snvt_temp_encode_args.out = enc;
     Lonworks.snvt_temp_encode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(ZERO_C, enc, 2);
-    LonworksV.snvt_temp_encode_args.celsius = 6279.5;
+    LonworksV.snvt_temp_encode_args.tenths = 62795;
     LonworksV.snvt_temp_encode_args.out = enc;
     Lonworks.snvt_temp_encode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(MAX, enc, 2);
 
-    LonworksV.snvt_temp_encode_args.celsius = 20.0;
+    LonworksV.snvt_temp_encode_args.tenths = 200;
     LonworksV.snvt_temp_encode_args.out = enc;
     Lonworks.snvt_temp_encode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8(0x0Bu, enc[0]);
     TEST_ASSERT_EQUAL_HEX8(0x7Cu, enc[1]);
-    LonworksV.snvt_temp_encode_args.celsius = 20.1;
+    LonworksV.snvt_temp_encode_args.tenths = 201;
     LonworksV.snvt_temp_encode_args.out = enc;
     Lonworks.snvt_temp_encode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8(0x7Du, enc[1]);
@@ -252,23 +252,23 @@ void test_snvt_temp_published_scaling(void)
 void test_snvt_temp_saturates_at_the_published_bounds(void)
 {
     embed_u8 enc[2];
-    LonworksV.snvt_temp_encode_args.celsius = -1000.0;
+    LonworksV.snvt_temp_encode_args.tenths = -10000;
     LonworksV.snvt_temp_encode_args.out = enc;
     Lonworks.snvt_temp_encode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8(0x00u, enc[0]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, enc[1]);
     LonworksV.snvt_temp_decode_args.in = enc;
     Lonworks.snvt_temp_decode(lonworks_work);
-    TEST_ASSERT_EQUAL_DOUBLE(-274.0, LonworksV.value);
+    TEST_ASSERT_EQUAL_INT32(-2740, LonworksV.value);
 
-    LonworksV.snvt_temp_encode_args.celsius = 1e9;
+    LonworksV.snvt_temp_encode_args.tenths = 1000000000;
     LonworksV.snvt_temp_encode_args.out = enc;
     Lonworks.snvt_temp_encode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8(0xFFu, enc[0]);
     TEST_ASSERT_EQUAL_HEX8(0xFFu, enc[1]);
     LonworksV.snvt_temp_decode_args.in = enc;
     Lonworks.snvt_temp_decode(lonworks_work);
-    TEST_ASSERT_EQUAL_DOUBLE(6279.5, LonworksV.value);
+    TEST_ASSERT_EQUAL_INT32(62795, LonworksV.value);
 
     for (embed_u32 raw = 0; raw <= 65535u; raw += 271u)
     {
@@ -276,7 +276,7 @@ void test_snvt_temp_saturates_at_the_published_bounds(void)
         embed_u8 back[2];
         LonworksV.snvt_temp_decode_args.in = in;
         Lonworks.snvt_temp_decode(lonworks_work);
-        LonworksV.snvt_temp_encode_args.celsius = LonworksV.value;
+        LonworksV.snvt_temp_encode_args.tenths = LonworksV.value;
         LonworksV.snvt_temp_encode_args.out = back;
         Lonworks.snvt_temp_encode(lonworks_work);
         TEST_ASSERT_EQUAL_HEX8_ARRAY(in, back, 2);
@@ -305,56 +305,56 @@ void test_snvt_switch_published_states(void)
 {
     embed_u8 enc[2];
 
-    LonworksV.snvt_switch_encode_args.percent = 0.0;
+    LonworksV.snvt_switch_encode_args.halves = 0;
     LonworksV.snvt_switch_encode_args.state = 0;
     LonworksV.snvt_switch_encode_args.out = enc;
     Lonworks.snvt_switch_encode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8(0x00u, enc[0]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, enc[1]);
 
-    LonworksV.snvt_switch_encode_args.percent = 100.0;
+    LonworksV.snvt_switch_encode_args.halves = 200;
     LonworksV.snvt_switch_encode_args.state = 1;
     LonworksV.snvt_switch_encode_args.out = enc;
     Lonworks.snvt_switch_encode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8(0xC8u, enc[0]);
     TEST_ASSERT_EQUAL_HEX8(0x01u, enc[1]);
 
-    LonworksV.snvt_switch_encode_args.percent = 50.0;
+    LonworksV.snvt_switch_encode_args.halves = 100;
     LonworksV.snvt_switch_encode_args.state = 1;
     LonworksV.snvt_switch_encode_args.out = enc;
     Lonworks.snvt_switch_encode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8(0x64u, enc[0]);
-    LonworksV.snvt_switch_encode_args.percent = 0.5;
+    LonworksV.snvt_switch_encode_args.halves = 1;
     LonworksV.snvt_switch_encode_args.state = 1;
     LonworksV.snvt_switch_encode_args.out = enc;
     Lonworks.snvt_switch_encode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8(0x01u, enc[0]);
 
-    double pct = -1.0;
+    embed_u8 level = 0xAAu;
     embed_u8 state = 0xAA;
     LonworksV.snvt_switch_decode_args.in = enc;
-    LonworksV.snvt_switch_decode_args.percent = &pct;
+    LonworksV.snvt_switch_decode_args.halves = &level;
     LonworksV.snvt_switch_decode_args.state = &state;
     Lonworks.snvt_switch_decode(lonworks_work);
-    TEST_ASSERT_EQUAL_DOUBLE(0.5, pct);
+    TEST_ASSERT_EQUAL_UINT8(1u, level);
     TEST_ASSERT_EQUAL_HEX8(0x01u, state);
 
     // -1 in a signed 8-bit field is 0xFF, the published EMBED_NULL state.
-    LonworksV.snvt_switch_encode_args.percent = 100.0;
+    LonworksV.snvt_switch_encode_args.halves = 200;
     LonworksV.snvt_switch_encode_args.state = 0xFF;
     LonworksV.snvt_switch_encode_args.out = enc;
     Lonworks.snvt_switch_encode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8(0xFFu, enc[1]);
     LonworksV.snvt_switch_decode_args.in = enc;
-    LonworksV.snvt_switch_decode_args.percent = EMBED_NULL;
+    LonworksV.snvt_switch_decode_args.halves = EMBED_NULL;
     LonworksV.snvt_switch_decode_args.state = &state;
     Lonworks.snvt_switch_decode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8(0xFFu, state);
     LonworksV.snvt_switch_decode_args.in = enc;
-    LonworksV.snvt_switch_decode_args.percent = &pct;
+    LonworksV.snvt_switch_decode_args.halves = &level;
     LonworksV.snvt_switch_decode_args.state = EMBED_NULL;
     Lonworks.snvt_switch_decode(lonworks_work);
-    TEST_ASSERT_EQUAL_DOUBLE(100.0, pct);
+    TEST_ASSERT_EQUAL_UINT8(200u, level);
 }
 
 // The published Maximum for the value field is 200 (100.0 %). Thus a level past 100 % has no raw
@@ -362,17 +362,17 @@ void test_snvt_switch_published_states(void)
 void test_snvt_switch_clamps_to_the_published_range(void)
 {
     embed_u8 enc[2];
-    LonworksV.snvt_switch_encode_args.percent = -5.0;
+    LonworksV.snvt_switch_encode_args.halves = -10;
     LonworksV.snvt_switch_encode_args.state = 1;
     LonworksV.snvt_switch_encode_args.out = enc;
     Lonworks.snvt_switch_encode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8(0x00u, enc[0]);
-    LonworksV.snvt_switch_encode_args.percent = 200.0;
+    LonworksV.snvt_switch_encode_args.halves = 400;
     LonworksV.snvt_switch_encode_args.state = 1;
     LonworksV.snvt_switch_encode_args.out = enc;
     Lonworks.snvt_switch_encode(lonworks_work);
     TEST_ASSERT_EQUAL_HEX8(0xC8u, enc[0]);
-    LonworksV.snvt_switch_encode_args.percent = 100.5;
+    LonworksV.snvt_switch_encode_args.halves = 201;
     LonworksV.snvt_switch_encode_args.state = 1;
     LonworksV.snvt_switch_encode_args.out = enc;
     Lonworks.snvt_switch_encode(lonworks_work);
@@ -382,12 +382,12 @@ void test_snvt_switch_clamps_to_the_published_range(void)
     {
         embed_u8 in[2] = {(embed_u8)raw, 1};
         embed_u8 back[2];
-        double pct = 0;
+        embed_u8 level = 0u;
         LonworksV.snvt_switch_decode_args.in = in;
-        LonworksV.snvt_switch_decode_args.percent = &pct;
+        LonworksV.snvt_switch_decode_args.halves = &level;
         LonworksV.snvt_switch_decode_args.state = EMBED_NULL;
         Lonworks.snvt_switch_decode(lonworks_work);
-        LonworksV.snvt_switch_encode_args.percent = pct;
+        LonworksV.snvt_switch_encode_args.halves = level;
         LonworksV.snvt_switch_encode_args.state = 1;
         LonworksV.snvt_switch_encode_args.out = back;
         Lonworks.snvt_switch_encode(lonworks_work);

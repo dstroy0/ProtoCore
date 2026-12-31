@@ -77,9 +77,9 @@ typedef struct
 /** @brief What one line names, in the grammar `<metricname>:<value>|<type>[|@<rate>]`. */
 typedef struct
 {
-    const char *name; ///< the bucket, "api.requests"; empty formats nothing
-    StatsdType type;  ///< which of the four types; a metric call stamps its own
-    float rate;       ///< the sample rate in (0,1); 0 or >= 1 writes no `|@` field
+    const char *name;     ///< the bucket, "api.requests"; empty formats nothing
+    StatsdType type;      ///< which of the four types; a metric call stamps its own
+    embed_u16 rate_milli; ///< the sample rate in thousandths, 1..999; 0 or >= 1000 writes no `|@` field
 } StatsdMetricArgs;
 
 /** @brief The value a line carries, in the form the call taking it reads. */
@@ -125,7 +125,7 @@ typedef struct
  * @var StatsdNs::format
  *                             build one line from @c metric, @c value.text and @c tags.metric into @c line
  * @var StatsdNs::count
- *                             add @c value.i64 to the bucket as `|c`, annotated with @c metric.rate
+ *                             add @c value.i64 to the bucket as `|c`, annotated with @c metric.rate_milli
  * @var StatsdNs::gauge
  *                             assign @c value.i64 to the bucket as `|g`
  * @var StatsdNs::gauge_delta
@@ -138,7 +138,7 @@ typedef struct
  * @c format touches no socket. Every other metric call renders its value into the client's scratch,
  * stamps its own @c metric.type and the stored @c tags.global onto @c tags.metric, formats into the
  * client's line storage, and sends those octets as one datagram. @c gauge, @c gauge_delta, @c timing
- * and @c set stamp @c metric.rate to 1, the unsampled rate. Thus no `|@` field is written.
+ * and @c set stamp @c metric.rate_milli to 1000, the unsampled rate. Thus no `|@` field is written.
  */
 typedef struct
 {

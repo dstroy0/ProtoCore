@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,7 +18,7 @@
  *   m.mountpoint = "BASE1";
  *   m.identifier = "Lab roof";
  *   m.format_details = "1005(1)";
- *   m.lat_deg = 37.77; m.lon_deg = -122.42;
+ *   m.lat_cdeg = 3777; m.lon_cdeg = -12242;
  *   protocore_ntrip_caster_add_mount((embed_u8)li, &m, nullptr);              // null = open (no auth)
  *   ...
  *   embed_u8 frame[64];

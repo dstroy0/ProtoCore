@@ -58,7 +58,7 @@ The API is one call for each metric. Put these calls where the event that you wa
 embed_u8 *const work = protocore_statsd_span();
 
 StatsdV.metric.name = "orders.placed"; // a counter (how often)
-StatsdV.metric.rate = 1.0f;            // 0.1f tells the server that you send 1 in 10
+StatsdV.metric.rate_milli = 1000u;     // 100u tells the server that you send 1 in 10
 StatsdV.value.i64 = 1;
 Statsd.count(work);
 

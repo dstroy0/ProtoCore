@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the wired M-Bus frame + record codec (services/fieldbus/mbus/mbus.h).
@@ -552,12 +552,12 @@ void test_real32_record(void)
 {
     static const embed_u8 ONE[4] = {0x00, 0x00, 0x80, 0x3F};
     MbusRecord r = {0x05, MBUS_DIF_REAL32, 0x00, ONE, 4};
-    float f = 0.0f;
+    embed_u32 bits = 0u;
     MbusV.record_value_real_args.r = &r;
-    MbusV.record_value_real_args.out = &f;
+    MbusV.record_value_real_args.out = &bits;
     Mbus.record_value_real(mbus_work);
     TEST_ASSERT_TRUE(MbusV.ok);
-    TEST_ASSERT_EQUAL_FLOAT(1.0f, f);
+    TEST_ASSERT_EQUAL_HEX32(0x3F800000u, bits);
 
     embed_i64 v = 0;
     MbusV.record_value_int_args.r = &r;
@@ -567,7 +567,7 @@ void test_real32_record(void)
 
     MbusRecord i = {0x02, MBUS_DIF_INT16, 0x00, ONE, 2};
     MbusV.record_value_real_args.r = &i;
-    MbusV.record_value_real_args.out = &f;
+    MbusV.record_value_real_args.out = &bits;
     Mbus.record_value_real(mbus_work);
     TEST_ASSERT_FALSE(MbusV.ok); // and an integer is not a real
 }
@@ -826,7 +826,7 @@ void test_a_value_of_a_bad_record_is_refused(void)
 {
     static const embed_u8 DATA[8] = {0x12u, 0x34u, 0x56u, 0x78u, 0u, 0u, 0u, 0u};
     embed_i64 value = 0;
-    float real = 0.0f;
+    embed_u32 real = 0u;
     const MbusRecord whole = {.coding = MBUS_DIF_INT32, .data = DATA, .data_len = 4u};
     const MbusRecord bad[] = {
         {.coding = MBUS_DIF_INT32, .data = EMBED_NULL, .data_len = 4u},
@@ -849,7 +849,7 @@ void test_a_value_of_a_bad_record_is_refused(void)
     {
         const MbusRecord *r;
         embed_i64 *value;
-        float *real;
+        embed_u32 *real;
     } missing[] = {{EMBED_NULL, &value, &real}, {&whole, EMBED_NULL, EMBED_NULL}};
     for (embed_word k = 0u; k < 2u; k++)
     {

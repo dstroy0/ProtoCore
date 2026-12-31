@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -789,6 +789,117 @@ void protocore_json_get_double(const embed_u8 *work)
         *out = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = value.at, .end = EMBED_NULL);
         JsonV.ok = EMBED_TRUE;
     }
+}
+
+// The digits of a number, and how many of them are in front of its point after the exponent. That count can be below 0,
+// and it can be past the last digit.
+typedef struct
+{
+    const char *whole;
+    embed_word whole_count;
+    const char *fraction;
+    embed_word fraction_count;
+    embed_i64 places;
+} JsonDigits;
+
+// Past this magnitude an exponent only makes zeros. The bound keeps the sum of the places inside its type.
+#define JSON_EXPONENT_MOST 0x3FFFFFFFu
+// get_ceiling gives no magnitude above this one. One more digit fits into 63 bits then.
+#define JSON_CEILING_MOST 9000000000000000000ULL
+// The largest power of ten below that bound has this many zeros
+#define JSON_CEILING_ZEROS 18u
+
+// Take the number at @p value apart. The caller did the check with json_number, thus each part has its digits.
+static JsonDigits json_digits(const JsonText *value)
+{
+    static const char DIGITS[] = "0123456789";
+    JsonText step = *value;
+    JsonDigits digits = {.whole = step.at, .whole_count = text_span(&step, DIGITS), .fraction = step.at};
+    step.at += digits.whole_count;
+    if (step.at[0] == '.')
+    {
+        step.at++;
+        digits.fraction = step.at;
+        digits.fraction_count = text_span(&step, DIGITS);
+        step.at += digits.fraction_count;
+    }
+    digits.places = (embed_i64)digits.whole_count; // explicit cast: a count inside the document
+    if (step.at[0] == 'e' || step.at[0] == 'E')
+    {
+        const embed_bool down = (embed_bool)(step.at[1] == '-');
+        step.at += (down || step.at[1] == '+') ? 2 : 1;
+        const embed_word read =
+            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = step.at, .end = EMBED_NULL, .base = 10u);
+        // Explicit cast: the bound has 30 bits
+        const embed_i64 exponent = (embed_i64)(read < JSON_EXPONENT_MOST ? read : JSON_EXPONENT_MOST);
+        digits.places += down ? -exponent : exponent;
+    }
+    return digits;
+}
+
+// True when each of the @p count digits at @p digits is 0.
+static embed_bool json_zeros(const char *digits, embed_word count)
+{
+    return (embed_bool)(EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = digits, .cap = count, .other = "0") == count);
+}
+
+void protocore_json_get_ceiling(const embed_u8 *work)
+{
+    (void)work;
+    embed_i64 *const out = JsonV.get_ceiling_args.out;
+    JsonText value;
+
+    JsonV.ok = EMBED_FALSE;
+    if (out == EMBED_NULL || !json_find_value(JsonV.get_ceiling_args.json, JsonV.get_ceiling_args.key, &value))
+    {
+        return;
+    }
+    const embed_word length = json_number(&value);
+    if (length == 0u || length != json_token(&value))
+    {
+        return;
+    }
+    const embed_bool negative = (embed_bool)(value.at[0] == '-');
+    value.at += negative ? 1 : 0;
+    const JsonDigits digits = json_digits(&value);
+    const embed_word count = digits.whole_count + digits.fraction_count;
+    // Explicit cast: a count of places that is not below 0
+    const embed_u64 places = digits.places > 0 ? (embed_u64)digits.places : 0u;
+    const embed_word taken = places < count ? (embed_word)places : count; // explicit cast: below the count
+    embed_u64 total = 0u;
+    // Each digit is a step of the value
+    for (embed_word at = 0u; at < taken; at++)
+    {
+        if (total > JSON_CEILING_MOST / 10u)
+        {
+            return;
+        }
+        const char digit = at < digits.whole_count ? digits.whole[at] : digits.fraction[at - digits.whole_count];
+        total = total * 10u + (embed_u64)(digit - '0'); // explicit cast: a digit is 0 to 9
+    }
+    // A place behind the last digit has a 0. A number of 20 digits or more is past the bound.
+    const embed_u64 zeros = total != 0u ? places - taken : 0u;
+    if (zeros > JSON_CEILING_ZEROS)
+    {
+        return;
+    }
+    for (embed_u64 at = 0u; at < zeros; at++)
+    {
+        if (total > JSON_CEILING_MOST / 10u)
+        {
+            return;
+        }
+        total *= 10u;
+    }
+    // The digits behind the point round a positive number up. A negative one loses them.
+    const embed_word whole_taken = taken < digits.whole_count ? taken : digits.whole_count;
+    const embed_word fraction_taken = taken - whole_taken;
+    const embed_bool exact =
+        (embed_bool)(json_zeros(digits.whole + whole_taken, digits.whole_count - whole_taken) &&
+                     json_zeros(digits.fraction + fraction_taken, digits.fraction_count - fraction_taken));
+    // Explicit casts: the magnitude is below 2^63
+    *out = negative ? -(embed_i64)total : (embed_i64)total + (exact ? 0 : 1);
+    JsonV.ok = EMBED_TRUE;
 }
 
 void protocore_json_lacks(const embed_u8 *work)

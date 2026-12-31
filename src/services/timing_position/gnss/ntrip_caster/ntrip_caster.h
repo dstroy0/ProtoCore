@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -97,8 +97,8 @@ typedef struct
     const char *nav_system;     ///< e.g. "GPS" or "GPS+GLO"
     const char *country;        ///< 3-char code, e.g. "USA"
     const char *generator;      ///< producing hardware/software (null -> "PC")
-    double lat_deg;             ///< approximate base latitude (source-table advertises 2 decimals)
-    double lon_deg;             ///< approximate base longitude
+    embed_i32 lat_cdeg;         ///< approximate base latitude in hundredths of a degree, as the source-table has it
+    embed_i32 lon_cdeg;         ///< approximate base longitude in hundredths of a degree
     embed_bool nmea_required;   ///< rover must send a GGA (1) or not (0); false for a single-base caster
 } NtripMount;
 

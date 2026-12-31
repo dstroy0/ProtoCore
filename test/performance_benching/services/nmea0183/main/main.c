@@ -1,4 +1,4 @@
-// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.7 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the NMEA 0183 sentence codec (services/timing_position/nmea0183): the marine
@@ -44,7 +44,7 @@ void dbench_run(void)
         volatile embed_u8 sink8 = 0;
         volatile embed_word sinksz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
-        volatile float sinkf = 0.0f;
+        volatile embed_i64 sink64 = 0;
         volatile long sinkl = 0;
 
         // XOR checksum over the 60-byte sentence body: bulk op. Thus ns/byte and MB/s are reported.
@@ -55,11 +55,11 @@ void dbench_run(void)
                   sinksz += protocore_nmea0183_build(build_buf, EMBED_SIZEOF(build_buf), GGA_BODY));
         // Full parse: guard + checksum validation + comma field split + talker/type derivation.
         DBENCH_OP("protocore_nmea0183_parse GGA", 50000, sinkb ^= protocore_nmea0183_parse(GGA, gga_len, &m));
-        // Field-value helpers: decode field 2 ("4807.038") as float, field 7 ("08") as int.
+        // Field-value helpers: decode field 2 ("4807.038") in thousandths, field 7 ("08") as int.
         {
-            float f = 0.0f;
-            DBENCH_OP("protocore_nmea0183_field_float", 100000, sinkb ^= protocore_nmea0183_field_float(&m, 2, &f);
-                      sinkf += f);
+            embed_i64 f = 0;
+            DBENCH_OP("protocore_nmea0183_field_fixed", 100000, sinkb ^= protocore_nmea0183_field_fixed(&m, 2, 3u, &f);
+                      sink64 += f);
         }
         {
             long v = 0;
@@ -70,7 +70,7 @@ void dbench_run(void)
         (void)sink8;
         (void)sinksz;
         (void)sinkb;
-        (void)sinkf;
+        (void)sink64;
         (void)sinkl;
         DBENCH_DONE();
     }

@@ -498,7 +498,7 @@ usually **9600 baud, 8N1** (older units use 4800). Large marine instruments use 
 you add an RS-422 receiver. The data goes mostly in one direction: the receiver talks, and you listen.
 
 - Read a fix: collect a line, then call `protocore_nmea0183_parse(line, len, &m)`. Check `m.type` ("GGA",
-  "RMC", "VTG", ...), and get the fields with `protocore_nmea0183_field_float()` /
+  "RMC", "VTG", ...), and get the fields with `protocore_nmea0183_field_fixed()` /
   `protocore_nmea0183_field_int()`. Field 0 is the address, and the data fields are 1..n.
 - To send, for example a configuration to a receiver, call `protocore_nmea0183_build()`. It adds the `$`,
   the checksum, and CR/LF around your body of fields with commas.
