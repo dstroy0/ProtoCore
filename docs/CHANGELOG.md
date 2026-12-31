@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`ae3368e`](https://github.com/dstroy0/ProtoCore/commit/ae3368e5908e887d06151a0dd684680fd474f8f3))
+- update CHANGELOG.md [skip ci] ([`d77d740`](https://github.com/dstroy0/ProtoCore/commit/d77d7400b7ea4cbcceea56413e6330561d29203c))
 - update test report + coverage [skip ci] ([`3eb1f23`](https://github.com/dstroy0/ProtoCore/commit/3eb1f23718178ef85584f0617477c734ad14e03c))
 - update CHANGELOG.md [skip ci] ([`aeb0891`](https://github.com/dstroy0/ProtoCore/commit/aeb08913fa86576e53d89f96fcec921d3ce2696e))
 - update test report + coverage [skip ci] ([`be66c6e`](https://github.com/dstroy0/ProtoCore/commit/be66c6eff99692b4e3e03cf04a38e3a317089fcd))
@@ -31,6 +33,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The host calls have a suite, the environment search takes the whole name, and each file that lost coverage has its tests. ([`afd5838`](https://github.com/dstroy0/ProtoCore/commit/afd5838447c419322508d5b86ca9213274cb520f))
+- PackML, SDI-12 and the dashboard have whole numbers and no float, and five SonarCloud findings have their fixes. ([`82452a8`](https://github.com/dstroy0/ProtoCore/commit/82452a86440a68d6e15b2458f9aa04dec4c3067c))
 - The SonarCloud and CodeQL findings have their fixes, QUIC sends a HelloRetryRequest for X25519, and SSHSftp fits the classic ESP32 again. ([`0c82cbb`](https://github.com/dstroy0/ProtoCore/commit/0c82cbbd71d757ca1c15ec9d08d517eb3b4c13e5))
 - GraphQL has the number grammar of its text, and each field that fails has an entry in the errors list. ([`771e2b2`](https://github.com/dstroy0/ProtoCore/commit/771e2b2047731b30f2d26749326cf06e8ff04a49))
 - Black gives five Python files their format. ([`e1ae7b9`](https://github.com/dstroy0/ProtoCore/commit/e1ae7b92d7c3c906ee3a5bc3e5487b982fa57fda))
@@ -58,6 +62,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`0a905ae`](https://github.com/dstroy0/ProtoCore/commit/0a905ae0c6726e0487a15e0487dee39349df97af))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`ba09bdc`](https://github.com/dstroy0/ProtoCore/commit/ba09bdc4666918b20bcc7093709f8678e4f73308))
 - update the ESP32 build footprint table [skip ci] ([`5e9e7fe`](https://github.com/dstroy0/ProtoCore/commit/5e9e7fe8754b130535ea1e880fd56da74aa9a3a3))
 - update the ESP32 build footprint table [skip ci] ([`895d447`](https://github.com/dstroy0/ProtoCore/commit/895d447ed12f51d87100b3f8b98babcfd4700074))
